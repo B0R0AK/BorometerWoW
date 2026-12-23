@@ -500,7 +500,6 @@ ns.StartProfile.data = {
             Tooltips = true,
             TradeFrame = true,
             WorldMap = true,
-            Zygor = true,
         },
     },
     swing = { blizzWrite = true, labels = { main = "MH", off = "OH", ranged = "R" } },

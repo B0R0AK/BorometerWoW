@@ -119,7 +119,6 @@ ns.SkinLabels = {
         Chattynator = { "Chattynator", "Addons", "Die Chatfenster von Chattynator" },
         Details = { "Details! (BoroUI-Skin)", "Addons", "Der Skin „BoroUI“ in Details' Skin-Auswahl" },
         DetailsOptions = { "Details!: Einstellungen", "Addons", "Das Einstellungsfenster von Details!" },
-        Zygor = { "Zygor Guides", "Addons", "Das Leitfaden-Fenster von Zygor" },
         Platynator = { "Platynator", "Addons", "Das Einstellungsfenster von Platynator" },
         Coolinator = { "Coolinator", "Addons", "Das Einstellungsfenster von Coolinator" },
         ChattynatorDialog = { "Chattynator: Einstellungen", "Addons", "Das Einstellungsfenster von Chattynator" },

@@ -560,7 +560,6 @@ ns.StartProfile.healer.data = {
             WorldMap = true,
             ZoneMap = true,
             ZoneText = true,
-            Zygor = true,
         },
     },
     xpbar = { height = 8, textEdge = "slugthick", textSize = 12.5, width = 1020 },

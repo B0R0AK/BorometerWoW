@@ -23,19 +23,16 @@ ns.Config:Register("minimap", {
     shape = "square",  -- square | round
     show = { zone = true, clock = true, calendar = true, tracking = true, compartment = true, zoom = true,
         diel = true, landing = true, event = true },
-    ringFieldPos = "bottom",  -- ring look: the field on the circle's lower or upper edge (bottom | top)
+    ringFieldPos = "bottom",  -- ring look: the text under or over the circle (bottom | top)
     ringFieldWidth = 0.68,  -- its width as a share of the map
     ringRow2 = true,        -- a second row in the field for clock and info fields
     ringSide = "right",     -- the side of the ring the buttons stand on (right | left)
     ringStart = 52,         -- angle of the first button, degrees above the horizontal
     ringGap = 4,            -- px between two buttons on the ring
-    ringLine = "gold",      -- light edge of the wide ring: gold | class | fine | off
-    ringTicks = true,       -- short marks west and east on the wide ring
     northAlways = false,    -- the north mark shows also while the map does not turn
     buttonMode = {},        -- key (tracking, calendar, compartment, boro) -> "hover"
     rightClick = "tray",    -- tray | tracking | micro | calendar | map | none
     mailGlow = true,        -- an ember halo around the mail symbol
-    ringField = "plate",    -- ring look: plate (on the circle's edge) | free (text under the circle)
     buttonsPos = "head",    -- head | foot: where the boxed buttons stand
     buttonHover = false,    -- the boxed buttons show only under the pointer
     clockColor = "soft",    -- soft | gold
@@ -111,8 +108,6 @@ end
 local head
 local MLook = ns.MinimapLook
 
--- Ring look: how far the plate reaches into the map.
-M.RING_HANG = 12
 -- Anchors the head band above or below the map.
 function M.AnchorHead()
     if not border then return end
@@ -140,13 +135,12 @@ function M.AnchorHead()
             head:SetPoint("TOPLEFT", border, "TOPLEFT", rim, -rim)
             head:SetPoint("TOPRIGHT", border, "TOPRIGHT", -rim, -rim)
         elseif ring then
-            -- A plate hanging on the circle's lower edge, or free text under the circle.
+            -- Free text under or over the circle.
             head:ClearAllPoints()
-            local hang = MLook.RingPlate() and rim + M.RING_HANG or -4
             if MLook.RingTop() then
-                head:SetPoint("BOTTOM", border, "TOP", 0, -hang)
+                head:SetPoint("BOTTOM", border, "TOP", 0, 4)
             else
-                head:SetPoint("TOP", border, "BOTTOM", 0, hang)
+                head:SetPoint("TOP", border, "BOTTOM", 0, -4)
             end
             local share = math.max(0.5, math.min(0.9, ns.Config:Get("minimap").ringFieldWidth or 0.68))
             head:SetWidth((ns.MinimapTakeover.ViewSize() or 200) * (Minimap:GetScale() or 1) * share)
@@ -207,11 +201,8 @@ end
 -- Height a band takes, with its seam.
 local function bandExtra(f)
     if f == head and MLook.OnMap() then return 0 end
-    -- Ring look: what hangs below the circle.
-    if f == head and MLook.Ring() then
-        if not head:IsShown() then return 0 end
-        return MLook.RingPlate() and math.max(0, HEAD() - M.RING_HANG - MLook.Rim()) + 2 or HEAD() + 4
-    end
+    -- Ring look: the text and its gap to the circle.
+    if f == head and MLook.Ring() then return head:IsShown() and HEAD() + 4 or 0 end
     return f and f:IsShown() and (f == head and HEAD() or MLook.ZoneRow()) + 1 + MLook.BandGap() or 0
 end
 
@@ -291,18 +282,6 @@ local function placeZoom()
     if not border then return end
     local zin, zout = Minimap.ZoomIn, Minimap.ZoomOut
     local k = MLook.SlotSize() / 17   -- Blizzard's buttons are 17 wide
-    if MLook.RingPlate() then
-        -- On the ring, below the middle on the buttons' side.
-        local step = MLook.RingStep()
-        for i, b in ipairs({ zin, zout }) do
-            if Skin.IsWidget(b) then
-                if b.SetScale then b:SetScale(k * 0.8) end
-                MLook.OnRing(b, -24 - step * (i - 1))
-            end
-        end
-        MLook.Zoom(M)
-        return
-    end
     local inset = (MLook.Rim() + 5) / math.max(0.1, Minimap:GetScale() or 1)
     inset = MLook.Corner(inset, MLook.SlotSize() * 1.5)  -- round map: inside the circle
     -- Head on the map: the corner belongs to the boxed buttons, the zoom pair stands above them.
