@@ -156,7 +156,14 @@ function widget:CreateAnimationGroup()
     g.parent = self
     return g
 end
-function widget:CreateAnimation() return S.newWidget() end
+function widget:CreateAnimation(kind)
+    local a = S.newWidget()
+    a.kind = kind
+    function a:SetDegrees(d) self.degrees = d end
+    function a:SetDuration(d) self.duration = d end
+    self.anim = a
+    return a
+end
 function widget:EnableMouseWheel(v) self.wheel = v and true or false end
 function widget:EnableMouse(v)
     self._mouse = v and true or false

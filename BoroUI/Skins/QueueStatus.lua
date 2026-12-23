@@ -1,6 +1,7 @@
 local _, ns = ...
 
--- The group finder eye and its hover box: a round tile with BoroUI's own eye sign, gold on "found".
+-- The group finder eye and its hover box: a round tile with BoroUI's own eye sign.
+-- Waiting: dim eye. Searching: an arc runs around the tile. Found: the whole tile is gold.
 -- Hookless: no field, hook or script; the button is never anchored, sized, shown or hidden.
 -- The state is read from Blizzard's regions on the scheduler, only while visible.
 local Skin = ns.Skin
@@ -24,6 +25,8 @@ local FOUND = { "EyeFoundInitial", "EyeFoundLoop" }
 -- Blizzard shows one of these while the search runs.
 local SEARCH = { "EyeInitial", "EyeSearchingLoop", "EyeMouseOver", "EyePokeInitial", "EyePokeLoop", "EyePokeEnd" }
 local SIGN, SIGN_SIZE = "Interface\\AddOns\\BoroUI\\Media\\sign-eye.tga", 24
+-- One pixel wider than the tile: the picture has an empty edge (tools/gen-map-icons.py).
+local ARC, ARC_SIZE, ARC_SECONDS = "Interface\\AddOns\\BoroUI\\Media\\search-arc.tga", 40, 2.4
 local EVENTS = { "LFG_PROPOSAL_SHOW", "LFG_PROPOSAL_FAILED", "LFG_PROPOSAL_SUCCEEDED", "LFG_UPDATE",
     "LFG_LIST_APPLICANT_UPDATED", "LFG_LIST_ACTIVE_ENTRY_UPDATE", "UPDATE_BATTLEFIELD_STATUS" }
 local BOX_EVENTS = { "LFG_UPDATE", "LFG_QUEUE_STATUS_UPDATE", "LFG_ROLE_CHECK_UPDATE", "LFG_PROPOSAL_UPDATE",
@@ -53,14 +56,14 @@ local function build(button)
     local s = {}
     s.plate = Theme:Plate(eye, { anchor = button, inset = INSET, radius = R.surface, round = true,
         grad = Theme.grad.lift1, ring = C.hairStrong, keepRing = true })
-    -- The gold wash of the alert: a second fill over the tile, breathing through the engine.
+    -- Found: a lighter gold comes and goes over the gold tile; the engine runs it.
     s.wash = Theme:Plate(eye, { anchor = button, inset = INSET, radius = R.surface, round = true,
-        fill = C.pickWash, ring = false, base = 3 })
+        fill = C.lite, alpha = 0.6, ring = false, base = 3 })
     s.wash:SetShown(false)
     s.pulse = s.wash.fill:CreateAnimationGroup()
     s.pulse:SetLooping("BOUNCE")
     local a = s.pulse:CreateAnimation("Alpha")
-    a:SetFromAlpha(0.35)
+    a:SetFromAlpha(0)
     a:SetToAlpha(1)
     a:SetDuration(0.8)
     if isWidget(eye.texture) then eye.texture:SetVertexColor(0, 0, 0, 0) end
@@ -69,54 +72,61 @@ local function build(button)
     s.sign:SetTexture(SIGN)
     s.sign:SetSize(SIGN_SIZE, SIGN_SIZE)
     s.sign:SetPoint("CENTER", button, "CENTER", 0, 0)
-    -- While searching the sign breathes slowly; the engine runs it, no code per frame.
-    s.breath = s.sign:CreateAnimationGroup()
-    s.breath:SetLooping("BOUNCE")
-    local b = s.breath:CreateAnimation("Alpha")
-    b:SetFromAlpha(1)
-    b:SetToAlpha(0.4)
-    b:SetDuration(1.4)
-    if b.SetSmoothing then b:SetSmoothing("IN_OUT") end
+    -- Searching: the arc turns clockwise; the engine runs it, no code per frame.
+    s.arc = eye:CreateTexture(nil, "OVERLAY")
+    s.arc:SetTexture(ARC)
+    s.arc:SetSize(ARC_SIZE, ARC_SIZE)
+    s.arc:SetPoint("CENTER", button, "CENTER", 0, 0)
+    s.arc:SetVertexColor(C.amber[1], C.amber[2], C.amber[3], 1)
+    s.arc:Hide()
+    s.spin = s.arc:CreateAnimationGroup()
+    s.spin:SetLooping("REPEAT")
+    local turn = s.spin:CreateAnimation("Rotation")
+    turn:SetDegrees(-360)
+    turn:SetDuration(ARC_SECONDS)
     looks[button] = s
     return s
 end
 
--- Alert and pointer, from Blizzard's own regions. Writes only on a change.
+local function anyShown(eye, keys)
+    for i = 1, #keys do if isShown(eye[keys[i]]) then return true end end
+    return false
+end
+
+-- Arc and pulse run only in their own state; nil (the button is hidden) stops both.
+local function setState(s, state)
+    if state == s.state then return end
+    s.state = state
+    local search, found = state == "search", state == "found"
+    s.arc:SetShown(search)
+    if search then s.spin:Play() else s.spin:Stop() end
+    s.wash:SetShown(found)
+    if found then s.pulse:Play() else s.pulse:Stop() end
+end
+
+-- State and pointer, from Blizzard's own regions. Writes only on a change.
 local function paint(button)
     if not usable(button) or not usable(button.Eye) then return end
     local s = looks[button] or build(button)
     local eye = button.Eye
-    local hot = isShown(button.Highlight)
-    for i = 1, #FOUND do hot = hot or isShown(eye[FOUND[i]]) end
+    -- Blizzard's Highlight: somebody applied to the own group.
+    local state = "wait"
+    if isShown(button.Highlight) or anyShown(eye, FOUND) then
+        state = "found"
+    elseif anyShown(eye, SEARCH) then
+        state = "search"
+    end
     local over = type(button.IsMouseOver) == "function" and button:IsMouseOver() == true
-    if hot ~= s.hot then
-        s.hot = hot
-        s.wash:SetShown(hot)
-        if hot then s.pulse:Play() else s.pulse:Stop() end
-    end
-    local searching = false
-    if not hot then
-        for i = 1, #SEARCH do searching = searching or isShown(eye[SEARCH[i]]) end
-    end
-    if searching ~= s.searching then
-        s.searching = searching
-        if searching then s.breath:Play() else s.breath:Stop() end
-    end
-    if over ~= s.over then
-        s.over = over
-        s.plate:SetFill(over and Theme.grad.lift2 or Theme.grad.lift1)
-    end
-    -- The sign: gold when a group is found, light under the mouse, soft otherwise.
-    local ink = hot and C.gold or (over and C.text or C.inkSoft)
-    if ink ~= s.ink then
-        s.ink = ink
-        s.sign:SetVertexColor(ink[1], ink[2], ink[3], 1)
-    end
-    local ring = hot and C.gold or (over and C.amber or C.hairStrong)
-    if ring ~= s.ring then
-        s.ring = ring
-        s.plate:SetRing(ring)
-    end
+    if state == s.state and over == s.over then return end
+    s.over = over
+    setState(s, state)
+    local fill, ring, ink = Theme.grad.lift1, C.hairStrong, C.dim
+    if state == "search" then ink = C.text end
+    if over then fill, ring, ink = Theme.grad.lift2, C.gold, C.text end
+    if state == "found" then fill, ring, ink = C.gold, C.gold, C.pitch end
+    s.plate:SetFill(fill)
+    s.plate:SetRing(ring)
+    s.sign:SetVertexColor(ink[1], ink[2], ink[3], 1)
 end
 
 local function theButton() return rawget(_G, "QueueStatusButton") end
@@ -146,6 +156,7 @@ local function sync()
         ns.Scheduler:Cancel(QS.task)
         QS.task = nil
         ns.Events:UnregisterAll(owner)
+        if looks[b] then setState(looks[b], nil) end
     end
     if visible then
         QS.Paint()

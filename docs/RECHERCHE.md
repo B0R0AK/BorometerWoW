@@ -1283,6 +1283,8 @@ Timer-Leisten
 Tooltips
 17. Freundesliste (Maus über einen Freund), Buffs eines Gruppenmitglieds (Blizzards Gruppenfenster), Eintrag der Gruppensuche, Tooltip am Buff-Rahmen, Zusatz-Tooltip im Beuteverlauf: BoroUIs Platte statt Blizzards Rahmen, Schrift lesbar, kein doppelter Rand.
 18. Nicht gebaut: Eingeschobene Status- und Fortschrittsbalken in Tooltips (Weltquest-Fortschritt, Ruf) behalten Blizzards Aussehen.
+11. Laufender Ring (23.12.2026): Der Bogen läuft beim Suchen rund, ohne Ruck und ohne Eiern um die Kachel, steht bei „gefunden“ und in der Ruhe. Annahme: `Rotation` dreht die Textur um ihre Mitte, negative Grad im Uhrzeigersinn.
+12. „Gefunden“: Kachel ganz gold, Auge dunkel. Blizzards `Update` startet bei jedem `LFG_PROPOSAL_UPDATE` wieder die Such-Animation (`CheckStartSearchingAnimation`); springt die Kachel zurück auf „sucht“, sobald jemand annimmt? Ein bereites Schlachtfeld (`confirm`) setzt Blizzards Auge still, die Kachel zeigt dann „wartet“.
 
 ## Fahrzeug verlassen: eigener Knopf (03.12.2026): belegt und im Spiel prüfen
 Belegt aus dem Quelltext (`.refs/wow-ui-forever`, Retail dateigleich): Aufbau, Ereignisse, Bedingung und Klick von `MainMenuBarVehicleLeaveButton` (`Blizzard_ActionBar/Shared/VehicleLeaveButton.lua` Zeilen 4–66); neu verankert bei jedem Zeigen (`Blizzard_EditMode/Shared/EditModeSystemTemplates.lua` 2329–2335, `EditModeManager.lua` 585–725); Forever stapelt relativ zur Hauptleiste (`Camelot/EditModeUtil.lua`). `VehicleExit` wird von Blizzard auch aus dem Einheitenmenü (`UnitPopupVehicleLeaveButtonMixin`), einer Tastenbelegung und `/leavevehicle` gerufen. In der API-Liste des Wikis (warcraft.wiki.gg, „World of Warcraft API“, gelesen 03.12.2026) tragen `VehicleExit`, `TaxiRequestEarlyLanding` und `CanExitVehicle` keine Marke (`protected`, `nocombat`, `hwevent`); `JumpOrAscendStart` daneben trägt `protected`.
@@ -1297,7 +1299,7 @@ Belegt aus dem Quelltext (`.refs/wow-ui-forever`, Retail dateigleich): Aufbau, E
 7. Fahrzeuge mit eigener Leiste (`OverrideActionBar`): BoroUIs Knopf bleibt weg (Leistenzustand nicht `MAIN`), Blizzards Verlassen-Knopf an der Override-Leiste arbeitet.
 8. Verschiebemodus (`/boro unlock` und im Edit Mode): Griff „Fahrzeug verlassen“ neben Leiste 1, auch wenn der Knopf gerade nicht sichtbar ist; ziehen, einrasten, `/reload`: der Platz bleibt. Im Edit Mode schaltet die Gruppe „Aktionsleisten“ den Griff mit. Blizzards Haken „Fahrzeug verlassen“ im Edit Mode zeigt nichts mehr (der Kasten liegt unter dem versteckten Rahmen): so gewollt.
 9. Edit Mode öffnen, Layout wechseln und speichern, danach in ein Fahrzeug: kein Fehler, kein Taint (`/console taintLog 1`), die Totemleiste (Forever) und die Begleiterleiste stehen richtig. Annahme: Dass Blizzards `OnShow` unter dem versteckten Elternrahmen nicht mehr läuft, stört die übrigen unteren Leisten nicht.
-10. Bild: Kachel so groß wie ein Aktionsknopf (38), Zeichen lesbar, Bernsteinkante nicht zu laut neben den Leisten; unter dem Mauszeiger heller, gedrückt sinkt das Zeichen. Bei geänderter Knopfgröße der Leisten bleibt der Knopf 38 groß (keine Einstellung gebaut).
+10. Bild: runde Kachel (39) wie das Gruppensuche-Auge, Zeichen hell und lesbar; unter dem Mauszeiger Zeichen und Rand gold, gedrückt sinkt das Zeichen. Bei geänderter Knopfgröße der Leisten bleibt der Knopf 39 groß (keine Einstellung gebaut).
 11. Retail: derselbe Ablauf (Knopf und Quelltext sind dateigleich); dort stapelt Blizzard die Leisten anders, für BoroUIs Knopf ohne Belang.
 
 ## Einheitenfenster: Lücken gegenüber Blizzards Fenstern (16.12.2026)

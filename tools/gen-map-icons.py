@@ -65,21 +65,42 @@ def save(name, im):
     (out / name).write_bytes(header + bgra.tobytes())
 
 
-def save_round(name, ring):
-    """A circle that fills its box, 64 x 64: the round tile (Theme:Plate with round = true). `ring`: only the edge."""
-    size, n = 64, 64 * SS
-    im = Image.new("L", (n, n), 0)
-    d = ImageDraw.Draw(im)
-    d.ellipse([0, 0, n - 1, n - 1], fill=255)
-    if ring:
-        w = 2.5 * SS
-        d.ellipse([w, w, n - 1 - w, n - 1 - w], fill=0)
+def save64(name, im):
+    """Writes a large drawing as a white 64 x 64 picture."""
+    size = 64
     a = np.asarray(im.resize((size, size), Image.LANCZOS))
     bgra = np.zeros((size, size, 4), np.uint8)
     bgra[..., :3] = 255
     bgra[..., 3] = a
     header = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, size, size, 32, 8 | 0x20)
     (out / name).write_bytes(header + bgra.tobytes())
+
+
+def round_tile(ring):
+    """A circle that fills its box: the round tile (Theme:Plate with round = true). `ring`: only the edge."""
+    n = 64 * SS
+    im = Image.new("L", (n, n), 0)
+    d = ImageDraw.Draw(im)
+    d.ellipse([0, 0, n - 1, n - 1], fill=255)
+    if ring:
+        w = 2.5 * SS
+        d.ellipse([w, w, n - 1 - w, n - 1 - w], fill=0)
+    return im
+
+
+def search_arc():
+    """The running arc of the group finder eye: a third of a circle from the top, with round ends.
+    One empty pixel all around keeps the edge smooth while the game turns the picture."""
+    n = 64 * SS
+    im = Image.new("L", (n, n), 0)
+    d = ImageDraw.Draw(im)
+    edge, w = SS, 4.8 * SS  # 3 px wide at the size it is shown at (40)
+    d.arc([edge, edge, n - 1 - edge, n - 1 - edge], -90, 30, fill=255, width=round(w))
+    r = n / 2 - edge - w / 2
+    for deg in (-90, 30):
+        x, y = n / 2 + r * math.cos(math.radians(deg)), n / 2 + r * math.sin(math.radians(deg))
+        d.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=255)
+    return im
 
 
 def arch(d, cx, base, w, h, fill):
@@ -274,8 +295,9 @@ if __name__ == "__main__":
         save("map-" + name + ".tga", fn())
     for name, fn in {"left": sign_left, "down": sign_down, "max": sign_max, "min": sign_min, "eye": sign_eye}.items():
         save("sign-" + name + ".tga", fn())  # small signs on buttons (Skin.SignButton)
-    save_round("disc.tga", False)
-    save_round("disc-ring.tga", True)
+    save64("disc.tga", round_tile(False))
+    save64("disc-ring.tga", round_tile(True))
+    save64("search-arc.tga", search_arc())  # Skins/QueueStatus.lua
     save("leave.tga", leave())  # the button for leaving a vehicle (Skins/VehicleLeave.lua)
     if "--sheet" in sys.argv:
         sheet(sys.argv[sys.argv.index("--sheet") + 1])

@@ -26538,7 +26538,7 @@ test("queue eye skin: a switch of its own; switched off, eye and hover box stay 
     bzClean("queue eye skin, off")
 end)
 
-test("queue eye skin: a tile with BoroUI's own eye sign, Blizzard's eye invisible, 'found' and applicants glow; state follows while visible only; nothing written, no hook, no script", function()
+test("queue eye skin: a tile with BoroUI's own eye sign, Blizzard's eye invisible; dim while waiting, a running arc while searching, a gold tile on 'found' and applicants; state follows while visible only; nothing written, no hook, no script", function()
     local QS, T, CS = ns.QueueStatusSkin, ns.Theme, ns.CharacterSkin
     local C = T.color
     local skin = ns.Skin._byName("QueueStatus")
@@ -26568,7 +26568,10 @@ test("queue eye skin: a tile with BoroUI's own eye sign, Blizzard's eye invisibl
         assert(p1[2] == fx.button and p1[4] == 3 and p1[5] == -3 and p2[2] == fx.button and p2[4] == -3, "inside the button's own box")
         assert(s.plate.fill.texture:find("disc%.tga") and s.plate.ring[1].texture:find("disc%-ring%.tga")
             and s.wash.fill.texture:find("disc%.tga"), "the tile is a circle")
-        assert(not s.plate.lit and s.wash.fill.shown == false and not s.pulse.playing, "flat tile; the gold wash rests")
+        assert(not s.plate.lit and s.wash.fill.shown == false and not s.pulse.playing, "flat tile; the pulse rests")
+        assert(s.arc.parent == bzW(fx.eye) and s.arc.texture:find("search%-arc%.tga") and s.arc.points[1][2] == fx.button
+            and s.arc.vcolor[1] == C.amber[1] and s.arc.shown == false and not s.spin.playing, "the amber arc rests")
+        assert(s.spin.anim.kind == "Rotation" and s.spin.anim.degrees == -360 and s.spin.anim.duration == 2.4, "one full turn, by the engine")
         -- Blizzard's eye pictures are invisible; BoroUI's own sign stands in.
         local st = bzW(fx.eye.texture)
         assert(st.vcolor[4] == 0 and st.alpha == nil, "the still eye is invisible")
@@ -26591,32 +26594,37 @@ test("queue eye skin: a tile with BoroUI's own eye sign, Blizzard's eye invisibl
         S.fire("LFG_PROPOSAL_SHOW")
         S.runTimers(true)
         S.update(0.3)
-        assert(not s.hot and s.wash.fill.shown == false, "hidden: nothing is read")
+        assert(s.state == nil and s.wash.fill.shown == false, "hidden: nothing is read")
         bzW(fx.eye.EyeFoundLoop).shown = false
+        local function ringIs(c) return s.plate.ring[1].vcolor[1] == c[1] end
+        local function fillIs(c) local g = s.plate.fill.gradient[3] return g.r == c[1] and g.g == c[2] and g.b == c[3] end
+        local function runs(arc, pulse)
+            return s.spin.playing == arc and s.arc.shown == arc and s.pulse.playing == pulse and s.wash.fill.shown == pulse
+        end
         -- Blizzard shows the eye (queued).
         bw.shown = true
         probe.scripts.OnShow(probe)
-        assert(QS.task ~= nil and s.hot == false and s.ring == C.hairStrong and s.plate.ring[1].vcolor[1] == C.hairStrong[1]
-            and s.sign.vcolor[1] == C.inkSoft[1], "visible: quiet tile, neutral ring, sign in soft ink")
-        -- Searching: the sign breathes; it rests when Blizzard's search animation is gone.
-        assert(not s.searching and not s.breath.playing, "queued without a search animation: the sign rests")
+        assert(QS.task ~= nil and ringIs(C.hairStrong) and s.sign.vcolor[1] == C.dim[1] and fillIs(T.grad.lift1[1]),
+            "visible: quiet tile, neutral ring, dim eye")
+        -- Searching: the arc runs; it stops when Blizzard's search animation is gone.
+        assert(s.state == "wait" and runs(false, false), "queued without a search animation: no arc")
         bzW(fx.eye.EyeSearchingLoop).shown = true
         S.update(0.21)
-        assert(s.searching and s.breath.playing and not s.hot, "searching: the sign breathes")
+        assert(s.state == "search" and runs(true, false) and s.sign.vcolor[1] == C.text[1] and ringIs(C.hairStrong),
+            "searching: the arc runs, the eye is light")
         bzW(fx.eye.EyeSearchingLoop).shown = false
         S.update(0.21)
-        assert(not s.searching and not s.breath.playing, "search over: the sign rests")
+        assert(s.state == "wait" and runs(false, false) and s.sign.vcolor[1] == C.dim[1], "search over: no arc, dim eye")
         bzW(fx.eye.EyeSearchingLoop).shown = true
         S.update(0.21)
         -- The dungeon is ready: Blizzard starts its "found" animation in the event.
         bzW(fx.eye.EyeFoundInitial).shown = true
         S.fire("LFG_PROPOSAL_SHOW")
-        assert(not s.hot, "nothing in the same frame")
+        assert(s.state == "search", "nothing in the same frame")
         S.runTimers(true)
-        assert(s.hot and s.ring == C.gold and s.plate.ring[1].vcolor[1] == C.gold[1] and s.sign.vcolor[1] == C.gold[1]
-            and s.wash.fill.shown and s.pulse.playing,
-            "found: gold ring and a breathing gold wash")
-        assert(not s.searching and not s.breath.playing, "found: the sign stands still in gold")
+        assert(s.state == "found" and ringIs(C.gold) and fillIs(C.gold) and s.sign.vcolor[1] == C.pitch[1],
+            "found: the whole tile is gold, the eye dark")
+        assert(runs(false, true), "found: no arc, the gold breathes")
         bzW(fx.eye.EyeSearchingLoop).shown = false
         bzW(fx.eye.EyeFoundInitial).shown = false
         bzW(fx.eye.EyeFoundLoop).shown = true
@@ -26624,37 +26632,48 @@ test("queue eye skin: a tile with BoroUI's own eye sign, Blizzard's eye invisibl
         s.plate.SetRing = function(self, ...) rings = rings + 1 return set(self, ...) end
         S.update(0.21)
         S.update(0.21)
-        assert(s.hot and rings == 0, "the loop keeps the glow; the same state writes nothing")
+        assert(s.state == "found" and rings == 0, "the loop keeps the glow; the same state writes nothing")
         -- Declined or entered, without an event for BoroUI: the scheduler follows.
         bzW(fx.eye.EyeFoundLoop).shown = false
         S.update(0.21)
-        assert(not s.hot and s.ring == C.hairStrong and s.sign.vcolor[1] == C.inkSoft[1] and s.wash.fill.shown == false and not s.pulse.playing and rings == 1, "back to quiet")
+        assert(s.state == "wait" and ringIs(C.hairStrong) and fillIs(T.grad.lift1[1]) and s.sign.vcolor[1] == C.dim[1]
+            and runs(false, false) and rings == 1, "back to quiet")
         -- Applicants for the own group: Blizzard's Highlight is up.
         bzW(fx.highlight).shown = true
         S.update(0.21)
-        assert(s.hot and s.ring == C.gold and s.pulse.playing, "applicants: the tile glows too")
+        assert(s.state == "found" and fillIs(C.gold) and runs(false, true), "applicants: the tile is gold too")
         bzW(fx.highlight).shown = false
         -- The pointer.
         bw.mouseOver = true
         S.update(0.21)
-        assert(not s.hot and s.over and s.ring == C.amber and s.sign.vcolor[1] == C.text[1], "pointer: lifted tile, amber ring, sign in full ink")
+        assert(s.state == "wait" and s.over and ringIs(C.gold) and fillIs(T.grad.lift2[1]) and s.sign.vcolor[1] == C.text[1],
+            "pointer: lifted tile, gold ring, light eye")
         bw.mouseOver = false
         S.update(0.21)
-        assert(not s.over and s.ring == C.hairStrong, "pointer gone")
+        assert(not s.over and ringIs(C.hairStrong), "pointer gone")
         s.plate.SetRing = nil
-        -- Blizzard hides the eye: the look stops.
+        -- Blizzard hides the eye during a search: the look stops, the arc too.
+        bzW(fx.eye.EyeSearchingLoop).shown = true
+        S.update(0.21)
+        assert(runs(true, false), "searching again")
         bw.shown = false
         probe.scripts.OnHide(probe)
-        assert(QS.task == nil, "hidden: no tick")
+        assert(QS.task == nil and s.state == nil and runs(false, false), "hidden: no tick, no arc")
+        bw.shown = true
+        probe.scripts.OnShow(probe)
+        assert(runs(true, false), "shown again during the search: the arc runs at once")
+        bw.shown = false
+        probe.scripts.OnHide(probe)
+        bzW(fx.eye.EyeSearchingLoop).shown = false
         bzW(fx.eye.EyeFoundLoop).shown = true
         S.fire("LFG_PROPOSAL_SHOW")
         S.runTimers(true)
         S.update(0.3)
-        assert(not s.hot, "hidden: nothing listens")
+        assert(s.state == nil and runs(false, false), "hidden: nothing listens")
         -- Shown again in the alert: right at once.
         bw.shown = true
         probe.scripts.OnShow(probe)
-        assert(s.hot and s.ring == C.gold, "shown again: the state is read at once")
+        assert(s.state == "found" and fillIs(C.gold) and runs(false, true), "shown again: the state is read at once")
         bw.shown = false
         probe.scripts.OnHide(probe)
         assert(fx.calls == 0, "the button (Edit Mode system): never anchored, sized, scaled, shown, hidden; no region of its own")
@@ -27126,11 +27145,13 @@ test("vehicle leave: BoroUI's own button with Blizzard's condition and click; Bl
         assert(not V.on and tw.parent == mainBar, "in combat: the skin waits")
         S.inCombat = false
         S.fire("PLAYER_REGEN_ENABLED")
-        local button, plate, sign, wash, parking = V.Parts()
+        local button, plate, sign, parking = V.Parts()
         assert(V.on and button and button.name == "BorometerVehicleLeave" and button.parent == UIParent and button.kind == "Button"
             and button.template == nil, "BoroUI's own plain button (not secure: it may show and hide in combat)")
         assert(button.w == V.SIZE and button.h == V.SIZE and plate.owner == button and #sign.blocks == 1 and sign.blocks[1].texture:find("leave.tga", 1, true),
-            "a tile of an action button's size with BoroUI's own sign")
+            "a tile with BoroUI's own sign")
+        assert(V.SIZE == 39 and plate.fill.texture:find("disc%.tga") and plate.ring[1].texture:find("disc%-ring%.tga"),
+            "round, as large as the tile of the group finder eye")
         assert(tw.parent == parking and parking.shown == false and parking.parent == UIParent, "Blizzard's button under a hidden frame of BoroUI")
         untouched("on")
         assert(button.shown == false, "nothing to leave: hidden")
@@ -27140,26 +27161,26 @@ test("vehicle leave: BoroUI's own button with Blizzard's condition and click; Bl
         -- Hidden nothing runs: no timer, no update script.
         S.runTimers(true)
         assert(zeroTimers() == 0 and button.scripts.OnUpdate == nil and sign.scripts.OnUpdate == nil, "no polling")
-        -- In a vehicle: shown, gold sign, amber ring.
+        -- In a vehicle: shown, light sign, fine ring.
         can = true
         S.fire("UNIT_ENTERED_VEHICLE", "party1")
         assert(button.shown == false and zeroTimers() == 0, "another unit's vehicle: ignored")
         S.fire("UNIT_ENTERED_VEHICLE", "player")
-        local gold, amber, lite, ash = T.color.gold, T.color.amber, T.color.lite, T.color.dimmer
-        assert(button.shown == true and sign.blocks[1].vcolor[1] == gold[1] and plate.ring[1].vcolor[1] == T.color.hairStrong[1], "shown: gold sign, quiet ring")
+        local gold, text, ash = T.color.gold, T.color.text, T.color.dimmer
+        assert(button.shown == true and sign.blocks[1].vcolor[1] == text[1] and plate.ring[1].vcolor[1] == T.color.hairStrong[1], "shown: light sign, quiet ring")
         S.fire("VEHICLE_UPDATE")
         assert(zeroTimers() == 1, "one pass a frame later however many events arrive: " .. zeroTimers())
         S.runTimers(true)
         -- Pointer and press: BoroUI's own states.
         button.scripts.OnEnter(button)
-        assert(sign.blocks[1].vcolor[1] == lite[1] and wash.fill.shown == true and tipTitle == "Leave Vehicle", "under the pointer")
+        assert(sign.blocks[1].vcolor[1] == gold[1] and plate.ring[1].vcolor[1] == gold[1] and tipTitle == "Leave Vehicle", "under the pointer: gold sign and ring")
         button.scripts.OnMouseDown(button)
-        assert(sign.points[1][5] == -1, "pressed: the sign sinks")
+        assert(sign.points[1][5] == -1 and sign.blocks[1].vcolor[1] == gold[1] and plate.ring[1].vcolor[1] == gold[1], "pressed: gold, the sign sinks")
         button.scripts.OnMouseUp(button)
         button.scripts.OnClick(button)
         assert(exits == 1 and landings == 0, "click: VehicleExit")
         button.scripts.OnLeave(button)
-        assert(sign.blocks[1].vcolor[1] == gold[1] and wash.fill.shown == false and sign.points[1][5] == 0, "at rest again")
+        assert(sign.blocks[1].vcolor[1] == text[1] and plate.ring[1].vcolor[1] == T.color.hairStrong[1] and sign.points[1][5] == 0, "at rest again")
         -- The override bar has its own leave button (Blizzard's condition on the bar state).
         state = 2
         S.fire("UPDATE_BONUS_ACTIONBAR")
@@ -27184,13 +27205,13 @@ test("vehicle leave: BoroUI's own button with Blizzard's condition and click; Bl
         button.scripts.OnEnter(button)
         assert(tipTitle == "Request Stop", "taxi tooltip")
         button.scripts.OnClick(button)
-        assert(landings == 1 and exits == 1 and sign.blocks[1].vcolor[1] == ash[1] and wash.fill.shown == false, "request stop: asked once, resting")
+        assert(landings == 1 and exits == 1 and sign.blocks[1].vcolor[1] == ash[1] and plate.ring[1].vcolor[1] == T.color.hairStrong[1], "request stop: asked once, resting")
         button.scripts.OnClick(button)
         assert(landings == 1, "no second request while resting")
         button.scripts.OnLeave(button)
         S.fire("UPDATE_BONUS_ACTIONBAR")
         S.runTimers(true)
-        assert(sign.blocks[1].vcolor[1] == gold[1], "the client's next update wakes it, as Blizzard's Enable does")
+        assert(sign.blocks[1].vcolor[1] == text[1], "the client's next update wakes it, as Blizzard's Enable does")
         can, taxi = false, false
         S.fire("UPDATE_BONUS_ACTIONBAR")
         S.runTimers(true)

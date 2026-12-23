@@ -13,7 +13,7 @@ local IsPlain = ns.IsPlain
 local V = {}
 ns.VehicleLeaveSkin = V
 
-V.SIZE = 38
+V.SIZE = 39  -- as large as the tile of the group finder eye (Skins/QueueStatus.lua)
 V.ID = "VehicleLeave"
 -- Left of BoroUI's bar 1 (bottom centre, twelve buttons of 38 with 4 between: 500 wide).
 V.DEFAULT = { "BOTTOMRIGHT", "BOTTOM", -258, 40 }
@@ -24,7 +24,7 @@ V.UNIT_EVENTS = { "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE" }
 local SIGN_SIZE = 22
 local SIGN_FILE = "Interface\\AddOns\\BoroUI\\Media\\leave.tga"
 
-local button, plate, wash, sign, parking
+local button, plate, sign, parking
 local shown, requested, over, down = false, false, false, false
 
 local function usable(f)
@@ -53,18 +53,17 @@ end
 V.CanLeave = canLeave
 
 local function paint()
-    -- Quiet at rest (gold sign, fine ring); the ring only glows under the mouse.
-    local ink, ring, fill = C.gold, C.hairStrong, Theme.grad.lift1
+    -- Quiet at rest (light sign, fine ring); gold only under the mouse and while pressed.
+    local ink, ring, fill = C.text, C.hairStrong, Theme.grad.lift1
     if requested then
         ink = C.dimmer
     elseif down then
-        ink, ring, fill = C.lite, C.amber, Theme.grad.surfOn
+        ink, ring, fill = C.gold, C.gold, Theme.grad.surfOn
     elseif over then
-        ink, ring, fill = C.lite, C.amber, Theme.grad.lift2
+        ink, ring, fill = C.gold, C.gold, Theme.grad.lift2
     end
     plate:SetFill(fill)
     plate:SetRing(ring)
-    wash:SetShown(over and not requested)
     local dy = (down and not requested) and -1 or 0
     sign:ClearAllPoints()
     sign:SetPoint("CENTER", button, "CENTER", 0, dy)
@@ -135,9 +134,8 @@ local function build()
     button:SetSize(V.SIZE, V.SIZE)
     button:SetFrameStrata("MEDIUM")
     button:Hide()
-    plate = Theme:Plate(button, { radius = R.control, grad = Theme.grad.lift1, ring = C.hairStrong, keepRing = true })
-    wash = Theme:Plate(button, { radius = R.control, fill = C.pickWash, ring = false, base = 1 })
-    wash:SetShown(false)
+    plate = Theme:Plate(button, { radius = R.surface, round = true, grad = Theme.grad.lift1, ring = C.hairStrong,
+        keepRing = true })
     sign = CreateFrame("Frame", nil, button)
     sign:SetSize(SIGN_SIZE, SIGN_SIZE)
     sign:SetPoint("CENTER", button, "CENTER", 0, 0)
@@ -173,7 +171,7 @@ local function park()
     b:SetParent(parking)
 end
 
-function V.Parts() return button, plate, sign, wash, parking end  -- tests
+function V.Parts() return button, plate, sign, parking end  -- tests
 
 local owner = ns.Perf.Tag({}, "Skins")
 -- Asks the switch itself too: whoever calls this, switched off nothing is built or parked.
