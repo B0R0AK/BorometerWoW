@@ -20311,7 +20311,9 @@ test("tooltips: head band behind the first line of a data tooltip with a body; c
     assert(left.w == 8 and left.texCoord[2] == 9 / 32 and right.texCoord[1] == 9 / 32 and right.texCoord[2] == 0,
         "top corners only, the right one mirrored")
     assert(fill.points[1][5] == -8 and mid.points[1][2] == left and mid.points[2][2] == right, "no part lies over another")
-    assert(rule.shown and rule.h == 2 and rule.points[1][2] == box and rule.points[1][3] == "BOTTOMLEFT", "2 px under the band")
+    assert(rule.shown and rule.h == 1 and rule.points[1][1] == "BOTTOMLEFT" and rule.points[1][2] == box
+        and rule.points[1][3] == "BOTTOMLEFT", "a thin line inside the band's foot, the gap below stays free")
+    assert(rule.vcolor[4] < 1, "the coloured line is quiet")
     assert(sameColor(rule, { 0.64, 0.21, 0.93 }), "the item's quality as the line")
     assert(name.tc and name.tc[1] == C.text[1] and name.tc[3] == C.text[3], "the name itself turns light")
     assert(TS.Colored(p), "the tooltip contents know: the colour is spent")

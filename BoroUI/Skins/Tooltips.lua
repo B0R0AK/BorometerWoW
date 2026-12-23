@@ -138,13 +138,15 @@ local function buildBand(tooltip, line)
     local rule = tooltip:CreateTexture(nil, "BACKGROUND", nil, -4)
     rule:SetTexture(Theme.bar)
     rule:Hide()
-    rule:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, 0)
-    rule:SetPoint("TOPRIGHT", box, "BOTTOMRIGHT", 0, 0)
-    rule:SetHeight(2)
+    -- A thin line inside the band's foot: the gap to the second line stays free.
+    rule:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 0, 0)
+    rule:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, 0)
+    rule:SetHeight(1)
     band.rule = rule
     return band
 end
 
+local RULE_ALPHA = 0.7  -- the coloured line is quiet, not a bar
 -- Shows or hides the band. r, g, b: the colour of the line (plain numbers), nil for the quiet line.
 local function setBand(tooltip, shown, r, g, b)
     local band = bands[tooltip]
@@ -169,7 +171,7 @@ local function setBand(tooltip, shown, r, g, b)
     band.rule:SetShown(shown)
     if not shown then return end
     if r then
-        band.rule:SetVertexColor(r, g, b, 1)
+        band.rule:SetVertexColor(r, g, b, RULE_ALPHA)
         -- The colour shows once, as the line: the name itself turns light.
         local ink = C.text
         band.name:SetTextColor(ink[1], ink[2], ink[3])
