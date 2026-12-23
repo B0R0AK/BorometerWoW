@@ -80,8 +80,8 @@ local current, picked = "player", nil
 local function realFrame(key)
     if key == "party" then return OF.GetFrame("party1") or OF.GetFrame("partyself") end
     if key == "boss" then return OF.GetFrame("boss1") end
-    -- A raid tier: its first member while the tier is in use.
-    if isTier(key) then return OF.Raid.Active() == key and OF.Raid.Children(1)[1] or nil end
+    -- A raid tier: its first sample tile, else its first member, while the tier is in use.
+    if isTier(key) then return OF.Raid.Active() == key and (OF.Raid.Sample() or OF.Raid.Children(1)[1]) or nil end
     return OF.GetFrame(key)
 end
 

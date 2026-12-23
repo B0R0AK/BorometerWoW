@@ -12522,21 +12522,31 @@ test("raid: a place per tier or one for all, quick settings, mover label", funct
     assert(ns.QuickSettings.RowsFor("Unit_raid")[3].get() == OF.FrameConfig("raid20").perLine, "shared place: the tier in use")
 end)
 
+-- Sample tiles of the raid preview that a player sees.
+local function raidSamples()
+    local n = 0
+    for _, f in ipairs(ns.OwnFramesModule.Raid._samples) do
+        if f.shown and f.unit == "player" and f.parent.shown and f.parent.alpha ~= 0 then n = n + 1 end
+    end
+    return n
+end
+
 test("raid preview: sample tiles per tier, as many as the tier holds, real state back afterwards", function()
     local OF = ns.OwnFramesModule
     local R = OF.Raid
-    local function samples()
-        local n = 0
-        for g = 1, 8 do
-            for _, c in ipairs(R.Children(g)) do if c.shown and c.unit == "player" then n = n + 1 end end
-        end
-        return n
-    end
+    local samples = raidSamples
     assert(OF.SetPreview(true) and R.IsPreview(), "preview on")
     assert(R.Active() == "raid20" and samples() == 20, "20 tiles for the tier up to 20: " .. samples())
-    local c = R.Children(2)[3]
-    assert(c.points[1][1] == "TOPLEFT" and c.points[1][2] == R.Header(2), "tiles placed in their group")
+    local c, b = R._samples[8], R.Block("raid20")
+    local p = c.points[1]
+    assert(#c.points == 1 and p[1] == "TOPLEFT" and p[2] == c.parent and c.parent.parent == R.Anchor(), "tiles placed at the tier's anchor")
+    assert(p[4] == b.pos[2][1] and p[5] == b.pos[2][2] - 2 * (b.h + b.gap), "the eighth tile is the third of group 2")
+    assert(c.w == b.w and c.h == b.h, "in the tile size")
     assert(c.name.text == "Raid 8", "a running name")
+    for g = 1, 8 do
+        assert(R.Header(g).shown == false, "the headers rest during the preview")
+        assert(not S.isDescendant(c, R.Header(g)), "a sample is no child of a header")
+    end
     R.PreviewTier("raid40")
     assert(R.Active() == "raid40" and samples() == 40, "the chosen tier with 40 tiles")
     assert(c.w == (R.TileSize("raid40")), "in the tier's size")
@@ -12547,11 +12557,113 @@ test("raid preview: sample tiles per tier, as many as the tier holds, real state
     -- No preview in combat; combat start ends it.
     S.fire("PLAYER_REGEN_DISABLED")
     assert(not R.IsPreview() and samples() == 0 and R.Active() == "raid20", "back to the roster's tier")
-    assert(c.unit == "none" and c.shown == false, "members empty again")
-    assert(R.Header(1):IsEventRegistered("GROUP_ROSTER_UPDATE"), "headers listen to the roster again")
+    assert(c.unit == "none" and c.shown == false, "samples empty again")
+    assert(R.Header(1).shown and R.Header(1):IsEventRegistered("GROUP_ROSTER_UPDATE"), "headers show and listen to the roster again")
     raidRoster(3)
-    assert(R.Children(1)[3].unit == "raid3", "real units after the preview")
+    assert(R.Children(1)[3].unit == "raid3" and R.Children(1)[3].shown, "real units after the preview")
     raidRoster(0)
+end)
+
+test("raid preview alone: full tiers in every arrangement, whatever Blizzard's headers do", function()
+    local OF = ns.OwnFramesModule
+    local R = OF.Raid
+    local o = OF.FrameConfig("raid20")
+    local orient, perLine = o.orient, o.perLine
+    local inRaid = S.inRaid
+    S.inRaid = false
+    assert(#S.roster == 0 and not IsInRaid() and not R.Needed(), "alone")
+    for _, case in ipairs({ { "columns", 8 }, { "rows", 8 }, { "rows", 2 } }) do
+        o.orient, o.perLine = case[1], case[2]
+        OF:Apply()
+        assert(OF.SetPreview(true), "preview on")
+        R.PreviewTier("raid20")
+        assert(raidSamples() == 20, case[1] .. ": 20 tiles, not " .. raidSamples())
+        -- Four groups of five, each tile at its own place inside the tier's block.
+        local b, seen = R.Block("raid20"), {}
+        for i = 1, 20 do
+            local f = R._samples[i]
+            local p = f.points[1]
+            local g, d = math.ceil(i / 5), (i - 1) % 5
+            assert(p[4] == b.pos[g][1] + (b.rows and d * (b.w + b.gap) or 0), "x of tile " .. i)
+            assert(p[5] == b.pos[g][2] - (b.rows and 0 or d * (b.h + b.gap)), "y of tile " .. i)
+            assert(p[4] >= 0 and p[4] + b.w <= b.bw + 0.01 and -p[5] + b.h <= b.bh + 0.01, "inside the block")
+            assert(not seen[p[4] .. "," .. p[5]], "no two tiles at one place")
+            seen[p[4] .. "," .. p[5]] = true
+        end
+        -- Everything that makes a header run its pass: the samples stay.
+        local anchor = R.Anchor()
+        anchor:Hide()
+        anchor:Show()
+        S.fire("GROUP_ROSTER_UPDATE")
+        S.fire("UNIT_NAME_UPDATE", "player")
+        S.fire("PLAYER_ENTERING_WORLD")
+        OF:Apply("raid20")
+        assert(raidSamples() == 20, case[1] .. ": a pass of the headers leaves the samples: " .. raidSamples())
+        assert(OF.SetPreview(false) and raidSamples() == 0, "off again")
+    end
+    R.PreviewTier("raid30")
+    assert(R.forced == nil or not R.IsPreview(), "no tier forced without a preview")
+    o.orient, o.perLine = orient, perLine
+    OF:Apply()
+    -- 30 and 40: six and eight groups.
+    assert(OF.SetPreview(true))
+    R.PreviewTier("raid30")
+    assert(raidSamples() == 30, "30 tiles: " .. raidSamples())
+    R.PreviewTier("raid40")
+    assert(raidSamples() == 40, "40 tiles: " .. raidSamples())
+    OF.SetPreview(false)
+    S.inRaid = inRaid
+end)
+
+test("raid preview in the move mode: samples at the tier's handle while alone, gone on leaving and in combat", function()
+    local OF = ns.OwnFramesModule
+    local R, Mover = OF.Raid, ns.Mover
+    local seen = 0
+    Mover.Watch(function() seen = seen + 1 end)
+    local inRaid = S.inRaid
+    S.inRaid = false
+    assert(not R.IsPreview() and raidSamples() == 0)
+    -- /boro unlock
+    Mover:SetUnlocked(true)
+    assert(seen > 0, "Mover.Watch: told about the move mode")
+    assert(R.IsPreview() and not OF.IsPreview() and R.Active() == "raid20" and raidSamples() == 20, "samples of the roster's tier: " .. raidSamples())
+    -- Another tier's handle selected: its samples.
+    local before = seen
+    Mover.Select(Mover._overlay("Unit_raid40"))
+    assert(seen > before, "Mover.Watch: told about the selection")
+    assert(R.Active() == "raid40" and raidSamples() == 40, "the selected tier: " .. raidSamples())
+    Mover.Select(Mover._overlay("Unit_player"))
+    assert(R.Active() == "raid40" and raidSamples() == 40, "another handle keeps the tier")
+    -- A real raid: its members, no samples.
+    S.inRaid = true
+    raidRoster(7)
+    assert(not R.IsPreview() and raidSamples() == 0 and R.Header(1).shown and raidShown(1) == 5, "real members in a raid")
+    S.inRaid = false
+    raidRoster(0)
+    assert(R.IsPreview() and raidSamples() == 20, "samples again after the raid")
+    Mover:SetUnlocked(false)
+    assert(not R.IsPreview() and raidSamples() == 0 and R.forced == nil and R.Header(1).shown, "gone with the move mode")
+    -- The menu's button "Abstände …": the menu closes, the tier's handle is selected, its samples stand.
+    ns.Settings:Open("ownframes")
+    assert(OF.SetPreview(true) and raidSamples() == 20)
+    ns.BlizzardPage.MoveOne("Unit_raid30")
+    assert(not BorometerSettings.shown and not OF.IsPreview(), "menu and its preview closed")
+    assert(R.IsPreview() and R.Active() == "raid30" and raidSamples() == 30, "samples of the tier to place: " .. raidSamples())
+    -- Combat ends the move mode and with it the samples.
+    S.fire("PLAYER_REGEN_DISABLED")
+    assert(not Mover:IsUnlocked() and not R.IsPreview() and raidSamples() == 0 and R.Active() == "raid20", "combat ends it")
+    S.fire("PLAYER_REGEN_ENABLED")
+    -- One place for all tiers: the shared handle.
+    local c = ns.Config:Get("ownframes").raid
+    c.samePlace = true
+    OF:Apply()
+    Mover:SetUnlocked(true)
+    assert(R.IsPreview() and raidSamples() == 20, "shared place: samples of the tier in use")
+    Mover:SetUnlocked(false)
+    c.samePlace = false
+    OF:Apply()
+    assert(raidSamples() == 0)
+    S.inRaid = inRaid
 end)
 
 test("designer: raid tiers as frames, copy another tier's layout, new tier as a copy, undo", function()

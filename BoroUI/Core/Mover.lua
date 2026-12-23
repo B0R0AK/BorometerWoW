@@ -196,8 +196,17 @@ local function pixel()
 end
 Mover.Pixel = pixel
 
+-- Others that follow the move mode: fn() runs after every change of the mode, the handles,
+-- the selection or a place.
+local watchers = {}
+function Mover.Watch(fn) watchers[#watchers + 1] = fn end
+local function notify()
+    for _, fn in ipairs(watchers) do ns.Debug.Guard("Mover", fn) end
+end
+
 -- After every change of the selection or of a place.
 local function changed()
+    notify()
     if Mover.onChange then Mover.onChange() end
     if ns.QuickSettings then ns.QuickSettings.Follow() end
 end
@@ -474,6 +483,7 @@ end
 function Mover.RefreshHandles(all)
     if not overlays then return end
     for id, entry in pairs(registered) do refreshOne(id, entry, all) end
+    notify()
 end
 
 -- An element that is not in use right now gets no overlay in the move mode.

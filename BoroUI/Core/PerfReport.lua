@@ -35,7 +35,9 @@ function Perf.Counts()
     local c = { frames = 0, shown = 0, tiles = 0, used = 0, built = 0, bound = 0 }
     if not (OF and OF.Frames) then return c end
     for _, f in pairs(OF.Frames()) do
-        if f.managed then
+        if f.sample then
+            -- A sample tile of the raid preview: no frame in use.
+        elseif f.managed then
             c.tiles = c.tiles + 1
             if f.unit and f.unit ~= "none" then c.used = c.used + 1 end
         else

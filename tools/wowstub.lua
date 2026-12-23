@@ -28,7 +28,10 @@ end
 function widget:Show()
     local was = self.shown
     self.shown = true
-    if not was then fire(self, "OnShow") end
+    if not was then
+        fire(self, "OnShow")
+        if S.headers and S.headers[1] then S.parentShown(self) end
+    end
 end
 function widget:Hide()
     local was = self.shown
@@ -204,6 +207,22 @@ local function protect(f)
 end
 S.protect = protect  -- tests: a secure button of a module, guarded like in the client
 
+-- Visible like in the client: shown, and every parent shown too.
+local function reallyVisible(f)
+    while f do
+        if f.shown == false then return false end
+        f = f.parent
+    end
+    return true
+end
+-- Opposite point and the signs of the offsets, per anchor point of the header.
+local OPPOSITE = { TOP = { "BOTTOM", 0, -1 }, BOTTOM = { "TOP", 0, 1 }, LEFT = { "RIGHT", 1, 0 }, RIGHT = { "LEFT", -1, 0 } }
+
+-- One pass of the header, as SecureGroupHeader_Update does it (23.12.2026): units by the roster,
+-- enough children (at least one; a negative startingIndex asks for more), shown ones chained from
+-- the header's point, the rest hidden without points and without a unit, then the header's own
+-- size (0.1 along its axis without units). It runs on show, on a header attribute and on a roster
+-- event, each only while the header and all its parents are shown.
 function S.headerUpdate(h)
     local units, filter = {}, h.attr.groupFilter
     if #S.roster > 0 and h.attr.showRaid then
@@ -211,25 +230,42 @@ function S.headerUpdate(h)
             if not filter or ("," .. filter .. ","):find("," .. m.group .. ",", 1, true) then units[#units + 1] = m.unit end
         end
     end
+    local point = h.attr.point or "TOP"
+    local opposite, sx, sy = unpack(OPPOSITE[point])
+    local mx, my = math.abs(sx), math.abs(sy)
+    local xOff, yOff = h.attr.xOffset or 0, h.attr.yOffset or 0
     local start = h.attr.startingIndex or 1
-    for i = 1, math.max(1, #units - (start - 1)) do
-        if not h.attr["child" .. i] then
-            local c = CreateFrame(h.attr.templateType or "Button", h.name and (h.name .. "UnitButton" .. i), h, h.attr.template)
-            protect(c)
-            h[i] = c
-            h.attr["child" .. i] = c
-            -- The restricted snippet is not run; a CallMethod in it reaches the header's method.
-            local code = h.attr.initialConfigFunction
-            local method = type(code) == "string" and code:match('CallMethod%("([%w_]+)"')
-            if method and h[method] then h[method](h, c.name) end
+    local shown, per = #units - (start - 1), h.attr.unitsPerColumn
+    if not (per and shown > per) then per = shown end
+    local finish = math.min((start - 1) + per, #units)  -- one column (maxColumns 1)
+    shown = finish - (start - 1)
+    local need = math.max(1, shown)
+    if not h.attr["child" .. need] then
+        for i = 1, need do
+            if not h.attr["child" .. i] then
+                local c = CreateFrame(h.attr.templateType or "Button", h.name and (h.name .. "UnitButton" .. i), h, h.attr.template)
+                protect(c)
+                h[i] = c
+                -- The restricted snippet is not run; a CallMethod in it reaches the header's method.
+                local code = h.attr.initialConfigFunction
+                local method = type(code) == "string" and code:match('CallMethod%("([%w_]+)"')
+                if method and h[method] then h[method](h, c.name) end
+                h.attr["child" .. i] = c
+            end
         end
     end
-    local n = 0
-    for i = start, #units do
+    local n, last = 0, h
+    for i = start, finish do
         n = n + 1
         local c = h.attr["child" .. n]
+        if n == 1 then
+            widget.SetPoint(c, point, h, point, 0, 0)
+        else
+            widget.SetPoint(c, point, last, opposite, mx * xOff, my * yOff)
+        end
         widget.SetAttribute(c, "unit", units[i])
         widget.Show(c)
+        last = c
     end
     n = n + 1
     while h.attr["child" .. n] do
@@ -239,21 +275,37 @@ function S.headerUpdate(h)
         widget.SetAttribute(c, "unit", nil)
         n = n + 1
     end
+    local c1 = h.attr.child1
+    local cw, ch = c1.w or 0, c1.h or 0
+    if shown > 0 then
+        widget.SetSize(h, mx * (per - 1) * cw + (per - 1) * xOff * sx + cw, my * (per - 1) * ch + (per - 1) * yOff * sy + ch)
+    else
+        widget.SetSize(h, math.max(my * cw, 0.1), math.max(mx * ch, 0.1))
+    end
     h.updates = (h.updates or 0) + 1
 end
+S.headers = {}
 function S.initGroupHeader(h)
     protect(h)
+    S.headers[#S.headers + 1] = h
     h:RegisterEvent("GROUP_ROSTER_UPDATE")
-    h:SetScript("OnEvent", function(self) if self.shown then S.headerUpdate(self) end end)
+    h:RegisterEvent("UNIT_NAME_UPDATE")
+    h:SetScript("OnEvent", function(self) if reallyVisible(self) then S.headerUpdate(self) end end)
     local set, show = h.SetAttribute, h.Show
     function h:SetAttribute(k, v)
         set(self, k, v)
-        if self.shown then S.headerUpdate(self) end
+        if reallyVisible(self) then S.headerUpdate(self) end
     end
     function h:Show()
         local was = self.shown
         show(self)
-        if not was then S.headerUpdate(self) end
+        if not was and reallyVisible(self) then S.headerUpdate(self) end
+    end
+end
+-- A parent shown again: its shown headers become visible and run their pass (OnShow in the client).
+function S.parentShown(f)
+    for _, h in ipairs(S.headers) do
+        if h ~= f and h.shown and S.isDescendant(h, f) and reallyVisible(h) then S.headerUpdate(h) end
     end
 end
 

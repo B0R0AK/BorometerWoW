@@ -104,9 +104,16 @@ local function attributes(h, b, init)
 end
 
 -- Preview -------------------------------------------------------------------------------------
-local previewOn = false
+-- Sample tiles are frames of BoroUI's own, placed by BoroUI. Blizzard's headers are hidden
+-- meanwhile, so nothing they do can move or hide a sample.
+local previewOn, menuOn, moveOn = false, false, false
 function R.IsPreview() return previewOn end
-local ROSTER_EVENTS = { "GROUP_ROSTER_UPDATE", "UNIT_NAME_UPDATE" }
+
+-- Does the roster need the real tiles: in a raid, or in a party that uses them.
+function R.Needed()
+    if type(IsInRaid) == "function" and IsInRaid() then return true end
+    return cfg().inParty and type(IsInGroup) == "function" and IsInGroup() and true or false
+end
 
 -- Number of sample tiles.
 function R.PreviewCount()
@@ -115,42 +122,68 @@ function R.PreviewCount()
     return clamp(n > 0 and n or (t and t.max or 20), 1, GROUPS * PER)
 end
 
--- Sample tiles on the real members: headers stop listening to the roster.
-local function placePreview(b)
-    local left, n = R.PreviewCount(), 0
-    for g = 1, GROUPS do
-        local h = R.Header(g)
-        for _, e in ipairs(ROSTER_EVENTS) do h:UnregisterEvent(e) end
-        if b.pos[g] then h:SetSize(b.gw, b.gh) end
-        for i, c in ipairs(R.Children(g)) do
-            c:ClearAllPoints()
-            if b.pos[g] and left > 0 then
-                left, n = left - 1, n + 1
-                local d = i - 1
-                c:SetPoint("TOPLEFT", h, "TOPLEFT", b.rows and d * (b.w + b.gap) or 0, b.rows and 0 or -d * (b.h + b.gap))
-                c:SetAttribute("unit", "player")
-                c:Show()
-                OF.UpdateAll(c)
-                if c.name then c.name:SetText(("%s %d"):format(L("Raid"), n)) end
-            else
-                c:SetAttribute("unit", nil)
-                c:Hide()
-            end
+local samples, holder = {}, nil
+R._samples = samples  -- tests
+-- The first sample tile while the preview shows.
+function R.Sample() return previewOn and samples[1] or nil end
+
+local function newSample(i, w, h)
+    local f = CreateFrame("Button", nil, holder)
+    f:SetSize(w, h)
+    f:EnableMouse(false)
+    f.sample = true
+    OF.Adopt(f, { key = "raids" .. i, unit = "none", label = "Raid", group = "raid", index = i })
+    if OF.DispelGlow then OF.DispelGlow.Attach(f) end
+    samples[i] = f
+    return f
+end
+
+-- Shows as many samples as the preview wants, group by group, and hides the rest.
+local function placeSamples(b, anchor)
+    local count = previewOn and R.PreviewCount() or 0
+    if not holder then
+        if count == 0 then return end
+        holder = CreateFrame("Frame", nil, anchor)
+        holder:SetSize(1, 1)
+    end
+    holder:SetParent(anchor)
+    holder:ClearAllPoints()
+    holder:SetPoint("TOPLEFT", anchor, "TOPLEFT", 0, 0)
+    holder:SetAlpha(1)
+    holder:SetShown(count > 0)
+    for i = 1, math.max(count, #samples) do
+        local f = samples[i]
+        local p = i <= count and b.pos[b.shown[math.ceil(i / PER)]]
+        if p then
+            f = f or newSample(i, b.w, b.h)
+            local d = (i - 1) % PER
+            f:SetSize(b.w, b.h)
+            f:ClearAllPoints()
+            f:SetPoint("TOPLEFT", holder, "TOPLEFT", p[1] + (b.rows and d * (b.w + b.gap) or 0),
+                p[2] - (b.rows and 0 or d * (b.h + b.gap)))
+            R.SetUnit(f, "player")
+            f:Show()
+            OF.UpdateAll(f)
+            if f.name then f.name:SetText(("%s %d"):format(L("Raid"), i)) end
+        elseif f then
+            f:Hide()
+            R.SetUnit(f, nil)
         end
     end
 end
 
-local function endPreview()
-    for g = 1, GROUPS do
-        local h = R.Header(g)
-        h:Hide()
-        for _, e in ipairs(ROSTER_EVENTS) do h:RegisterEvent(e) end
-        for _, c in ipairs(R.Children(g)) do
-            c:ClearAllPoints()
-            c:SetAttribute("unit", nil)
-            c:Hide()
-        end
+-- The preview follows the menu and the move mode; a real raid goes before the move mode's
+-- samples. True when it changed.
+function R.SyncPreview()
+    local on = menuOn or (moveOn and not R.Needed())
+    if on == previewOn then return false end
+    previewOn = on
+    if not on then
+        R.forced = nil
+        -- Gone at once, also where hiding has to wait for the end of a fight.
+        if holder then holder:SetAlpha(0) end
     end
+    return true
 end
 
 -- Everything the header arrangement is made of, as one string.
@@ -170,12 +203,6 @@ local function arrangement(id, b)
 end
 function R._arrangement() return lastArrangement end  -- tests
 
--- Are the tiles needed now: in a raid, in a party that uses them, or for the preview.
-function R.Needed()
-    if previewOn then return true end
-    if type(IsInRaid) == "function" and IsInRaid() then return true end
-    return cfg().inParty and type(IsInGroup) == "function" and IsInGroup() and true or false
-end
 -- True while a header has not built its tiles yet.
 function R.Unfilled()
     for g = 1, GROUPS do
@@ -220,31 +247,44 @@ function R.Layout(force)
             h:Hide()
             h:SetAttribute("startingIndex", 1)
         end
-        if p then h:Show() end
+        if p and not previewOn then h:Show() end
     end
     R.Scan()
-    if previewOn then placePreview(b) end
+    placeSamples(b, anchor)
 end
 
--- Preview on or off (out of combat).
+-- Arranges again after a change of the preview (after the fight when in one).
+local function previewChanged()
+    if R.IsActive() and not R.Check() then ns.Combat:Defer(R.Layout) end
+end
+
+-- Preview from the menu or the designer, on or off.
 function R.SetPreview(on)
-    on = on and true or false
-    if not R.IsActive() or on == previewOn then return end
-    previewOn = on
-    if not on then
-        R.forced = nil
-        endPreview()
-    end
-    -- The tier to show may differ from the one in use.
-    if not R.Check() then R.Layout() end
+    menuOn = on and true or false
+    previewChanged()
 end
 
 -- Which tier the preview shows.
 function R.PreviewTier(id)
     if not R.IsTier(id) then return end
     R.forced = id
-    if previewOn and not InCombatLockdown() and not R.Check() then R.Layout() end
+    if previewOn then previewChanged() end
 end
+
+-- Move mode: samples stand at the raid's handle while it shows, for the tier whose handle is selected.
+ns.Mover.Watch(function()
+    local M = ns.Mover
+    local overlays = M:IsUnlocked() and R.IsActive() and M.Overlays()
+    local picked = overlays and M.SelectedOverlay()
+    local tier = picked and picked.entry.id:match("^Unit_(.+)$")
+    if not (tier and R.IsTier(tier) and not cfg().samePlace) then tier = nil end
+    local handle = overlays and overlays["Unit_" .. (cfg().samePlace and "raid" or tier or R.forced or R.Active())]
+    local on = handle and handle:IsShown() and true or false
+    if on == moveOn and (not tier or tier == R.forced) then return end
+    moveOn = on
+    if on and tier then R.forced = tier end
+    previewChanged()
+end)
 
 -- /boro perf site.
 ns.Perf:Field("Raid", "Raid.Layout", R, "Layout")

@@ -207,6 +207,8 @@ local function setUnit(f, unit)
     OF.UpdateAll(f)
 end
 
+R.SetUnit = setUnit  -- sample tiles (RaidLayout.lua)
+
 local function onAttribute(self, name, value)
     if name == "unit" then ns.Debug.Guard("Raid", setUnit, self, value) end
 end
@@ -299,6 +301,8 @@ end
 -- Roster or limit changed: another tier takes over, after combat. True when a change is on its way.
 function R.Check()
     if not R.IsActive() then return false end
+    -- Joined or left a raid during the move mode: real tiles or samples.
+    if R.SyncPreview() then ns.Combat:Defer(R.Layout) end
     -- Joined a group: the tiles are built now (after the fight when in one; until then the header
     -- makes the ones it needs itself).
     if R.Needed() and R.Unfilled() then ns.Combat:Defer(R.Layout, true) end
