@@ -733,6 +733,7 @@ T["Anklicken, dann Pfeiltasten: 1 Pixel (Umschalt: 10)"] = "Click, then arrow ke
 T["Ort und Größe: Seite „Blizzard-Rahmen“ oder „Verschieben“"] = "Position and size: page \"Blizzard frames\" or \"Move\""
 T["Stil"] = "Style"
 T["Nur Symbole"] = "Icons only"
+T["Eine Leiste"] = "One bar"
 T["Mikromenü erst bei Maus darüber zeigen"] = "Show the micro menu only on mouse over"
 T["Angrenzendes Gebiet; Klick öffnet es auf der Karte"] = "Neighbouring zone; click opens it on the map"
 T["Angrenzende Gebiete an der Grenze beschriften (Klick öffnet sie)"] = "Label neighbouring zones at the border (click opens them)"

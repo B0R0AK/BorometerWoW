@@ -446,6 +446,11 @@ function Skin.QualityStroke(owner, color)
 end
 function Skin.QualityStrokeOf(owner) return strokes[owner] end  -- tests
 
+-- The common bar behind small buttons (micro menu, bag bar): one plate, 4 wider on every side.
+function Skin.Strip(owner)
+    return Theme:Plate(owner, { radius = R.popover, grad = Theme.grad.bar, ring = C.hairStrong, lit = true, inset = -4 })
+end
+
 -- Item slots: slot art off, a dark mark, cropped icon.
 -- Plates are kept by button so skins can colour the ring later.
 Skin.slotPlates = setmetatable({}, { __mode = "k" })

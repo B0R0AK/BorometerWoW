@@ -24607,18 +24607,44 @@ test("micro menu skin: tiles in a common bar, states from Blizzard's own texture
     assert(bzW(talents.FlashContent).vcolor == nil and bzW(main.MainMenuBarPerformanceBar).vcolor == nil, "flash and performance bar untouched")
     assert(not MM.Tile(forbidden) and bzW(forbidden.Background).alpha == nil and not MM.Tile(other), "forbidden and foreign children passed over")
     -- Styles.
+    for _, b in ipairs({ talents, main }) do bzW(b.PushedBackground).shown = "Blizzard" end  -- any change would show
     cfg.style = "bar"
     ns.Skin.ApplyMicroMenu()
     assert(not MM.Tile(talents).fill.shown and strip.shown, "bar: the common bar without tiles")
+    local gold = T.color.gold
+    for _, b in ipairs({ talents, main }) do
+        local h, mark, field = bzW(b:GetHighlightTexture()), bzW(b.PushedBackground), MM.Hover(b)
+        assert(h.vcolor[1] == gold[1] and h.vcolor[3] == gold[3], "bar: gold sign under the mouse")
+        assert(field.fill.layer == "HIGHLIGHT" and field.owner == b and field.fill.shown ~= false and not field.ring,
+            "bar: soft field in the layer the game shows only under the mouse")
+        assert(mark.alpha == 1 and mark.texture == T.bar and mark.vcolor[1] == gold[1] and mark.h == 2, "bar: gold line at the open window")
+        assert(mark.points[1][1] == "BOTTOMLEFT" and mark.points[1][2] == b and mark.points[2][1] == "BOTTOMRIGHT", "at the button's foot")
+        assert(mark.shown == "Blizzard", "Blizzard alone shows and hides the line")
+        assert(bzW(b).points == nil and bzW(b).w == nil, "the button itself is not anchored or sized")
+    end
+    assert(plate.radius == T.radius.popover, "the bar's radius")
     cfg.style = "icons"
     ns.Skin.ApplyMicroMenu()
     assert(not MM.Tile(talents).fill.shown and not strip.shown, "icons: neither")
+    assert(bzW(talents.PushedBackground).alpha == 0 and not MM.Hover(talents).fill.shown
+        and bzW(talents:GetHighlightTexture()).vcolor[3] == 1, "other styles: no line, no field, Blizzard's highlight again")
     cfg.style = "buttons"
     ns.Skin.ApplyMicroMenu()
     assert(MM.Tile(talents).fill.shown and strip.shown, "tiles in the bar")
     cfg.style = was
     MicroMenu = oldMenu
     bzClean("micro menu skin")
+end)
+
+test("micro menu skin: a new profile gets the one bar, a saved style stays", function()
+    local d = ns.Config:Defaults("micromenu")
+    local fresh, saved = {}, { style = "buttons" }
+    ns.Config._fill(fresh, d)
+    ns.Config._fill(saved, d)
+    assert(fresh.style == "bar" and saved.style == "buttons", "default bar, saved tiles")
+    for _, data in ipairs({ ns.StartProfile.data, ns.StartProfile.healer.data }) do
+        assert(data.micromenu == nil or data.micromenu.style == "bar", "start profiles come with the one bar")
+    end
 end)
 
 test("micro menu skin: the skin itself waits for the end of combat", function()
@@ -24631,6 +24657,44 @@ test("micro menu skin: the skin itself waits for the end of combat", function()
     S.inCombat = false
     S.fire("PLAYER_REGEN_ENABLED")
     assert(ran, "run after combat")
+end)
+
+test("bag bar: the micro menu's bar, gold number, gold edge under the mouse; no field, no hook, no script", function()
+    local T = ns.Theme
+    local function place(keys)
+        keys.icon, keys.SlotHighlightTexture = bzTex(), bzTex()
+        return bzButton("Button", keys, { "Normal", "Pushed", "Highlight" })
+    end
+    local pack = place({ FreeSlots = bz("FontString") })
+    local bag = place({ Count = bz("FontString") })
+    local arrow = bzButton("Button", nil, { "Normal", "Pushed", "Highlight" })
+    local line = bz("Frame")
+    local bar = bz("Frame", { BorderArt = bzTex(), HorizontalDividersPool = {
+        EnumerateActive = function() return pairs({ [line] = true }) end } })
+    local names = { BagsBar = bar, MainMenuBarBackpackButton = pack, CharacterBag0Slot = bag, BagBarExpandToggle = arrow }
+    local old = {}
+    for k, v in pairs(names) do old[k] = rawget(_G, k) or false; _G[k] = v end
+    ns.Skin._byName("BagBar").fn()
+    for k in pairs(names) do _G[k] = old[k] or nil end
+    local plate, back = ns.BagBarSkin.plate, T.radius.popover
+    assert(plate.owner == bar and plate.radius == back and plate.ring and plate.lit, "one bar behind all places")
+    assert(plate.fill.points[1][4] == -4 and plate.fill.points[2][4] == 4, "as far over the edge as the micro menu's")
+    assert(bzW(bar.BorderArt).alpha == 0 and bzW(line).alpha == 0, "Blizzard's frame art and lines gone")
+    for _, fs in ipairs({ pack.FreeSlots, bag.Count }) do
+        local f = bzW(fs)
+        assert(f.font[1] == T.display and f.tc[1] == T.color.gold[1] and f.points == nil, "number in Anton and gold, where Blizzard put it")
+    end
+    for _, b in ipairs({ pack, bag }) do
+        local rim = ns.BagBarSkin.Hover(b).ring[1]
+        assert(rim.layer == "HIGHLIGHT" and rim.vcolor[1] == T.color.gold[1], "gold edge under the mouse")
+        assert(bzW(b:GetHighlightTexture()).vcolor[1] == 0, "Blizzard's own highlight adds nothing")
+        assert(bzW(b).points == nil and bzW(b).w == nil, "no place is moved or sized")
+    end
+    local slots = ns.Skin.slotPlates
+    assert(slots[pack].ring[1].vcolor[4] > slots[bag].ring[1].vcolor[4], "the backpack stands out")
+    assert(bzW(arrow:GetNormalTexture()).vcolor[1] == T.color.dim[1]
+        and bzW(arrow:GetHighlightTexture()).vcolor[1] == T.color.inkHi[1], "arrow: quiet, bright under the mouse")
+    bzClean("bag bar")
 end)
 
 test("chattynator skin: surfaces and input from the chat page, tabs, buttons, grip; art emptied; nothing written, no hook", function()

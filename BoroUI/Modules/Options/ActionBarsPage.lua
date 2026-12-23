@@ -349,7 +349,7 @@ function P.Build()
     s.area("micro", "Mikromenü und Taschen", { free = true })
     s.section("Mikromenü", "Die kleinen Menüknöpfe für Charakter, Talente, Sammlungen und das Spielmenü")
     local function micro() if ns.Skin.ApplyMicroMenu then ns.Skin.ApplyMicroMenu() end s.refresh() end
-    s.row("Stil", UI.Choice(f, { { "buttons", "Kacheln" }, { "bar", "Leiste" }, { "icons", "Nur Symbole" } },
+    s.row("Stil", UI.Choice(f, { { "bar", "Eine Leiste" }, { "buttons", "Kacheln" }, { "icons", "Nur Symbole" } },
         cfgGet("micromenu", "style"), cfgSet("micromenu", "style"), micro))
     s.check("Erst bei Maus darüber zeigen", cfgGet("micromenu", "fade"), cfgSet("micromenu", "fade"), micro)
     ns.BlizzardPage.Micro(s, f)
