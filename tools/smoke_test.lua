@@ -11937,24 +11937,60 @@ test("minimap card: buttons in equal boxes with hover, zone edge, mail badge, tr
     GetZonePVPInfo = function() return "hostile" end
     assert(ML.ZoneColor() == ns.Theme.color.neg, "fallback: the global of older clients")
     C_PvP, GetZonePVPInfo = oldPvp, oldGlobal
-    -- Mail: a quiet badge while Blizzard shows the symbol.
+    -- Mail: a round tile with a gold envelope while Blizzard shows its frame.
     local ind = CreateFrame("Frame", nil, MinimapCluster)
-    ind.MailFrame = CreateFrame("Frame", nil, ind)
-    ind.MailFrame:Hide()
-    local oldInd = MinimapCluster.IndicatorFrame
+    local function blizzard(key)
+        local f = CreateFrame("Frame", nil, ind)
+        f.icon, f.flip = f:CreateTexture(), f:CreateTexture()
+        f.GetRegions = function() return f.icon, f.flip end
+        f:SetSize(20, 15)
+        f:Hide()
+        ind[key] = f
+        return f
+    end
+    local mailFrame, orderFrame = blizzard("MailFrame"), blizzard("CraftingOrderFrame")
+    local oldInd, oldPos = MinimapCluster.IndicatorFrame, o.indicatorPos
     MinimapCluster.IndicatorFrame = ind
+    o.indicatorPos = "TOPLEFT"
     mm:Apply()
-    assert(mm.badge and not mm.badge.shown, "no mail, no badge")
-    ind.MailFrame:Show()
-    assert(mm.badge.shown, "mail: badge")
-    -- An ember halo around the symbol while mail waits; a switch turns it off.
-    assert(mm.mailGlow.shown and mm.mailGlow.tex.texture == ns.Theme.glow, "mail glows")
+    local tile, order, gold = mm.mailTile, mm.orderTile, ns.Theme.color.gold
+    assert(tile and not tile.shown and not order.shown, "no mail, no tile")
+    mailFrame:Show()
+    assert(tile.shown and not order.shown and tile.points[1][2] == mailFrame, "mail: its tile, on Blizzard's frame")
+    assert(tile.w == 28 and tile.h == 28 and tile.plate.fill.shown ~= false, "a round tile of 28 px")
+    assert(tile.plate.fill.texture == ns.Theme.shape.round.fill, "round like the group finder eye")
+    local function isGold(t) return t.vcolor[1] == gold[1] and t.vcolor[2] == gold[2] and t.vcolor[4] ~= 0 end
+    assert(tile.sign.texture:find("sign-mail.tga", 1, true) and isGold(tile.sign) and isGold(tile.plate.ring[1]),
+        "own envelope and edge in gold")
+    for _, f in ipairs({ mailFrame, orderFrame }) do
+        assert(f.icon.vcolor[4] == 0 and f.flip.vcolor[4] == 0, "Blizzard's pictures are invisible")
+        assert(f.shown == (f == mailFrame) and f.icon.shown ~= false, "but nothing of Blizzard's is hidden")
+    end
+    -- A calm glow behind the tile; the switch turns it off.
+    assert(tile.glow.shown and tile.glow.texture == ns.Theme.glow and tile.glow.w > tile.w, "mail glows")
     o.mailGlow = false
     ML.SyncBadge()
-    assert(not mm.mailGlow.shown and mm.badge.shown, "glow switched off, the badge stays")
+    assert(not tile.glow.shown and tile.shown and tile.plate.fill.shown ~= false, "glow switched off, the tile stays")
     o.mailGlow = nil
-    ind.MailFrame:Hide()
-    assert(not mm.badge.shown and not mm.mailGlow.shown, "badge and glow gone with the mail")
+    -- A crafting order beside the mail: two smaller tiles; alone: the full tile, without a glow.
+    orderFrame:Show()
+    assert(tile.shown and order.shown and tile.w == 20 and order.w == 20, "both at once, side by side")
+    assert(order.sign.texture:find("sign-hammer.tga", 1, true) and isGold(order.sign), "a gold hammer")
+    mailFrame:Hide()
+    assert(not tile.shown and not tile.glow.shown and order.shown and order.w == 28, "tile and glow gone with the mail")
+    assert(order.glow == nil, "the glow is the mail's")
+    orderFrame:Hide()
+    assert(not order.shown, "no order, no tile")
+    -- In the head band: the gold sign alone, no taller than the row.
+    o.indicatorPos = "head"
+    mm:Apply()
+    mailFrame:Show()
+    assert(tile.shown and tile.sign.shown ~= false and isGold(tile.sign), "head band: the sign")
+    assert(tile.plate.fill.shown == false and tile.plate.ring[1].shown == false and not tile.glow.shown,
+        "no tile and no glow there")
+    assert(tile.sign.w <= ML.ZoneRow() - 6, "fits the row")
+    mailFrame:Hide()
+    o.indicatorPos = oldPos
     MinimapCluster.IndicatorFrame = oldInd
     -- The tray opens flush at the card's side, top edges level.
     local tray = BorometerAddonTray

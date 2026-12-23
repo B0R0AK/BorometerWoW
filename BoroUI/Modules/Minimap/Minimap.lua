@@ -32,7 +32,7 @@ ns.Config:Register("minimap", {
     northAlways = false,    -- the north mark shows also while the map does not turn
     buttonMode = {},        -- key (tracking, calendar, compartment, boro) -> "hover"
     rightClick = "tray",    -- tray | tracking | micro | calendar | map | none
-    mailGlow = true,        -- an ember halo around the mail symbol
+    mailGlow = true,        -- a calm glow behind the round mail tile
     buttonsPos = "head",    -- head | foot: where the boxed buttons stand
     buttonHover = false,    -- the boxed buttons show only under the pointer
     clockColor = "soft",    -- soft | gold
@@ -591,7 +591,7 @@ local function layoutHead()
                     (c:find("TOP") and -inset or inset) + my)
             end
             ind:SetFrameLevel(Minimap:GetFrameLevel() + 5)
-            -- In the head band the symbol stands without its dark badge.
+            -- In the head band the sign stands without its tile.
             MLook.Indicator(M, ind, c == "head" and not ring and not onMap)
         end
         -- Zone text spans the button, so it truncates instead of running under the clock.

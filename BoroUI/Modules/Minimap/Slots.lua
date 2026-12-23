@@ -1,6 +1,6 @@
 local _, ns = ...
 
--- The minimap's buttons: boxes of the head band, zoom pair, mail badge, the clock's hover ink.
+-- The minimap's buttons: boxes of the head band, zoom pair, mail tile, the clock's hover ink.
 local Look = ns.MinimapLook
 local Theme = ns.Theme
 local C = Theme.color
@@ -267,50 +267,81 @@ function Look.Zoom(M)
     pill:SetShown(zin:IsShown() ~= false or zout:IsShown() ~= false)
 end
 
--- Mail and crafting orders: a dark badge behind Blizzard's symbol and, for mail, an ember halo
--- around it. `plain`: no badge (the symbol stands in the head band).
-local badge, noBadge
-function Look.Indicator(M, ind, plain)
-    if not Skin.IsWidget(ind) then return end
-    noBadge = plain == true
-    if not badge then
-        badge = CreateFrame("Frame", nil, Minimap)
-        badge:SetFrameLevel(Minimap:GetFrameLevel() + 4)
-        M.badgePlate = Theme:Plate(badge, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.75, ring = C.hair })
-        M.badge = badge
-        local kids = { ind.MailFrame, ind.CraftingOrderFrame }
-        local function sync()
-            local any = false
-            for _, k in ipairs(kids) do if Skin.IsWidget(k) and k:IsShown() then any = true end end
-            badge:SetShown(any and not noBadge)
-            local mail = Skin.IsWidget(ind.MailFrame) and ind.MailFrame:IsShown() and true or false
-            M.mailGlow:SetShown(mail and cfg().mailGlow ~= false)
-        end
-        -- The halo has a frame of its own: it stays when the badge is off.
-        local glow = CreateFrame("Frame", nil, Minimap)
-        glow:SetFrameLevel(Minimap:GetFrameLevel() + 4)
-        if ns.MinimapPins then ns.MinimapPins.own[glow] = true end  -- no addon pin
-        glow.tex = glow:CreateTexture(nil, "ARTWORK")
-        glow.tex:SetAllPoints()
-        glow.tex:SetTexture(Theme.glow)
-        glow.tex:SetBlendMode("ADD")
-        glow.tex:SetVertexColor(C.amber[1], C.amber[2], C.amber[3], 0.9)
-        M.mailGlow = glow
-        for _, k in ipairs(kids) do
-            if Skin.IsWidget(k) and k.HookScript then
-                k:HookScript("OnShow", sync)
-                k:HookScript("OnHide", sync)
-            end
-        end
-        Look.SyncBadge = sync
+-- Mail and crafting orders: a round tile with BoroUI's own gold sign on each of Blizzard's two
+-- frames (Retail can show both side by side; WoW Forever has only the mail). Tooltip and mouse stay
+-- Blizzard's. `plain`: the symbol stands in the head band, so only the sign shows.
+local TILE, TILE_SIGN, GLOW = 28, 20 / 28, 1.3
+local SIGN = "Interface\\AddOns\\BoroUI\\Media\\sign-%s.tga"
+local tiles, plainSign = nil, false
+
+-- Vertex alpha 0 keeps Blizzard's pictures invisible: its code and animations never write that value.
+local regions = {}
+local function mute(frame)
+    local n = Skin.Collect(regions, frame:GetRegions())
+    for i = 1, n do
+        if Skin.IsWidget(regions[i]) and regions[i].SetVertexColor then regions[i]:SetVertexColor(0, 0, 0, 0) end
     end
-    badge:ClearAllPoints()
-    badge:SetPoint("TOPLEFT", ind, "TOPLEFT", -3, 3)
-    badge:SetPoint("BOTTOMRIGHT", ind, "BOTTOMRIGHT", 3, -3)
-    -- The texture's bright ring lies at three quarters of its radius: it surrounds the symbol.
-    local side = math.max(ind:GetWidth() or 0, ind:GetHeight() or 0, 14) * 1.9
-    M.mailGlow:ClearAllPoints()
-    M.mailGlow:SetPoint("CENTER", ind, "CENTER", 0, 0)
-    M.mailGlow:SetSize(side, side)
+end
+
+local function newTile(M, source, sign)
+    if not Skin.IsWidget(source) then return nil end
+    mute(source)
+    -- On the head band like Blizzard's frame: both share its scale and fade together.
+    local t = CreateFrame("Frame", nil, M.head)
+    t.source = source
+    t:SetPoint("CENTER", source, "CENTER", 0, 0)
+    t.plate = Theme:Plate(t, { radius = Theme.radius.surface, round = true, grad = Theme.grad.lift1, ring = C.gold,
+        keepRing = true })
+    t.sign = t:CreateTexture(nil, "OVERLAY")
+    t.sign:SetTexture(SIGN:format(sign))
+    t.sign:SetPoint("CENTER", t, "CENTER", 0, 0)
+    t.sign:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
+    return t
+end
+
+function Look.SyncBadge()
+    if not tiles then return end
+    local both = #tiles == 2 and tiles[1].source:IsShown() and tiles[2].source:IsShown()
+    for _, t in ipairs(tiles) do
+        -- Two at once: each tile shrinks to its frame, so they never overlap.
+        local side = both and math.min(TILE, t.source:GetWidth()) or TILE
+        local sign = plainSign and math.min(TILE * TILE_SIGN, Look.ZoneRow() - 6) or side * TILE_SIGN
+        local on = t.source:IsShown() and true or false
+        t:SetSize(side, side)
+        t.sign:SetSize(sign, sign)
+        t.plate:SetShown(not plainSign)
+        t:SetShown(on)
+        if t.glow then
+            t.glow:SetSize(side * GLOW, side * GLOW)
+            t.glow:SetShown(on and not plainSign and cfg().mailGlow ~= false)
+        end
+    end
+end
+
+function Look.Indicator(M, ind, plain)
+    if not Skin.IsWidget(ind) or not M.head then return end
+    plainSign = plain == true
+    if not tiles then
+        M.mailTile = newTile(M, ind.MailFrame, "mail")
+        M.orderTile = newTile(M, ind.CraftingOrderFrame, "hammer")
+        tiles = {}
+        if M.mailTile then
+            -- A calm glow behind the tile: the soft ring of the picture peeks out around its edge.
+            local glow = M.mailTile:CreateTexture(nil, "BACKGROUND", nil, -8)
+            glow:SetTexture(Theme.glow)
+            glow:SetBlendMode("ADD")
+            glow:SetVertexColor(C.amber[1], C.amber[2], C.amber[3], 0.4)
+            glow:SetPoint("CENTER", M.mailTile, "CENTER", 0, 0)
+            M.mailTile.glow = glow
+            tiles[1] = M.mailTile
+        end
+        tiles[#tiles + 1] = M.orderTile
+        for _, t in ipairs(tiles) do
+            t.source:HookScript("OnShow", Look.SyncBadge)
+            t.source:HookScript("OnHide", Look.SyncBadge)
+        end
+    end
+    -- Over the map, under Blizzard's own frame, which takes the mouse.
+    for _, t in ipairs(tiles) do t:SetFrameLevel(Minimap:GetFrameLevel() + 4) end
     Look.SyncBadge()
 end

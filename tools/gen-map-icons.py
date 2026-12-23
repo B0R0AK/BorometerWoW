@@ -226,6 +226,25 @@ def sign_eye():
     return im
 
 
+def sign_mail():
+    """New mail: a closed envelope, the outline and the edge of the flap."""
+    im, d = canvas()
+    w = 0.1
+    d.rounded_rectangle([p(0.06), p(0.18), p(0.94), p(0.82)], radius=p(0.08), fill=255)
+    d.rectangle([p(0.06 + w), p(0.18 + w), p(0.94 - w), p(0.82 - w)], fill=0)
+    line(d, 0.13, 0.25, 0.5, 0.56, w)
+    line(d, 0.5, 0.56, 0.87, 0.25, w)
+    return im
+
+
+def sign_hammer():
+    """Crafting orders: a hammer, the handle going down to the left."""
+    im, d = canvas()
+    line(d, 0.18, 0.84, 0.56, 0.44, 0.13)
+    d.line(pts((0.36, 0.14), (0.86, 0.62)), fill=255, width=round(p(0.27)))
+    return soften(im, 0.02)
+
+
 def sign_left():
     """Page back: a chevron pointing left. Mirrored in the game for "forward"."""
     im, d = canvas()
@@ -293,7 +312,8 @@ def sheet(path):
 if __name__ == "__main__":
     for name, fn in SHAPES.items():
         save("map-" + name + ".tga", fn())
-    for name, fn in {"left": sign_left, "down": sign_down, "max": sign_max, "min": sign_min, "eye": sign_eye}.items():
+    for name, fn in {"left": sign_left, "down": sign_down, "max": sign_max, "min": sign_min, "eye": sign_eye,
+                     "mail": sign_mail, "hammer": sign_hammer}.items():
         save("sign-" + name + ".tga", fn())  # small signs on buttons (Skin.SignButton)
     save64("disc.tga", round_tile(False))
     save64("disc-ring.tga", round_tile(True))
