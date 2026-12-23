@@ -3649,3 +3649,4 @@ T["Heiler, Tank oder Schaden: Seite „Gruppe und Raid“, Bereich „Auren der 
 T["Beute würfeln"] = "Loot rolls"
 T["Klassenfarbe"] = "Class colour"
 T["H: diesen Griff ausblenden, Umschalt+H: alle wieder zeigen"] = "H: hide this handle, Shift+H: show all again"
+T["Kachelgröße"] = "Tile size"

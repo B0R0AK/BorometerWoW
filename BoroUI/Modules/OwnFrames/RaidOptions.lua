@@ -73,6 +73,13 @@ function R.BuildOptions(s, f)
         apply()
     end, 336)
     s.skip(34)
+    -- The same size fields as in the designer, here where the tier is chosen.
+    s.sub("Kachelgröße")
+    for i, field in ipairs(OF.SizeFields("raid20")) do
+        if i == 3 then s.fine() end
+        s.row(field[2], OF.SizeStepper(UI, f, tier, field, apply))
+    end
+    s.fineEnd()
     s.sub("Design und Anordnung")
     s.peers(peers)
     s.row("Design", UI.Choice(f, OF.TIER_DESIGNS, function() return OF.DesignOf(tier()) end,

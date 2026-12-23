@@ -14775,6 +14775,13 @@ test("unit frames: joined choices read and write the old keys", function()
     pick(shown, 4)
     for i = 1, 8 do assert(o.raid.groups[i] == (i <= 4), "group " .. i) end
     assert(shown.label.text == L("1 bis %d"):format(4), shown.label.text)
+    -- The tile size stands on the tier card too and writes the tier's own values.
+    local wide, high = rowOf(g, "raid", "Kachelbreite"), rowOf(g, "raid", "Kachelhöhe")
+    assert(wide and high, "tile width and height on the tier card")
+    assert(wide.get() == OF.FrameConfig("raid20").width, "it shows the chosen tier's width")
+    local other = OF.FrameConfig("raid40").width
+    wide.set(101)
+    assert(OF.FrameConfig("raid20").width == 101 and OF.FrameConfig("raid40").width == other, "only this tier")
     for k in pairs(o) do o[k] = was[k] end
     for k, v in pairs(was) do o[k] = v end
     OF:Apply()
@@ -14845,7 +14852,8 @@ test("unit frames and cast bars: sizes left the pages, a button leads to each", 
     open.scripts.OnClick(open)
     assert(OF.Designer.Current() == "boss", "the designer opens with that window")
     OF.Designer._state():Hide()
-    assert(not rowOf(g, "raid", "Kachelbreite") and checkOf(g, "raid", "Abstände …") and checkOf(g, "raid", "Designer für diese Stufe öffnen"))
+    -- The raid tiers are the exception: their tile size stands on the tier card as well.
+    assert(rowOf(g, "raid", "Kachelbreite") and checkOf(g, "raid", "Abstände …") and checkOf(g, "raid", "Designer für diese Stufe öffnen"))
     -- The gaps' button starts the move mode with the raid's quick settings.
     local move, was, id = checkOf(g, "raid", "Abstände …"), ns.BlizzardPage.MoveOne, nil
     ns.BlizzardPage.MoveOne = function(i) id = i end
