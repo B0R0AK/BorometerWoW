@@ -39,20 +39,26 @@ local function box(t, o, inset, thick, c, alpha)
     t[4]:SetWidth(thick)
 end
 
--- The name tag stays on screen: above the handle, inside it when the screen ends above.
+-- The name tag stays on screen: above the handle; under it when the screen ends above;
+-- inside only when there is no room under it either.
 function Look.PlaceTag(o)
     local tag = o.tag
     if not tag then return end
-    local top, left, sw, sh = o:GetTop(), o:GetLeft(), UIParent:GetWidth(), UIParent:GetHeight()
-    local inside = (top and sh and top + TAG_H + 2 > sh) and true or false
+    local top, bottom, left = o:GetTop(), o:GetBottom(), o:GetLeft()
+    local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+    local at = "above"
+    if top and sh and top + TAG_H + 2 > sh then
+        at = (bottom and bottom - TAG_H - 2 >= 0) and "below" or "inside"
+    end
     local width = tag:GetWidth() or 0
     if o.count:IsShown() then width = width + 4 + (o.count:GetWidth() or 0) end
-    local x = inside and 3 or 0
+    local x = at == "inside" and 3 or 0
     if left and sw and left + x + width > sw then x = max(-left, sw - left - width) end
-    if inside == o.tagInside and x == o.tagX then return end
-    o.tagInside, o.tagX = inside, x
+    if at == o.tagAt and x == o.tagX then return end
+    o.tagAt, o.tagX = at, x
     tag:ClearAllPoints()
-    if inside then tag:SetPoint("TOPLEFT", o, "TOPLEFT", x, -3)
+    if at == "inside" then tag:SetPoint("TOPLEFT", o, "TOPLEFT", x, -3)
+    elseif at == "below" then tag:SetPoint("TOPLEFT", o, "BOTTOMLEFT", x, -2)
     else tag:SetPoint("BOTTOMLEFT", o, "TOPLEFT", x, 2) end
 end
 Mover.PlaceTag = Look.PlaceTag

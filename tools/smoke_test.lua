@@ -29286,8 +29286,8 @@ test("XP bar: the text changes sides when it would leave the screen, also while 
 end)
 
 -- Report of the owner (06.12.2026): at the top edge the name tag of a handle left the screen.
--- Since the outline handles (23.12.2026) it goes inside the frame there, and stays left of the right edge.
-test("move mode: the name tag stays on screen: inside the handle at the top edge, shifted at the right edge", function()
+-- It goes under the handle there (inside only when the handle fills the screen's height), and stays left of the right edge.
+test("move mode: the name tag stays on screen: under the handle at the top edge, shifted at the right edge", function()
     local screen = UIParent:GetHeight()
     local uw = UIParent.w
     UIParent.w = 1920
@@ -29298,7 +29298,7 @@ test("move mode: the name tag stays on screen: inside the handle at the top edge
     assert(o.tag.points[1][1] == "BOTTOMLEFT" and o.tag.points[1][3] == "TOPLEFT" and o.tag.points[1][4] == 0, "room: above")
     o.bottom = screen - 20
     ns.Mover.PlaceTag(o)
-    assert(o.tag.points[1][1] == "TOPLEFT" and o.tag.points[1][3] == "TOPLEFT" and o.tag.points[1][5] < 0, "top edge: inside the frame")
+    assert(o.tag.points[1][1] == "TOPLEFT" and o.tag.points[1][3] == "BOTTOMLEFT" and o.tag.points[1][5] < 0, "top edge: under the frame")
     o.bottom, o.h = 0, screen
     ns.Mover.PlaceTag(o)
     assert(o.tag.points[1][3] == "TOPLEFT" and o.tag.points[1][5] < 0, "as high as the screen: inside")
