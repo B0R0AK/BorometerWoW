@@ -21,7 +21,7 @@ P.MODULES = {
     { "Skins", "Skins", "Blizzards Fenster und die anderer Addons im BoroUI-Look, auch Chat und Taschen", "windows" },
     { "Holders", "Blizzards Teile platzieren", "Platz und Größe für Blizzards Leisten, Menüs, Buffs und Chat", "move" },
     { "UnitFrames", "Skin für Blizzards Einheitenfenster", "Blizzards Spieler, Ziel und Fokus im BoroUI-Look, wenn BoroUIs eigene aus sind", "unitframes" },
-    { "RaidControl", "Raid-Steuerung", "Blizzards Gruppen-Lasche am Rand als ein Knopf", "groupframes", "party" },
+    { "RaidControl", "Raid-Steuerung", "Gruppen-Steuerung als Knopf mit eigener Karte", "groupframes", "party" },
     { "WindowMover", "Fenster verschieben", "Blizzards Fenster mit der Maus ziehen und ihren Platz merken", "move" },
     { "UIScale", "UI-Skalierung", "Skalierung der Oberfläche, auch unter Blizzards Grenze", "general" },
 }

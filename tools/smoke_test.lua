@@ -9837,7 +9837,7 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     on("Rahmen verschieben", "move")
     on("Ziehen mit", "move")
     on("Greifen/Wyvern ausblenden", "actionbars")
-    on("Gruppen-Lasche am Rand als Knopf „Gruppe/Raid“", "groupframes")
+    on("Eigener Knopf mit Karte statt Blizzards Lasche am Rand", "groupframes")
     on("Kopfband mit den Reitern", "chat")
     on("Eingänge", "worldmap")
     on("Größe der Einstellungen", "general")
@@ -14910,7 +14910,7 @@ end)
 test("group tab: its switch is off while the module is off", function()
     local Cfg, MP = ns.Config, ns.ModulesPage
     local f = ns.Settings.Page("groupframes")
-    local c = checkOf(f, "party", "Gruppen-Lasche am Rand als Knopf „Gruppe/Raid“")
+    local c = checkOf(f, "party", "Eigener Knopf mit Karte statt Blizzards Lasche am Rand")
     local was, key = Cfg:IsModuleEnabled("RaidControl"), Cfg:Get("raidcontrol").enabled
     Cfg:Get("raidcontrol").enabled = true
     Cfg:SetModuleEnabled("RaidControl", false)

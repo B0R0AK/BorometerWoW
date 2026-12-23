@@ -152,7 +152,7 @@ end
 -- Section "Gruppen-Lasche" of the page "Gruppe und Raid"; one state with the page "Module".
 function P.GroupTab(s)
     s.section("Gruppen-Lasche", "Blizzards Gruppenverwaltung am linken Bildschirmrand")
-    ns.ModulesPage.Switch(s, "RaidControl", "Gruppen-Lasche am Rand als Knopf „Gruppe/Raid“")
+    ns.ModulesPage.Switch(s, "RaidControl", "Eigener Knopf mit Karte statt Blizzards Lasche am Rand")
     s.note("Aus: Blizzards Lasche kommt nach /reload zurück.")
     s.action("Knopf verschieben", 190, "Öffnet den Verschiebemodus mit dem Knopf ausgewählt", function() P.MoveOne("RaidControl") end)
 end
