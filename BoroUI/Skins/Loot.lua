@@ -1,10 +1,11 @@
 local _, ns = ...
 
--- The loot window: "LootFrame" is the window, "Loot" its rows (symbol box with quality ring).
+-- The loot window without a window: every item is a plate of its own over the world.
+-- "LootFrame" takes Blizzard's frame and title away, "Loot" dresses the rows.
 -- No hook, no script and no field on Blizzard's frames.
 local Skin = ns.Skin
 local Theme = ns.Theme
-local C = Theme.color
+local C, R = Theme.color, Theme.radius
 local isWidget = Skin.IsWidget
 local Parts = ns.EditModeSkin.Parts
 local CS = ns.CharacterSkin
@@ -13,47 +14,79 @@ local PS = ns.PanelSkin
 local LS = {}
 ns.LootSkin = LS
 
-local rows = setmetatable({}, { __mode = "k" })  -- row -> { slot = plate }
-local ART = { "NameFrame", "BorderFrame", "QualityStripe", "PushedNameFrame" }
+local rows = setmetatable({}, { __mode = "k" })  -- row -> { card, plate, hover, slot }
+local ROW_ART = { "NameFrame", "BorderFrame", "QualityStripe", "PushedNameFrame", "HighlightNameFrame", "QualityText" }
+local WINDOW_ART = { "NineSlice", "Bg", "TitleContainer" }
 
-local function quality(row, p)
-    if not p.slot then return end
+local function build(f)
+    local p = {}
+    for _, k in ipairs(ROW_ART) do Skin.Hide(f[k]) end
+    -- Blizzard puts 2 px between rows; the plate is 3 px lower than its row, so 5 px stay free.
+    p.card = CreateFrame("Frame", nil, f)
+    p.card:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -1)
+    p.card:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 2)
+    p.plate = Theme:Plate(p.card, { radius = R.popover, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
+    p.slot = Skin.ItemSlot(f.Item) or Skin.slotPlates[f.Item]
+    Skin.Hide(f.Item.IconBorder)
+    -- The game itself shows the HIGHLIGHT layer while the mouse is on the button, which covers the row.
+    p.hover = Theme:Plate(f.Item, { anchor = p.card, layer = "HIGHLIGHT", radius = R.popover, fill = C.pitch, alpha = 0,
+        ring = C.gold, keepRing = true, grain = false })
+    local count = f.Item.Count
+    if isWidget(count) then
+        Skin.Font(count, "headline", C.gold)
+        count:ClearAllPoints()
+        count:SetPoint("RIGHT", p.card, "RIGHT", -12, 0)
+    end
+    return p
+end
+
+-- Blizzard colours its (hidden) name plate by quality; the colour is read there.
+local function quality(f, p)
     local r, g, b
-    if isWidget(row.NameFrame) and type(row.NameFrame.GetVertexColor) == "function" then
-        r, g, b = row.NameFrame:GetVertexColor()
+    if isWidget(f.NameFrame) and type(f.NameFrame.GetVertexColor) == "function" then
+        r, g, b = f.NameFrame:GetVertexColor()
     end
+    -- A secret value (one addons may show but not compare) keeps Blizzard's name colour.
+    local plain = ns.IsPlain(r) and ns.IsPlain(g) and ns.IsPlain(b)
     -- Common white reads as "no quality": the quiet ring then.
+    p.quality = plain and not (r > 0.95 and g > 0.95 and b > 0.95)
+    local color = p.quality and { r, g, b, 1 } or nil
     local stroke = Skin.QualityAsStroke()
-    if ns.IsPlain(r) and ns.IsPlain(g) and ns.IsPlain(b) and not (r > 0.95 and g > 0.95 and b > 0.95) then
-        p.slot:SetRing(stroke and C.hairStrong or { r, g, b, 1 })
-        Skin.QualityStroke(row.Item, stroke and { r, g, b } or nil)
-        p.quality = true
-    else
-        p.slot:SetRing(C.hairStrong)
-        Skin.QualityStroke(row.Item, nil)
-        p.quality = false
-    end
+    if p.slot then p.slot:SetRing(not stroke and color or C.hairStrong) end
+    Skin.QualityStroke(f.Item, stroke and color or nil)
+    -- Only money rows have no quality word; their name is an amount, so it is gold.
+    local ink = color or (isWidget(f.QualityText) and C.text or C.gold)
+    if plain and isWidget(f.Text) then f.Text:SetVertexColor(ink[1], ink[2], ink[3]) end
 end
 
 local function row(f)
     if not isWidget(f) or not isWidget(f.Item) then return end  -- the empty base element has no item
     local p = rows[f]
     if not p then
-        p = {}
+        p = build(f)
         rows[f] = p
-        for _, k in ipairs(ART) do Skin.Hide(f[k]) end
-        if CS.IsTexture(f.HighlightNameFrame) then Parts.Wash(f.HighlightNameFrame, 1) end
-        p.slot = Skin.ItemSlot(f.Item) or Skin.slotPlates[f.Item]
-        Skin.Hide(f.Item.IconBorder)
-        Skin.Font(f.QualityText, "hint", C.dim)
     end
-    -- Blizzard colours the name with SetVertexColor (quality), so the text colour stays white.
-    local text = f.Text
+    -- One level under the row, so the plate never covers the symbol.
+    local l = f:GetFrameLevel()
+    p.card:SetFrameLevel(math.max(0, (type(l) == "number" and l or 1) - 1))
+    -- The colour is Blizzard's second one (vertex colour), so the text colour stays white.
+    local text, count = f.Text, f.Item.Count
     if isWidget(text) and type(text.SetFont) == "function" then
         text:SetFont(Theme.bodyBold, Theme.fs.sm, Theme:Flags(""))
         text:SetTextColor(1, 1, 1, 1)
         text:SetShadowColor(0, 0, 0, 0.9)
         text:SetShadowOffset(1, -1)
+        text:SetJustifyV("MIDDLE")
+        text:ClearAllPoints()
+        text:SetHeight(36)
+        text:SetPoint("LEFT", f.Item, "RIGHT", 10, 0)
+        -- The name ends before the amount, if there is one.
+        local shown = isWidget(count) and count:IsShown()
+        if ns.IsPlain(shown) and shown then
+            text:SetPoint("RIGHT", count, "LEFT", -8, 0)
+        else
+            text:SetPoint("RIGHT", p.card, "RIGHT", -12, 0)
+        end
     end
     quality(f, p)
 end
@@ -61,12 +94,18 @@ LS.Row = row
 function LS.RowState(f) return rows[f] end  -- tests
 
 local function window(win)
-    CS.Window(win, "LootFrame")
-    local close = win.ClosePanelButton
-    if CS.Free(close) and PS.Once(close) then Parts.Close(close) end
+    for _, k in ipairs(WINDOW_ART) do Skin.Hide(win[k]) end
     Parts.ScrollBar(win.ScrollBar)
-    local box = win.ScrollBox
-    if isWidget(box) and PS.Once(box) then
+    local box, close = win.ScrollBox, win.ClosePanelButton
+    -- Blizzard's close button as a small plate over the right end of the first row.
+    if CS.Free(close) and PS.Once(close) then
+        Parts.Close(close)
+        Theme:Plate(close, { radius = R.control, grad = Theme.grad.lift1, ring = C.hairStrong, keepRing = true })
+        close:SetSize(20, 20)
+        close:ClearAllPoints()
+        close:SetPoint("BOTTOMRIGHT", box, "TOPRIGHT", -6, -2)
+    end
+    if PS.Once(box) then
         for _, get in ipairs({ "GetUpperShadowTexture", "GetLowerShadowTexture" }) do
             if type(box[get]) == "function" then Skin.Hide(box[get](box)) end
         end

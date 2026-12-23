@@ -7,7 +7,7 @@ ns.SkinLabels = {
     skins = {
         CharacterFrame = { "Charakterfenster", "Charakter", "Ausrüstung, Werte, Ruf und Währungen" },
         Statistics = { "Statistik", "Charakter", "Reiter „Statistik“ im Charakterfenster" },
-        Loot = { "Beute-Zeilen", "Fenster", "Die Zeilen im Beutefenster" },
+        Loot = { "Beute-Zeilen", "Fenster", "Jede Beute auf einer eigenen Platte" },
         Chat = { "Chat (Blizzard)", "System", "Ein und aus auf der Seite „Chat“", page = "chat" },
         ChatCombatLog = { "Kampflog-Filterleiste", "System", "Filterreiter über dem Kampflog" },
         ChannelFrame = { "Chat-Kanäle", "System", "Liste der Chat- und Sprachkanäle" },
@@ -28,7 +28,7 @@ ns.SkinLabels = {
         CooldownSettings = { "Cooldown-Einstellungen", "Fenster",
             "Blizzards Fenster „Cooldown Settings“: Zauber dem Cooldown Manager zuordnen" },
         TaxiFrame = { "Flugmeister", "Fenster", "Flugkarte beim Flugmeister" },
-        LootFrame = { "Beute", "Fenster", "Das Beutefenster: Karte, Titel, Schließen" },
+        LootFrame = { "Beute", "Fenster", "Das Beutefenster: ohne Rahmen und Titel, kleiner Knopf zum Schließen" },
         StaticPopups = { "Dialoge", "Fenster", "Rückfragen wie „Wirklich löschen?“" },
         Alerts = { "Alerts", "Fenster", "Einblendungen für Erfolg, gewonnene Beute, Geld, Ehre und neues Rezept" },
         GroupDialogs = { "Bereitschaftscheck", "Fenster", "Bereitschaftscheck und Rollenabfrage in Gruppe und Raid" },

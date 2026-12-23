@@ -22461,7 +22461,7 @@ test("trainer skin: Blizzard's fills and clicks repaint a frame later; closed, n
 end)
 
 local lootFx
-test("loot skin: window card and rows through one way only; quality on the icon ring, Blizzard's hover as the wash; nothing written, no hook", function()
+test("loot skin: no window, no title, every row a plate of its own with a gold rim under the mouse; quality on the symbol and the name; nothing written, no hook", function()
     local LS, T = ns.LootSkin, ns.Theme
     local winSkin, rowSkin = ns.Skin._byName("LootFrame"), ns.Skin._byName("Loot")
     assert(winSkin and rowSkin and winSkin.addon == "Blizzard_UIPanels_Game", "window and rows stay two switches")
@@ -22472,6 +22472,10 @@ test("loot skin: window card and rows through one way only; quality on the icon 
         local scans, scan, boxRows = 0, ns.Skin.Scan, ns.Skin.ScrollBoxRows
         ns.Skin.Scan = function(...) scans = scans + 1 return scan(...) end
         ns.Skin.ScrollBoxRows = function(...) scans = scans + 1 return boxRows(...) end
+        -- Both switches off: nothing of Blizzard's is touched.
+        LS.Paint()
+        assert(LS.RowState(fx.rare) == nil and bzW(fx.art.NineSlice).alpha == nil and bzW(fx.win.TitleContainer).alpha == nil
+            and bzW(fx.close).points == nil and bzW(fx.rare.Text).font == nil, "off: Blizzard's look")
         winSkin.fn()
         rowSkin.fn()
         ns.Skin.Scan, ns.Skin.ScrollBoxRows = scan, boxRows
@@ -22480,12 +22484,15 @@ test("loot skin: window card and rows through one way only; quality on the icon 
         assert(scans == 0, "the generic window walk and its row skin no longer touch the loot window")
         assert(callbacks[fx.box] and #callbacks[fx.box] == 1, "exactly one callback at the loot ScrollBox, got "
             .. tostring(callbacks[fx.box] and #callbacks[fx.box]))
-        -- Window.
-        local o = ns.CharacterSkin.Card(fx.win)
-        assert(o and o.frame.parent == fx.win and o.band, "card with a title band")
+        -- Window: nothing of it is left but the close button and the scroll bar.
+        assert(ns.CharacterSkin.Card(fx.win) == nil, "no window plate")
         assert(bzW(fx.art.NineSlice).alpha == 0 and bzW(fx.art.Bg).alpha == 0, "Blizzard's frame and background invisible")
-        assert(bzW(fx.title).font[1] == T.display, "title in Anton")
+        assert(bzW(fx.win.TitleContainer).alpha == 0, "no title")
         assert(bzW(fx.close:GetNormalTexture()).alpha == 0 and bzW(fx.scrollBar.Backplate).alpha == 0, "close and scroll bar")
+        local close = bzW(fx.close)
+        assert(close.shown ~= false and close.alpha ~= 0 and close.w == 20, "Blizzard's close button stays, small")
+        assert(#close.points == 1 and close.points[1][1] == "BOTTOMRIGHT" and close.points[1][2] == fx.box
+            and close.points[1][3] == "TOPRIGHT", "over the right end of the first row")
         assert(bzW(fx.shadows[1]).alpha == 0 and bzW(fx.shadows[2]).alpha == 0, "the list's shadows invisible")
         assert(bzW(fx.win).h == 290 and bzW(fx.win).points == nil, "height and place stay Blizzard's")
         -- Rows.
@@ -22494,13 +22501,29 @@ test("loot skin: window card and rows through one way only; quality on the icon 
         for _, key in ipairs({ "NameFrame", "BorderFrame", "QualityStripe", "PushedNameFrame" }) do
             assert(bzW(r[key]).alpha == 0, key .. " invisible")
         end
-        local hl = bzW(r.HighlightNameFrame)
-        assert(hl.texture == T.bar and hl.alpha == T.color.pickWash[4] and hl.shown == false, "Blizzard's hover texture is the wash; shown by Blizzard only")
+        -- Each row's plate is 3 px lower than the row; with Blizzard's 2 px that is a gap of 5.
+        for _, f in ipairs({ r, fx.common, fx.money }) do
+            local q = LS.RowState(f)
+            assert(q.plate and q.plate.fill.shown ~= false and q.card.parent == f, "row plate, BoroUI's own frame")
+            assert(q.card.points[1][5] == -1 and q.card.points[2][5] == 2, "the plate leaves a gap")
+            assert(q.card._frameLevel == math.max(0, f:GetFrameLevel() - 1), "under the row")
+            -- The game shows this layer only while the mouse is on the button.
+            local rim = q.hover.ring[1]
+            assert(q.hover.owner == f.Item and rim.layer == "HIGHLIGHT" and rim.vcolor[1] == T.color.gold[1], "gold rim under the mouse")
+            assert(q.plate.ring[1].vcolor[1] == T.color.hairStrong[1], "hairline at rest")
+        end
+        assert(bzW(r.HighlightNameFrame).alpha == 0, "Blizzard's own hover frame invisible")
         assert(p.slot and ns.Skin.QualityStrokeOf(r.Item).vcolor[2] == 0.44 and ns.Skin.QualityStrokeOf(r.Item).h == 3 and p.quality, "quality colour as a stroke at the symbol's foot")
         assert(p.slot.ring[1].vcolor[1] == T.color.hairStrong[1], "the ring stays quiet")
         assert(bzW(r.Item.IconBorder).alpha == 0 and math.abs(bzW(r.Item.icon).texCoord[1] - 0.08) < 1e-9, "symbol in a box, cropped")
-        assert(bzW(r.Text).font[1] == T.bodyBold and bzW(r.Text).tc[1] == 1 and bzW(r.Text).vcolor == nil, "name semibold; its quality colour is Blizzard's vertex colour")
-        assert(bzW(r.QualityText).font[1] == T.body and bzW(r.Item.Count).font == nil, "quality word quiet; the count is Blizzard's")
+        assert(bzW(r.Text).font[1] == T.bodyBold and bzW(r.Text).tc[1] == 1 and bzW(r.Text).vcolor[2] == 0.44, "name semibold in its quality colour")
+        assert(bzW(fx.common.Text).vcolor[1] == T.color.text[1], "common name in BoroUI's ink")
+        assert(bzW(fx.money.Text).vcolor[1] == T.color.gold[1], "money in gold")
+        assert(bzW(r.QualityText).alpha == 0, "no quality word")
+        local count = bzW(r.Item.Count)
+        assert(count.font[1] == T.display and count.tc[1] == T.color.gold[1] and count.text == "3", "amount in gold Anton, its value untouched")
+        assert(count.points[1][1] == "RIGHT" and count.points[1][2] == p.card, "amount at the right end of the row")
+        assert(bzW(r.Text).points[2][2] == r.Item.Count, "the name ends before the amount")
         assert(not LS.RowState(fx.common).quality and ns.Skin.QualityStrokeOf(fx.common.Item) == nil, "common white: no stroke")
         assert(LS.RowState(fx.money) and LS.RowState(fx.empty) == nil, "money rows too; the empty element is left alone")
         assert(bzW(r).points == nil and bzW(r).h == nil, "row size and place untouched (46 per row is Blizzard's sum)")
@@ -22508,9 +22531,17 @@ test("loot skin: window card and rows through one way only; quality on the icon 
         npcShow(fx.win, true)
         S.runTimers(true)
         bzW(r.NameFrame).vcolor = { 0.64, 0.21, 0.93 }
+        bzW(r.Item.Count).shown = false
         S.fire("LOOT_SLOT_CHANGED", 1)
         S.runTimers(true)
         assert(ns.Skin.QualityStrokeOf(r.Item).vcolor[1] == 0.64, "stroke follows the new quality")
+        assert(bzW(r.Text).vcolor[1] == 0.64, "name follows the new quality")
+        assert(#bzW(r.Text).points == 2 and bzW(r.Text).points[2][2] == p.card, "no amount: the name has the whole row")
+        bzW(r.NameFrame).vcolor = { 1, 1, 1 }
+        LS.Paint()
+        assert(ns.Skin.QualityStrokeOf(r.Item).shown == false and bzW(r.Text).vcolor[1] == T.color.text[1], "a common item leaves no old colour")
+        bzW(r.NameFrame).vcolor = { 0.64, 0.21, 0.93 }
+        LS.Paint()
         -- The switch off: the colour is on the ring again.
         ns.Config:Get("skinLook").qualityStroke = false
         LS.Paint()
@@ -22526,6 +22557,7 @@ test("loot skin: window card and rows through one way only; quality on the icon 
         fx.rows[#fx.rows + 1] = late
         LS.Paint()
         assert(not LS.RowState(late).quality, "secret colour: the quiet ring, no comparison")
+        assert(bzW(late.Text).vcolor[1] == 1 and bzW(late.Text).vcolor[2] == 0.5, "its name keeps the colour it had")
         -- Closed: nothing listens.
         npcShow(fx.win, false)
         local paints, paint = 0, LS.Paint

@@ -59,10 +59,10 @@ function widget:CreateFontString(_, _, template)
     r.bareFontString = template == nil
     return r
 end
-function widget:CreateTexture(_, _, _, sub)
+function widget:CreateTexture(_, layer, _, sub)
     -- The engine allows sublevels -8..7 only (an error in the game, 01.12.2026).
     if sub ~= nil and (sub < -8 or sub > 7) then error("CreateTexture(): Sublevel must be between -8 and 7", 2) end
-    local r = S.newWidget(); r.parent = self; return r
+    local r = S.newWidget(); r.parent = self; r.layer = layer; return r
 end
 function widget:GetParent() return self.parent end
 function widget:SetParent(p) self.parent = p end
