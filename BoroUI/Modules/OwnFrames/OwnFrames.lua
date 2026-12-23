@@ -212,6 +212,7 @@ local function powerColor(unit)
     end
     return Theme.seriesRest
 end
+M.PowerColor = powerColor
 
 -- Absorbs and heal prediction: one call of Blizzard's calculator per event. Amounts may be
 -- secret: they go straight into status bars chained on their fill textures (health ->
@@ -440,28 +441,6 @@ local function updateRange(f)
 end
 M.UpdateState = updateState
 
--- Name in class colour: players only. Class: issecretvalue first.
-local function paintName(f, u, guid, hidden)
-    local isPlayer = cfg().nameColor == "class" and UnitIsPlayer(u)
-    -- A secret answer (combat) says nothing: the same unit keeps the colour it has.
-    -- With a secret GUID only frames whose unit does not change in combat (player, group).
-    local same = f.paintedGuid ~= nil and (f.paintedGuid == guid
-        or (guid == nil and hidden and (f.key == "player" or f.isGroup)))
-    if not plain(isPlayer) and same then return end
-    if plain(isPlayer) and isPlayer then
-        local _, class = UnitClass(u)
-        if not plain(class) and same then return end
-        local cc = plain(class) and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
-        if cc then
-            f.name:SetTextColor(cc.r, cc.g, cc.b)
-            f.paintedGuid = guid or f.paintedGuid
-            return
-        end
-    end
-    f.paintedGuid = nil
-    f.name:SetTextColor(C.text[1], C.text[2], C.text[3])
-end
-
 local updateAuras  -- below
 
 -- The frame's own elements, in the order of the full update (Elements.lua).
@@ -472,7 +451,7 @@ El:Register({ name = "name", order = 10, events = { UNIT_NAME_UPDATE = true },
         -- Who stands behind the token now.
         local g = UnitGUID and UnitGUID(u)
         f.guid = plain(g) and g or nil
-        paintName(f, u, f.guid, g ~= nil and not plain(g))
+        f.guidHidden = g ~= nil and not plain(g)
     end })
 El:Register({ name = "level", order = 20, events = { UNIT_LEVEL = true },
     update = function(f)

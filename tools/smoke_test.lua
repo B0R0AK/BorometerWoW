@@ -12646,6 +12646,113 @@ test("outlines: one list for the look and every text, shadows, slug falls back, 
     assert(Look:OutlineChoices(true)[1][1] == "all" and Look:TextFontChoices(true)[1][1] == "all", "Wie alle first")
 end)
 
+test("texts: colour per text in the designer: standard, class, power and own colour", function()
+    local OF, C = ns.OwnFramesModule, ns.Theme.color
+    local D, f, o = OF.Designer, BorometerUnit_player, OF.FrameConfig("player")
+    local oldEls, oldPicker, oldType, oldIs = o.elements, ColorPickerFrame, UnitPowerType, UnitIsPlayer
+    UnitPowerType = function() return 0, "MANA" end
+    UnitIsPlayer = function() return true end
+    local function ink(fs, r, g, b, what)
+        assert(fs.tc[1] == r and fs.tc[2] == g and fs.tc[3] == b, what .. ": " .. table.concat(fs.tc, " ", 1, 3))
+    end
+    local function standard(what)
+        ink(f.name, C.text[1], C.text[2], C.text[3], what .. ", name")
+        ink(f.hpText, C.inkHi[1], C.inkHi[2], C.inkHi[3], what .. ", health")
+        ink(f.level, C.lite[1], C.lite[2], C.lite[3], what .. ", level")
+        ink(f.powerText, C.inkHi[1], C.inkHi[2], C.inkHi[3], what .. ", power")
+    end
+    o.elements = nil
+    OF:Apply()
+    standard("nothing stored")
+    D.Open("player")
+    local win, boxes = D._state()
+    D.Pick("power")
+    assert(o.elements == nil, "opening and picking stores nothing")
+    local ts = D._textStyle
+    assert(ts.color.shown and ts.swatch.shown, "colour shown for a text")
+    ink(boxes.power.text, C.text[1], C.text[2], C.text[3], "preview as before")
+    -- Clicks a row of the open list.
+    local function choose(value)
+        ts.color:GetScript("OnClick")(ts.color)
+        for _, row in ipairs(BorometerDropdownList.rows) do
+            if row.shown and row.fs.text == ns.L(value) then
+                row:GetScript("OnClick")(row)
+                D.FlushApply()
+                return true
+            end
+        end
+        BorometerDropdownList:Hide()
+    end
+    -- Own colour through the picker.
+    ColorPickerFrame = { SetupColorPickerAndShow = function(_, i) i.swatchFunc() end,
+        GetColorRGB = function() return 0.5, 0.6, 0.7 end, SetFrameStrata = function() end, SetToplevel = function() end,
+        Raise = function() end }
+    ts.swatch:GetScript("OnClick")(ts.swatch)
+    D.FlushApply()
+    local e = o.elements.power
+    assert(e.color == "custom" and e.rgb[2] == 0.6 and e.x == nil and e.size == nil, "stored, place and size untouched")
+    ink(f.powerText, 0.5, 0.6, 0.7, "own colour on the real text")
+    ink(boxes.power.text, 0.5, 0.6, 0.7, "own colour in the preview")
+    ink(f.name, C.text[1], C.text[2], C.text[3], "the other texts stay")
+    -- New values in combat, also secret ones, and a rebuild leave it.
+    local up = UnitPower
+    UnitPower = function() return S.secret(50, "number") end
+    f:GetScript("OnEvent")(f, "UNIT_POWER_UPDATE", "player")
+    f:GetScript("OnEvent")(f, "UNIT_MAXPOWER", "player")
+    UnitPower = up
+    f.powerText:SetTextColor(1, 1, 1)
+    OF:Apply()
+    ink(f.powerText, 0.5, 0.6, 0.7, "kept after a rebuild")
+    -- Copied along with the other text values.
+    local pet = OF.FrameConfig("pet")
+    local petBefore = ns.Copy(pet)
+    OF.CopyFrame("player", "pet", "elements")
+    assert(pet.elements.power.rgb[1] == 0.5 and pet.elements.power.rgb ~= e.rgb, "copy takes the colour")
+    wipe(pet)
+    for k, v in pairs(petBefore) do pet[k] = v end
+    -- Undo and redo.
+    D.Undo() D.FlushApply()
+    standard("undo")
+    D.Redo() D.FlushApply()
+    ink(f.powerText, 0.5, 0.6, 0.7, "redo")
+    -- The colour of the power follows a new kind of power.
+    assert(choose("Kraftfarbe"), "power colour offered")
+    local p = OF.PowerColor("player")
+    ink(f.powerText, p[1], p[2], p[3], "power colour")
+    ink(boxes.power.text, p[1], p[2], p[3], "power colour in the preview")
+    UnitPowerType = function() return 1, "RAGE" end
+    f:GetScript("OnEvent")(f, "UNIT_DISPLAYPOWER", "player")
+    local rage = OF.PowerColor("player")
+    assert(rage ~= p, "two powers")
+    ink(f.powerText, rage[1], rage[2], rage[3], "rage after a shapeshift")
+    -- Reset.
+    D.ResetElement("power") D.FlushApply()
+    assert(not (o.elements and o.elements.power), "reset removes the entry")
+    standard("reset")
+    -- Class colour, and back to the standard.
+    D.Pick("level")
+    assert(not choose("Kraftfarbe"), "no power colour for the level")
+    assert(choose("Klassenfarbe"), "class colour offered")
+    local _, class = UnitClass("player")
+    local cc = RAID_CLASS_COLORS[class]
+    ink(f.level, cc.r, cc.g, cc.b, "class colour")
+    ink(boxes.level.text, cc.r, cc.g, cc.b, "class colour in the preview")
+    choose("Eigene Farbe")
+    assert(o.elements.level.color == "custom" and o.elements.level.rgb[1] == cc.r, "own colour starts with the shown one")
+    choose("Standard")
+    assert(o.elements.level.color == nil and o.elements.level.rgb == nil, "standard stores no colour")
+    standard("back to standard")
+    -- A free text.
+    o.elements = { text1 = { show = true, content = "power_value", x = 2, y = -2, size = 11, color = "custom", rgb = { 0.1, 0.2, 0.3 } } }
+    OF:Apply()
+    ink(f.texts.text1, 0.1, 0.2, 0.3, "free text")
+    D.Pick("role")
+    assert(not ts.color.shown and not ts.swatch.shown, "no text colour on a symbol")
+    win:Hide()
+    o.elements, ColorPickerFrame, UnitPowerType, UnitIsPlayer = oldEls, oldPicker, oldType, oldIs
+    OF:Apply()
+end)
+
 test("texts: font and outline per text on the unit frames, cast bars and meter rows; Wie alle follows", function()
     local OF, Theme, Look = ns.OwnFramesModule, ns.Theme, ns.Look
     local f = BorometerUnit_player
@@ -15319,7 +15426,7 @@ test("elements: a unit event reaches only the elements that asked for it", funct
     local El = OF.Elements
     local function names(event) return table.concat(El.Listeners(event), ",") end
     assert(names("UNIT_HEALTH") == "health", names("UNIT_HEALTH"))
-    assert(names("UNIT_NAME_UPDATE") == "name,color,texts", names("UNIT_NAME_UPDATE"))
+    assert(names("UNIT_NAME_UPDATE") == "name,textColors,color,texts", names("UNIT_NAME_UPDATE"))
     assert(names("UNIT_LEVEL") == "level,texts", names("UNIT_LEVEL"))
     assert(names("UNIT_CONNECTION") == "color,health,state", names("UNIT_CONNECTION"))
     assert(names("UNIT_PORTRAIT_UPDATE") == "portrait", names("UNIT_PORTRAIT_UPDATE"))
@@ -15333,7 +15440,7 @@ test("elements: a unit event reaches only the elements that asked for it", funct
     table.sort(order, function(a, b) return a.order < b.order end)
     local got = {}
     for i, d in ipairs(order) do got[i] = d.name end
-    assert(table.concat(got, ",") == "name,level,color,portrait,health,power,manaCost,auraRow,threat,icons,texts,bars,altpower,tint,"
+    assert(table.concat(got, ",") == "name,textColors,level,color,portrait,health,power,manaCost,auraRow,threat,icons,texts,bars,altpower,tint,"
         .. "auraElements,private,dispel,status,crest,state", table.concat(got, ","))
 
     local t = BorometerUnit_target

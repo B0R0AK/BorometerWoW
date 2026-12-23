@@ -158,3 +158,71 @@ end
 local function updateOther(f) OF.UpdateTexts(f, "other") end
 OF.Elements:Register({ name = "texts", order = 100, buildOrder = 30, layoutOrder = 40, build = OF.BuildTexts,
     layout = OF.LayoutTexts, update = updateOther, events = { UNIT_NAME_UPDATE = true, UNIT_LEVEL = true } })
+
+-- Colour of every text. The player's choice stands in the text's designer entry:
+-- e.color = "custom" (with e.rgb), "class" or "power"; nil = the standard colour below.
+local INK = { name = "text", health = "inkHi", level = "lite", power = "inkHi", text1 = "text", text2 = "text",
+    text3 = "text" }
+
+-- Class colour of the unit, nil for anything but a player. In combat the answers can be secret
+-- (hidden from addons): the same unit then keeps the colour it had.
+local function classColor(f)
+    local u, guid = f.unit, f.guid
+    -- With a secret GUID only frames whose unit does not change in combat (player, group).
+    local same = f.paintedGuid ~= nil and (f.paintedGuid == guid
+        or (guid == nil and f.guidHidden and (f.key == "player" or f.isGroup)))
+    local isPlayer = UnitIsPlayer(u)
+    if not plain(isPlayer) and same then return f.classInk end
+    if plain(isPlayer) and isPlayer then
+        local _, class = UnitClass(u)
+        if not plain(class) and same then return f.classInk end
+        local cc = plain(class) and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+        if cc then
+            f.paintedGuid, f.classInk = guid or f.paintedGuid, cc
+            return cc
+        end
+    end
+    f.paintedGuid, f.classInk = nil, nil
+end
+
+local function paintTexts(f)
+    if not f.inkTexts then
+        f.inkTexts = OF.TextElements(f)
+        for key, fs in pairs(f.texts or {}) do f.inkTexts[key] = fs end
+    end
+    local o = OF.FrameConfig(f.key)
+    for key, fs in pairs(f.inkTexts) do
+        local e = slot(o, key)
+        local mode, c = type(e) == "table" and e.color, nil
+        if mode == "custom" then c = e.rgb
+        elseif mode == "power" then c = OF.PowerColor(f.unit)
+        elseif mode == "class" or (key == "name" and ns.Config:Get("ownframes").nameColor == "class") then
+            c = classColor(f)
+        end
+        c = c or C[INK[key]]
+        fs:SetTextColor(c.r or c[1], c.g or c[2], c.b or c[3])
+    end
+end
+
+-- The same choice in the designer's preview, shown for the player.
+function OF.SampleColor(e)
+    local mode = type(e) == "table" and e.color
+    if mode == "custom" and e.rgb then return e.rgb end
+    if mode == "power" then return OF.PowerColor("player") end
+    local _, class = UnitClass("player")
+    local c = mode == "class" and plain(class) and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+    return c and { c.r, c.g, c.b } or C.text
+end
+
+-- Only frames with a text in the power's colour listen for a new kind of power.
+OF.Elements:Register({ name = "textColors", order = 11, layoutOrder = 45, update = paintTexts,
+    layout = function(f, o)
+        f.powerInk = false
+        for key in pairs(INK) do
+            local e = slot(o, key)
+            if type(e) == "table" and e.color == "power" then f.powerInk = true end
+        end
+        paintTexts(f)
+    end,
+    wanted = function(f) return f.powerInk end,
+    events = { UNIT_NAME_UPDATE = true, UNIT_DISPLAYPOWER = true } })
