@@ -792,6 +792,12 @@ function S.resetQuests()
     q.tracked, q.ach, q.stopped = {}, {}, {}
     if S.resetExtras then S.resetExtras() end
 end
+-- The inset of the game's own minimap arrows: every call is kept ({ "set", min, max, scalar } or { "clear" }).
+S.insetCalls = {}
+C_Minimap = {
+    SetMinimapInsetInfo = function(a, b, k) S.insetCalls[#S.insetCalls + 1] = { "set", a, b, k } end,
+    ClearMinimapInsetInfo = function() S.insetCalls[#S.insetCalls + 1] = { "clear" } end,
+}
 C_Scenario = { IsInScenario = function() return S.q.scenario end }
 C_ChallengeMode = {
     IsChallengeModeActive = function() return S.q.challenge ~= nil end,

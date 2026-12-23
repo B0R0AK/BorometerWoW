@@ -1304,3 +1304,27 @@ In Forever lädt Blizzard von den Klassenressourcen nur Kombopunkte und Totems (
 **Offen / im Spiel prüfen**
 1. Baganator: Steht der Titel links neben den Ansichten und endet vor den Knöpfen rechts (gekürzt mit „…“)? Liegt das Band der Abschnittsköpfe über die ganze Breite, ohne Symbole zu verdecken? Sind die Eckzahlen in Anton mit Schatten lesbar?
 2. Minimap, Breite und Höhe frei (18.12.2026, quadratische Karte mit Maske): Steht das Gelände bei jeder Zoomstufe unter dem Spielerpfeil? Schneidet die Maske genau am Rand (kein Kartenbild über Kopfleiste oder außerhalb der Karte, kein Spalt)? Nimmt die verdeckte Fläche keine Maus (Klick, Mausrad, Tooltip)? Sitzen Marken fremder Addons richtig und verschwinden außerhalb des Rechtecks? Stehen Knöpfe anderer Addons, die um die Karte kreisen (LibDBIcon ohne Addon-Tasche), am Quadrat statt am sichtbaren Rand?
+
+## Minimap: Randpfeil des verfolgten Questziels bei geschnittenem Format (23.12.2026): belegt und im Spiel prüfen
+
+**Belegt im Spiel (Eigentümer, Forever, 23.12.2026)**
+- Den Pfeil malt das Spiel selbst (kein Rahmen). Er sitzt auf dem Kreis des vollen quadratischen Kartenrahmens und ragt bei breiten Formaten über den sichtbaren Ausschnitt.
+- `C_Minimap.SetMinimapInsetInfo(0, 6.2832, 0.5)` holt ihn in die Karte, etwa auf den halben Radius. `Minimap.SetPOIArrowTexture`, `SetStaticPOIArrowTexture` und `SetCorpsePOIArrowTexture` gibt es auf dem Client nicht.
+- Ein Rahmen mit `SetClipsChildren(true)` über `Minimap` schneidet Kinder der Karte ab, den Pfeil nicht.
+
+**Belegt aus Quelltext (nur nachgelesen, `.refs/wow-ui-forever`)**
+- `Blizzard_APIDocumentationGenerated/MinimapDocumentation.lua`: `SetMinimapInsetInfo(minAngle, maxAngle, scalar)`, `ClearMinimapInsetInfo()`; keine Einschränkung für den Kampf vermerkt.
+- `Blizzard_ExpansionLandingPage/Blizzard_ExpansionLandingPage.lua`, `RefreshExpansionOverlay`: Blizzard setzt (`2.10, 2.54, 0.8` aus `Blizzard_MidnightLandingPage.lua`, `GetMinimapInsetInfo`) oder räumt auf, nur wenn sich das Overlay ändert, und nur beim Ereignis `QUEST_LOG_UPDATE` (einziger Eintrag in `ExpansionLandingPageEvents`). Das aktive Overlay liegt in `ExpansionLandingPage.overlay`.
+- Die TOC des Addons trägt `AllowLoadGameType: standard`: in Forever (`camelot`) lädt es nicht, dort setzt Blizzard den Wert nie.
+
+**Umsetzung** (`Modules/Minimap/Takeover.lua`, `T:ApplyInset`): bei übernommener Karte mit ungleichen Seiten `SetMinimapInsetInfo(0, 2π, k)`, k = kurze Seite / lange Seite × 0,92, mindestens 0,3; bei jedem Layout und erneut bei `QUEST_LOG_UPDATE`. Wird die Karte quadratisch oder rund, gibt BoroUI den Wert zurück (Blizzards eigener aus `ExpansionLandingPage.overlay`, sonst `ClearMinimapInsetInfo`), aber nur, wenn BoroUI gesetzt hatte.
+
+**Nicht gebaut: Schneiderahmen für fremde Symbole.** An `Minimap` hängen BoroUIs Rand, Knopf, Nordmarke, Ping, Abzeichen und Felder, Blizzards Zoomknöpfe und die Knöpfe von LibDBIcon (`CreateFrame("Button", "LibDBIcon10_"..name, Minimap)`); alle stehen am oder über dem Rand und würden mit abgeschnitten. Die Prüfung in `Pins.lua` bleibt.
+
+**Offen / im Spiel prüfen** (Annahmen)
+1. Annahme: Der Skalar bezieht sich auf den halben Kartenrahmen (lange Seite). Sitzt der Pfeil bei breitem und bei hohem Format ganz im Ausschnitt, die Spitze nicht über dem Rand? Passt der Abzug 0,92, auch bei 2,5 : 1?
+2. Erscheint der Pfeil weiter erst, wenn das Ziel außerhalb der Karte liegt, und zeigt er in die richtige Richtung? Gilt der Wert auch für die Pfeile zu Leiche und festen Zielen?
+3. Bleibt der Wert nach Zonenwechsel, Ladebildschirm und `/reload` (BoroUI setzt beim Anmelden und bei jedem Layout)?
+4. Formatwechsel im Menü: breit → quadratisch → rund → breit; der Pfeil sitzt jeweils richtig, quadratisch und rund wieder am Rand.
+5. Retail: Nach dem Freischalten der Landeseite (Blizzard setzt seinen Wert) gilt bei geschnittenem Format wieder BoroUIs Wert; bei quadratischem Format Blizzards.
+6. Annahme: Der Aufruf ist im Kampf erlaubt (er läuft im Layout, das außerhalb des Kampfes kommt, und bei `QUEST_LOG_UPDATE` auch im Kampf). Kein „Aktion blockiert“, kein Lua-Fehler.

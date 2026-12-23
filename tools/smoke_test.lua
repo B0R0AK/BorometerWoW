@@ -27684,6 +27684,84 @@ test("minimap pins: on a map cut to a format the pins outside the visible rectan
     if not ok then error(err, 0) end
 end)
 
+test("minimap inset: on a wide or tall map the game's arrow is pulled into the visible part", function()
+    local T = ns.MinimapTakeover
+    if not T:Active() then return end
+    local o = ns.Config:Get("minimap")
+    local keep = { o.square, o.shape, o.mapSize, o.mapHeight }
+    local calls, realSet, oldPage = S.insetCalls, C_Minimap.SetMinimapInsetInfo, rawget(_G, "ExpansionLandingPage")
+    local function last() return calls[#calls] or {} end
+    local function near(a, b) return type(a) == "number" and math.abs(a - b) < 1e-6 end
+    local ok, err = pcall(function()
+        -- Wide, 300 x 150: half the radius, a bit less.
+        o.square, o.shape, o.mapSize, o.mapHeight = true, "square", 300, 150
+        T:Layout(0)
+        local c = last()
+        assert(c[1] == "set" and c[2] == 0 and near(c[3], 2 * math.pi) and near(c[4], 0.5 * 0.92),
+            "wide: full circle, scalar 0.46, got " .. tostring(c[4]))
+        -- Tall, 200 x 300.
+        o.mapSize, o.mapHeight = 200, 300
+        T:Layout(0)
+        local w, h = T.Size()
+        assert(h > w and near(last()[4], w / h * 0.92), "tall: short side by long side, got " .. tostring(last()[4]))
+        -- A change of format sets the new value.
+        o.mapSize, o.mapHeight = 300, 240
+        T:Layout(0)
+        assert(near(last()[4], 0.8 * 0.92), "format changed: new scalar, got " .. tostring(last()[4]))
+        -- The scalar never gets smaller than the floor.
+        assert(T.InsetFor(100, 10) == T.INSET_MIN and T.InsetFor(200, 200) == nil, "floor, and none for a square")
+        -- Blizzard's landing page set its own on QUEST_LOG_UPDATE: BoroUI's is set again.
+        C_Minimap.SetMinimapInsetInfo(2.10, 2.54, 0.8)
+        S.fire("QUEST_LOG_UPDATE")
+        assert(last()[2] == 0 and near(last()[4], 0.8 * 0.92), "after Blizzard's event BoroUI's value again")
+        -- Square: cleared once, and only because BoroUI had set.
+        o.mapHeight = nil
+        T:Layout(0)
+        assert(last()[1] == "clear", "square: the inset is given back")
+        local n = #calls
+        T:Layout(0)
+        S.fire("QUEST_LOG_UPDATE")
+        assert(#calls == n, "nothing of BoroUI's set: Blizzard's value is left alone")
+        -- Round, and a map BoroUI does not shape: the same.
+        o.mapHeight = 150
+        T:Layout(0)
+        assert(last()[1] == "set", "wide again")
+        o.shape = "round"
+        T:Layout(0)
+        assert(last()[1] == "clear", "round: given back")
+        n = #calls
+        T:Layout(0)
+        assert(#calls == n, "round: nothing more")
+        -- Giving back with Blizzard's own inset in place (retail): that one is set, not cleared.
+        o.shape = "square"
+        T:Layout(0)
+        ExpansionLandingPage = { overlay = { GetMinimapInsetInfo = function() return 2.10, 2.54, 0.8 end } }
+        o.mapHeight = nil
+        T:Layout(0)
+        assert(last()[1] == "set" and last()[2] == 2.10 and last()[4] == 0.8, "Blizzard's own inset comes back")
+        ExpansionLandingPage = oldPage
+        -- Without BoroUI's own frame nothing is set or cleared.
+        local ns2 = { Config = ns.Config, Theme = ns.Theme }
+        assert(loadfile(root .. "/BoroUI/Modules/Minimap/Takeover.lua"))("BoroUI", ns2)
+        o.mapHeight = 150
+        n = #calls
+        ns2.MinimapTakeover:ApplyInset()
+        assert(not ns2.MinimapTakeover:Active() and #calls == n, "no takeover: the inset is not touched")
+        -- A client without the function: no error, nothing set.
+        C_Minimap.SetMinimapInsetInfo = nil
+        T:Layout(0)
+        S.fire("QUEST_LOG_UPDATE")
+        assert(#calls == n, "no function: nothing happens")
+        C_Minimap.SetMinimapInsetInfo = realSet
+        T:Layout(0)
+        assert(near(last()[4], 0.46), "function back: set")
+    end)
+    C_Minimap.SetMinimapInsetInfo, ExpansionLandingPage = realSet, oldPage
+    o.square, o.shape, o.mapSize, o.mapHeight = keep[1], keep[2], keep[3], keep[4]
+    T:Layout(0)
+    if not ok then error(err, 0) end
+end)
+
 test("minimap pins: standing still the poll rests (a full pass every REST seconds), moving or a new child it runs", function()
     local Pins = ns.MinimapPins
     local real, oldSpeed, oldKids = Pins.Filter, rawget(_G, "GetUnitSpeed"), Minimap.GetChildren

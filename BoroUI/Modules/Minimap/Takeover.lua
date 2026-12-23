@@ -53,6 +53,39 @@ function T.ViewSize()
     return Minimap:GetWidth(), Minimap:GetHeight()
 end
 
+-- The game's own arrow to a tracked quest sits on the circle of the full square map frame, so on
+-- a wide or tall map it stands outside the visible part. The inset pulls it in: `scalar` is the
+-- share of the map's radius the arrow sits on, here for the full circle (0 to 2 pi).
+T.INSET_TRIM, T.INSET_MIN = 0.92, 0.3
+local inset   -- the scalar BoroUI set, nil while the inset is not BoroUI's
+-- The scalar for a visible map of this width and height: short side by long side, a bit less so
+-- the arrow's tip stays inside. Nil for a map that is as high as wide (square or round).
+function T.InsetFor(w, h)
+    if w == h then return end
+    return math.max(T.INSET_MIN, math.min(w, h) / math.max(w, h) * T.INSET_TRIM)
+end
+-- Sets the inset for the map as it is now, or gives it back if BoroUI had set one.
+function T:ApplyInset()
+    local set = C_Minimap and C_Minimap.SetMinimapInsetInfo
+    if type(set) ~= "function" then return end
+    local k
+    if holder then k = T.InsetFor(T.Size()) end
+    if k then
+        inset = k
+        set(0, 2 * math.pi, k)
+    elseif inset then
+        inset = nil
+        -- Blizzard's own inset (retail: around the landing page button) comes back if it has one.
+        local page = ExpansionLandingPage
+        local own = type(page) == "table" and type(page.overlay) == "table" and page.overlay.GetMinimapInsetInfo
+        if type(own) == "function" then
+            set(own())
+        elseif type(C_Minimap.ClearMinimapInsetInfo) == "function" then
+            C_Minimap.ClearMinimapInsetInfo()
+        end
+    end
+end
+
 -- Lays out the card: map, kept band, head band (`head`) and foot bar (`foot`).
 function T:Layout(head, foot)
     if not holder then return end
@@ -96,6 +129,7 @@ function T:Layout(head, foot)
     Minimap:SetPoint("CENTER", holder, "CENTER", 0, (bottom - top) / 2 / k)
     holder:SetScale(math.max(0.5, math.min(2, o.mapScale or 1)))
     holder:SetClampRectInsets(0, 0, 0, 0)
+    self:ApplyInset()
 end
 
 -- Reparents the map and the header items once; returns the holder or nil.
@@ -121,6 +155,11 @@ function T:Start()
         end)
     end
     self:Layout()
+    -- Blizzard's landing page sets or clears its own inset on this event (retail only):
+    -- BoroUI's is set again after it.
+    if C_Minimap and C_Minimap.SetMinimapInsetInfo then
+        ns.Events:Register("QUEST_LOG_UPDATE", T, function() if inset then T:ApplyInset() end end)
+    end
     ns.Mover:Register(holder, "Minimap", { "TOPRIGHT", "TOPRIGHT", -16, -16 }, "Minimap")
     return holder
 end
