@@ -26,6 +26,7 @@ Core\Profiles.lua
 Core\Locale.lua
 Locale\enUS.lua
 Core\Mover.lua
+Core\MoverLook.lua
 Core\MoverLayouts.lua
 Core\EditLayout.lua
 Core\EditAnchors.lua

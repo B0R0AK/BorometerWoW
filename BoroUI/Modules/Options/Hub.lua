@@ -111,6 +111,7 @@ local function buildMoveBar()
     local UI = ns.UI
     moveBar = CreateFrame("Frame", "BorometerMoveBar", UIParent)
     moveBar:SetFrameStrata("DIALOG")
+    moveBar:SetFrameLevel(300)  -- above the handles of the move mode
     moveBar:SetPoint("TOP", 0, -12)
     moveBar:EnableMouse(true)
     Theme:Plate(moveBar, { radius = Theme.radius.surface, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })

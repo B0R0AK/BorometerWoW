@@ -25,6 +25,7 @@ local function build()
     local UI, G = ns.UI, ns.MoverGroups
     dock = CreateFrame("Frame", nil, UIParent)
     dock:SetFrameStrata("DIALOG")
+    dock:SetFrameLevel(300)  -- above the handles of the move mode
     dock:EnableMouse(true)  -- a click on the panel is no click into the world
     Theme:Plate(dock, { radius = Theme.radius.surface, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
 

@@ -1360,3 +1360,16 @@ In Forever lädt Blizzard von den Klassenressourcen nur Kombopunkte und Totems (
 4. Formatwechsel im Menü: breit → quadratisch → rund → breit; der Pfeil sitzt jeweils richtig, quadratisch und rund wieder am Rand.
 5. Retail: Nach dem Freischalten der Landeseite (Blizzard setzt seinen Wert) gilt bei geschnittenem Format wieder BoroUIs Wert; bei quadratischem Format Blizzards.
 6. Annahme: Der Aufruf ist im Kampf erlaubt (er läuft im Layout, das außerhalb des Kampfes kommt, und bei `QUEST_LOG_UPDATE` auch im Kampf). Kein „Aktion blockiert“, kein Lua-Fehler.
+
+## Verschiebemodus: Umrisse, Fokus, Durchklicken, Maße (23.12.2026): belegt und im Spiel prüfen
+Gebaut in `Core/MoverLook.lua` (Aussehen der Griffe, Schild, Durchklicken, Maße, Tastenfeld); `Core/Mover.lua` behält Plätze, Tasten und Ziehen. Der Griff hat keine Füllung mehr: vier helle Haarlinien über vier dunklen (durchgehend, nicht gestrichelt: eine gekachelte Strich-Textur wäre bei 1 px Höhe und wechselndem UI-Maßstab unscharf, und das ließ sich hier nicht ansehen). Reihenfolge überlappender Griffe: kleinste Fläche zuerst, dann id; dieselbe Reihenfolge gibt die Frame-Level (kleine Griffe liegen über großen, der ausgewählte über allen). Die Maße hängen am Takt von `MoverSnap` (beim Ziehen) und an `Mover.Watch` (Auswahl, Pfeiltasten, getippter Platz); kein eigener `OnUpdate`.
+
+**Offen / im Spiel prüfen** (Annahmen)
+1. Ein Frame mit `EnableMouse(true)` ohne jede Textur nimmt die Maus auf seiner ganzen Fläche (Ziehen, Klick, `OnEnter`).
+2. `SetFrameLevel` am Griff nimmt sein Kind (das Schild) mit; unter Griffen gleicher Ebene `DIALOG` bekommt der mit dem höheren Level die Maus. Panel (`EditDock`) und Leiste des Verschiebemodus liegen mit Level 300 darüber und bleiben klickbar, auch wenn ein Griff unter ihnen liegt.
+3. `GetCursorPosition()` geteilt durch `UIParent:GetEffectiveScale()` liegt im selben Maß wie `GetLeft`/`GetBottom` der Griffe (Kinder von `UIParent`); `OnMouseUp` kommt beim Griff an, der `OnMouseDown` bekam.
+4. Durchklicken: drei überlappende Griffe (Raid-Stufen ohne „gleicher Platz“), drei Klicks auf dieselbe Stelle gehen reihum, „2 / 3“ steht neben dem Schild, Ziehen greift danach den ausgewählten. Toleranz für „dieselbe Stelle“: 4 Einheiten.
+5. Lesbarkeit: blasse Linie und freier Name (Kontur) auf hellem Gelände (Schnee, Himmel) und auf dunklem; 1 px helle Linie mit je 1 px dunklem Saum bleibt bei jedem UI-Maßstab scharf.
+6. Maße: Zahlen folgen beim Ziehen ohne Ruckeln; Abstandszahl überdeckt bei sehr schmalen Griffen am oberen Rand das Schild nicht störend; die Größe steht unten rechts, am unteren Bildrand innen.
+7. Tastenfeld: unten in der Bildmitte stört es die Aktionsleisten nicht (es nimmt keine Maus); im Edit Mode hängt es unter BoroUIs Panel und bleibt auf kleinen Bildschirmen im Bild.
+8. **Befund, nicht geändert:** `pixel()` in `Core/Mover.lua` liest `local _, h = GetPhysicalScreenSize and GetPhysicalScreenSize()`; ein `and`-Ausdruck gibt in Lua nur den ersten Wert weiter, `h` ist also immer `nil` und `pixel()` liefert immer 1. Die Pfeiltasten schieben damit um eine UI-Einheit, nicht um einen Bildschirmpixel. Die neuen Zahlen rechnen mit demselben `Mover.Pixel()` und stimmen deshalb mit den Pfeiltasten überein; wird `pixel()` berichtigt, zählen beide in echten Pixeln.

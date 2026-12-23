@@ -159,20 +159,6 @@ function Mover:PinTop(id)
     return true
 end
 
--- The name tag of a handle: above it; below when the screen ends above, inside when both end.
-function Mover.PlaceTag(o)
-    local tag, top, bottom, screen = o.tag, o:GetTop(), o:GetBottom(), UIParent:GetHeight()
-    if not tag then return end
-    local side = "above"
-    if top and bottom and screen and top + 20 > screen then side = bottom - 20 < 0 and "inside" or "below" end
-    if side == o.tagSide then return end
-    o.tagSide = side
-    tag:ClearAllPoints()
-    if side == "above" then tag:SetPoint("BOTTOMLEFT", o, "TOPLEFT", 0, 2)
-    elseif side == "below" then tag:SetPoint("TOPLEFT", o, "BOTTOMLEFT", 0, -2)
-    else tag:SetPoint("TOPLEFT", o, "TOPLEFT", 2, -2) end
-end
-
 local function place(o, entry)
     -- The overlay covers the element, at least a small grab area.
     local f = entry.frame
@@ -331,7 +317,6 @@ local function keyCatcher()
 end
 
 local function createOverlay(entry)
-    local T, C = ns.Theme, ns.Theme.color
     local o = CreateFrame("Frame", nil, UIParent)
     o:SetFrameStrata("DIALOG")
     o:SetMovable(true)
@@ -339,39 +324,14 @@ local function createOverlay(entry)
     o:RegisterForDrag("LeftButton")
     o:SetClampedToScreen(true)
     o.entry = entry
-    local plate = T:Plate(o, { radius = T.radius.control, fill = C.pitch, alpha = 0.55, ring = C.ctlEdge })
-    local tag = CreateFrame("Frame", nil, o)
-    o.tag = tag
-    local tagPlate = T:Plate(tag, { radius = T.radius.control, fill = C.pitch, alpha = 0.9, ring = C.hair })
-    local label = tag:CreateFontString(nil, "OVERLAY")
-    T:SetRole(label, "labelBold", C.text)
-    label:SetPoint("LEFT", 6, 0)
-    label:SetText(L(entry.label))
-    o.tagLabel = label
-    tag:SetSize(math.max(40, (label:GetStringWidth() or 40) + 12), 18)
-    -- Hover: the bright control edge; the selected element (arrow keys) in gold (Glut rule).
-    local function hot(on)
-        local sel = selected == o
-        local ring = sel and C.gold or (on and C.ctlEdgeHi or C.ctlEdge)
-        plate:SetRing(ring)
-        tagPlate:SetRing(sel and C.gold or (on and C.ctlEdgeHi or C.hair))
-        local ink = sel and C.lite or (on and C.inkHi or C.text)
-        label:SetTextColor(ink[1], ink[2], ink[3])
-    end
+    -- An outline with a name, no fill (Core/MoverLook.lua): the element stays in view.
+    local hot = ns.MoverLook.Dress(o, L(entry.label))
     o:SetScript("OnEnter", function(self)
         hovered = self
         hot(true)
+        -- The keys stand once at the edge of the screen; the tooltip only names the element.
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        if Mover.picking then
-            GameTooltip:SetText(ns.Hub.PickTitle(entry))
-            GameTooltip:Show()
-            return
-        end
-        GameTooltip:SetText(L(entry.label))
-        T:TipLine(GameTooltip, L("Ziehen: verschieben (Umschalt: ohne Einrasten)"))
-        T:TipLine(GameTooltip, L("Klick: auswählen, Einstellungen daneben"))
-        T:TipLine(GameTooltip, L("Pfeiltasten: 1 Pixel (Umschalt: 10), Esc: Auswahl aufheben"))
-        T:TipLine(GameTooltip, L("H: diesen Griff ausblenden, Umschalt+H: alle wieder zeigen"))
+        GameTooltip:SetText(Mover.picking and ns.Hub.PickTitle(entry) or L(entry.label))
         GameTooltip:Show()
     end)
     o:SetScript("OnLeave", function(self)
@@ -387,6 +347,7 @@ local function createOverlay(entry)
         GameTooltip:Hide()
         self.dragged = true
         self.dragging = true
+        ns.MoverLook.Forget()
         Mover.Select(self)
         self:StartMoving()
         ns.MoverSnap.Begin(self)  -- snap targets once, guide lines while it is dragged
@@ -424,12 +385,14 @@ local function createOverlay(entry)
             ns.Hub:EndPick(entry.id)
             return
         end
-        -- Left click: selects the element and opens its quick settings beside it.
-        Mover.Select(self)
+        -- A click selects the element and opens its quick settings beside it. Where handles
+        -- overlap, the next click on the same spot takes the one behind.
+        local pick = ns.MoverLook.Pick(self)
+        Mover.Select(pick)
         if ns.QuickSettings then
-            ns.QuickSettings.Open(self)
+            ns.QuickSettings.Open(pick)
         elseif button == "RightButton" then
-            local key = pageOf(entry.id)
+            local key = pageOf(pick.entry.id)
             if key and ns.Settings then
                 if ns.Hub then ns.Hub.returnToSettings = false end
                 Mover:SetUnlocked(false)
@@ -495,6 +458,7 @@ local function refreshOne(id, entry, all)
         overlays[id] = o
         if all or fresh then place(o, entry) end
         o:Show()
+        if fresh then o.hot(false) end  -- line widths for the screen scale of now
         Mover.PlaceTag(o)
     elseif o then
         if selected == o then Mover.Select(nil) end
