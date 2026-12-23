@@ -1,8 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Equipment durability (DurabilityFrame): a block figure; every damaged piece carries its
--- percent on a thin line beside the figure. No list, no background.
+-- Equipment durability (DurabilityFrame): a figure made of small rounded fields, one or two per
+-- slot; beside it the worst percent, the name of that slot and how many more are damaged. No background.
 -- Taint (code that touched Blizzard's data loses the right to do protected things): nothing
 -- written into Blizzard's table, no script, no hook.
 local Skin = ns.Skin
@@ -18,45 +18,42 @@ ns.DurabilitySkin = D
 D.SLOTS = { "Head", "Shoulders", "Chest", "Waist", "Legs", "Feet", "Wrists", "Hands", "Weapon", "Shield", "Ranged" }
 local PIECES = { "Head", "Shoulders", "Chest", "Waist", "Legs", "Feet", "Wrists", "Hands", "Weapon", "Shield",
     "OffWeapon", "Ranged" }
--- The block figure, 38 x 44 drawn at ZOOM: per slot its blocks as { x, y, w, h } from the figure's top left.
-local FIGURE_W, FIGURE_H, ZOOM = 38, 44, 2
--- Per slot the number of its place on the character (for GetInventoryItemDurability).
+-- Per slot its number on the character and the global that holds its name.
 local PLACE = { Head = 1, Shoulders = 3, Chest = 5, Waist = 6, Legs = 7, Feet = 8, Wrists = 9, Hands = 10,
     Weapon = 16, Shield = 17, Ranged = 18 }
--- Per slot where its percent stands: the side of the figure and the height from the figure's top.
--- Chosen by hand so that no two numbers on one side touch.
-local MARK = {
-    Shoulders = { "LEFT", 19 }, Chest = { "LEFT", 33 }, Weapon = { "LEFT", 47 }, Legs = { "LEFT", 66 }, Feet = { "LEFT", 82 },
-    Head = { "RIGHT", 7 }, Shield = { "RIGHT", 20 }, Wrists = { "RIGHT", 31 }, Hands = { "RIGHT", 42 },
-    Waist = { "RIGHT", 53 }, Ranged = { "RIGHT", 67 },
+local NAME = { Head = "HEADSLOT", Shoulders = "SHOULDERSLOT", Chest = "CHESTSLOT", Waist = "WAISTSLOT",
+    Legs = "LEGSSLOT", Feet = "FEETSLOT", Wrists = "WRISTSLOT", Hands = "HANDSSLOT", Weapon = "MAINHANDSLOT",
+    Shield = "SECONDARYHANDSLOT", Ranged = "RANGEDSLOT" }
+-- The figure is drawn twice as large and scaled to half: that halves the corners too, so they fit
+-- the small fields. Per slot its fields as { x, y, w, h } from the figure's top left.
+local FIGURE_W, FIGURE_H, SCALE = 152, 176, 0.5
+local FIELDS = {
+    Head = { { 60, 0, 32, 28 } },
+    Shoulders = { { 24, 32, 24, 18 }, { 104, 32, 24, 18 } },
+    Chest = { { 52, 32, 48, 46 } },
+    Wrists = { { 24, 54, 24, 24 }, { 104, 54, 24, 24 } },
+    Hands = { { 24, 82, 24, 16 }, { 104, 82, 24, 16 } },
+    Waist = { { 52, 82, 48, 14 } },
+    Legs = { { 52, 100, 22, 52 }, { 78, 100, 22, 52 } },
+    Feet = { { 48, 156, 26, 18 }, { 78, 156, 26, 18 } },
+    Weapon = { { 0, 38, 14, 88 } },
+    Shield = { { 136, 32, 16, 46 } },
+    Ranged = { { 136, 82, 16, 60 } },
 }
--- The number starts GAP beside the figure; its line ends 3 before it.
-local GAP = 9
-local BLOCKS = {
-    Head = { { 15, 0, 8, 7 } },
-    Shoulders = { { 8, 8, 22, 3 } },
-    Chest = { { 13, 12, 12, 10 } },
-    Wrists = { { 8, 12, 4, 7 }, { 26, 12, 4, 7 } },
-    Hands = { { 8, 20, 4, 4 }, { 26, 20, 4, 4 } },
-    Waist = { { 13, 23, 12, 3 } },
-    Legs = { { 13, 27, 5, 11 }, { 20, 27, 5, 11 } },
-    Feet = { { 11, 39, 7, 4 }, { 20, 39, 7, 4 } },
-    Weapon = { { 1, 8, 3, 24 } },
-    Shield = { { 33, 8, 5, 12 } },
-    Ranged = { { 34, 22, 3, 16 } },
-}
+local GAP = 10  -- between figure and text
 local EVENTS = { "UPDATE_INVENTORY_ALERTS", "UPDATE_INVENTORY_DURABILITY", "PLAYER_ENTERING_WORLD" }
 
-local card, figure, blocks, marks
+local card, figure, fields, lead, name, more
 local state = {}  -- slot -> last painted status
+local textSide
 
--- Durability of one place as a share, nil when the game does not tell.
+-- Durability of one place as a share; nil without a number, false when the number is a secret
+-- value (the game shows it but does not let addons calculate with it).
 local function share(place)
     if type(GetInventoryItemDurability) ~= "function" then return nil end
     local cur, max = GetInventoryItemDurability(place)
-    if IsPlain(cur) and IsPlain(max) and type(cur) == "number" and type(max) == "number" and max > 0 then
-        return cur / max
-    end
+    if ns.IsSecret(cur) or ns.IsSecret(max) then return false end
+    if type(cur) == "number" and type(max) == "number" and max > 0 then return cur / max end
     return nil
 end
 
@@ -68,30 +65,69 @@ local function status(index)
     return 0
 end
 
-local function ink(s)
-    if s == 2 then return C.danger, 1 end
-    if s == 1 then return C.amber, 1 end
-    return C.pitch, 0.7  -- at rest a dark shape that reads on any ground
+local function paintField(plate, s)
+    if s == 0 then
+        plate:SetFill(C.pitch, 0.7)  -- a dark shape that reads on any ground
+        plate:SetRing(C.dim, 0.6)
+    else
+        local c = s == 2 and C.danger or C.amber
+        plate:SetFill(c)
+        plate:SetRing(c)
+    end
+end
+
+-- The text stands on the side with more room: left of the figure in the right half of the screen.
+local function placeText()
+    local x, mid = card:GetCenter(), UIParent:GetCenter()
+    local left = not (IsPlain(x) and IsPlain(mid) and x and mid
+        and x * card:GetEffectiveScale() < mid * UIParent:GetEffectiveScale())
+    local side = left and "LEFT" or "RIGHT"
+    if side == textSide then return end
+    textSide = side
+    local near = left and "RIGHT" or "LEFT"  -- the edge of the text that faces the figure
+    figure:ClearAllPoints()
+    figure:SetPoint("TOP" .. near, card, "TOP" .. near, 0, -6 / SCALE)
+    lead:ClearAllPoints()
+    lead:SetPoint("TOP" .. near, figure, "TOP" .. side, left and -GAP or GAP, -14)
+    name:ClearAllPoints()
+    name:SetPoint("TOP" .. near, lead, "BOTTOM" .. near, 0, -2)
+    more:ClearAllPoints()
+    more:SetPoint("TOP" .. near, name, "BOTTOM" .. near, 0, -3)
 end
 
 local function paint()
     if not card then return end
+    placeText()
+    local count, worst, slotOfWorst, unknown = 0, nil, nil, false
     for index, slot in ipairs(D.SLOTS) do
         local s = status(index)
         if state[slot] ~= s then
             state[slot] = s
-            local c, a = ink(s)
-            for _, t in ipairs(blocks[slot]) do t:SetVertexColor(c[1], c[2], c[3], a) end
+            for _, plate in ipairs(fields[slot]) do paintField(plate, s) end
+        end
+        if s > 0 then
+            count = count + 1
+            local p = share(PLACE[slot])
+            if p == nil and s == 2 then p = 0 end  -- broken, and the game names no number
+            if not p then
+                unknown = true
+            elseif not worst or p < worst then
+                worst, slotOfWorst = p, slot
+            end
         end
     end
-    -- A damaged piece shows its percent. A broken piece without a number counts as 0.
-    for _, slot in ipairs(D.SLOTS) do
-        local s, mark = state[slot], marks[slot]
-        local p = s > 0 and (share(PLACE[slot]) or (s == 2 and 0 or nil))
-        mark.text:SetShown(p and true or false)
-        mark.shade:SetShown(p and true or false)
-        mark.line:SetShown(p and true or false)
-        if p then mark.text:SetText(("%d\194\160%%"):format(math.floor(p * 100 + 0.5))) end
+    -- With one number missing nobody knows which is the worst: then only the figure speaks.
+    local known = worst ~= nil and not unknown
+    lead:SetShown(known)
+    name:SetShown(known)
+    more:SetShown(known and count > 1)
+    if not known then return end
+    lead:SetText(Theme.Pct(worst))
+    name:SetText(rawget(_G, NAME[slotOfWorst]) or "")
+    if count == 2 then
+        more:SetText(L("1 weiteres beschädigt"))
+    elseif count > 2 then
+        more:SetText(L("%d weitere beschädigt"):format(count - 1))
     end
 end
 D.Paint = paint  -- tests
@@ -131,51 +167,26 @@ local function build(f)
     card = CreateFrame("Frame", nil, f)
     card:SetAllPoints(f)
     figure = CreateFrame("Frame", nil, card)
-    figure:SetSize(FIGURE_W * ZOOM, FIGURE_H * ZOOM)
-    figure:SetPoint("TOP", card, "TOP", 0, -6)
-    blocks = {}
+    figure:SetSize(FIGURE_W, FIGURE_H)
+    figure:SetScale(SCALE)
+    fields = {}
     for _, slot in ipairs(D.SLOTS) do
-        blocks[slot] = {}
-        for i, b in ipairs(BLOCKS[slot]) do
-            local t = figure:CreateTexture(nil, "ARTWORK")
-            t:SetTexture(Theme.bar)
-            t:SetSize(b[3] * ZOOM, b[4] * ZOOM)
-            t:SetPoint("TOPLEFT", figure, "TOPLEFT", b[1] * ZOOM, -b[2] * ZOOM)
-            blocks[slot][i] = t
+        fields[slot] = {}
+        for i, b in ipairs(FIELDS[slot]) do
+            local plate = Theme:Plate(figure, { radius = Theme.radius.control, keepRing = true })
+            plate:Box(figure, b[1], -b[2], b[1] + b[3] - FIGURE_W, FIGURE_H - b[2] - b[4])
+            paintField(plate, 0)
+            fields[slot][i] = plate
         end
     end
-    marks = {}
-    for _, slot in ipairs(D.SLOTS) do
-        local side, y = MARK[slot][1], MARK[slot][2]
-        local left = side == "LEFT"
-        -- The line runs from the outer edge of the slot's block on that side to just before the number.
-        local edge = left and FIGURE_W or 0
-        for _, b in ipairs(BLOCKS[slot]) do
-            edge = left and math.min(edge, b[1]) or math.max(edge, b[1] + b[3])
-        end
-        local length = (left and edge or FIGURE_W - edge) * ZOOM + GAP - 3
-        local mark = { text = text(card, Theme.display, 11, C.gold) }
-        mark.text:SetPoint(left and "RIGHT" or "LEFT", figure, left and "TOPLEFT" or "TOPRIGHT", left and -GAP or GAP, -y)
-        -- A dark line under the light one, so it reads on any ground.
-        for key, thick in pairs({ shade = 3, line = 1 }) do
-            local t = figure:CreateTexture(nil, "OVERLAY", nil, key == "line" and 2 or 1)
-            t:SetTexture(Theme.bar)
-            local c = key == "line" and C.dim or C.pitch
-            t:SetVertexColor(c[1], c[2], c[3], key == "line" and 1 or 0.9)
-            t:SetSize(length, thick)
-            t:SetPoint(left and "RIGHT" or "LEFT", figure, left and "TOPLEFT" or "TOPRIGHT",
-                left and edge * ZOOM or (edge - FIGURE_W) * ZOOM, -y)
-            t:Hide()
-            mark[key] = t
-        end
-        mark.text:Hide()
-        marks[slot] = mark
-    end
+    lead = text(card, Theme.display, Theme.fs.x2, C.gold)
+    name = text(card, Theme.body, Theme.fs.sm, C.text)
+    more = text(card, Theme.body, Theme.fs.xs, C.dim)
     card.searchText = L("Haltbarkeit")
     card:SetScript("OnShow", onShow)
     card:SetScript("OnHide", onHide)
 end
-function D.Parts() return card, blocks, marks end  -- tests
+function D.Parts() return card, fields, { lead = lead, name = name, more = more, figure = figure } end  -- tests
 
 Skin:Register("Durability", "Blizzard_DurabilityFrame", function()
     local f = rawget(_G, "DurabilityFrame")

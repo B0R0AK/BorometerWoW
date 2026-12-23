@@ -83,7 +83,7 @@ ns.SkinLabels = {
         CooldownManager = { "Cooldown Manager", "System", "Ein und aus auf der Seite „Abklingzeiten“", page = "cooldowns" },
         SwingTimer = { "Swingtimer", "System", "Ein und aus auf der Seite „Swingtimer“",
             page = "swing" },
-        Durability = { "Haltbarkeit der Ausrüstung", "System", "Figur mit der Prozentzahl an jedem beschädigten Teil" },
+        Durability = { "Haltbarkeit der Ausrüstung", "System", "Figur, daneben der schlechteste Wert mit dem Namen des Teils" },
         Totems = { "Totems", "Charakter", "Totemleiste (Forever) und die gestellten Totems am Spielerfenster" },
         PersonalResource = { "Persönliche Ressourcenanzeige", "System", "Lebens- und Ressourcenbalken unter dem Charakter" },
         EditMode = { "Edit Mode", "System", "Ein und aus auf der Seite „Verschieben“", page = "move" },
