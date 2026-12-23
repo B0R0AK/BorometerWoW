@@ -13318,6 +13318,23 @@ test("move mode: a left click selects and opens the quick settings, a drag does 
     assert(propagated == true, "Escape without a selection reaches the game")
     keys:GetScript("OnKeyDown")(keys, "LEFT")
     assert(propagated == true, "arrows without a selection too")
+    -- H puts the handle under the mouse away; Shift+H brings all back.
+    keys:GetScript("OnKeyDown")(keys, "H")
+    assert(propagated == true and o2:IsShown(), "H without a handle under the mouse reaches the game")
+    o2:GetScript("OnEnter")(o2)
+    keys:GetScript("OnKeyDown")(keys, "H")
+    assert(propagated == false and not o2:IsShown() and o:IsShown(), "H hides only the handle under the mouse")
+    keys:GetScript("OnKeyDown")(keys, "H")
+    assert(propagated == true, "nothing under the mouse any more")
+    S.shift = true
+    keys:GetScript("OnKeyDown")(keys, "H")
+    S.shift = false
+    assert(propagated == false and o2:IsShown(), "Shift+H shows all handles again")
+    o2:GetScript("OnEnter")(o2)
+    keys:GetScript("OnKeyDown")(keys, "H")
+    Mover:SetUnlocked(false)
+    Mover:SetUnlocked(true)
+    assert(o2:IsShown(), "a hidden handle is back when the move mode opens again")
     o2.GetCenter, keys.SetPropagateKeyboardInput = nil, nil
     UIParent.GetCenter = oldUC
     ns.Config:Get("movers").QuestTracker = nil

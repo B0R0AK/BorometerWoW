@@ -3648,3 +3648,4 @@ T["Eine Rolle ist markiert, solange alle Filter ihr entsprechen. Es ändern sich
 T["Heiler, Tank oder Schaden: Seite „Gruppe und Raid“, Bereich „Auren der Gruppe“"] = "Healer, tank or damage: page \"Group and raid\", area \"Group auras\""
 T["Beute würfeln"] = "Loot rolls"
 T["Klassenfarbe"] = "Class colour"
+T["H: diesen Griff ausblenden, Umschalt+H: alle wieder zeigen"] = "H: hide this handle, Shift+H: show all again"
