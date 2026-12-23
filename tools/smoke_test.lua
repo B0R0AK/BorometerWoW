@@ -29226,22 +29226,251 @@ test("XP bar: the text changes sides when it would leave the screen, also while 
 end)
 
 -- Report of the owner (06.12.2026): at the top edge the name tag of a handle left the screen.
-test("move mode: the name tag goes below the handle at the top edge, inside when there is no room at all", function()
+-- Since the outline handles (23.12.2026) it goes inside the frame there, and stays left of the right edge.
+test("move mode: the name tag stays on screen: inside the handle at the top edge, shifted at the right edge", function()
     local screen = UIParent:GetHeight()
+    local uw = UIParent.w
+    UIParent.w = 1920
     ns.Mover:SetUnlocked(true)
     local o = ns.Mover.Overlays().XPBar
     o.bottom, o.h = 500, 20
     ns.Mover.PlaceTag(o)
-    assert(o.tag.points[1][1] == "BOTTOMLEFT" and o.tag.points[1][3] == "TOPLEFT", "room: above")
+    assert(o.tag.points[1][1] == "BOTTOMLEFT" and o.tag.points[1][3] == "TOPLEFT" and o.tag.points[1][4] == 0, "room: above")
     o.bottom = screen - 20
     ns.Mover.PlaceTag(o)
-    assert(o.tag.points[1][1] == "TOPLEFT" and o.tag.points[1][3] == "BOTTOMLEFT", "top edge: below")
+    assert(o.tag.points[1][1] == "TOPLEFT" and o.tag.points[1][3] == "TOPLEFT" and o.tag.points[1][5] < 0, "top edge: inside the frame")
     o.bottom, o.h = 0, screen
     ns.Mover.PlaceTag(o)
     assert(o.tag.points[1][3] == "TOPLEFT" and o.tag.points[1][5] < 0, "as high as the screen: inside")
-    o.bottom = nil
+    -- A narrow handle at the right edge: the tag is wider than the room to the right.
+    o.bottom, o.h, o.left = 500, 20, 1900
+    ns.Mover.PlaceTag(o)
+    local x = o.tag.points[1][4]
+    assert(o.tag.points[1][1] == "BOTTOMLEFT" and x < 0 and 1900 + x + o.tag:GetWidth() == 1920, "right edge: the tag ends at the screen edge")
+    o.count:Show()
+    ns.Mover.PlaceTag(o)
+    assert(1900 + o.tag.points[1][4] + o.tag:GetWidth() + 4 + o.count:GetWidth() == 1920, "the count beside it stays on screen too")
+    o.count:Hide()
+    o.bottom, o.left = nil, nil
+    UIParent.w = uw
     ns.Mover:SetUnlocked(false)
 end)
+
+-- Owner, 23.12.2026: handles as outlines with focus, click-through, sizes and one field of key hints.
+do
+    -- A handle with a real rectangle: the stub has no layout, so the last centre point moves it.
+    local function solid(o, l, b, w, h)
+        o.left, o.bottom, o.w, o.h = l, b, w, h
+        function o:GetCenter() return self.left + self.w / 2, self.bottom + self.h / 2 end
+        function o:SetPoint(point, _, rel, x, y)
+            if point == "CENTER" and rel == "BOTTOMLEFT" then self.left, self.bottom = x - self.w / 2, y - self.h / 2 end
+        end
+    end
+    local function loose(o) o.left, o.bottom, o.GetCenter, o.SetPoint = nil, nil, nil, nil end
+    local function click(h)
+        h:GetScript("OnMouseDown")(h, "LeftButton")
+        h:GetScript("OnMouseUp")(h, "LeftButton")
+    end
+    local function drag(h)
+        h:GetScript("OnMouseDown")(h, "LeftButton")
+        h:GetScript("OnDragStart")(h)
+        h:GetScript("OnDragStop")(h)
+        h:GetScript("OnMouseUp")(h, "LeftButton")
+    end
+    local function screen(fn)
+        local uw, uh, sh, cursor = UIParent.w, UIParent.h, S.screenHeight, S.cursor
+        UIParent.w, UIParent.h, S.screenHeight = 1920, 1080, 768  -- one unit is one screen pixel
+        ns.Mover:SetUnlocked(true)
+        local a, b, c = ns.Mover._overlay("XPBar"), ns.Mover._overlay("QuestTracker"), ns.Mover._overlay("Minimap")
+        assert(a and b and c, "three handles")
+        local ok, err = pcall(fn, a, b, c)
+        loose(a) loose(b) loose(c)
+        ns.Mover:SetUnlocked(false)
+        ns.QuickSettings.Close()
+        UIParent.w, UIParent.h, S.screenHeight, S.cursor = uw, uh, sh, cursor
+        ns.Config:Get("movers").QuestTracker, ns.Config:Get("movers").XPBar = nil, nil
+        if not ok then error(err, 0) end
+    end
+
+    test("move mode: a handle is an outline without a fill; rest is pale, hover bright with a tag, the selection gold", function()
+        screen(function(a, b)
+            local C, look = ns.Theme.color, a.look
+            assert(a.plate == nil and look.fill == nil and look.plate.owner == a.tag, "no plate on the handle: the only plate is the name tag's")
+            for _, t in ipairs(look.light) do assert(t.texture == ns.Theme.bar and (t.h == 1 or t.w == 1), "four hairlines") end
+            for _, t in ipairs(look.dark) do assert((t.h == 3 or t.w == 3) and t.vcolor[1] == C.pitch[1], "a dark seam under them") end
+            assert(#look.light == 4 and #look.dark == 4 and a._mouse == true, "and the whole area still takes the mouse")
+            -- Rest.
+            assert(look.state == "rest" and look.light[1].vcolor[1] == C.ctlEdge[1] and look.light[1].vcolor[4] == C.ctlEdge[4], "rest: a pale line")
+            assert(look.plate.fill.shown == false and a.tagLabel.font[3] == "OUTLINE" and a.tagLabel.tc[4] < 1, "rest: the name as free pale text with an outline")
+            -- Mouse over it.
+            a:GetScript("OnEnter")(a)
+            assert(look.state == "hover" and look.light[1].vcolor[1] == C.text[1] and look.light[1].vcolor[4] == 1, "hover: a bright line")
+            assert(look.plate.fill.shown and a.tagLabel.font[3] == "" and a.tagLabel.tc[1] == C.inkHi[1], "hover: the name on its tag")
+            assert(look.plate.ring[1].vcolor[1] == C.ctlEdgeHi[1] and b.look.state == "rest", "a cool edge; the others stay pale")
+            a:GetScript("OnLeave")(a)
+            assert(look.state == "rest" and look.plate.fill.shown == false, "back to rest")
+            -- Selected.
+            click(a)
+            assert(look.state == "selected" and look.light[1].vcolor[1] == C.gold[1] and look.light[1].h == 2 and look.light[3].w == 2, "selected: a gold frame of 2 px")
+            assert(look.plate.fill.shown and look.plate.ring[1].shown ~= false and look.plate.ring[1].vcolor[1] == C.gold[1], "and a gold edge on the tag")
+            a:GetScript("OnLeave")(a)
+            assert(look.state == "selected" and a.tagLabel.tc[1] == C.lite[1], "the selection keeps its look without the mouse")
+            click(b)
+            assert(look.state == "rest" and b.look.state == "selected", "one selection")
+        end)
+    end)
+
+    test("move mode: clicks on one spot go through overlapping handles, round and round; a drag is no click", function()
+        screen(function(a, b, c)
+            local Mover = ns.Mover
+            solid(a, 100, 100, 100, 20)
+            solid(b, 50, 50, 200, 100)
+            solid(c, 0, 0, 400, 300)
+            Mover.RefreshHandles()
+            assert(a:GetFrameLevel() > b:GetFrameLevel() and b:GetFrameLevel() > c:GetFrameLevel(), "the smallest handle lies on top")
+            local function is(o, text)
+                return Mover.SelectedOverlay() == o and ns.QuickSettings.Current() == o and o.count.shown and o.count.text.text == text
+            end
+            S.cursor = { 150, 110 }
+            click(a)
+            assert(is(a, "1 / 3"), "first click: the top one, 1 / 3")
+            assert(a.count.text.tc[1] == ns.Theme.color.gold[1], "the number in gold")
+            click(a)
+            assert(is(b, "2 / 3") and not a.count.shown, "second click on the same spot: the one behind")
+            assert(b:GetFrameLevel() > a:GetFrameLevel(), "the selection comes to the front: the mouse reaches it")
+            click(b)
+            assert(is(c, "3 / 3") and c:GetFrameLevel() > a:GetFrameLevel(), "third click: the last")
+            click(c)
+            assert(is(a, "1 / 3") and a:GetFrameLevel() > c:GetFrameLevel() and a:GetFrameLevel() > b:GetFrameLevel(), "and round again")
+            -- Another spot starts anew.
+            S.cursor = { 160, 105 }
+            click(a)
+            assert(is(a, "1 / 3"), "a click elsewhere keeps the handle that was hit")
+            -- A drag is no click: the next click takes the dragged handle, not the one behind.
+            drag(a)
+            assert(Mover.SelectedOverlay() == a and not a.count.shown, "dragged: selected, no count")
+            click(a)
+            assert(is(a, "1 / 3"), "the click after a drag does not go on")
+            click(a)
+            assert(is(b, "2 / 3"))
+            -- A spot with one handle only: no count.
+            S.cursor = { 350, 250 }
+            click(c)
+            assert(Mover.SelectedOverlay() == c and not c.count.shown and not b.count.shown, "alone: no count")
+            -- H still puts the handle under the mouse away; the round is one shorter then.
+            local keys = Mover._keys()
+            a:GetScript("OnEnter")(a)
+            keys:GetScript("OnKeyDown")(keys, "H")
+            assert(not a:IsShown() and b:IsShown() and c:IsShown(), "H hides the handle under the mouse as before")
+            S.cursor = { 150, 110 }
+            click(b)
+            assert(is(b, "1 / 2"), "two handles left under the click")
+            click(b)
+            assert(is(c, "2 / 2"))
+            S.shift = true
+            keys:GetScript("OnKeyDown")(keys, "H")
+            S.shift = false
+            assert(a:IsShown(), "Shift+H brings it back")
+            -- Picking (settings of an element): nothing is selected, the top handle is taken.
+            ns.Hub:Pick()
+            solid(a, 100, 100, 100, 20)  -- opening the mode put the handles on their elements again
+            solid(b, 50, 50, 200, 100)
+            Mover.RefreshHandles()
+            assert(a:GetFrameLevel() > b:GetFrameLevel(), "picking: the smallest on top")
+            click(a)
+            assert(not Mover:IsUnlocked() and Mover.SelectedOverlay() == nil, "picking ends with the first click")
+            if BorometerSettings then BorometerSettings:Hide() end
+            Mover:SetUnlocked(true)
+        end)
+    end)
+
+    test("move mode: size and edge distances of the selection in screen pixels, following arrows and the drag", function()
+        screen(function(_, b)
+            local Mover, Look, C = ns.Mover, ns.MoverLook, ns.Theme.color
+            solid(b, 50, 60, 200, 100)
+            assert(not (Look.Measure() and Look.Measure().shown), "nothing selected: no numbers")
+            Mover.Select(b)
+            local m = Look.Measure()
+            assert(m.shown and m.scripts.OnUpdate == nil, "numbers show, no polling of their own")
+            assert(m.size.text == "200 \195\151 100", "width x height")
+            assert(m.x.side == "LEFT" and m.x.num.text == 50 and m.x.line.w == 50 and m.x.line.points[1][1] == "RIGHT" and m.x.line.points[1][2] == b,
+                "a line to the nearer left edge with the distance")
+            assert(m.y.side == "BOTTOM" and m.y.num.text == 60 and m.y.line.h == 60 and m.y.line.points[1][1] == "TOP", "and to the nearer bottom edge")
+            assert(m.x.num.tc[1] == C.gold[1] and m.x.num.font[1] == ns.Theme.display, "numbers in Anton and gold")
+            -- Arrow keys.
+            local keys = Mover._keys()
+            keys:GetScript("OnKeyDown")(keys, "RIGHT")
+            assert(m.x.num.text == 51 and m.y.num.text == 60, "one pixel to the right")
+            S.shift = true
+            keys:GetScript("OnKeyDown")(keys, "UP")
+            S.shift = false
+            assert(m.x.num.text == 51 and m.y.num.text == 70, "ten pixels up")
+            -- The drag: the tick of the guide lines carries the numbers.
+            b:GetScript("OnMouseDown")(b, "LeftButton")
+            b:GetScript("OnDragStart")(b)
+            local guides = ns.MoverSnap.Guides()
+            b.left, b.bottom = 1700, UIParent:GetHeight() - 180
+            guides.scripts.OnUpdate(guides, 0.01)
+            assert(m.x.side == "RIGHT" and m.x.num.text == 20 and m.x.line.points[1][1] == "LEFT", "dragged to the right: distance to the right edge")
+            assert(m.y.side == "TOP" and m.y.num.text == 80 and m.y.line.points[1][1] == "BOTTOM", "and to the top edge")
+            b.left = 1720
+            guides.scripts.OnUpdate(guides, 0.01)
+            assert(m.x.shown ~= false and m.x.num.shown == false and m.x.line.shown == false, "at the edge: no line, no number")
+            b:GetScript("OnDragStop")(b)
+            b:GetScript("OnMouseUp")(b, "LeftButton")
+            -- The numbers count in the step of the arrow keys (Mover.Pixel), whatever the screen.
+            S.screenHeight = 1440
+            solid(b, 50, 60, 200, 100)
+            Look.Follow()
+            local p = Mover.Pixel()
+            local before = m.x.num.text
+            assert(before == math.floor(50 / p + 0.5) and m.size.text == math.floor(200 / p + 0.5) .. " \195\151 " .. math.floor(100 / p + 0.5),
+                "the unit of the arrow keys")
+            keys:GetScript("OnKeyDown")(keys, "RIGHT")
+            assert(m.x.num.text == before + 1, "one arrow press is one more")
+            keys:GetScript("OnKeyDown")(keys, "ESCAPE")
+            assert(not m.shown, "gone with the selection")
+        end)
+    end)
+
+    test("move mode: the key hints stand once at the edge, the tooltip of a handle only names it", function()
+        local Look = ns.MoverLook
+        assert(not (Look.Hints() and Look.Hints().shown), "no hints outside the move mode")
+        screen(function(a)
+            local hints = Look.Hints()
+            assert(hints and hints.shown and #hints.lines == 4, "four lines of keys")
+            assert(hints.lines[1].text == ns.L("Ziehen: verschieben (Umschalt: ohne Einrasten)")
+                and hints.lines[4].text == ns.L("H: diesen Griff ausblenden, Umschalt+H: alle wieder zeigen"), "the texts the tooltips had")
+            assert(hints.points[1][1] == "BOTTOM" and hints.points[1][2] == UIParent and hints._mouse == nil, "at the bottom of the screen, taking no mouse")
+            local title, lines = nil, 0
+            local setText, addLine = GameTooltip.SetText, GameTooltip.AddLine
+            GameTooltip.SetText = function(_, t) title = t end
+            GameTooltip.AddLine = function() lines = lines + 1 end
+            a:GetScript("OnEnter")(a)
+            a:GetScript("OnLeave")(a)
+            GameTooltip.SetText, GameTooltip.AddLine = setText, addLine
+            assert(title == ns.L(a.entry.label) and lines == 0, "tooltip: the name, no key lines")
+            -- Picking moves nothing: no hints.
+            ns.Hub:Pick()
+            assert(not hints.shown, "no key hints while picking")
+            ns.Hub:EndPick()
+            if BorometerSettings then BorometerSettings:Hide() end
+            ns.Mover:SetUnlocked(true)
+            assert(hints.shown)
+        end)
+        assert(not Look.Hints().shown, "gone with the move mode")
+        -- In Edit Mode they hang under BoroUI's panel.
+        local stand = rawget(_G, "EditModeManagerFrame")
+        EditModeManagerFrame = nil
+        EventRegistry:Trigger("EditMode.Enter")
+        local hints, dock = Look.Hints(), ns.EditDock.Frame()
+        assert(hints.shown and hints.points[1][1] == "TOPLEFT" and hints.points[1][2] == dock and hints.points[1][3] == "BOTTOMLEFT", "under the panel")
+        assert(dock:GetFrameLevel() > ns.Mover._overlay("XPBar"):GetFrameLevel(), "the panel stays above the handles")
+        EventRegistry:Trigger("EditMode.Exit")
+        assert(not hints.shown)
+        EditModeManagerFrame = stand
+    end)
+end
 
 -- Picture of the owner (06.12.2026): three stacked bars are thinner on the plan than one line of text.
 test("overview: action bars that touch are one part with the numbers in its name", function()

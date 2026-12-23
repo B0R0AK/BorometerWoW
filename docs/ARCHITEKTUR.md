@@ -14,6 +14,7 @@ Borometer/                das Addon (wird gezippt)
     PerfReport.lua        Bericht von /boro perf im Chat
     Config.lua            SavedVariables (BorometerDB), Profile, additive Defaults, Migrationen
     Mover.lua             gespeicherte Positionen, Unlock-Modus (für eigene Fenster)
+    MoverLook.lua         Aussehen der Griffe (Umriss, Schild), Durchklicken, Maße der Auswahl, Tastenfeld
     MoverLayouts.lua      Plätze je Edit-Mode-Layout (Schalter), liest nur C_EditMode.GetLayouts
     EditLayout.lua        Blizzards Edit-Mode-Einstellungen eines Systems lesen, schreiben nur über C_EditMode (Meter, Swingtimer)
     EditAnchors.lua       Anker in Blizzards Layouts, die einen BoroUI-Rahmen nennen, zurück an UIParent (Taint-Schutz, nur C_EditMode)

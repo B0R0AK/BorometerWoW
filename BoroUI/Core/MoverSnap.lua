@@ -187,6 +187,7 @@ local function tick()
     end
     if o.entry and o.entry.onDrag then o.entry.onDrag() end
     Mover.PlaceTag(o)
+    ns.MoverLook.Follow()  -- size and distances of the dragged handle
     -- The quick settings change sides when the element reaches an edge.
     if ns.QuickSettings then ns.QuickSettings.Follow() end
 end
