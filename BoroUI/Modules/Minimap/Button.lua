@@ -19,9 +19,6 @@ local function place()
     button:ClearAllPoints()
     if type(pos) == "table" and pos.x and pos.y then
         button:SetPoint("CENTER", Minimap, "CENTER", pos.x, pos.y)
-    elseif ns.MinimapLook and ns.MinimapLook.RingPlate() then
-        -- On the wide ring, low on the side opposite the buttons.
-        ns.MinimapLook.OnRing(button, 204)
     else
         -- Left edge, middle: inside the circle of the round map too.
         button:SetPoint("LEFT", Minimap, "LEFT", 6, 0)

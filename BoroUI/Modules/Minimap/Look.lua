@@ -34,8 +34,12 @@ function Look.ZoneRow()
 end
 
 -- Rim between card edge and map, 0 to 12 px; on the round map it is the ring's width.
+-- A profile saved with the removed look "ring" (ringField "plate", rim 10) reads as "plain": rim 3.
 function Look.Rim()
-    return math.max(0, math.min(12, math.floor((cfg().rim or 3) + 0.5)))
+    local o = cfg()
+    local rim = o.rim or 3
+    if o.ringField == "plate" and Look.Ring() then rim = math.min(rim, 3) end
+    return math.max(0, math.min(12, math.floor(rim + 0.5)))
 end
 
 -- Corner radius by the rim, so the square map stays inside the rounded corner.
@@ -51,15 +55,13 @@ function Look.Surface() return cfg().surface or "card" end
 -- The head lies on the map instead of in a band of its own.
 -- Only on the square map: a band along the upper edge does not fit into a circle.
 function Look.OnMap() return cfg().headPos == "over" and not ns.MinimapShapeArt.Round() end
--- "ring": round map with the zone name as a field on the circle's lower edge and the buttons on
--- the ring. On another shape it is the band below the map.
+-- "ring": round map with the zone name as free text under (or over) the circle and the buttons
+-- on the ring. On another shape it is the band below the map.
 -- "over" on the round map is the ring look too.
 function Look.Ring()
     local pos = cfg().headPos
     return (pos == "ring" or pos == "over") and ns.MinimapShapeArt.Round()
 end
--- Ring look, the zone's field: a plate hanging on the circle's lower edge, or free text under it.
-function Look.RingPlate() return Look.Ring() and cfg().ringField ~= "free" end
 -- Ring look: a second row in the field for clock and info fields.
 Look.ROW2 = 20
 function Look.RingRows()
@@ -326,19 +328,16 @@ function Look.PaintAccent(M)
     end
     a:ClearAllPoints()
     local h = M.head:GetHeight() or 24
-    -- Ring look: an edge on the plate's left, or without a plate an arc on the circle.
-    local arc = Look.Ring() and not Look.RingPlate()
-    ns.MinimapShapeArt.Arc(M, arc and show and c or nil)
+    -- Ring look: an arc on the circle.
+    local arc = Look.Ring()
+    ns.MinimapShapeArt.Arc(M, arc and c or nil)
     if arc then
         a:Hide()
         return
     end
-    if Look.Ring() then
-        a:SetSize(2, math.max(8, Look.ZoneRow() - 12))
-        a:SetPoint("TOPLEFT", M.head, "TOPLEFT", 9, -6)
-    elseif o.zoneAlign == "center" then
+    if o.zoneAlign == "center" then
         a:SetSize(18, 2)
-        a:SetPoint("BOTTOM", M.head, "BOTTOM", 0, Look.Ring() and 2 or 3)
+        a:SetPoint("BOTTOM", M.head, "BOTTOM", 0, 3)
     else
         local side = o.headMirror and "RIGHT" or "LEFT"
         a:SetSize(2, math.max(8, h - 10))
@@ -347,19 +346,14 @@ function Look.PaintAccent(M)
     a:SetVertexColor(c[1], c[2], c[3], 0.9)
 end
 
--- Four ready looks, two per shape. A click writes these settings; everything else stays.
+-- Three ready looks. A click writes these settings; everything else stays.
 Look.PRESETS = {
-    { "ring", "Rund: Glutring", "Breiter Ring, Knöpfe im Ring, Plakette mit Name, Uhr und Koordinaten" },
     { "plain", "Rund: Schlicht", "Dünner Rand, Name und Uhr frei darunter, Knöpfe erst unter der Maus" },
     { "plate", "Eckig: Platte", "Eine Platte mit Kopf und Fuß, Infofelder und Knöpfe im Fuß" },
     { "bare", "Eckig: Rahmenlos", "Nur die Karte; Name, Uhr und Knöpfe auf einem Schleier im Bild" },
 }
 local PRESET = {
-    ring = { shape = "round", headPos = "ring", ringField = "plate", surface = "card", rim = 10, buttonHover = false,
-        northAlways = true,
-        buttonsPos = "head", headButtons = "plates", veil = false, coords = false,
-        fields = { coords = "head", fps = "off", latency = "off" } },
-    plain = { shape = "round", headPos = "ring", ringField = "free", surface = "card", rim = 3, buttonHover = true,
+    plain = { shape = "round", headPos = "ring", surface = "card", rim = 3, buttonHover = true,
         buttonsPos = "head", headButtons = "plates", veil = false, coords = false, accentLine = "zone",
         fields = { coords = "off", fps = "off", latency = "off" } },
     plate = { shape = "square", headPos = "top", surface = "card", rim = 4, headStyle = "band", buttonHover = false,

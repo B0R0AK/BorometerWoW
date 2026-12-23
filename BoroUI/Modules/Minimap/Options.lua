@@ -113,7 +113,7 @@ local function build()
 
     -- Form und Größe.
     s.area("shape", "Form und Größe")
-    s.section("Vorlagen", "Vier fertige Looks; ein Klick stellt Form, Fläche, Rand, Kopf, Knöpfe und Infofelder um")
+    s.section("Vorlagen", "Drei fertige Looks; ein Klick stellt Form, Fläche, Rand, Kopf, Knöpfe und Infofelder um")
     for _, p in ipairs(ns.MinimapLook.PRESETS) do
         s.action(p[2], 240, p[3], function()
             ns.MinimapLook.ApplyPreset(p[1])
@@ -168,7 +168,7 @@ local function build()
                 return
             end
             -- A width the player has stays; after "Kein" it is the width of the ready looks.
-            if o.rim == 0 then o.rim = ns.MinimapLook.RingPlate() and 10 or 3 end
+            if o.rim == 0 then o.rim = 3 end
             o.borderColor = v
         end, apply))
     s.note("Ohne Rand werden die Ecken der Karte eckig. Bei der runden Karte ist der Rand der Ring.")
@@ -202,23 +202,15 @@ local function build()
     -- These do something only while the round map has its ring.
     s.needs(function() return cfg().head and ns.MinimapLook.Ring() end)
     s.note("Das Textfeld trägt Zonenname, Uhr und Infofelder an der runden Karte.")
-    s.row("Textfeld am Ring", UI.Choice(f, { { "bottom", "Plakette unten" }, { "top", "Plakette oben" }, { "free", "Frei" } },
-        function() return cfg().ringField == "free" and "free" or cfg().ringFieldPos or "bottom" end, function(v)
-            cfg().ringField = v == "free" and "free" or "plate"
-            if v ~= "free" then cfg().ringFieldPos = v end
-        end, apply))
+    s.row("Textfeld am Ring", UI.Choice(f, { { "bottom", "Unten" }, { "top", "Oben" } },
+        function() return cfg().ringFieldPos or "bottom" end, setter("ringFieldPos"), apply))
     s.fineEnd()
     s.needs(getter("head"))
     s.row("Hintergrund des Kopfs", UI.Choice(f, { { "band", "Dunkles Band" }, { "dark", "Dunkel" }, { "flat", "Ohne" } },
         getter("headStyle"), setter("headStyle"), apply))
     s.fine()
-    -- One line: at the head, and on the wide ring its edge (which knows no zone kind and stays gold).
     s.row("Farbige Linie", UI.Choice(f, { { "zone", "Gebietsart" }, { "class", "Klasse" }, { "gold", "Gold" },
-        { "none", "Aus" } }, getter("accentLine"), function(v)
-        cfg().accentLine = v
-        cfg().ringLine = v == "none" and "off" or v == "zone" and "gold" or v
-    end, apply))
-    s.note("Am breiten Ring färbt sie auch dessen Rand; bei „Gebietsart“ ist er gold.")
+        { "none", "Aus" } }, getter("accentLine"), setter("accentLine"), apply))
     s.fineEnd()
     s.section("Zonenname")
     showCheck(s, "zone", "Zonenname zeigen")
@@ -295,7 +287,6 @@ local function build()
     s.needs(ns.MinimapLook.Ring)
     s.row("Seite auf dem Ring", UI.Choice(f, { { "right", "Rechts" }, { "left", "Links" } },
         function() return cfg().ringSide or "right" end, setter("ringSide"), apply))
-    s.note("Zoom und BoroUI-Knopf sitzen beim breiten Ring (Feld „Plakette“) ebenfalls auf dem Ring; der Zoom erscheint wie bei Blizzard erst unter der Maus.")
     s.fineEnd()
     s.needs(nil)
     s.section("Post und Handwerk", "Das Symbol für neue Post und Handwerksaufträge")

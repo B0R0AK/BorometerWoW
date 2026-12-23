@@ -60,10 +60,7 @@ local function extent()
     local w, h = ns.MinimapTakeover.ViewSize()
     w, h = w or 0, h or 0
     local shape = Theme.minimapShape[cfg().shape] or Theme.minimapShape.square
-    -- On the wide ring the mark stands in the ring instead of on the map.
-    local L = ns.MinimapLook
-    local d = (L and L.RingPlate()) and L.Rim() / 2 or -INSET
-    return w / 2 + d, h / 2 + d, cfg().square and shape.round == true
+    return w / 2 - INSET, h / 2 - INSET, cfg().square and shape.round == true
 end
 
 -- The mark's offset from the centre for a facing.

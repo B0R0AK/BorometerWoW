@@ -85,7 +85,6 @@ Skins\DetailsProfileData.lua
 Skins\DetailsProfile.lua
 Skins\Durability.lua
 Skins\RestedXP.lua
-Skins\Zygor.lua
 Skins\ChatParts.lua
 Skins\ChatCard.lua
 Skins\Chat.lua

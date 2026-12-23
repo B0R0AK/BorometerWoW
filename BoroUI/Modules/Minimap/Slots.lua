@@ -261,34 +261,9 @@ function Look.Zoom(M)
         end
         M.zoomPill = pill
     end
-    -- Ring look: a round stud behind each button instead of the shared plate.
-    local ring = Look.RingPlate()
-    if ring and not pill.discs then
-        local shape = Theme.minimapShape.round
-        local g, e = Theme.grad.lift2, C.ctlEdge
-        pill.discs = {}
-        for _, b in ipairs({ zin, zout }) do
-            local fill, edge = pill:CreateTexture(nil, "ARTWORK", nil, 1), pill:CreateTexture(nil, "ARTWORK", nil, 2)
-            fill:SetTexture(shape.fill)
-            fill:SetGradient("VERTICAL", CreateColor(g[2][1], g[2][2], g[2][3], 1), CreateColor(g[1][1], g[1][2], g[1][3], 1))
-            edge:SetTexture(shape.ring)
-            edge:SetVertexColor(e[1], e[2], e[3], e[4] or 1)
-            for _, t in ipairs({ fill, edge }) do
-                t:SetPoint("TOPLEFT", b, "TOPLEFT", -3, 3)
-                t:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 3, -3)
-                pill.discs[#pill.discs + 1] = t
-            end
-        end
-    end
-    for _, t in ipairs(pill.discs or {}) do t:SetShown(ring) end
-    M.zoomPlate:SetShown(not ring)
     pill:ClearAllPoints()
-    if ring then
-        pill:SetAllPoints(Minimap)
-    else
-        pill:SetPoint("TOPLEFT", zin, "TOPLEFT", -2, 2)
-        pill:SetPoint("BOTTOMRIGHT", zout, "BOTTOMRIGHT", 2, -2)
-    end
+    pill:SetPoint("TOPLEFT", zin, "TOPLEFT", -2, 2)
+    pill:SetPoint("BOTTOMRIGHT", zout, "BOTTOMRIGHT", 2, -2)
     pill:SetShown(zin:IsShown() ~= false or zout:IsShown() ~= false)
 end
 

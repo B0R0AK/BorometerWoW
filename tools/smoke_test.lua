@@ -546,6 +546,33 @@ test("config: migration 2 clears the old ring autoShow", function()
     ns.Config._init()
 end)
 
+test("a profile saved with the removed ring look and Zygor skin loads, shows the plain round look and keeps its values", function()
+    local mm, L = ns:GetModule("Minimap"), ns.MinimapLook
+    local look = { square = true, shape = "round", headPos = "ring", ringField = "plate", surface = "card", rim = 10,
+        buttonHover = false, northAlways = true, ringLine = "gold", ringTicks = true, lookV = 3 }
+    local saved = BorometerDB
+    BorometerDB = { version = ns.Config.DB_VERSION,
+        profiles = { Default = { minimap = ns.Copy(look), skins = { enabled = { Zygor = true } } } } }
+    ns.Config._init()
+    local o = ns.Config:Get("minimap")
+    assert(o.rim == 10, "the saved profile is loaded")
+    mm:Apply()
+    assert(L.Ring() and L.Rim() == 3, "round, thin rim")
+    assert(mm.head.points[1][1] == "TOP" and mm.head.points[1][5] < 0, "text under the circle")
+    assert(mm.art.arc.shown and not (mm.art.headCard and mm.art.headCard.shown), "arc, no plate")
+    for k, v in pairs(look) do assert(o[k] == v, k .. " stays as saved") end
+    o.shape = "square"
+    assert(L.Rim() == 10, "a square map keeps its own rim")
+    -- The removed skin: its switch stays saved, no list shows it.
+    assert(ns.Config:Get("skins").enabled.Zygor == true and not ns.Skin._byName("Zygor"), "switch stays, no skin")
+    for _, g in ipairs(ns.SkinsPanel.Grouped()) do
+        for _, s in ipairs(g.skins) do assert(s.name ~= "Zygor", "not in the list") end
+    end
+    BorometerDB = saved
+    ns.Config._init()
+    mm:Apply()
+end)
+
 test("minimap: an offset moves one element only; neighbours and the zone's room stay", function()
     local mm, o = ns:GetModule("Minimap"), ns.Config:Get("minimap")
     local was = o.offsets
@@ -5376,7 +5403,7 @@ test("minimap: head band below, combat fade on the holder", function()
     o.combatMode = "none"
 end)
 
-test("minimap: ring look, the zone's field on the circle's lower edge, only on a round map, taken once", function()
+test("minimap: ring look, the zone's text under the circle, only on a round map, taken once", function()
     local mm = ns:GetModule("Minimap")
     local L = ns.MinimapLook
     local o = ns.Config:Get("minimap")
@@ -5386,11 +5413,7 @@ test("minimap: ring look, the zone's field on the circle's lower edge, only on a
     mm.AnchorHead()
     if mm.head then
         local p = mm.head.points[1]
-        assert(p[1] == "TOP" and p[3] == "BOTTOM" and p[5] > 0, "the plate hangs on the lower edge, reaching into the map")
-        o.ringField = "free"
-        mm.AnchorHead()
-        assert(mm.head.points[1][5] < 0 and not L.RingPlate(), "free text stands under the circle")
-        o.ringField = nil
+        assert(p[1] == "TOP" and p[3] == "BOTTOM" and p[5] < 0, "free text stands under the circle")
     end
     o.headPos = "over"
     assert(L.Ring() and not L.OnMap(), "round map: 'on the map' is the ring look, no band across the circle")
@@ -5412,29 +5435,22 @@ test("minimap: ring look, the zone's field on the circle's lower edge, only on a
     mm.AnchorHead()
 end)
 
-test("minimap: four ready looks, two per shape; ring width, studs, buttons in the foot, veil, hidden buttons", function()
+test("minimap: three ready looks; studs, buttons in the foot, veil, hidden buttons", function()
     local mm = ns:GetModule("Minimap")
     local L, V = ns.MinimapLook, ns.MinimapVisibility
     local o = ns.Config:Get("minimap")
-    local keys = { "shape", "headPos", "ringField", "surface", "rim", "buttonHover", "buttonsPos", "headButtons", "veil",
+    local keys = { "shape", "headPos", "surface", "rim", "buttonHover", "buttonsPos", "headButtons", "veil",
         "coords", "accentLine", "headStyle", "zoneAlign", "square", "clockColor", "clockFont", "northAlways", "indicatorPos" }
     local old, oldFields = {}, {}
     for _, k in ipairs(keys) do old[k] = o[k] end
     for k, v in pairs(o.fieldPos or {}) do oldFields[k] = v end
-    assert(#L.PRESETS == 4, "four looks")
-    -- Round, wide ring.
-    L.ApplyPreset("ring")
-    assert(o.shape == "round" and L.RingPlate() and L.Rim() == 10, "ring: round, plate, a ring ten wide")
-    assert(L.RingRows() and L.HeadHeight() == L.ZoneRow() + L.ROW2, "the plate has a second row for the clock")
-    assert(o.clockColor == "gold" and o.fieldPos.coords == "head", "gold clock, coordinates in the plate")
-    assert(mm.art.headCard and mm.art.headCard.shown ~= false and not mm.art.arc.shown, "plate, no arc")
-    for b, s in pairs(L.slots) do
-        if s.button == b and s.box.shown then assert(s.disc and s.disc.shown and not s.plate.shown, "round studs") end
-    end
+    assert(#L.PRESETS == 3, "three looks")
     -- Round, plain.
     L.ApplyPreset("plain")
-    assert(L.Ring() and not L.RingPlate() and L.Rim() == 3 and o.buttonHover == true, "plain: free text, thin rim")
-    assert(not mm.art.headCard.shown, "no plate behind the free text")
+    assert(L.Ring() and L.Rim() == 3 and o.buttonHover == true, "plain: free text, thin rim")
+    assert(L.RingRows() and L.HeadHeight() == L.ZoneRow() + L.ROW2, "a second row for the clock")
+    assert(o.clockColor == "gold" and mm.art.arc.shown, "gold clock, arc on the circle")
+    assert(not (mm.art.headCard and mm.art.headCard.shown), "no plate behind the free text")
     assert(V.Watching(), "the pointer is watched for the buttons")
     V.over = false
     V.Apply()
@@ -5442,6 +5458,9 @@ test("minimap: four ready looks, two per shape; ring width, studs, buttons in th
     V.over = true
     V.Apply()
     assert(L.slotsHidden == false, "and back under it")
+    for b, s in pairs(L.slots) do
+        if s.button == b and s.box.shown then assert(s.disc and s.disc.shown and not s.plate.shown, "round studs") end
+    end
     -- Square, plate.
     L.ApplyPreset("plate")
     assert(o.shape == "square" and L.ButtonsInFoot() and mm.foot and mm.foot.shown, "plate: buttons in the foot bar")
@@ -5463,25 +5482,25 @@ test("minimap: four ready looks, two per shape; ring width, studs, buttons in th
     mm:Apply()
 end)
 
-test("minimap ring: side, start and gap of the buttons, field on top, light edge, ticks, north at rest, one button on hover, right click", function()
+test("minimap ring: side, start and gap of the buttons, text on top, north at rest, one button on hover, right click", function()
     local mm = ns:GetModule("Minimap")
     local L, V, N, X = ns.MinimapLook, ns.MinimapVisibility, ns.MinimapNorth, ns.MinimapExtras
     local o = ns.Config:Get("minimap")
-    local keys = { "shape", "headPos", "ringField", "surface", "rim", "square", "ringSide", "ringStart", "ringGap", "ringFieldPos",
-        "ringFieldWidth", "ringRow2", "ringLine", "ringTicks", "northAlways", "buttonHover", "rightClick" }
+    local keys = { "shape", "headPos", "surface", "rim", "square", "ringSide", "ringStart", "ringGap", "ringFieldPos",
+        "ringFieldWidth", "ringRow2", "northAlways", "buttonHover", "rightClick" }
     local old = {}
     for _, k in ipairs(keys) do old[k] = o[k] end
     local oldMode = o.buttonMode
-    o.square, o.shape, o.headPos, o.ringField, o.surface, o.rim = true, "round", "ring", "plate", "card", 10
+    o.square, o.shape, o.headPos, o.surface, o.rim = true, "round", "ring", "card", 3
     o.buttonHover = false
-    -- Angles: mirrored for the left side and for a field on top.
+    -- Angles: mirrored for the left side and for the text on top.
     assert(L.RingAngle(52) == 52, "right side")
     o.ringSide = "left"
     assert(L.RingAngle(52) == 128, "left side: mirrored")
     o.ringSide, o.ringFieldPos = "right", "top"
     assert(L.RingAngle(52) == -52 and L.RingTop() and not L.Below(), "field on top: the buttons below the middle")
     mm.AnchorHead()
-    if mm.head then assert(mm.head.points[1][1] == "BOTTOM" and mm.head.points[1][3] == "TOP", "the field hangs on the upper edge") end
+    if mm.head then assert(mm.head.points[1][1] == "BOTTOM" and mm.head.points[1][3] == "TOP", "the text stands over the circle") end
     o.ringFieldPos = "bottom"
     local wide = L.RingStep()
     o.ringGap = 12
@@ -5491,19 +5510,13 @@ test("minimap ring: side, start and gap of the buttons, field on top, light edge
     o.ringRow2 = false
     assert(not L.RingRows() and L.HeadHeight() == L.ZoneRow(), "one row")
     o.ringRow2 = true
-    -- Light edge and ticks.
     mm:Apply()
-    assert(mm.art.tickL.shown and mm.art.tickR.shown, "ticks on the wide ring")
-    o.ringTicks, o.ringLine = false, "off"
-    mm:Apply()
-    assert(not mm.art.tickL.shown, "ticks off")
-    o.ringTicks, o.ringLine = true, "gold"
     -- North mark at rest.
     o.northAlways = true
     N.Watch()
     local mark = N.Mark()
     assert(mark and mark:IsShown() and not N.Ticking(), "north shown without a tick while the map rests")
-    assert(mark.points[1][4] == 0 and mark.points[1][5] > 0, "straight up, on the ring")
+    assert(mark.points[1][4] == 0 and mark.points[1][5] > 0, "straight up")
     o.northAlways = false
     N.Watch()
     assert(not mark:IsShown(), "off again")
@@ -9941,36 +9954,6 @@ test("errors go to BugGrabber when it is there, else one chat line", function()
     ns.Debug.Guard("Test:BugGrabber", function() error("boom") end)
     assert(got and got:find("BoroUI %[Test:BugGrabber%]") and got:find("boom"), "handed to BugGrabber")
     BugGrabber, geterrorhandler = nil, savedGEH
-end)
-
-test("Zygor: the nine pieces of its windows are hidden, BoroUI's card in their place", function()
-    local v = CreateFrame("Frame", "ZygorGuidesViewerFrame")
-    v.Border = CreateFrame("Frame", nil, v)
-    v.Border.TitleBar = CreateFrame("Frame", nil, v.Border)
-    v.Border.Center = v.Border:CreateTexture()
-    v.Border.TopLeftCorner = v.Border:CreateTexture()
-    local bg = v.Border:CreateTexture()
-    local vc
-    function bg:GetTexture() return -9331 end
-    function bg:IsObjectType(t) return t == "Texture" end
-    function bg:GetVertexColor() return 0.23, 0.23, 0.23, 1 end
-    function bg:SetVertexColor(r, g, b, a) vc = { r, g, b, a } end
-    v.Border.GetRegions = function() return v.Border.Center, v.Border.TopLeftCorner, bg end
-    v.GetChildren = function() return v.Border end
-    local savedLoaded = S.loaded
-    S.loaded = { ZygorGuidesViewerForever = true }
-    local skin = ns.Skin._byName and ns.Skin._byName("Zygor")
-    if skin then ns.Debug.Guard("test", skin.fn) end
-    S.loaded = savedLoaded
-    if skin then
-        assert(v.Border.Center:GetAlpha() == 0 and v.Border.TopLeftCorner:GetAlpha() == 0, "pieces hidden")
-        v.Border.Center:SetAlpha(1)
-        assert(v.Border.Center:GetAlpha() == 0, "held down when Zygor sets alpha again")
-        assert(vc and vc[1] > vc[3], "grey surface warmed")
-        bg:SetVertexColor(0.9, 0.4, 0.1, 1)
-        assert(vc[1] == 0.9, "coloured surface kept")
-    end
-    ZygorGuidesViewerFrame = nil
 end)
 
 test("designer redesign: list, align, snap, undo and redo", function()
@@ -29228,16 +29211,15 @@ test("one row for several settings: every step writes the old keys, a saved stat
     steps(mm, "minimap", "shape", "Rand", { { "accent", { rim = 7, borderColor = "accent" } },
         { "none", { rim = 0, borderColor = "hair" } }, { "class", { rim = 3, borderColor = "class" } },
         { "hair", { rim = 3, borderColor = "hair" } } })
-    -- The wide ring starts again at its own width.
+    -- The round map starts again at the same width.
     mm.shape, mm.headPos, mm.rim = "round", "ring", 0
     pick(rowOf("minimap", "shape", "Rand"), "hair")
-    assert(mm.rim == 10, "ring width: " .. mm.rim)
-    steps(mm, "minimap", "head", "Textfeld am Ring", { { "top", { ringField = "plate", ringFieldPos = "top" } },
-        { "free", { ringField = "free", ringFieldPos = "top" } }, { "bottom", { ringField = "plate", ringFieldPos = "bottom" } } })
+    assert(mm.rim == 3, "ring width: " .. mm.rim)
+    steps(mm, "minimap", "head", "Textfeld am Ring", { { "top", { ringFieldPos = "top" } },
+        { "bottom", { ringFieldPos = "bottom" } } })
     mm.shape, mm.headPos, mm.rim, mm.borderColor = shape, headPos, rim, color
-    steps(mm, "minimap", "head", "Farbige Linie", { { "class", { accentLine = "class", ringLine = "class" } },
-        { "gold", { accentLine = "gold", ringLine = "gold" } }, { "none", { accentLine = "none", ringLine = "off" } },
-        { "zone", { accentLine = "zone", ringLine = "gold" } } }, { accentLine = "zone", ringLine = "fine" }, "zone")
+    steps(mm, "minimap", "head", "Farbige Linie", { { "class", { accentLine = "class" } },
+        { "gold", { accentLine = "gold" } }, { "none", { accentLine = "none" } }, { "zone", { accentLine = "zone" } } })
     steps(mm, "minimap", "zoom", "Nordmarke", { { "off", { north = false, northAlways = false } },
         { "turn", { north = true, northAlways = false } }, { "always", { north = true, northAlways = true } } })
     steps(mm, "minimap", "behavior", "In Instanzen", { { "fade", { instanceMode = "fade", pvpMode = "fade", scenarioMode = "fade" } },
