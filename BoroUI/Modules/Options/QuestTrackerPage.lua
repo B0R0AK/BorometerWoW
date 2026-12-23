@@ -68,7 +68,8 @@ function P.Build()
     s.section("Aufbau und Zeilen", "Wie die Quests dastehen und was mit langen Texten geschieht")
     s.row("Aufbau", UI.Choice(f, { { "list", "Liste" }, { "thread", "Faden" } },
         function() return ns.QuestTrackerRows.Style(ns.Config:Get("questtracker")) end, st("style"), apply))
-    s.note("Faden: ohne Fläche, ein Punkt je Quest in ihrer Schwierigkeitsfarbe.")
+    s.note("Liste: eine Karte, unter jeder Quest eine feine Spur für ihren ganzen Fortschritt. "
+        .. "Faden: ohne Fläche, je Quest ein Ring, der sich mit dem Fortschritt füllt.")
     s.row("Dichte", UI.Choice(f, { { "airy", "Luftig" }, { "compact", "Kompakt" } }, g("density"), st("density"), apply))
     s.fine()
     s.row("Lange Zeilen", UI.Choice(f, { { "wrap", "Umbrechen" }, { "trim", "Kürzen" } },
@@ -99,7 +100,7 @@ function P.Build()
         o.calm, o.titleColor = v ~= "plate", v == "color"
         o.showLevel, o.difficultyColor = true, true
     end, apply))
-    s.note("Ruhig: Stufe ohne Plakette, keine Punkte, eine fertige Quest als eine Zeile mit Haken. In Schwierigkeitsfarbe: "
+    s.note("Ruhig: Stufe rechts ohne Plakette, keine Punkte, eine fertige Quest als eine Zeile mit Haken. In Schwierigkeitsfarbe: "
         .. "wie Ruhig, der Questname trägt die Farbe der Schwierigkeit.")
     s.fine()
     s.check("Symbol bei Dungeon- und Raidquests, „+“ an der Stufe bei Gruppenquests", g("tagIcon"), st("tagIcon"), apply)
@@ -107,6 +108,7 @@ function P.Build()
     s.check("Abgabebereite Quests gesammelt am Ende („Abgeben“)", g("doneLast"), st("doneLast"), apply)
     s.check("Entfernung rechts am Titel zeigen", g("showDistance"), st("showDistance"), apply)
     s.check("Fortschrittsspur unter Zielen mit Zähler", g("progressBars"), st("progressBars"), apply)
+    s.note("In der Liste ersetzen die Spuren je Ziel die eine Spur je Quest; der Faden zeigt immer den Ring.")
     s.check("Erledigte Ziele ausblenden", g("hideFinished"), st("hideFinished"), apply)
     s.section("Abschnitte", "Was außer den verfolgten Quests im Tracker steht")
     s.check("Weltquests (im Gebiet und verfolgte), mit Restzeit", g("showWorld"), st("showWorld"), apply)
@@ -130,7 +132,7 @@ function P.Build()
         function(v) SetCVar("autoQuestWatch", v and "1" or "0") end)
     s.check("Fertige Quests aus dem Tracker nehmen", g("autoUntrackDone"), st("autoUntrackDone"), apply)
     s.note("Klick öffnet die Quest, Umschalt+Klick lässt den Pfeil ihr folgen (bei offener Chat-Eingabe: "
-        .. "Quest-Link in den Chat), Rechtsklick öffnet ein Menü, Klick auf die Stufe klappt die Quest ein.")
+        .. "Quest-Link in den Chat), Rechtsklick öffnet ein Menü, Klick auf Stufe oder Entfernung klappt die Quest ein.")
 
     -- Verhalten.
     s.area("behavior", "Verhalten")

@@ -177,6 +177,7 @@ Modules\QuestTracker\Sections.lua
 Modules\QuestTracker\Mode.lua
 Modules\QuestTracker\Items.lua
 Modules\QuestTracker\Rows.lua
+Modules\QuestTracker\Progress.lua
 Modules\QuestTracker\Heads.lua
 Modules\QuestTracker\Clicks.lua
 Modules\QuestTracker\Extras.lua

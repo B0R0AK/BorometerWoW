@@ -178,3 +178,30 @@ write_tga("fade.tga", dithered((1.0 - gy / (SIZE - 1.0)) ** 1.6))
 stripe = ((gx + gy) % 16) / 16.0
 write_tga("hatch.tga", smooth(1.5 - np.abs(stripe - 0.5) * 12.0))
 print("wrote fade.tga, hatch.tga")
+
+# Quest tracker, look "Faden" (Modules/QuestTracker/Progress.lua): the ring around a quest's node, one
+# cell per step of its progress. A 4 x 4 grid, read left to right, top to bottom: cells 1 to 12 are the
+# ring filled to that many twelfths, clockwise from the top; cell 13 is the full ring with a check.
+# Two sizes (32 and 64 per cell): the addon picks the one nearest to the ring's size on the monitor.
+STEPS, FINE = 12, 8
+for CELL, tag in ((32, ""), (64, "-64")):
+    n = CELL * FINE                                      # drawn FINE times larger, then averaged down
+    yy, xx = (np.mgrid[0:n, 0:n] + 0.5) / (n / 2) - 1    # -1 to 1 over the cell
+    rr = np.hypot(xx, yy)
+    band = (rr <= 0.94) & (rr >= 0.62)
+    turn = np.mod(np.arctan2(xx, -yy) / (2 * np.pi), 1)  # 0 at the top, clockwise
+
+    def stroke(x0, y0, x1, y1, width):
+        dx, dy = x1 - x0, y1 - y0
+        t = np.clip(((xx - x0) * dx + (yy - y0) * dy) / (dx * dx + dy * dy), 0, 1)
+        return np.hypot(xx - x0 - t * dx, yy - y0 - t * dy) <= width / 2
+
+    check = stroke(-0.30, 0.02, -0.08, 0.25, 0.17) | stroke(-0.08, 0.25, 0.32, -0.25, 0.17)
+    atlas = np.zeros((CELL * 4, CELL * 4))
+    for i in range(STEPS + 1):
+        cell = band & (turn < (i + 1) / STEPS) if i < STEPS else band | check
+        cell = cell.reshape(CELL, FINE, CELL, FINE).mean(axis=(1, 3))
+        top, left = i // 4 * CELL, i % 4 * CELL
+        atlas[top:top + CELL, left:left + CELL] = cell
+    write_shape("quest-ring%s.tga" % tag, atlas + 0.5 / 255)
+print("wrote quest-ring*.tga")

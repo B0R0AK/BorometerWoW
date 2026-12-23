@@ -114,7 +114,7 @@ function D.Sections(o, list)
         for _, q in ipairs(list) do push(s, q) end
     end
     if #done > 0 then
-        local s = section("ready", L("Abgeben"), ("%d"):format(#done))
+        local s = section("ready", L("Abgeben"))
         for _, q in ipairs(done) do push(s, q) end
     end
     local world, bonus = D.Tasks(o)

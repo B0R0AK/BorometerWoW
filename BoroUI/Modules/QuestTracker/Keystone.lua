@@ -148,15 +148,19 @@ function K.Place(content, o, width, y)
     end
     panel = panel or build(content)
     local p, pad = panel, R.PAD
+    local tEdge, lEdge = R.Edges(o)
+    -- The panel's own padding ends where the titles start.
+    local left = R.INSET + R.TextX(o) - pad
+    width = width - left - R.INSET
     local d = R.Density(o)
     local tSize, lSize = o.titleSize, o.lineSize
     local inner = width - 2 * pad
-    R.Font(p.name, Theme.bodyBold, tSize, o.titleFont, o.titleEdge)
-    R.Font(p.level, Theme.display, tSize + 2, nil, o.titleEdge)
-    R.Font(p.clock, Theme.display, tSize + 4, nil, o.lineEdge)
-    R.Font(p.limit, Theme.display, lSize, nil, o.lineEdge)
-    R.Font(p.deaths, Theme.body, lSize, o.lineFont, o.lineEdge)
-    R.Font(p.affixes, Theme.body, lSize, o.lineFont, o.lineEdge)
+    R.Font(p.name, Theme.bodyBold, tSize, o.titleFont, tEdge)
+    R.Font(p.level, Theme.display, tSize + 2, nil, tEdge)
+    R.Font(p.clock, Theme.display, tSize + 4, nil, lEdge)
+    R.Font(p.limit, Theme.display, lSize, nil, lEdge)
+    R.Font(p.deaths, Theme.body, lSize, o.lineFont, lEdge)
+    R.Font(p.affixes, Theme.body, lSize, o.lineFont, lEdge)
     local top = d.top + 1
     p.name:ClearAllPoints()
     p.name:SetPoint("TOPLEFT", p, "TOPLEFT", pad, -top)
@@ -208,7 +212,7 @@ function K.Place(content, o, width, y)
             m:SetPoint("TOPLEFT", p.lane, "TOPLEFT", math.floor(inner * K.BOUNDS[i]) - 1, 2)
             m:SetSize(1, 7)
             m:SetShown(i < 3)
-            R.Font(b, Theme.body, lSize, o.lineFont, o.lineEdge)
+            R.Font(b, Theme.body, lSize, o.lineFont, lEdge)
             b:SetText(("+%d %s"):format(4 - i, K.Clock(limit * K.BOUNDS[i])))
             b:ClearAllPoints()
             if i == 1 then
@@ -237,7 +241,7 @@ function K.Place(content, o, width, y)
     end
     h = h + d.top
     p:ClearAllPoints()
-    p:SetPoint("TOPLEFT", content, "TOPLEFT", 0, y)
+    p:SetPoint("TOPLEFT", content, "TOPLEFT", left, y)
     p:SetSize(width, h)
     p:Show()
     K.shown = true
