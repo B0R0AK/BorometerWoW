@@ -24,6 +24,10 @@ local function filterString(key, e, name)
     return s
 end
 OF.AuraFilterString = filterString  -- tests
+-- Does this client know the filter's word? (Without the check: yes, like above.)
+function OF.AuraFilterKnown(key, name)
+    return WORDS[key][name] == nil or filterString(key, nil, name):find("|", 1, true) ~= nil
+end
 
 -- Spell lists of an entry (only / without) as ID sets.
 local function spellSet(list)

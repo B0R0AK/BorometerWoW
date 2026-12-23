@@ -213,6 +213,7 @@ Modules\OwnFrames\AuraElements.lua
 Modules\OwnFrames\BossAuras.lua
 Modules\OwnFrames\PrivateAuras.lua
 Modules\OwnFrames\AuraOptions.lua
+Modules\OwnFrames\AuraRoles.lua
 Modules\OwnFrames\Status.lua
 Modules\OwnFrames\Vehicle.lua
 Modules\OwnFrames\Layers.lua

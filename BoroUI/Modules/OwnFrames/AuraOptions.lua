@@ -311,7 +311,7 @@ end
 
 -- Card of the party rows.
 function OF.BuildGroupAuraOptions(s, f)
-    s.section("Auren an der Gruppe", "Debuffs und Buffs an jedem Gruppenfenster; dieselben Elemente wie im Designer")
+    s.section("Auren an der Gruppe", "Debuffs und Buffs an jedem Gruppenfenster; dieselben Elemente wie im Designer", true)
     s.sub("Debuffs")
     OF.BuildAuraRows(s, f, "party", "debuffs", { check = "Debuffs an der Gruppe zeigen" })
     s.sub("Buffs")

@@ -30631,4 +30631,154 @@ test("aura filters: the designer's panel hides a filter from a list", function()
 end)
 end
 
+-- Aura filters by role (AuraRoles.lua).
+do
+local OF, St, U = ns.OwnFramesModule, ns.Settings, ns.MenuUndo
+local frames = ns.Config:Get("ownframes").frames
+-- Filters of a block in words of the model: "mine,cc,boss", with "-x" for a hidden one.
+local function filters(key, kind)
+    local e = frames[key].elements[kind]
+    local set, out = OF.AuraFilterSet(kind, e), {}
+    for _, c in ipairs(OF.AURA_FILTERS[kind]) do if set[c[1]] then out[#out + 1] = c[1] end end
+    for _, n in ipairs(OF.AuraHiddenList(kind, e)) do out[#out + 1] = "-" .. n end
+    return table.concat(out, ",")
+end
+local function same(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+    for k, v in pairs(a) do if not same(v, b[k]) then return false end end
+    for k in pairs(b) do if a[k] == nil then return false end end
+    return true
+end
+-- Runs fn with known blocks; the player has no buffs, the focus no blocks at all.
+local function withBlocks(fn)
+    local tier = OF.Raid.Tiers()[1].id
+    local keys, keep = { "party", tier, "target", "focus", "boss", "player" }, {}
+    for _, k in ipairs(keys) do OF.FrameConfig(k) end
+    for _, t in ipairs(OF.Raid.Tiers()) do OF.FrameConfig(t.id) keep[t.id] = frames[t.id].elements end
+    for _, k in ipairs(keys) do keep[k] = frames[k].elements end
+    local function block(extra)
+        local e = { show = false, size = 17, side = "left", x = 3, y = 4, max = 5, perRow = 5, time = true,
+            only = { { spell = 774 } }, without = { { spell = 139 } }, filter = "all", hide = { boss = true, own = true } }
+        for k, v in pairs(extra or {}) do e[k] = v end
+        return e
+    end
+    for _, k in ipairs({ "party", tier, "target", "boss" }) do
+        frames[k].elements = { debuffs = block(), buffs = block({ maxDur = 60 }) }
+    end
+    frames.focus.elements = nil
+    frames.player.elements = { debuffs = block({ filter = "mine", more = { cc = true } }) }
+    local old = AuraUtil
+    AuraUtil = S.AuraUtil()
+    local ok, err = pcall(fn, tier)
+    AuraUtil = old
+    for k, els in pairs(keep) do frames[k].elements = els end
+    frames.focus.elements = keep.focus
+    OF:Apply()
+    assert(ok, err)
+end
+local WANT = {
+    healer = { "mine,cc,boss", "hots,defensive,external", "mine,boss", "hots,defensive" },
+    tank = { "cc,boss", "defensive,external", "boss", "defensive" },
+    damage = { "mine,boss", "defensive", "mine,boss", "defensive" },
+}
+
+test("aura roles: each role sets its filters and nothing else", function()
+    withBlocks(function(tier)
+        local function bare()
+            local c = ns.Copy(frames)
+            for _, o in pairs(c) do
+                for _, el in ipairs(OF.AURA_ELEMENTS) do
+                    local e = type(o.elements) == "table" and o.elements[el.key]
+                    if e then e.filter, e.more, e.hide = nil, nil, nil end
+                end
+            end
+            return c
+        end
+        local before = bare()
+        for role, w in pairs(WANT) do
+            OF.SetAuraRole(role)
+            local got = { filters("party", "debuffs"), filters("party", "buffs"), filters(tier, "debuffs"), filters(tier, "buffs"),
+                filters("target", "debuffs"), filters("target", "buffs"), filters("boss", "debuffs"), filters("boss", "buffs"),
+                filters("player", "debuffs") }
+            local want = { w[1], w[2], w[3], w[4], "own", "stealable", "own", "stealable", "all" }
+            for i, v in ipairs(want) do assert(got[i] == v, role .. " " .. i .. ": " .. got[i]) end
+            assert(OF.AuraRole() == role, "marked: " .. role)
+            assert(frames.party.elements.debuffs.hide == nil and frames.player.elements.debuffs.more == nil, "hide and more are gone")
+        end
+        assert(same(before, bare()), "every other field stays")
+        assert(frames.focus.elements == nil and frames.player.elements.buffs == nil, "no block is made")
+    end)
+end)
+
+test("aura roles: a filter the client does not know is left out", function()
+    withBlocks(function()
+        local valid = AuraUtil.IsValidFilterString
+        AuraUtil.IsValidFilterString = function(s) return not s:find("RAID_IN_COMBAT", 1, true) and valid(s) end
+        OF.SetAuraRole("healer")
+        assert(filters("party", "buffs") == "defensive,external", filters("party", "buffs"))
+        assert(OF.AuraRole() == "healer", "still that role")
+        assert(not table.concat(OF.AuraRoleLines("healer"), "|"):find("heals over time", 1, true), "not in the tooltip")
+    end)
+end)
+
+test("aura roles: the card marks the role, one click is one undo step, opening stores nothing", function()
+    withBlocks(function(tier)
+        BorometerSettings:Hide()
+        local stored = U.Snapshot()
+        St:Open("groupframes", "auras")
+        local f = St.Page("groupframes")
+        f:Refresh()
+        assert(same(stored.ownframes, U.Snapshot().ownframes), "opening stores nothing")
+        -- An earlier test may have built the page a second time: take the row of the shown one.
+        local row
+        for _, it in ipairs(f.items) do if it.obj.get == OF.AuraRole then row = it.obj end end
+        OF.auraRoleRow = row
+        assert(row and row:IsShown() and #row.items == 3, "three buttons on top")
+        local function active()
+            local on = {}
+            for _, b in ipairs(row.items) do if b.active then on[#on + 1] = b.value end end
+            return table.concat(on, ",")
+        end
+        assert(active() == "", "none marked: " .. active())
+        U.Clear()
+        S.clock = S.clock + 5
+        row.items[1].scripts.OnClick(row.items[1])
+        assert(active() == "healer" and U.Count() == 1, "marked, one step")
+        assert(U.Undo() and same(stored.ownframes, U.Snapshot().ownframes) and active() == "", "one undo takes all of it back")
+        assert(U.Redo() and active() == "healer", "and forth")
+        -- A change of one block ends the mark.
+        local e = frames[tier].elements.debuffs
+        OF.SetAuraFilters("debuffs", e, { mine = true, boss = true, cc = true })
+        f:Refresh()
+        assert(active() == "", "one more filter")
+        OF.SetAuraFilters("debuffs", e, { mine = true, boss = true }, { cc = true })
+        f:Refresh()
+        assert(active() == "", "a hidden filter")
+        OF.SetAuraFilters("debuffs", e, { mine = true, boss = true }, {})
+        f:Refresh()
+        assert(active() == "healer", "the set again")
+        -- The tooltip names the set.
+        local said = {}
+        local add = GameTooltip.AddLine
+        GameTooltip.AddLine = function(_, text) said[#said + 1] = text end
+        for _, h in ipairs(row.items[2].hooks) do if h[1] == "OnEnter" then h[2](row.items[2]) end end
+        GameTooltip.AddLine = add
+        assert(#said == 9 and said[1] == "Group, Debuffs: Loss of control + Boss auras", tostring(said[1]))
+        U.Clear()
+        -- The links open the card.
+        for _, page in ipairs({ { "groupframes", "raidauras" }, { "ownframes", "general" } }) do
+            St:Open(page[1], page[2])
+            local link
+            for _, it in ipairs(St.Page(page[1]).items) do
+                if it.sec and it.sec.area == page[2] and it.obj.undoText == ns.L("Aurenfilter nach Rolle …") then link = it.obj end
+            end
+            assert(link and link:IsShown(), page[2] .. ": the link")
+            link.scripts.OnClick(link)
+            assert(f:IsShown() and f.area == "auras" and row:IsShown(), "the card is open")
+        end
+        BorometerSettings:Hide()
+    end)
+end)
+end
+
 print(("OK %d tests"):format(passed))

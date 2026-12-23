@@ -196,7 +196,8 @@ local function sheet(width, opts)
         cur = sec
         return sec
     end
-    function api.section(text, note)
+    -- open: starts open although it is not the first card of its area.
+    function api.section(text, note, open)
         close()
         needs = nil
         local headH = note and 46 or 30
@@ -206,7 +207,7 @@ local function sheet(width, opts)
         local first = not areaFirst[curArea or false]
         areaFirst[curArea or false] = true
         local sec = { card = card, head = h, y0 = cardTop, headH = headH, index = #sections + 1,
-            key = curArea and (curArea .. "/" .. text) or text, first = first, area = curArea, areaLabel = curAreaLabel,
+            key = curArea and (curArea .. "/" .. text) or text, first = first or open, area = curArea, areaLabel = curAreaLabel,
             title = L(text) }
         cur = sec
         search(L(text), h, note and L(note))

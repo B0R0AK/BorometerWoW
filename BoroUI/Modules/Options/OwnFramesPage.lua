@@ -127,6 +127,7 @@ function P.Build()
     B.DispelGlow(s, f)
     B.BuffTint(s, f)
     B.DesignerOnly(s, f, function() P.OpenDesigner(areaFrame(P.area)) end)
+    OF.AuraRolesLink(s)
     blizzardLink(s)
 
     -- Spieler.
@@ -252,9 +253,11 @@ function P.BuildGroup()
     -- Buffs and debuffs of the party rows, then those of a raid tier.
     s.area("auras", "Auren der Gruppe")
     B.DispelLink(s)
+    OF.BuildAuraRoles(s, f)
     B.GroupAuras(s, f)
     s.area("raidauras", "Auren im Raid")
     B.DispelLink(s)
+    OF.AuraRolesLink(s)
     if raidTier and OF.BuildRaidAuraOptions then
         OF.BuildRaidAuraOptions(s, f, raidTier, function()
             s.row("Stufe bearbeiten", UI.Dropdown(f, 220, OF.Raid.Choices, raidTier, setTier, function() s.refresh() end))
