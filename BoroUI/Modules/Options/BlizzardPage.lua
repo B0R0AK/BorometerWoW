@@ -52,7 +52,7 @@ P.PARTS = { { "micromenu", "Mikromenü", true }, { "bagbar", "Taschenleiste", tr
     { "buffs", "Blizzards Buffs", true }, { "debuffs", "Blizzards Debuffs", true },
     { "player", "Blizzards Spielerfenster", true }, { "target", "Blizzards Zielfenster", true },
     { "focus", "Blizzards Fokusfenster", true }, { "petbar", "Begleiterleiste" }, { "possessbar", "Besessenheitsleiste" },
-    { "loot", "Beutefenster" }, { "durability", "Haltbarkeit" }, { "queue", "Gruppensuche" },
+    { "loot", "Beutefenster" }, { "rolls", "Beute würfeln" }, { "durability", "Haltbarkeit" }, { "queue", "Gruppensuche" },
     { "control", "Kontrollverlust" }, { "timers", "Dauerbalken" }, { "meter", "Damage Meter (riskant)", true } }
 
 local function holderCfg(key)

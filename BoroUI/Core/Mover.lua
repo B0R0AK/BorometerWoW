@@ -22,7 +22,7 @@ local PAGES = {
     { "^Minimap$", "minimap" }, { "^XPBar$", "xpbar" }, { "^InfoBar$", "hud" }, { "^QuestTracker$", "questtracker" },
     { "^CastBar_", "castbars" }, { "^RaidControl$", "groupframes" }, { "^Holder_meter$", "meter" }, { "^Holder_micromenu$", "actionbars" }, { "^Holder_chat$", "chat" }, { "^Tooltip$", "tooltips" },
     { "^Holder_bagbar$", "actionbars" }, { "^Holder_buffs$", "auras" }, { "^Holder_debuffs$", "auras" }, { "^Holder_timers$", "move" }, { "^Holder_petbar$", "actionbars" },
-    { "^Holder_possessbar$", "actionbars" }, { "^Holder_loot$", "move" }, { "^Holder_durability$", "move" }, { "^Holder_queue$", "move" },
+    { "^Holder_possessbar$", "actionbars" }, { "^Holder_loot$", "move" }, { "^Holder_rolls$", "move" }, { "^Holder_durability$", "move" }, { "^Holder_queue$", "move" },
     { "^Holder_control$", "move" }, { "^Holder_", "unitframes" },
 }
 local function pageOf(id)

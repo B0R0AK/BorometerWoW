@@ -258,6 +258,7 @@ Modules\WorldMap\NotesUI.lua
 Modules\WorldMap\Points.lua
 Modules\WorldMap\Places.lua
 Modules\Holders\Holders.lua
+Modules\Holders\LootRolls.lua
 Modules\XPBar\Data.lua
 Modules\XPBar\Text.lua
 Modules\XPBar\XPBar.lua

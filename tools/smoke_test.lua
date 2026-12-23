@@ -30790,6 +30790,111 @@ test("aura roles: the card marks the role, one click is one undo step, opening s
         BorometerSettings:Hide()
     end)
 end)
+
+test("loot rolls: a handle in the move mode; the dragged place wins over Blizzard's re-anchoring, the container stays Blizzard's", function()
+    local RP, H, M = ns.LootRollPlace, ns.Holder, ns.Mover
+    local id = "Holder_rolls"
+    assert(M.PageOf(id) == "move" and ns.QuickSettings.PageOf(id) == "move", "picked in the game: the page Verschieben")
+    assert(ns.MoverGroups.Of(id) == "holders" and not H:Scales("rolls"), "one of Blizzard's parts, no scale")
+    local listed
+    for _, part in ipairs(ns.BlizzardPage.PARTS) do listed = listed or (part[1] == "rolls" and part[2] == "Beute würfeln") end
+    assert(listed and ns.L("Beute würfeln") == "Loot rolls", "a switch in the list of parts")
+    assert(H:Config("rolls").enabled == true, "on by default, like the other small parts")
+    -- A client without the roll container: nothing happens.
+    assert(rawget(_G, "GroupLootContainer_Update") == nil)
+    RP.Hold()
+    RP.Place()
+    M:SetUnlocked(true)
+    assert(M._overlay(id) == nil, "no container: no handle, no error")
+    M:SetUnlocked(false)
+
+    -- Blizzard's side: the container and its update, which anchors every roll frame to the container.
+    local c = CreateFrame("Button", "GroupLootContainer", UIParent)
+    c.rollFrames, c.reservedSize = {}, 100
+    c.left, c.bottom, c.w = 832, 300, 256
+    local f1, f2 = CreateFrame("Frame", "GroupLootFrame1", UIParent), CreateFrame("Frame", "GroupLootFrame2", UIParent)
+    local hooked = 0
+    local function update(self)
+        for i, f in pairs(self.rollFrames) do
+            f:ClearAllPoints()
+            f:SetPoint("CENTER", self, "BOTTOM", 0, self.reservedSize * (i - 0.5))
+        end
+    end
+    GroupLootContainer_Update = update
+    local hsf = hooksecurefunc
+    hooksecurefunc = function(t, ...) if type(t) ~= "string" then hooked = hooked + 1 end return hsf(t, ...) end
+    local uw, uh, uc = UIParent.w, UIParent.h, UIParent.GetCenter
+    UIParent.w, UIParent.h = 1920, 1080
+    function UIParent:GetCenter() return 960, 540 end
+    local movers = ns.Config:Get("movers")
+    local ok, err = pcall(function()
+        -- Switched off: everything stays Blizzard's.
+        H:Config("rolls").enabled = false
+        RP.Hold()
+        assert(GroupLootContainer_Update == update, "off: no hook")
+        c.rollFrames[1] = f1
+        GroupLootContainer_Update(c)
+        assert(f1.points[1][2] == c and c:IsMouseEnabled(), "off: Blizzard places the roll frame")
+        M:SetUnlocked(true)
+        assert(M._overlay(id) == nil, "off: no handle")
+        M:SetUnlocked(false)
+
+        H:Config("rolls").enabled = true
+        RP.Hold()
+        RP.Hold()
+        assert(GroupLootContainer_Update ~= update and hooked == 0, "hook on the global function only, none on a frame")
+        local holder = BorometerHolder_rolls
+        assert(holder.w == 277 and holder.h == 67, "the handle has the size of one roll frame")
+        -- Nothing dragged yet: Blizzard's place stays, the handle stands on the first roll frame.
+        assert(movers[id] == nil)
+        GroupLootContainer_Update(c)
+        assert(f1.points[1][2] == c and c:IsMouseEnabled(), "not dragged: Blizzard's place")
+        local hp = holder.points[1]
+        assert(hp[1] == "BOTTOM" and hp[2] == UIParent and hp[4] == 960 and hp[5] == 350 - 33.5, "handle on Blizzard's first roll frame")
+        M:SetUnlocked(true)
+        local o = M._overlay(id)
+        assert(o and o.tagLabel.text == "Loot rolls", "handle in the move mode")
+
+        -- Dragged into the lower half: saved, the stack grows up from the holder.
+        function o:GetCenter() return 400, 200 end
+        function holder:GetCenter() return 400, 200 end
+        o:GetScript("OnMouseDown")(o, "LeftButton")
+        o:GetScript("OnDragStart")(o)
+        RP.Place(true)  -- what the drag callback does every frame
+        assert(f1.points[1][2] == holder, "follows the handle while it is dragged the first time")
+        o:GetScript("OnDragStop")(o)
+        local pos = movers[id]
+        assert(pos and pos[1] == "CENTER" and pos[3] == 400 - 960 and pos[4] == 200 - 540, "dragged place saved")
+        assert(holder.points[1][1] == "CENTER" and holder.points[1][4] == -560, "holder at the saved place")
+        -- Blizzard anchors again with every roll: overruled right after.
+        c.rollFrames[2] = f2
+        GroupLootContainer_Update(c)
+        assert(#f1.points == 1 and f1.points[1][1] == "BOTTOM" and f1.points[1][2] == holder and f1.points[1][5] == 0, "first roll on the holder")
+        assert(f2.points[1][2] == holder and f2.points[1][5] == 100, "second roll above it, Blizzard's step")
+        assert(not c:IsMouseEnabled(), "the empty container takes no clicks")
+        assert(c.points == nil and c.parent == UIParent, "the container is not moved: Blizzard's alerts keep their chain")
+        -- In the upper half the stack grows down.
+        function holder:GetCenter() return 400, 900 end
+        GroupLootContainer_Update(c)
+        assert(f1.points[1][1] == "TOP" and f1.points[1][5] == 0 and f2.points[1][1] == "TOP" and f2.points[1][5] == -100, "grows down")
+        -- In combat too: the roll frames are not protected. A protected one would be left alone.
+        S.inCombat = true
+        f2.protected = true
+        function holder:GetCenter() return 400, 200 end
+        GroupLootContainer_Update(c)
+        assert(f1.points[1][1] == "BOTTOM" and f1.points[1][2] == holder, "placed in combat")
+        assert(f2.points[1][2] == c, "a protected frame stays Blizzard's in combat")
+        S.inCombat = false
+        holder.GetCenter = nil
+    end)
+    S.inCombat = false
+    hooksecurefunc = hsf
+    UIParent.w, UIParent.h, UIParent.GetCenter = uw, uh, uc
+    movers[id] = nil
+    M:SetUnlocked(false)
+    GroupLootContainer_Update, GroupLootContainer, GroupLootFrame1, GroupLootFrame2 = nil, nil, nil, nil
+    if not ok then error(err, 0) end
+end)
 end
 
 print(("OK %d tests"):format(passed))

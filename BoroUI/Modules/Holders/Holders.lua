@@ -68,6 +68,8 @@ local function holdAll()
             H:Hold(s)
         end
     end
+    -- The loot roll frames have their own way (LootRolls.lua).
+    if ns.LootRollPlace then ns.LootRollPlace.Hold() end
 end
 M.HoldAll = holdAll  -- tests
 

@@ -3645,3 +3645,4 @@ T["Setzt die Filter an Gruppe, Raid, Ziel, Fokus, Boss und Spieler; Größe und 
 T["Filter für"] = "Filters for"
 T["Eine Rolle ist markiert, solange alle Filter ihr entsprechen. Es ändern sich nur Aurenblöcke, die es schon gibt; an Ziel, Fokus und Spieler legst du sie im Designer an. „Ausblenden“ wird dabei zurückgesetzt."] = "A role is marked as long as all filters match it. Only aura blocks that exist already change; on target, focus and player you add them in the designer. \"Hide\" is reset."
 T["Heiler, Tank oder Schaden: Seite „Gruppe und Raid“, Bereich „Auren der Gruppe“"] = "Healer, tank or damage: page \"Group and raid\", area \"Group auras\""
+T["Beute würfeln"] = "Loot rolls"
