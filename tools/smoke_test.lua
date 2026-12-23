@@ -2806,15 +2806,12 @@ test("skin overhaul: list rows, gold labels, sliders, bars, contrast", function(
     ScrollUtil = nil
 end)
 
--- Raid control (redesign 02.12.2026). Replaces the test of the old mechanics (the tile's OnClick
--- called CompactRaidFrameManager_Toggle from addon code; hooks on Expand, Collapse, UpdateShown and
--- on the manager's OnShow/OnHide). Stricter: Blizzard's manager and its parts are stand-ins that
--- count fields written, scripts set or hooked and hooksecurefunc on them, and calls of Blizzard's
--- global manager functions from addon code; all must be 0. The click is the secure one: the
--- tile's "clickbutton" runs as Blizzard's code, then the tile's PostClick.
-test("raid control: secure tile toggles Blizzard's manager, hookless look, also in combat; 0 writes, scripts, hooks, calls", function()
+-- Raid control (pill and card, 23.12.2026). Replaces the test of the secure tile that opened
+-- Blizzard's manager under it: the card is BoroUI's own now and Blizzard's manager stays closed.
+-- Kept from that test: the manager is a stand-in that counts fields written, scripts set or hooked,
+-- hooksecurefunc on it and calls of Blizzard's manager functions from addon code; all must be 0.
+test("raid control: pill with size and roles, own card with actions and secure markers, opens in combat; Blizzard's manager closed, 0 writes, scripts, hooks, calls", function()
     local counts = { writes = {}, scripts = {}, hooks = {}, calls = {} }
-    local mode = "addon"
     local watched = setmetatable({}, { __mode = "k" })
     local function watch(real, label)
         local p = setmetatable({}, {
@@ -2822,25 +2819,14 @@ test("raid control: secure tile toggles Blizzard's manager, hookless look, also 
                 local v = real[k]
                 if type(v) ~= "function" then return v end
                 return function(self, ...)
-                    if mode == "addon" and (k == "SetScript" or k == "HookScript") then
-                        counts.scripts[#counts.scripts + 1] = label .. ":" .. k
-                    end
+                    if k == "SetScript" or k == "HookScript" then counts.scripts[#counts.scripts + 1] = label .. ":" .. k end
                     return v(real, ...)
                 end
             end,
-            __newindex = function(_, k, v)
-                if mode == "blizzard" then real[k] = v return end
-                counts.writes[#counts.writes + 1] = label .. "." .. tostring(k)
-            end,
+            __newindex = function(_, k) counts.writes[#counts.writes + 1] = label .. "." .. tostring(k) end,
         })
         watched[p] = label
         return p
-    end
-    local function blizzard(fn, ...)
-        local was = mode
-        mode = "blizzard"
-        fn(...)
-        mode = was
     end
     local hsf = hooksecurefunc
     hooksecurefunc = function(t, k, fn)
@@ -2848,150 +2834,155 @@ test("raid control: secure tile toggles Blizzard's manager, hookless look, also 
         if watched[t] then counts.hooks[#counts.hooks + 1] = watched[t] .. ":" .. tostring(k) return end
         return hsf(t, k, fn)
     end
-    local function stateButton(label)
-        local b = S.newWidget()
-        local normal, high, checked = w("Texture"), w("Texture"), w("Texture")
-        function b:GetNormalTexture() return normal end
-        function b:GetHighlightTexture() return high end
-        function b:GetCheckedTexture() return checked end
-        function b:SetHighlightTexture(t) high.texture = t end
-        return watch(b, label), { normal = normal, high = high, checked = checked, real = b }
-    end
-
-    -- Blizzard's manager as its XML and OnLoad build it.
+    -- Blizzard's manager, collapsed as it starts.
     local real = CreateFrame("Frame", "CompactRaidFrameManager")
-    real.Background = w("Texture")
-    real.Background.atlas = "GM-bgOpen-party-regulars"
-    local fwd, back = CreateFrame("Button", "CompactRaidFrameManagerToggleButtonForward", real), CreateFrame("Button", nil, real)
-    real.toggleButtonForward, real.toggleButtonBack = fwd, back
-    local divider = w("Texture")
-    real.dividerVerticalPool = { EnumerateActive = function() return pairs({ [divider] = true }) end }
-    local d = S.newWidget()
-    d.label, d.memberCountLabel, d.RestrictPingsLabel = w("FontString"), w("FontString"), w("FontString")
-    local edit, editParts = stateButton("editMode")
-    local assist, assistParts = stateButton("everyoneIsAssistButton")
-    d.editMode, d.everyoneIsAssistButton = edit, assist
-    local box = S.newWidget()
-    box.BG = w("Texture")
-    local unitTab, unitParts = stateButton("unitTab")
-    local groundTab, groundParts = stateButton("groundTab")
-    box.raidMarkerUnitTab, box.raidMarkerGroundTab, box.Tabs = unitTab, groundTab, { unitTab, groundTab }
-    box.activeTab = unitTab
-    local markers = {}
-    for i = 1, 8 do
-        local b = S.newWidget()
-        b.backgroundTexture, b.markerTexture = w("Texture"), w("Texture")
-        b.backgroundTexture.atlas = "GM-button-marker-available"
-        function b:SetHighlightTexture() end
-        markers[i] = b
-        box["raidMarker" .. i] = watch(b, "raidMarker" .. i)
+    local fwd = CreateFrame("Button", "CompactRaidFrameManagerToggleButtonForward", real)
+    real.toggleButtonForward, real.collapsed = fwd, true
+    CompactRaidFrameManager = watch(real, "CompactRaidFrameManager")
+    for _, name in ipairs({ "Expand", "Collapse", "Toggle", "UpdateShown", "UpdateOptionsFlowContainer" }) do
+        _G["CompactRaidFrameManager_" .. name] = function() counts.calls[#counts.calls + 1] = name end
     end
-    local reset = S.newWidget()
-    reset.backgroundTexture, reset.markerTexture = w("Texture"), w("Texture")
-    box.raidMarkerReset = watch(reset, "raidMarkerReset")
-    d.raidMarkers = watch(box, "raidMarkers")
-    real.displayFrame = watch(d, "displayFrame")
-    local info = CreateFrame("Button", "CompactRaidFrameManagerDisplayFrameOptionsButton")
-    local infoArt = w("Texture")
-    function info:GetRegions() return infoArt end
-    local leave = CreateFrame("Button", "CompactRaidFrameManagerLeavePartyButton")
-    leave.Left, leave.Middle, leave.Right = w("Texture"), w("Texture"), w("Texture")
-    real.collapsed = true
-    local m = watch(real, "CompactRaidFrameManager")
-    CompactRaidFrameManager = m
-    -- Blizzard's functions: they write the manager's fields. Called from addon code they count.
-    local function called(name) if mode == "addon" then counts.calls[#counts.calls + 1] = name end end
-    function CompactRaidFrameManager_Expand()
-        called("Expand")
-        m.collapsed = false
-        real:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, -140)
-        fwd:Hide()
-        back:Show()
-    end
-    function CompactRaidFrameManager_Collapse()
-        called("Collapse")
-        m.collapsed = true
-        real:SetPoint("TOPLEFT", UIParent, "TOPLEFT", -200, -140)
-        fwd:Show()
-        back:Hide()
-    end
-    function CompactRaidFrameManager_Toggle()
-        called("Toggle")
-        blizzard(function() if real.collapsed then CompactRaidFrameManager_Expand() else CompactRaidFrameManager_Collapse() end end)
-    end
-    function CompactRaidFrameManager_UpdateShown() called("UpdateShown") end
-    function CompactRaidFrameManager_UpdateOptionsFlowContainer() called("UpdateOptionsFlowContainer") end
-    fwd:SetScript("OnClick", function() CompactRaidFrameManager_Toggle() end)
-    S.roster = { { unit = "raid1", group = 1 }, { unit = "raid2", group = 1 } }
-    real:Show()
-    S.loaded.Blizzard_CompactRaidFrames = true
-    S.fire("ADDON_LOADED", "Blizzard_CompactRaidFrames")
 
-    local b = BorometerRaidControl
-    local RM = ns.RaidManagerSkin
-    assert(b and b.template == "SecureActionButtonTemplate", "the tile is a secure button")
-    assert(b:GetAttribute("type") == "click" and b:GetAttribute("clickbutton") == fwd, "it clicks Blizzard's own toggle button")
-    assert(b:GetScript("OnClick") == nil, "no addon OnClick: the toggle is not called from addon code")
-    assert(b.stateDriver and b.stateDriver[1] == "visibility" and b.stateDriver[2]:find("group", 1, true), "shown in a group by a state driver")
-    -- A click as the client runs it: the secure action (Blizzard's code), then the tile's PostClick.
-    local function click()
-        blizzard(function() b:GetAttribute("clickbutton"):GetScript("OnClick")() end)
-        b:GetScript("PostClick")(b, "LeftButton", false)
-    end
+    local saved = { roles = UnitGroupRolesAssigned, lead = UnitIsGroupLeader, assist = UnitIsGroupAssistant,
+        party = C_PartyInfo, poll = InitiateRolePoll, inGroup = S.inGroup, inRaid = S.inRaid }
+    local did = {}
+    local function note(what) return function(arg) did[#did + 1] = what .. tostring(arg or "") end end
+    C_PartyInfo = { DoReadyCheck = note("ready"), DoCountdown = note("countdown"), ConvertToRaid = note("toRaid"),
+        ConvertToParty = note("toParty") }
+    InitiateRolePoll = note("poll")
+    local role, lead, assist = { player = "TANK", party1 = "DAMAGER" }, true, false
+    UnitGroupRolesAssigned = function(u) return role and (role[u] or "NONE") or S.secret("role") end
+    UnitIsGroupLeader = function() return lead end
+    UnitIsGroupAssistant = function() return assist end
+    S.inGroup, S.inRaid = true, false
+    S.roster = { { unit = "raid1", group = 1 }, { unit = "raid2", group = 1 } }   -- two members
+
+    local b, card, M = BorometerRaidControl, BorometerRaidControlCard, ns.RaidControlModule
+    local gold = ns.Theme.color.gold
     local ok, err = pcall(function()
-        assert(real.Background.alpha == 0 and RM.Parts(m) and RM.Parts(m).plate, "card under the manager, painted background off")
-        assert(real.alpha == 0 and fwd.alpha == 0, "closed: manager and edge tab invisible")
+        assert(b and b.template == "SecureHandlerClickTemplate", "the pill is a secure handler button")
+        assert(card and card.template == "SecureHandlerShowHideTemplate" and card.parent == b, "own card, a child of the pill")
+        assert(b:GetScript("OnClick") == nil and b:GetAttribute("frameref-card") == card, "the click is the secure snippet")
+        assert(b.stateDriver and b.stateDriver[1] == "visibility" and b.stateDriver[2]:find("group", 1, true), "shown in a group by a state driver")
+        S.loaded.Blizzard_CompactRaidFrames = true
+        S.fire("ADDON_LOADED", "Blizzard_CompactRaidFrames")
+        assert(real.alpha == 0 and fwd.alpha == 0 and real.collapsed == true and real.points == nil,
+            "Blizzard's manager stays closed, it and its edge tab invisible, not moved")
+
+        -- Pill: size and roles, after the throttled roster event.
+        S.fire("GROUP_ROSTER_UPDATE")
+        S.fire("PLAYER_ROLES_ASSIGNED")
+        S.runTimers()
+        local R = b.roles
+        assert(b.count.text == "2/5" and b.count.tc[1] == gold[1], "size as the gold number, got " .. tostring(b.count.text))
+        assert(R.TANK.number.text == 1 and R.HEALER.number.text == 0 and R.DAMAGER.number.text == 1, "members per role")
+        assert(R.TANK.letter.text == "T" and R.TANK.letter.shown and R.DAMAGER.number.shown, "letter and number shown")
+        assert(R.TANK.number.tc[1] == gold[1] and R.TANK.letter.tc[1] == ns.Theme.color.dim[1], "number gold, letter muted")
+        local wide = M.width
+        assert(wide and wide > 40 and b.w == wide, "pill sized to its text")
+        -- A secret role: only the size.
+        role = nil
+        M.Sync()
+        assert(b.count.text == "2/5" and R.TANK.letter.shown == false and R.DAMAGER.number.shown == false, "secret roles: only the size")
+        assert(M.width < wide and b.w == M.width, "and the pill is narrower")
+        -- Nobody has a role: only the size.
+        role = {}
+        M.Sync()
+        assert(R.HEALER.number.shown == false, "no roles in the group: only the size")
+
+        -- Card: actions call the game's functions; only the ready check is the hot button.
+        local a = card.actions
+        for _, key in ipairs({ "ready", "poll", "countdown", "convert" }) do
+            assert(a[key].disabled == false, key .. " usable as the leader")
+            a[key]:GetScript("OnClick")(a[key], "LeftButton", false)
+        end
+        assert(table.concat(did, " ") == "ready poll countdown10 toRaid", "actions ran: " .. table.concat(did, " "))
+        assert(a.ready.hot == true and not a.poll.hot and not a.countdown.hot and not a.convert.hot, "one hot button")
+        lead = false
+        M.Sync()
+        for _, key in ipairs({ "ready", "poll", "countdown", "convert" }) do assert(a[key].disabled == true, key .. " off without lead") end
+        assist = true
+        M.Sync()
+        assert(a.ready.disabled == false and a.poll.disabled == false and a.countdown.disabled == false, "an assistant may check and count")
+        assert(a.convert.disabled == true, "converting is the leader's")
+        lead, assist = S.secret("leader", "boolean"), S.secret("assist", "boolean")
+        M.Sync()
+        assert(a.ready.disabled == true and a.convert.disabled == true, "secret lead: off, no error")
+        -- In a raid: the other way round, and markers dimmed for plain members.
+        lead, assist, S.inRaid = true, false, true
+        M.Sync()
+        did = {}
+        a.convert:GetScript("OnClick")(a.convert, "LeftButton", false)
+        assert(did[1] == "toParty" and card.title.text == "RAID" and card.count.text == "2/40", "raid: title, size, convert to party")
+        assert(card.markers[1].icon.alpha == 1, "leader: markers at full strength")
+        lead = false
+        M.Sync()
+        assert(card.markers[1].icon.alpha == 0.35 and card.clear.icon.alpha == 0.35, "raid member without assist: markers dimmed")
+        lead, S.inRaid = true, false
+        M.Sync()
+
+        -- World markers: secure action buttons, nothing called from addon code.
+        local want = { 5, 6, 3, 2, 7, 1, 4, 8 }   -- star, circle, diamond, triangle, moon, square, cross, skull
+        assert(#card.markers == 8, "eight markers")
+        for i, m in ipairs(card.markers) do
+            assert(m.template == "SecureActionButtonTemplate" and m.parent == card and m:GetScript("OnClick") == nil, "marker " .. i .. " is a secure button")
+            assert(m:GetAttribute("type") == "worldmarker" and m:GetAttribute("marker") == want[i], "marker " .. i .. " places world marker " .. want[i])
+            assert(m:GetAttribute("action1") == "set" and m:GetAttribute("action2") == "clear", "left places, right removes")
+            assert(m.icon.raidIcon == i, "with the raid icon " .. i)
+        end
+        local clear = card.clear
+        assert(clear.template == "SecureActionButtonTemplate" and clear:GetAttribute("type") == "worldmarker"
+            and clear:GetAttribute("action") == "clear" and clear:GetAttribute("marker") == nil, "clear removes all markers")
+
+        -- Open and close: the secure click, Escape (bound while open), a click next to the card.
+        local function click() S.secure(b, "_onclick", "LeftButton", false) end
+        assert(not card.shown, "closed at first")
         click()
-        assert(real.collapsed == false and real.alpha == 1 and real.points[1][2] == b, "click opens the manager under the tile")
-        assert(#real.points == 1, "one anchor: Blizzard's own place replaced")
-        ns.CharacterSkin.ProbeOf(real.displayFrame).scripts.OnShow()   -- Blizzard shows the display frame
-        S.runTimers(true)
-        -- The look, hookless.
-        assert(infoArt.vcolor and infoArt.vcolor[1] == ns.Theme.color.dim[1], "info button in ash")
-        assert(d.memberCountLabel.tc[1] == ns.Theme.color.gold[1], "the count is the gold number")
-        assert(RM.Parts(edit) and editParts.normal.vcolor[1] == ns.Theme.color.inkSoft[1], "tool as a quiet tile, symbol in soft ink")
-        assert(editParts.high.texture == ns.Theme.bar, "hover is the button's own highlight")
-        assert(assistParts.checked.vcolor[1] == ns.Theme.color.gold[1], "everyone assist on: gold")
-        assert(divider.vcolor, "dividers as hairlines")
-        assert(box.BG.alpha == 0 and unitParts.normal.alpha == 0, "Blizzard's tab art off")
-        assert(RM.Parts(unitTab).chosen == true and RM.Parts(groundTab).chosen == false, "segment: unit chosen")
-        assert(markers[1].backgroundTexture.alpha == 0 and RM.Parts(box.raidMarker1).plate, "marker in a dark box, gold frame off")
-        assert(markers[1].markerTexture.vcolor == nil, "the marker symbol keeps its colours")
-        assert(reset.markerTexture.vcolor and reset.markerTexture.vcolor[1] == ns.Theme.color.dim[1], "reset in ash")
-        assert(leave.Left.alpha == 0, "leave as a quiet BoroUI button")
-        -- Blizzard changes choice and state; BoroUI follows one frame after the mouse.
-        blizzard(function()
-            box.activeTab = groundTab
-            markers[3].backgroundTexture.atlas = "GM-button-marker-applied"
-            real.Background:SetAtlas("GM-bgOpen-party-leads")
-        end)
-        S.fire("GLOBAL_MOUSE_UP")
-        S.runTimers(true)
-        assert(RM.Parts(groundTab).chosen == true and RM.Parts(unitTab).chosen == false, "segment follows Blizzard's choice")
-        assert(RM.Parts(box.raidMarker3).set == true and RM.Parts(box.raidMarker1).set == false, "a set marker gets the gold ring")
-        assert(real.Background.alpha == 0, "background stays off")
-        -- Tile: label and count.
-        assert(ns.RaidControlModule.width and ns.RaidControlModule.width > 40, "tile sized to its text")
+        assert(card.shown == true and card.bindings.ESCAPE == "BorometerRaidControl", "click opens; Escape clicks the pill")
         click()
-        assert(real.collapsed == true and real.alpha == 0, "second click closes it")
-        -- In combat: the tile is protected, the click still works and nothing raises.
+        assert(card.shown == false and next(card.bindings) == nil, "second click (or Escape) closes; the key is free again")
+        click()
+        card.mouseOver = true
+        S.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+        assert(card.shown == true, "a click on the card keeps it open")
+        card.mouseOver = false
+        S.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+        assert(card.shown == false, "a click next to it closes it")
+        S.fire("GLOBAL_MOUSE_DOWN", "LeftButton")   -- closed: nobody listens
+
+        -- Combat begins: pill, card and markers are protected; nothing raises.
         S.protect(b)
+        S.protect(card)
+        for _, m in ipairs(card.markers) do S.protect(m) end
+        local narrow = b.w
         S.inCombat = true
         S.fire("PLAYER_REGEN_DISABLED")
         click()
-        assert(real.collapsed == false and real.alpha == 1 and real.points[1][2] == b, "opens in combat")
+        assert(card.shown == true, "opens in combat")
+        S.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+        assert(card.shown == true, "in combat a click next to it leaves it open (addon code may not hide it)")
+        role = { player = "TANK", party1 = "HEALER", party2 = "DAMAGER" }
         S.roster[3] = { unit = "raid3", group = 1 }
+        lead = false
         S.fire("GROUP_ROSTER_UPDATE")
+        S.fire("PARTY_LEADER_CHANGED")
         S.fire("PLAYER_ENTERING_WORLD")
-        S.runTimers(true)
+        S.runTimers()
+        assert(b.count.text == "3/5" and R.HEALER.number.text == 1 and R.HEALER.number.shown, "texts follow in combat")
+        assert(b.w == narrow and M.width > narrow, "the protected pill keeps its width in combat")
+        assert(a.ready.disabled == true, "plain action buttons follow in combat")
         click()
-        assert(real.collapsed == true and real.alpha == 0, "closes in combat")
+        assert(card.shown == false, "closes in combat")
         S.inCombat = false
         S.fire("PLAYER_REGEN_ENABLED")
+        assert(b.w == M.width, "width follows after combat")
     end)
     S.inCombat = false
+    if card.shown then card:Hide() end
     hooksecurefunc = hsf
     S.roster = {}
+    UnitGroupRolesAssigned, UnitIsGroupLeader, UnitIsGroupAssistant = saved.roles, saved.lead, saved.assist
+    C_PartyInfo, InitiateRolePoll, S.inGroup, S.inRaid = saved.party, saved.poll, saved.inGroup, saved.inRaid
     CompactRaidFrameManager = real   -- later tests use the plain frame
     if not ok then error(err, 0) end
     assert(#counts.writes == 0, #counts.writes .. " fields written into Blizzard's manager, first: " .. tostring(counts.writes[1]))

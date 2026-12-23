@@ -1,8 +1,9 @@
 local _, ns = ...
 local L = ns.L
 
--- Raid control as one button: a secure tile clicks Blizzard's own toggle, also in combat.
--- The tile is protected: built, shown and placed out of combat only.
+-- Group control: a pill with the group's size and roles; a click opens BoroUI's card under it.
+-- Pill and card are "protected" (the game blocks addon changes to them in combat): they are built,
+-- placed and sized out of combat only, and a secure snippet opens and closes the card, also in combat.
 local M = ns:NewModule("RaidControl")
 ns.RaidControlModule = M
 local Skin = ns.Skin
@@ -12,44 +13,28 @@ local C = Theme.color
 ns.Config:Register("raidcontrol", { enabled = true })
 local function cfg() return ns.Config:Get("raidcontrol") end
 
-local H, PAD = 24, 8
-local button, plate, label, count, heads
-local hovered, open, bound = false, false, false
+local H, PAD = 24, 10
+local ROLES = { "TANK", "HEALER", "DAMAGER" }
+local LETTER = { TANK = "T", HEALER = "H", DAMAGER = "D" }
+local button, plate, count, heads, card
+local roles, tally, units = {}, {}, { raid = {}, party = {} }
+local hovered = false
 
-local function manager()
+-- Blizzard's own manager stays closed: it and its edge tab invisible and out of the pointer's way.
+local function quiet()
     local m = rawget(_G, "CompactRaidFrameManager")
-    return Skin.IsWidget(m) and m or nil
-end
-
--- Blizzard's frame is not protected in Forever; if a client's is, it is only placed out of combat.
-local function free(m)
-    return not (InCombatLockdown() and type(m.IsProtected) == "function" and m:IsProtected())
-end
-
--- The manager under the tile (open) or out of sight and without mouse (closed).
-local function place()
-    local m = manager()
-    if not m or not button then return end
-    if m.collapsed then
-        m:SetAlpha(0)
-        m:EnableMouse(false)
-        -- Blizzard shows its edge tab again in Collapse: invisible and out of the pointer's way.
-        local tab = m.toggleButtonForward
-        if Skin.IsWidget(tab) then
-            tab:SetAlpha(0)
-            if type(tab.EnableMouse) == "function" then tab:EnableMouse(false) end
-        end
-    else
-        m:ClearAllPoints()
-        m:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 0, -4)
-        m:SetClampedToScreen(true)
-        m:SetAlpha(1)
-        m:EnableMouse(true)
-        local back = m.toggleButtonBack
-        if Skin.IsWidget(back) then
-            back:SetAlpha(0)
-            if type(back.EnableMouse) == "function" then back:EnableMouse(false) end
-        end
+    if not Skin.IsWidget(m) or not m.collapsed then return end
+    -- Not protected in Forever; if a client's is, it is only touched out of combat.
+    if InCombatLockdown() and type(m.IsProtected) == "function" and m:IsProtected() then
+        ns.Combat:Defer(quiet)
+        return
+    end
+    m:SetAlpha(0)
+    m:EnableMouse(false)
+    local tab = m.toggleButtonForward
+    if Skin.IsWidget(tab) then
+        tab:SetAlpha(0)
+        if type(tab.EnableMouse) == "function" then tab:EnableMouse(false) end
     end
 end
 
@@ -67,63 +52,72 @@ local function counts()
     return raid, math.max(n, 1), cap
 end
 
+-- Unit name of member i: raid1.. in a raid; player, party1.. in a party.
+local function unit(raid, i)
+    if not raid then
+        if i == 1 then return "player" end
+        i = i - 1
+    end
+    local list = raid and units.raid or units.party
+    list[i] = list[i] or ((raid and "raid" or "party") .. i)
+    return list[i]
+end
+
+-- Members per role. nil when the game hides a role ("secret value") or nobody has one.
+local function roleCounts(raid, n)
+    tally.TANK, tally.HEALER, tally.DAMAGER = 0, 0, 0
+    local any = false
+    for i = 1, n do
+        local role = UnitGroupRolesAssigned(unit(raid, i))
+        if not ns.IsPlain(role) then return nil end
+        if tally[role] then
+            tally[role] = tally[role] + 1
+            any = true
+        end
+    end
+    return any and tally or nil
+end
+
 local function paint()
     if not button then return end
-    if open then
-        plate:SetFill(Theme.grad.surfOn)
-        plate:SetRing(C.gold)
-    else
-        plate:SetFill(hovered and Theme.grad.lift3 or Theme.grad.lift2)
-        plate:SetRing(hovered and C.ctlEdgeHi or C.ctlEdge)
-    end
+    local open = card:IsShown()
+    plate:SetFill(open and Theme.grad.surfOn or hovered and Theme.grad.lift3 or Theme.grad.lift2)
+    plate:SetRing((open or hovered) and C.gold or C.hairStrong)
     local ink = (open or hovered) and C.inkHi or C.text
-    label:SetTextColor(ink[1], ink[2], ink[3])
     for _, t in ipairs(heads) do t:SetVertexColor(ink[1], ink[2], ink[3], 1) end
 end
 
 local function text()
-    if not button then return end
     local raid, n, cap = counts()
-    label:SetText(raid and L("Raid") or L("Gruppe"))
     count:SetFormattedText("%d/%d", n, cap)
-    local w = PAD + 16 + (label:GetStringWidth() or 40) + 6 + (count:GetStringWidth() or 20) + PAD
-    w = math.floor(w + 0.5)
-    if M.width ~= w then
-        M.width = w
-        -- The tile is protected: its size follows out of combat.
-        ns.Combat:Defer(button.SetWidth, button, w)
-    end
-end
-
--- State of tile and manager after anything that may have changed it.
-local function sync()
-    local m = manager()
-    if not button then return end
-    text()
-    if not m then return end
-    open = m.collapsed == false
-    paint()
-    if free(m) then place() else ns.Combat:Defer(place) end
-    if not button.driven then
-        local shown = m:IsShown() and true or false
-        if M.shown ~= shown then
-            M.shown = shown
-            ns.Combat:Defer(button.SetShown, button, shown)
+    local t = roleCounts(raid, n)
+    local w = PAD + 18 + (count:GetStringWidth() or 24)
+    for _, key in ipairs(ROLES) do
+        local r = roles[key]
+        r.letter:SetShown(t ~= nil)
+        r.number:SetShown(t ~= nil)
+        if t then
+            r.number:SetText(t[key])
+            w = w + 10 + (r.letter:GetStringWidth() or 7) + 3 + (r.number:GetStringWidth() or 7)
         end
     end
-    if ns.RaidManagerSkin then ns.RaidManagerSkin.Refresh() end
+    w = math.floor(w + PAD + 0.5)
+    if M.width ~= w then
+        M.width = w
+        -- The pill is protected: its width follows out of combat.
+        ns.Combat:Defer(button.SetWidth, button, w)
+    end
+    ns.RaidCard.Refresh(raid, n, cap)
+end
+
+-- Pill, card and Blizzard's manager after anything that may have changed them.
+local function sync()
+    if not button then return end
+    text()
+    paint()
+    quiet()
 end
 M.Sync = sync
-
--- The click goes to Blizzard's own toggle button. Attributes of the tile change out of combat only.
-local function bind()
-    local m = manager()
-    local toggle = m and m.toggleButtonForward
-    if bound or not button or not Skin.IsWidget(toggle) then return end
-    bound = true
-    button:SetAttribute("type", "click")
-    button:SetAttribute("clickbutton", toggle)
-end
 
 -- A small group symbol: three heads, the middle one a step higher.
 local function symbol(parent)
@@ -140,24 +134,32 @@ end
 
 local function build()
     if button then return end
-    button = CreateFrame("Button", "BorometerRaidControl", UIParent, "SecureActionButtonTemplate")
+    button = CreateFrame("Button", "BorometerRaidControl", UIParent, "SecureHandlerClickTemplate")
     button:SetSize(96, H)
     button:SetFrameStrata("MEDIUM")
-    -- The secure handler acts on the press or the release, by the player's setting; both arrive.
-    button:RegisterForClicks("AnyUp", "AnyDown")
-    plate = Theme:Plate(button, { radius = Theme.radius.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true,
-        keepRing = true })
+    -- The largest corner radius on this height makes the pill.
+    plate = Theme:Plate(button, { radius = Theme.radius.surface, grad = Theme.grad.lift2, ring = C.hairStrong,
+        lit = true, keepRing = true })
     heads = symbol(button)
-    label = Theme:Text(button, nil, C.text, "labelBold")
-    label:SetPoint("LEFT", button, "LEFT", PAD + 16, 0)
-    count = Theme:Display(button, "headline", C.gold)   -- a number: gold (Glut rule)
-    count:SetPoint("LEFT", label, "RIGHT", 6, 0)
+    count = Theme:Display(button, "headline", C.gold)   -- numbers: gold (Glut rule)
+    count:SetPoint("LEFT", button, "LEFT", PAD + 18, 0)
+    local last = count
+    for _, key in ipairs(ROLES) do
+        local letter = Theme:Text(button, nil, C.dim, "hint")
+        letter:SetPoint("LEFT", last, "RIGHT", 10, 0)
+        letter:SetText(LETTER[key])
+        local number = Theme:Display(button, "headline", C.gold)
+        number:SetPoint("LEFT", letter, "RIGHT", 3, 0)
+        roles[key] = { letter = letter, number = number }
+        last = number
+    end
+    button.count, button.roles = count, roles   -- tests
     button:SetScript("OnEnter", function(self)
         hovered = true
         paint()
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(L("Gruppen-Steuerung"))
-        Theme:TipLine(GameTooltip, L("Markierungen, Bereitschaftscheck, Rollen, Gruppenfenster"), true)
+        Theme:TipLine(GameTooltip, L("Bereitschaftscheck, Rollenabfrage, Countdown, Weltmarkierungen"), true)
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", function()
@@ -165,46 +167,43 @@ local function build()
         paint()
         GameTooltip:Hide()
     end)
-    -- After Blizzard's toggle ran (once per click, on the press or the release): follow it.
-    button:SetScript("PostClick", sync)
+    card = ns.RaidCard.Build(button, paint)
+    -- The click runs this snippet as secure code, so it may show and hide the card in combat.
+    button:SetFrameRef("card", card)
+    button:SetAttribute("_onclick", [[
+        local card = self:GetFrameRef("card")
+        if card:IsShown() then card:Hide() else card:Show() end
+    ]])
+    -- Shown in a group, also when the group forms in combat: the game's own state driver does it.
     button:Hide()
-    if type(RegisterStateDriver) == "function" then
-        RegisterStateDriver(button, "visibility", "[group] show; hide")
-        button.driven = true
-    end
+    RegisterStateDriver(button, "visibility", "[group] show; hide")
     ns.Mover:Register(button, "RaidControl", { "TOPLEFT", "TOPLEFT", 12, -140 }, L("Gruppen-Steuerung"))
-    paint()
-end
-
--- Once Blizzard's manager exists: the click, the look, the first state.
-local function adopt()
-    if not button or not manager() then return end
-    bind()
-    if ns.RaidManagerSkin then ns.RaidManagerSkin.Attach() end
     sync()
 end
 
 function M:OnEnable()
     if button or M.starting or not cfg().enabled then return end
     M.starting = true
-    -- A protected button is built out of combat only.
+    -- Protected frames are built out of combat only.
     ns.Combat:Defer(function()
         build()
-        adopt()
         ns.Events:Register("ADDON_LOADED", M, function(_, _, addon)
-            if addon == "Blizzard_CompactRaidFrames" then ns.Combat:Defer(adopt) end
+            if addon == "Blizzard_CompactRaidFrames" then sync() end
         end)
-        -- Roster events come in bursts: one sync in the next frame.
-        local syncPending = false
+        -- Roster and role events come in bursts: one sync in the next frame.
+        local pending = false
         local function syncNow()
-            syncPending = false
+            pending = false
             sync()
         end
-        ns.Events:Register("GROUP_ROSTER_UPDATE", M, function()
-            if syncPending then return end
-            syncPending = true
-            C_Timer.After(0, syncNow)
-        end)
+        local function later()
+            if pending then return end
+            pending = true
+            ns.Scheduler:After(0, syncNow)
+        end
+        for _, event in ipairs({ "GROUP_ROSTER_UPDATE", "PLAYER_ROLES_ASSIGNED", "PARTY_LEADER_CHANGED" }) do
+            ns.Events:Register(event, M, later)
+        end
         ns.Events:Register("PLAYER_ENTERING_WORLD", M, sync)
         ns.Events:Register("PLAYER_REGEN_ENABLED", M, sync)
     end)
