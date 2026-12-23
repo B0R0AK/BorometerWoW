@@ -881,8 +881,16 @@ local function build()
             local e = entry(picked, true)
             if not e.x and not e.side then e.x, e.y = placeOf(picked) end
             if e.show == nil then e.show = true end
-            -- The one filter chosen here replaces further ones set on the settings page.
-            if field == "filter" then OF.SetAuraFilters(picked, e, { [v] = true }) else e[field] = v end
+            -- A click on a filter switches it on or off; "Alle" replaces the rest.
+            if field == "filter" then
+                local set, hide = OF.AuraFilterSet(picked, e), OF.AuraHiddenSet(e)
+                if v == "all" or set.all then set = { [v] = true } else set[v] = not set[v] or nil end
+                if not next(set) then set = { all = true } end
+                hide[v] = nil  -- a shown filter is not hidden as well
+                OF.SetAuraFilters(picked, e, set, hide)
+            else
+                e[field] = v
+            end
             apply()
         end
     end
@@ -892,11 +900,13 @@ local function build()
     filterLabel:SetText(L("Filter"))
     local auraFilters = {}
     for key, list in pairs(OF.AURA_FILTERS or {}) do
-        local ch = UI.Choice(inspector, list, function() return OF.AuraValue(entry(key), key, "filter") end,
-            auraSet("filter"), redraw)
+        -- Several filters at once: the list ticks what is on, the button names all of them.
+        local ch = UI.Dropdown(inspector, 240, function()
+            local set, out = OF.AuraFilterSet(key, entry(key)), {}
+            for i, c in ipairs(list) do out[i] = { c[1], set[c[1]] and L("%s (an)"):format(L(c[2])) or c[2] } end
+            return out
+        end, function() return OF.AuraShownText(key, entry(key)) end, auraSet("filter"), redraw)
         ch:SetPoint("TOPLEFT", 60, -96)
-        -- Too many for a row of buttons: a dropdown.
-        ch:FitTo(240)
         auraFilters[key] = ch
     end
     -- One sentence beside the choice: what the picked filter shows.
@@ -908,6 +918,7 @@ local function build()
     if filterHelp.SetMaxLines then filterHelp:SetMaxLines(3) end
     filterLabel.help = filterHelp
     D._filterHelp = filterHelp  -- tests
+    D._auraFilters, D._pickFilter = auraFilters, auraSet("filter")  -- tests
     -- Icons per row and rows.
     local function auraRows() return picked and AURA[picked] and OF.AuraRows(entry(picked), picked) or 1 end
     local perLabel = Theme:Text(inspector, nil, C.dim, "label")
@@ -1182,7 +1193,12 @@ local function build()
         end
         local help = isAura and OF.AURA_FILTER_HELP[picked] or nil
         filterLabel.help:SetShown(help ~= nil)
-        if help then filterLabel.help:SetText(L(help[OF.AuraValue(entry(picked), picked, "filter")] or "")) end
+        if help then
+            -- One filter: its sentence. Several: how to pick more.
+            local names = OF.AuraFilterList(picked, entry(picked))
+            filterLabel.help:SetText(L(#names > 1 and "Mehrere Filter: ein Klick in der Liste schaltet einen an oder aus."
+                or help[names[1]] or ""))
+        end
         for _, part in ipairs(buffOnly) do part:SetShown(isAura and picked == "buffs") end
         if isAura and picked == "buffs" then maxDur:Refresh() end
         if isAura then
