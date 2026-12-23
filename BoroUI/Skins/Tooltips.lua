@@ -162,7 +162,7 @@ local function setBand(tooltip, shown, r, g, b)
         shown = band.hung
     end
     band.shown, band.colored = shown, shown and r ~= nil
-    local fill, alpha = C.raise, cfg().alpha
+    local fill, alpha = C.ridge, cfg().alpha
     for i = 1, #band.parts do
         local t = band.parts[i]
         t:SetVertexColor(fill[1], fill[2], fill[3], alpha)
@@ -323,7 +323,8 @@ local function onData(tooltip, data)
         -- Data added under lines that are already there (a reward under a quest): not the head.
         local info = type(tooltip.GetProcessingTooltipInfo) == "function" and tooltip:GetProcessingTooltipInfo()
         local append = type(info) == "table" and info.append
-        if plain(append) and append then return end
+        -- A comparison tooltip is filled the same way, but there the item is the head.
+        if plain(append) and append and not usable(tooltip.CompareHeader) then return end
     end
     local kind, types = data.type, Enum and Enum.TooltipDataType
     local r, g, b

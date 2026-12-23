@@ -20305,7 +20305,7 @@ test("tooltips: head band behind the first line of a data tooltip with a body; c
     assert(box.points[3][1] == "BOTTOM" and box.points[3][2] == name and box.points[3][3] == "BOTTOM",
         "as high as the first line, by anchor: a name that wraps takes the band along")
     for _, t in ipairs({ fill, left, right, mid }) do
-        assert(t.shown and sameColor(t, C.raise) and math.abs(t.vcolor[4] - 0.9) < 0.001, "lighter than the plate, its opacity")
+        assert(t.shown and sameColor(t, C.ridge) and math.abs(t.vcolor[4] - 0.9) < 0.001, "lighter than the plate, its opacity")
     end
     assert(left.texture == Theme.shape[9].fill and right.texture == Theme.shape[9].fill, "corners cut from the plate's shape")
     assert(left.w == 8 and left.texCoord[2] == 9 / 32 and right.texCoord[1] == 9 / 32 and right.texCoord[2] == 0,
@@ -20386,6 +20386,11 @@ test("tooltips: head band behind the first line of a data tooltip with a body; c
     w.GetProcessingTooltipInfo = function() return { append = true } end
     show(p, { type = T.Item, id = 100, lines = body })
     assert(TS.Band(p) == nil, "appended data: no band")
+    -- A comparison tooltip gets its item appended too: there it is the head.
+    w.CompareHeader = w.NineSlice
+    show(p, { type = T.Item, id = 100, lines = body })
+    assert(TS.Band(p) ~= nil, "comparison tooltip: band on the appended item")
+    w.CompareHeader = nil
     w.GetProcessingTooltipInfo = function() return { append = S.secret("append", "boolean") } end
     show(p, { type = T.Item, id = 100, lines = body })
     assert(TS.Band(p) == box and TS.lastError == nil, "a secret flag is never tested")
