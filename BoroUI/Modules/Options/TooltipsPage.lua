@@ -106,9 +106,11 @@ function P.Build()
     s.section("Hintergrund", "Die Platte hinter dem Text; Blizzards Rand ist unsichtbar")
     s.row("Deckkraft", UI.Stepper(f, cfgGet("alpha"), cfgSet("alpha"), 0.4, 1, 0.05, pct, apply))
     s.row("Größe der Tooltips", UI.Stepper(f, cfgGet("scale"), cfgSet("scale"), 0.6, 1.6, 0.05, pct, apply))
-    s.note("Der Rand zeigt bei Gegenständen ihre Qualität (ab Ungewöhnlich) und bei Einheiten die Klassen- oder "
-        .. "Reaktionsfarbe. Gibt das Spiel den Wert gerade nicht frei (im Kampf, in Instanzen), bleibt "
-        .. "der Rand neutral. Die Größe gilt für den Tooltip, die Vergleichs-Tooltips und angeklickte Links.")
+    s.check("Kopfband: Name auf eigenem Band, Farbe als Strich darunter", cfgGet("band"), cfgSet("band"), apply)
+    s.note("Der Strich zeigt bei Gegenständen ihre Qualität (ab Ungewöhnlich) und bei Einheiten die Klassen- oder "
+        .. "Reaktionsfarbe; der Name bleibt hell. Gibt das Spiel den Wert gerade nicht frei (im Kampf, in Instanzen), "
+        .. "bleibt der Strich neutral. Kurze Hinweise mit einer Zeile bekommen kein Band. Ohne Kopfband trägt der "
+        .. "Rand die Farbe. Die Größe gilt für den Tooltip, die Vergleichs-Tooltips und angeklickte Links.")
     s.section("Schrift", "Textschrift für alle Zeilen, die Kopfzeile etwas größer und halbfett")
     s.check("BoroUI-Schrift in Tooltips (Ausschalten wirkt nach /reload)", cfgGet("font"), cfgSet("font"), apply)
     s.fine()
@@ -125,8 +127,9 @@ function P.Build()
     s.note("BoroUI ändert nur Aussehen und Platz. Wert und Farbe setzt das Spiel selbst; im Kampf ist der Wert für "
         .. "Addons geheim.")
     s.check("Leben in Prozent unter dem Tooltip", infoGet("healthText"), infoSet("healthText"), tips)
-    s.note("Die Zahl rechnet das Spiel selbst aus und BoroUI zeigt sie nur an; sie steht unter der rechten Ecke des "
-        .. "Tooltips und folgt der Einheit viermal je Sekunde.")
+    s.note("Die Zahl rechnet das Spiel selbst aus und BoroUI zeigt sie nur an; sie folgt der Einheit viermal je "
+        .. "Sekunde. Mit Kopfband steht sie immer rechts im Band; dieser Schalter gilt ohne Kopfband und setzt sie "
+        .. "unter die rechte Ecke des Tooltips. Dort steht sie auch, wenn das Spiel die Breite des Namens nicht freigibt.")
 
     s.area("place", "Platz")
     s.section("Wo der Tooltip erscheint", "Gilt für Tooltips ohne eigenen Platz: Einheiten in der Welt, Einheitenfenster, Aktionsleisten")

@@ -82,6 +82,7 @@ for _, cap in pairs(MainActionBar.EndCaps) do function cap:UpdateVisibility() se
 function NavBar_AddButton() end
 function PanelTemplates_DeselectTab() end
 function SharedTooltip_SetBackdropStyle() end
+function SharedTooltip_ClearInsertedFrames() end
 function HideUIPanel(f) f.shown = false end
 function UpdateUIPanelPositions() end
 
@@ -20110,10 +20111,11 @@ test("tooltips: plate under the tooltip, Blizzard's frame silent, no field writt
     assert(rawget(GameTooltip.NineSlice, "SetBorderColor") == nil, "no hook on NineSlice.SetBorderColor")
 end)
 
-test("tooltips: ring in quality, class or reaction colour only from plain data; secrets stay neutral", function()
+test("tooltips: without the head band the ring takes quality, class or reaction colour, only from plain data", function()
     local TS, C = ns.TooltipSkin, ns.Theme.color
     local o = ns.Config:Get("tooltips")
-    o.edge = "quiet"
+    assert(o.band == true, "the head band is the look by default")
+    o.edge, o.band = "quiet", false
     tipWrites, tipReads = {}, {}
     TS.lastError = nil
     local T = Enum.TooltipDataType
@@ -20191,7 +20193,7 @@ test("tooltips: ring in quality, class or reaction colour only from plain data; 
     show({ type = T.Unit, guid = "Player-1" })
     show({ type = T.Item, id = 100 })
     assert(sameColor(ring, C.hairStrong), "edge colour off")
-    o.edge = "quiet"
+    o.edge, o.band = "quiet", true
     UnitTokenFromGUID, UnitIsPlayer, UnitClassBase, UnitSelectionColor = old[1], old[2], old[3], old[4]
     ITEM_QUALITY_COLORS = oldColors
     assert(#tipWrites == 0 and #tipReads == 0, "nothing written, no line read: " .. table.concat(tipReads, ","))
@@ -20232,7 +20234,7 @@ test("tooltips: the unit's health bar as a trace in the plate, below it or off; 
     local o = ns.Config:Get("tooltips")
     tipWrites, tipReads = {}, {}
     TS.lastError = nil
-    o.bar = "track"
+    o.bar, o.band = "track", false
     local p, w, _, barW = newTip()
     TS.Style(p)
     assert(barW.barTexture == Theme.bar, "BoroUI's flat texture")
@@ -20250,11 +20252,214 @@ test("tooltips: the unit's health bar as a trace in the plate, below it or off; 
     o.bar = "track"
     TS.Apply()
     assert(barW.alpha == 1 and barW.h == 3 and #barW.made == 1, "back, one track")
+    -- With the head band the bar closes the plate: 4 px on its bottom edge, between the round corners.
+    o.band = true
+    TS.Apply()
+    assert(barW.h == 4 and #barW.points == 2 and #barW.made == 1, "4 px, still one track")
+    local a, b = barW.points[1], barW.points[2]
+    assert(a[1] == "BOTTOMLEFT" and a[2] == p and a[3] == "BOTTOMLEFT" and a[4] == 9 and a[5] == 1, "on the bottom edge")
+    assert(b[1] == "BOTTOMRIGHT" and b[4] == -9 and b[5] == 1, "between the plate's 9 px corners")
+    assert(sameColor(barW.made[1], Theme.color.wellDeep), "dark track")
+    o.bar = "below"
+    TS.Apply()
+    assert(barW.points[1][1] == "TOPLEFT" and barW.h == 4, "the switch still moves it below")
+    o.bar = "off"
+    TS.Apply()
+    assert(barW.alpha == 0, "and still turns it off")
+    o.bar = "track"
+    TS.Apply()
     assert(rawget(barW, "value") ~= nil and issecretvalue(barW.value), "the secret value is still Blizzard's")
     assert(#tipWrites == 0, "field written: " .. table.concat(tipWrites, ","))
     assert(#tipReads == 0, "bar or tooltip read: " .. table.concat(tipReads, ","))
     assert(TS.lastError == nil, tostring(TS.lastError))
     assert(TS._plates[GameTooltip] and TS._tracks[GameTooltipStatusBar], "GameTooltip and its bar styled at login")
+end)
+
+test("tooltips: head band behind the first line of a data tooltip with a body; colour as the line under it", function()
+    local TS, Theme = ns.TooltipSkin, ns.Theme
+    local C, T = Theme.color, Enum.TooltipDataType
+    local o = ns.Config:Get("tooltips")
+    o.edge, o.band, o.alpha = "quiet", true, 0.9
+    tipWrites, tipReads = {}, {}
+    TS.lastError = nil
+    local body = { { leftText = S.secret("name", "string") }, { leftText = S.secret("line", "string") } }
+    local function show(tip, data)
+        if getmetatable(data) then return S.tipData(tip, data) end  -- a locked table: nothing can be asked
+        data.plainType = data.plainType or (not issecretvalue(data.type) and data.type or nil)
+        S.tipData(tip, data)
+    end
+    local oldColors = ITEM_QUALITY_COLORS
+    ITEM_QUALITY_COLORS = { [4] = { r = 0.64, g = 0.21, b = 0.93 } }
+    S.tip.quality = { [100] = 4, [101] = 1, [102] = S.secret("quality") }
+    local p, w = newTip()
+    local name = w.TextLeft1
+    TS.Style(p)
+    local n = #w.made
+    assert(TS.Band(p) == nil and #w.made == 3, "a styled tooltip has no band textures yet")
+    show(p, { type = T.Item, id = 100, lines = body })
+    assert(#w.made == n + 6, "strip, body, two corners, the row between them and the line: " .. (#w.made - n))
+    local box, fill, left, right, mid, rule = w.made[n + 1], w.made[n + 2], w.made[n + 3], w.made[n + 4], w.made[n + 5], w.made[n + 6]
+    assert(TS.Band(p) == box and not box.shown, "the strip itself is never drawn")
+    assert(box.points[1][2] == p and box.points[2][2] == p and box.points[1][4] == 1 and box.points[1][5] == -1,
+        "one pixel inside the plate: its ring stays visible")
+    assert(box.points[3][1] == "BOTTOM" and box.points[3][2] == name and box.points[3][3] == "BOTTOM",
+        "as high as the first line, by anchor: a name that wraps takes the band along")
+    for _, t in ipairs({ fill, left, right, mid }) do
+        assert(t.shown and sameColor(t, C.raise) and math.abs(t.vcolor[4] - 0.9) < 0.001, "lighter than the plate, its opacity")
+    end
+    assert(left.texture == Theme.shape[9].fill and right.texture == Theme.shape[9].fill, "corners cut from the plate's shape")
+    assert(left.w == 8 and left.texCoord[2] == 9 / 32 and right.texCoord[1] == 9 / 32 and right.texCoord[2] == 0,
+        "top corners only, the right one mirrored")
+    assert(fill.points[1][5] == -8 and mid.points[1][2] == left and mid.points[2][2] == right, "no part lies over another")
+    assert(rule.shown and rule.h == 2 and rule.points[1][2] == box and rule.points[1][3] == "BOTTOMLEFT", "2 px under the band")
+    assert(sameColor(rule, { 0.64, 0.21, 0.93 }), "the item's quality as the line")
+    assert(name.tc and name.tc[1] == C.text[1] and name.tc[3] == C.text[3], "the name itself turns light")
+    assert(TS.Colored(p), "the tooltip contents know: the colour is spent")
+    assert(sameColor(w.made[2], C.hairStrong), "the ring stays quiet: the colour shows once")
+    -- Showing again makes nothing new.
+    for _ = 1, 3 do show(p, { type = T.Item, id = 100, lines = body }) end
+    assert(#w.made == n + 6, "one band per tooltip")
+    -- Without a known colour: the quiet line, and the name keeps Blizzard's colour.
+    local function quiet(data, why)
+        show(p, { type = T.Item, id = 100, lines = body })
+        name.tc = nil
+        show(p, data)
+        assert(TS.Band(p) == box and rule.shown and sameColor(rule, C.hairStrong), why .. ": quiet line")
+        assert(name.tc == nil and not TS.Colored(p), why .. ": the name keeps its colour")
+    end
+    quiet({ type = T.Item, id = 101, lines = body }, "common")
+    quiet({ type = T.Item, id = 102, lines = body }, "secret quality")
+    quiet({ type = T.Item, id = S.secret("id"), lines = body }, "secret id")
+    quiet({ type = S.secret("type"), id = 100, lines = body }, "secret type")
+    quiet({ type = T.Spell, id = 100, lines = body }, "a spell")
+    assert(TS.lastError == nil, "no secret was used: " .. tostring(TS.lastError))
+    -- Units: class colour of a player, selection colour of a creature, quiet when secret.
+    local old = { UnitTokenFromGUID, UnitIsPlayer, UnitClassBase, UnitSelectionColor }
+    local unit, isPlayer, class, sel = "mouseover", true, "WARRIOR", { 1, 0, 0 }
+    UnitTokenFromGUID = function() return unit end
+    UnitIsPlayer = function() return isPlayer end
+    UnitClassBase = function() return class end
+    UnitSelectionColor = function() return sel[1], sel[2], sel[3] end
+    show(p, { type = T.Unit, guid = "Player-1", lines = body })
+    assert(sameColor(rule, { .78, .61, .43 }) and TS.Colored(p), "a player: class colour")
+    isPlayer = false
+    show(p, { type = T.Unit, guid = "Creature-1", lines = body })
+    assert(sameColor(rule, { 1, 0, 0 }), "a creature: selection colour")
+    sel = { S.secret("r"), S.secret("g"), S.secret("b") }
+    quiet({ type = T.Unit, guid = "Creature-1", lines = body }, "secret selection colour")
+    sel, isPlayer = { 1, 0, 0 }, S.secret("isplayer", "boolean")
+    quiet({ type = T.Unit, guid = "Creature-1", lines = body }, "secret player flag")
+    isPlayer, class = true, S.secret("class", "string")
+    quiet({ type = T.Unit, guid = "Player-1", lines = body }, "secret class")
+    class, unit = "WARRIOR", S.secret("unit", "string")
+    quiet({ type = T.Unit, guid = "Player-1", lines = body }, "secret unit token")
+    unit = "mouseover"
+    quiet({ type = T.Unit, guid = S.secret("guid", "string"), lines = body }, "secret guid")
+    assert(TS.lastError == nil, "no secret was used: " .. tostring(TS.lastError))
+    UnitTokenFromGUID, UnitIsPlayer, UnitClassBase, UnitSelectionColor = old[1], old[2], old[3], old[4]
+    -- The switch for the colour ("Rand") still works: off means the quiet line.
+    o.edge = "off"
+    quiet({ type = T.Item, id = 100, lines = body }, "colour off")
+    o.edge = "quiet"
+
+    -- No band: one line, no lines at all, data that cannot be read.
+    local function none(data, why)
+        show(p, { type = T.Item, id = 100, lines = body })
+        show(p, data)
+        assert(TS.Band(p) == nil and not TS.Colored(p), why .. ": no band")
+        for i = n + 1, n + 6 do assert(not w.made[i].shown, why .. ": part " .. i .. " still shown") end
+    end
+    none({ type = T.Item, id = 100, lines = { body[1] } }, "one line")
+    none({ type = T.Spell, id = 1 }, "no lines")
+    none(setmetatable({}, { __index = function() error("forbidden table", 2) end }), "locked data")
+    TS.lastError = nil
+    -- It goes when Blizzard hides the tooltip (styles it anew) and when it clears the lines.
+    show(p, { type = T.Item, id = 100, lines = body })
+    SharedTooltip_SetBackdropStyle(p, nil, false)
+    assert(TS.Band(p) == nil and not rule.shown, "gone with the hide")
+    show(p, { type = T.Item, id = 100, lines = body })
+    SharedTooltip_ClearInsertedFrames(p)
+    assert(TS.Band(p) == nil and not fill.shown, "gone when the lines are cleared: plain text gets no band")
+    -- Data appended under lines that are there already (a reward under a quest) is not the head.
+    w.GetProcessingTooltipInfo = function() return { append = true } end
+    show(p, { type = T.Item, id = 100, lines = body })
+    assert(TS.Band(p) == nil, "appended data: no band")
+    w.GetProcessingTooltipInfo = function() return { append = S.secret("append", "boolean") } end
+    show(p, { type = T.Item, id = 100, lines = body })
+    assert(TS.Band(p) == box and TS.lastError == nil, "a secret flag is never tested")
+    w.GetProcessingTooltipInfo = nil
+    -- The switch: off gives the old look, the ring carries the colour.
+    o.band = false
+    show(p, { type = T.Item, id = 100, lines = body })
+    assert(TS.Band(p) == nil and not rule.shown and sameColor(w.made[2], { 0.64, 0.21, 0.93 }), "band off: coloured ring")
+    o.band = true
+    show(p, { type = T.Item, id = 100, lines = body })
+    assert(TS.Band(p) == box and sameColor(w.made[2], C.hairStrong), "and back")
+    assert(#w.made == n + 6 and #tipWrites == 0, "nothing new, no field written: " .. table.concat(tipWrites, ","))
+    assert(#tipReads == 0, "no line, size or place read: " .. table.concat(tipReads, ","))
+
+    -- Should the client refuse the anchor on Blizzard's line: no band, no error, nothing made twice.
+    local p4, w4 = newTip()
+    local refuse = true
+    local setPoint = w4.TextLeft1.SetPoint
+    TS.Style(p4)
+    local made = 0
+    local create = w4.CreateTexture
+    function w4:CreateTexture(...)
+        local t = create(self, ...)
+        local set = t.SetPoint
+        function t:SetPoint(point, to, ...)
+            if refuse and to == w4.TextLeft1 then error("forbidden layout aspect", 2) end
+            return set(self, point, to, ...)
+        end
+        made = made + 1
+        return t
+    end
+    show(p4, { type = T.Item, id = 100, lines = body })
+    show(p4, { type = T.Item, id = 100, lines = body })
+    assert(TS.Band(p4) == nil and made == 6 and TS.lastError == nil, "refused anchor: hidden, built once: " .. made)
+    refuse = false
+    show(p4, { type = T.Item, id = 100, lines = body })
+    assert(TS.Band(p4) ~= nil and made == 6, "allowed later: the same textures show")
+    assert(setPoint == w4.TextLeft1.SetPoint, "Blizzard's line keeps its methods")
+
+    -- A forbidden first line: no band, the line is not touched.
+    local line, lineTouched = forbiddenObject()
+    local p2, w2 = newTip()
+    w2.TextLeft1 = line
+    TS.Style(p2)
+    show(p2, { type = T.Item, id = 100, lines = body })
+    assert(TS.Band(p2) == nil and #w2.made == 3 and #lineTouched == 0, "locked first line: plate only")
+    -- A forbidden tooltip, also on Blizzard's clear call: nothing.
+    local tip, touched = forbiddenObject()
+    TS.OnData(tip, { type = T.Item, id = 100, lines = body })
+    SharedTooltip_ClearInsertedFrames(tip)
+    assert(#touched == 0 and TS._bands[tip] == nil, "forbidden tooltip untouched")
+    -- An embedded tooltip has no plate and gets no band.
+    local e, ew = newTip({ IsEmbedded = true })
+    SharedTooltip_SetBackdropStyle(e, nil, true)
+    show(e, { type = T.Item, id = 100, lines = body })
+    assert(#ew.made == 0 and TS.Band(e) == nil, "embedded: nothing")
+    -- A comparison tooltip keeps its own label plate and gets the band like any other.
+    local cmp = ShoppingTooltip1
+    local hadLine = rawget(cmp, "TextLeft1")
+    cmp.TextLeft1 = hadLine or S.newWidget()
+    assert(TS._plates[cmp], "styled at login")
+    show(cmp, { type = T.Item, id = 100, lines = body })
+    assert(TS.Band(cmp) ~= nil and TS.Colored(cmp), "comparison tooltip: band in the item's colour")
+    SharedTooltip_SetBackdropStyle(cmp, nil, false)
+    assert(TS.Band(cmp) == nil, "cleared with its style (Blizzard does that when it empties one)")
+    cmp.TextLeft1 = hadLine
+    -- Square corners (the look's switch): one flat strip, no corner cuts.
+    local look = Theme.look
+    Theme.look = { corners = "square", rings = true, alpha = 1 }
+    local p3, w3 = newTip()
+    TS.Style(p3)
+    show(p3, { type = T.Item, id = 100, lines = body })
+    assert(#TS._bands[p3].parts == 1 and TS._bands[p3].parts[1].points[1][5] == 0, "square: the body is the whole band")
+    Theme.look = look
+    assert(TS.lastError == nil, tostring(TS.lastError))
+    ITEM_QUALITY_COLORS, o.alpha = oldColors, 0.97
 end)
 
 test("tooltips: place as Blizzard, at the mouse or fixed (mover Tooltip); unit tooltips hidden in combat", function()
@@ -20996,6 +21201,85 @@ test("tooltip contents: health in per cent on BoroUI's own text, straight from t
         assert(not H.holder:IsShown() and not ns.Tips.Watching(), "switch off")
     end)
     UnitHealthPercent, info.target = oldPct, oldTarget
+end)
+
+test("tooltip contents: with the head band the health number sits in it, gold; the name stays light", function()
+    local TS, Theme = ns.TooltipSkin, ns.Theme
+    local C = Theme.color
+    local o = ns.Config:Get("tooltips")
+    assert(o.band == true and info.healthText == false, "the band is on, the switch for the text under the tooltip off")
+    local units = {
+        mouseover = { guid = "Creature-0-1-2-3-77-0", name = "Wolf", color = { 1, 0, 0 } },
+        target = { guid = "Player-1-A", name = "Anna", player = true, class = "WARRIOR" },
+    }
+    local function wolf(lines)
+        return unitData("Creature-0-1-2-3-77-0", lines or { { type = LT.UnitName, leftText = "Wolf" },
+            { type = LT.UnitLevel, leftText = "Stufe 61" } })
+    end
+    local oldPct, oldTarget, oldWidth = UnitHealthPercent, info.target, S.stringWidth
+    info.target = false
+    local secret = S.secret("percent")
+    UnitHealthPercent = function() return secret end
+    local nameWidth = 60
+    S.stringWidth = function() return nameWidth end
+    tips(units, nil, function(tip)
+        -- A tooltip as the skin knows it: Blizzard's frame, first line and a width.
+        S.tipBuild(tip, wolf())
+        rawset(tip, "NineSlice", CreateFrame("Frame"))
+        rawset(tip, "TextLeft1", rawget(_G, tip.name .. "TextLeft1"))
+        TS.Style(tip)
+        S.tipBuild(tip, wolf())
+        local H, box = ns.TipsHealth, TS.Band(tip)
+        assert(box and H.holder:IsShown(), "unit tooltip with a band: the number shows without the switch")
+        local pt = H.holder.points
+        assert(#pt == 1 and pt[1][1] == "RIGHT" and pt[1][2] == box and pt[1][3] == "RIGHT" and pt[1][4] < 0, "right in the band")
+        assert(H.label.font[1] == Theme.display and sameRGB(H.label.tc, C.gold[1], C.gold[2], C.gold[3]), "Anton, gold")
+        assert(rawequal(H.label.formatted[2], secret), "the engine's value straight into SetFormattedText")
+        assert(sameRGB(tip:Color(1), C.text[1], C.text[2], C.text[3]), "the name is light, the colour is the line")
+        -- Room beside the name: the tooltip's own minimum width, only ever raised.
+        assert(S.tip.minWidth[tip] == 60 + 70, "wide enough for name and number")
+        S.tip.minWidth[tip] = nil
+        local raised = 0
+        local set = tip.SetMinimumWidth
+        rawset(tip, "SetMinimumWidth", function(...) raised = raised + 1 return set(...) end)
+        local get = tip.GetMinimumWidth
+        rawset(tip, "GetMinimumWidth", function() return 250, false end)
+        S.tipBuild(tip, wolf())
+        assert(raised == 0 and H.holder.points[1][2] == box, "Blizzard's wider minimum is left alone")
+        rawset(tip, "GetMinimumWidth", get)
+        rawset(tip, "SetMinimumWidth", set)
+        local n = #H.label.formatted
+        S.update(0.3)
+        assert(ns.Tips.Watching() and H.holder.points[1][2] == box and n == #H.label.formatted, "follows the unit with the tick")
+        -- A secret width (a secret name): never compared; the number goes under the tooltip.
+        nameWidth = S.secret("width")
+        S.tipBuild(tip, wolf())
+        assert(H.holder:IsShown() and H.holder.points[1][1] == "TOPRIGHT" and H.holder.points[1][2] == tip, "secret width: under the tooltip")
+        assert(H.label.font[1] == Theme.body and S.tip.minWidth[tip] == nil and ns.Tips.lastError == nil, "quiet text, no width set")
+        nameWidth = 60
+        S.tipBuild(tip, wolf())
+        assert(H.holder.points[1][2] == box and H.label.font[1] == Theme.display, "plain again: back in the band")
+        -- A player: the class colour is the line, the name is not coloured again.
+        S.tipBuild(tip, unitData("Player-1-A", { { type = LT.UnitName, leftText = "Anna", unitToken = "target" },
+            { type = LT.None, leftText = "Stufe 80" } }))
+        assert(TS.Colored(tip) and sameRGB(tip:Color(1), C.text[1], C.text[2], C.text[3]), "player name light with the band")
+        -- One line: no band, and the switch decides again.
+        S.tipBuild(tip, wolf({ { type = LT.UnitName, leftText = "Wolf" } }))
+        assert(TS.Band(tip) == nil and not H.holder:IsShown() and not ns.Tips.Watching(), "no band, switch off: no number")
+        -- Band off: the old behaviour.
+        o.band = false
+        S.tipBuild(tip, wolf())
+        assert(not H.holder:IsShown(), "band off, switch off: no number")
+        S.tipBuild(tip, unitData("Player-1-A", { { type = LT.UnitName, leftText = "Anna", unitToken = "target" },
+            { type = LT.None, leftText = "Stufe 80" } }))
+        assert(sameRGB(tip:Color(1), WAR.r, WAR.g, WAR.b), "band off: the name in class colour as before")
+        o.band = true
+        tip:Hide()
+        TS.OnReset(tip)
+        rawset(tip, "NineSlice", nil)
+        rawset(tip, "TextLeft1", nil)
+    end)
+    UnitHealthPercent, info.target, S.stringWidth = oldPct, oldTarget, oldWidth
 end)
 
 test("tooltip contents: mount of a mounted player from plain auras, throttled; secret auras: no line", function()

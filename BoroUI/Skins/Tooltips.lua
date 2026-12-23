@@ -12,8 +12,9 @@ local T = {}
 ns.TooltipSkin = T
 
 -- edge: off | quiet; bar: track | below | off; anchor: blizzard | mouse | fixed; outline: key or "all"
+-- band: the first line on a lighter strip, the item's or unit's colour as a line under it
 ns.Config:Register("tooltips", { edge = "quiet", alpha = 0.97, scale = 1, font = true, size = 12, outline = "all",
-    bar = "track", anchor = "blizzard", mouseGap = 12, combatHide = false, combatHideObjects = false })
+    bar = "track", anchor = "blizzard", mouseGap = 12, combatHide = false, combatHideObjects = false, band = true })
 local function cfg() return ns.Config:Get("tooltips") end
 T.Config = cfg
 
@@ -21,7 +22,8 @@ local plates = setmetatable({}, { __mode = "k" })    -- tooltip -> plate
 local tracks = setmetatable({}, { __mode = "k" })    -- health bar -> its dark track
 local headers = setmetatable({}, { __mode = "k" })   -- compare header -> plate
 local scaled = setmetatable({}, { __mode = "k" })    -- tooltips whose scale BoroUI has set
-T._plates, T._tracks = plates, tracks  -- tests
+local bands = setmetatable({}, { __mode = "k" })     -- tooltip -> its head band
+T._plates, T._tracks, T._bands = plates, tracks, bands  -- tests
 
 -- Never touched, whatever they answer. Compared by identity only.
 local SKIP = { "NamePlateTooltip", "AuraButtonTooltip", "PrivateAurasTooltip" }
@@ -76,9 +78,16 @@ local function styleBar(tooltip)
     bar:SetAlpha(1)
     bar:SetStatusBarTexture(Theme.bar)
     bar:ClearAllPoints()
+    local p = plates[tooltip]
     if mode == "below" then
         bar:SetPoint("TOPLEFT", tooltip, "BOTTOMLEFT", 4, -3)
         bar:SetPoint("TOPRIGHT", tooltip, "BOTTOMRIGHT", -4, -3)
+        bar:SetHeight(4)
+    elseif cfg().band and p then
+        -- With the head band the bar closes the plate: on its bottom edge, between the round corners.
+        local inset = math.max(1, p.radius or 0)
+        bar:SetPoint("BOTTOMLEFT", tooltip, "BOTTOMLEFT", inset, 1)
+        bar:SetPoint("BOTTOMRIGHT", tooltip, "BOTTOMRIGHT", -inset, 1)
         bar:SetHeight(4)
     else
         bar:SetPoint("BOTTOMLEFT", tooltip, "BOTTOMLEFT", 9, 4)
@@ -87,6 +96,98 @@ local function styleBar(tooltip)
     end
 end
 T.BLIZZARD_FILL = BLIZZARD_FILL
+
+-- The head band: a lighter strip behind the first line and a 2 px line under it. BoroUI's own
+-- textures, made once per tooltip. They hang on the first line, so they follow a name that wraps;
+-- nothing is measured or read.
+local SHAPE_SIZE = 32  -- pixels of the corner pictures (Media/round9.tga)
+local function buildBand(tooltip, line)
+    local band = { parts = {}, name = line }
+    local function tex(file)
+        local t = tooltip:CreateTexture(nil, "BACKGROUND", nil, -4)
+        t:SetTexture(file or Theme.bar)
+        t:Hide()
+        band.parts[#band.parts + 1] = t
+        return t
+    end
+    -- One pixel inside the plate, so its ring stays visible. `box` is the whole strip and is
+    -- never shown: the other parts and the health number hang on it.
+    local radius = plates[tooltip].radius or 0
+    local r = math.max(0, radius - 1)
+    local box = tooltip:CreateTexture(nil, "BACKGROUND", nil, -4)
+    box:Hide()
+    box:SetPoint("TOPLEFT", tooltip, "TOPLEFT", 1, -1)
+    box:SetPoint("TOPRIGHT", tooltip, "TOPRIGHT", -1, -1)
+    band.box = box
+    local body = tex()
+    body:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -r)
+    body:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, 0)
+    if r > 0 then
+        -- The top row: two corner cuts of the plate's own shape and a strip between them.
+        local file, k = Theme.shape[radius].fill, radius / SHAPE_SIZE
+        local left, right, mid = tex(file), tex(file), tex()
+        left:SetSize(r, r)
+        left:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
+        left:SetTexCoord(0, k, 0, k)
+        right:SetSize(r, r)
+        right:SetPoint("TOPRIGHT", box, "TOPRIGHT", 0, 0)
+        right:SetTexCoord(k, 0, 0, k)
+        mid:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0)
+        mid:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT", 0, 0)
+    end
+    local rule = tooltip:CreateTexture(nil, "BACKGROUND", nil, -4)
+    rule:SetTexture(Theme.bar)
+    rule:Hide()
+    rule:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, 0)
+    rule:SetPoint("TOPRIGHT", box, "BOTTOMRIGHT", 0, 0)
+    rule:SetHeight(2)
+    band.rule = rule
+    return band
+end
+
+-- Shows or hides the band. r, g, b: the colour of the line (plain numbers), nil for the quiet line.
+local function setBand(tooltip, shown, r, g, b)
+    local band = bands[tooltip]
+    if not band then
+        local line = tooltip.TextLeft1
+        if not shown or not usable(line) then return end
+        band = buildBand(tooltip, line)
+        bands[tooltip] = band
+    end
+    if shown and not band.hung then
+        -- Should the client refuse the anchor on Blizzard's line: no band now, tried again later.
+        band.hung = pcall(band.box.SetPoint, band.box, "BOTTOM", band.name, "BOTTOM", 0, 0)
+        shown = band.hung
+    end
+    band.shown, band.colored = shown, shown and r ~= nil
+    local fill, alpha = C.raise, cfg().alpha
+    for i = 1, #band.parts do
+        local t = band.parts[i]
+        t:SetVertexColor(fill[1], fill[2], fill[3], alpha)
+        t:SetShown(shown)
+    end
+    band.rule:SetShown(shown)
+    if not shown then return end
+    if r then
+        band.rule:SetVertexColor(r, g, b, 1)
+        -- The colour shows once, as the line: the name itself turns light.
+        local ink = C.text
+        band.name:SetTextColor(ink[1], ink[2], ink[3])
+    else
+        local quiet = C.hairStrong
+        band.rule:SetVertexColor(quiet[1], quiet[2], quiet[3], quiet[4])
+    end
+end
+-- The strip of a tooltip while its band shows (the health number sits on it), else nil.
+function T.Band(tooltip)
+    local band = bands[tooltip]
+    return band and band.shown and band.box or nil
+end
+-- true while the band's line carries the unit's or item's colour.
+function T.Colored(tooltip)
+    local band = bands[tooltip]
+    return band ~= nil and band.colored == true
+end
 
 -- The label over a comparison tooltip: Blizzard's atlas goes, a small pitch plate stays.
 local function styleHeader(tooltip)
@@ -115,6 +216,7 @@ local function style(tooltip, _, embedded)
         return
     end
     edge(tooltip)
+    setBand(tooltip, false)
     -- Blizzard styles anew on every hide: what follows an open tooltip ends here.
     if T.OnReset then T.OnReset(tooltip) end
 end
@@ -214,26 +316,53 @@ end
 
 local function onData(tooltip, data)
     if not usable(tooltip) or not plates[tooltip] or type(data) ~= "table" then return end
+    local o = cfg()
+    if o.band then
+        -- Data added under lines that are already there (a reward under a quest): not the head.
+        local info = type(tooltip.GetProcessingTooltipInfo) == "function" and tooltip:GetProcessingTooltipInfo()
+        local append = type(info) == "table" and info.append
+        if plain(append) and append then return end
+    end
     local kind, types = data.type, Enum and Enum.TooltipDataType
     local r, g, b
-    if types and plain(kind) and cfg().edge ~= "off" then
+    if types and plain(kind) and o.edge ~= "off" then
         if kind == types.Item then
             r, g, b = itemColor(data)
         elseif kind == types.Unit then
             r, g, b = unitColor(data)
         end
     end
-    edge(tooltip, r, g, b)
+    if not o.band then
+        setBand(tooltip, false)
+        return edge(tooltip, r, g, b)
+    end
+    -- The band needs a head and a body: a tooltip of one line stays a plain plate.
+    local lines = data.lines
+    edge(tooltip)
+    setBand(tooltip, type(lines) == "table" and lines[2] ~= nil, r, g, b)
+end
+local function reset(tooltip)
+    edge(tooltip)
+    setBand(tooltip, false)
 end
 function T.OnData(tooltip, data)
-    -- A failure (a locked data table) falls back to the neutral ring.
-    if not safe(onData, tooltip, data) then safe(edge, tooltip) end
+    -- A failure (a locked data table) falls back to the neutral plate.
+    if not safe(onData, tooltip, data) then safe(reset, tooltip) end
 end
+-- Blizzard empties a tooltip: the band goes, the next data bring it back.
+local function clear(tooltip)
+    if bands[tooltip] and usable(tooltip) then setBand(tooltip, false) end
+end
+function T.Clear(tooltip) return safe(clear, tooltip) end
 
 Skin:Register("Tooltips", nil, function()
     -- The one hook of the look: a post-hook on Blizzard's global style function.
     if type(SharedTooltip_SetBackdropStyle) == "function" then
         hooksecurefunc("SharedTooltip_SetBackdropStyle", T.Style)
+    end
+    -- GameTooltip calls this global whenever its lines are cleared.
+    if type(SharedTooltip_ClearInsertedFrames) == "function" then
+        hooksecurefunc("SharedTooltip_ClearInsertedFrames", T.Clear)
     end
     for _, name in ipairs(NAMED) do T.Style(rawget(_G, name)) end
     -- ItemRefTooltip (clicked links): the close button as the quiet "×", without a hook.

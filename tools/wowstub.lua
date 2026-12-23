@@ -1382,6 +1382,7 @@ end
 Enum.TooltipDataType.Object = 4
 Enum.TooltipDataLineType = { None = 0, UnitName = 2, UnitLevel = 47, UnitType = 48, AuraCaster = 51 }
 S.tip.linePre, S.tip.info = {}, setmetatable({}, { __mode = "k" })
+S.tip.minWidth = setmetatable({}, { __mode = "k" })
 TooltipDataProcessor.AddLinePreCall = function(kind, fn) S.tip.linePre[#S.tip.linePre + 1] = { kind, fn } end
 -- A GameTooltip with lines: Blizzard's side (S.tip.building) may add secret text; a secret handed
 -- in by anything else raises, as BoroUI must never pass one on.
@@ -1419,7 +1420,13 @@ function S.tipFrame(name)
         l.text, l.tc, r.text, r.tc = left, { lr, lg, lb }, right, { rr, rg, rb }
     end
     function t:NumLines() return #self.lines end
-    function t:ClearLines() self.lines = {} end
+    -- The minimum width ends with the lines, as in the client (kept beside the tooltip's table).
+    function t:ClearLines() self.lines = {} S.tip.minWidth[self] = nil end
+    function t:GetMinimumWidth() return S.tip.minWidth[self] or 0, false end
+    function t:SetMinimumWidth(w)
+        guard(w)
+        S.tip.minWidth[self] = w
+    end
     function t:GetPrimaryTooltipData() local i = S.tip.info[self] return i and i.tooltipData end
     function t:GetProcessingTooltipInfo() return S.tip.info[self] end
     function t:IsTooltipType(kind) local d = self:GetPrimaryTooltipData() return d ~= nil and d.type == kind end
