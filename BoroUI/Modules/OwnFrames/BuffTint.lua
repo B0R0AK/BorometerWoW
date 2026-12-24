@@ -210,7 +210,7 @@ function OF.ReportBuffs(arg)
 end
 
 -- Element register.
-OF.Elements:Register({ name = "tint", order = 120, layoutOrder = 60, layout = OF.LayoutTint, update = OF.UpdateTint })
+OF.Elements:Register({ name = "tint", live = true, order = 120, layoutOrder = 60, layout = OF.LayoutTint, update = OF.UpdateTint })
 
 -- /boro perf site.
 ns.Perf:Site("Auren", "Buff-Färbung", function() return paint end, function(fn) paint = fn end)

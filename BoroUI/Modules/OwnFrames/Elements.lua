@@ -1,7 +1,8 @@
 local _, ns = ...
 
 -- Element register of the unit frames. An element signs in with:
---   build(f, textLayer), layout(f, o, g, S), update(f), events, wanted(f), visibleOnly
+--   build(f, textLayer), layout(f, o, g, S), update(f), events, wanted(f), visibleOnly,
+--   live (its layout needs a real unit: not run on the designer's stage)
 -- A unit event reaches only the elements that asked for it. Hot path: nothing is allocated
 -- per event.
 local E = {}
@@ -9,6 +10,7 @@ ns.OwnFrameElements = E
 
 local defs, byName = {}, {}
 local updates, layouts, builds = {}, {}, {}
+local stageLayouts = {}  -- without the live ones
 local route, routeNames, listeners = {}, {}, {}  -- event -> handlers / element names / defs
 local full = {}
 local visibleOnly = {}
@@ -18,9 +20,9 @@ local function byOrder(key)
 end
 local byUpdate, byLayout, byBuild = byOrder("order"), byOrder("layoutOrder"), byOrder("buildOrder")
 
-local function fill(list, sorter, field)
+local function fill(list, sorter, field, skipLive)
     local sorted = {}
-    for _, d in ipairs(defs) do if d[field] then sorted[#sorted + 1] = d end end
+    for _, d in ipairs(defs) do if d[field] and not (skipLive and d.live) then sorted[#sorted + 1] = d end end
     table.sort(sorted, sorter)
     wipe(list)
     for i, d in ipairs(sorted) do list[i] = d[field] end
@@ -30,6 +32,7 @@ end
 local function rebuild()
     fill(updates, byUpdate, "update")
     fill(layouts, byLayout, "layout")
+    fill(stageLayouts, byLayout, "layout", true)
     fill(builds, byBuild, "build")
     wipe(route)
     wipe(routeNames)
@@ -76,7 +79,8 @@ end
 -- Each element on its own: one that fails must not leave the later ones (designer texts,
 -- fonts) undone.
 function E.Layout(f, o, g, S)
-    for i = 1, #layouts do ns.Debug.Guard("OwnFrames:Layout", layouts[i], f, o, g, S) end
+    local list = f.stage and stageLayouts or layouts
+    for i = 1, #list do ns.Debug.Guard("OwnFrames:Layout", list[i], f, o, g, S) end
 end
 
 function E.UpdateAll(f)

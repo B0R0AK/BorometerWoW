@@ -196,7 +196,7 @@ local function healthColor(unit, key)
     return Theme.seriesRest
 end
 
-M._healthColor = healthColor  -- tests
+M._healthColor = healthColor  -- tests, DesignerStage.lua
 
 local POWER = { MANA = { 0.27, 0.50, 0.92 }, RAGE = { 0.80, 0.27, 0.22 }, ENERGY = { 0.90, 0.78, 0.35 },
     FOCUS = { 0.85, 0.52, 0.25 }, RUNIC_POWER = { 0.30, 0.72, 0.88 } }
@@ -417,6 +417,7 @@ M.UpdateThreat = updateThreat
 -- Range and connection: out of range fades, offline is grey. A secret answer goes to the
 -- engine (SetAlphaFromBoolean), never compared.
 local FAR_ALPHA = 0.45
+M.FAR_ALPHA = FAR_ALPHA
 local function inGroup(u)
     local a, b = UnitInParty and UnitInParty(u), UnitInRaid and UnitInRaid(u)
     if ns.IsSecret(a) or ns.IsSecret(b) then return false end
@@ -1157,6 +1158,22 @@ local function decorate(f, u)
     }
     edge:Hide()
     f.threatEdge, f.threatColor = edge, { 1, 0, 0, 1 }
+end
+
+-- The designer's stage (DesignerStage.lua): built and laid out like a real unit frame, but a plain
+-- frame. It is in no list, hears no events and may change in combat.
+function M.BuildStage(key, parent)
+    local f = CreateFrame("Frame", nil, parent)
+    f.stage = true
+    decorate(f, { key = key, unit = "player" })
+    f:EnableMouse(false)
+    f.managed = true  -- the layout leaves size and scale to the stage
+    return f
+end
+function M.LayoutStage(f)
+    local g = M.Geometry(f.key)
+    f:SetSize(g.w, g.h)
+    layout(f)
 end
 
 -- Unit events of a frame, filtered to its unit (Elements.lua).

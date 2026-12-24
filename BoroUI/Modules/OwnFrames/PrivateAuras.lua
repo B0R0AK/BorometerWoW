@@ -96,4 +96,4 @@ function OF.UpdatePrivate(f)
 end
 
 -- Element register.
-OF.Elements:Register({ name = "private", order = 140, layoutOrder = 80, layout = OF.LayoutPrivate, update = OF.UpdatePrivate })
+OF.Elements:Register({ name = "private", live = true, order = 140, layoutOrder = 80, layout = OF.LayoutPrivate, update = OF.UpdatePrivate })

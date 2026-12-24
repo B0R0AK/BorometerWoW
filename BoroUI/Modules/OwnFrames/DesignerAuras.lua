@@ -27,12 +27,13 @@ function A.Sync()
     if not k then A.open = false end
     more:SetShown(k ~= nil and not A.open)
     panel:SetShown(A.open)
-    if not A.open then return end
+    if not A.open then D._flow.Layout() return end
     D._inspector:Hide()
     parts.head:SetText(L(k == "buffs" and "Mehr zu den Buffs" or "Mehr zu den Debuffs"))
     for _, part in ipairs(parts.debuffs) do part:SetShown(k == "debuffs") end
     parts.cancel:SetShown(k == "buffs" and D.Current() == "player")
     for _, part in ipairs(parts.all) do part:Refresh() end
+    parts.flow.Layout()
 end
 
 local function build()
@@ -43,54 +44,42 @@ local function build()
         A.open = true
         A.Sync()
     end)
-    more:SetPoint("TOPLEFT", 548, -168)
+    D._timeRow[2] = { more, 198 }  -- beside "Restzeit"
 
     panel = CreateFrame("Frame", nil, win)
     panel:SetPoint("TOPLEFT", inspector, "TOPLEFT", 0, 0)
     panel:SetSize(inspector:GetWidth(), inspector:GetHeight())
+    local flow = ns.DesignKit.Flow(panel, 16, -14)
+    local wide = inspector:GetWidth() - 32
     local head = UI.FieldHead(panel, "Mehr zu den Debuffs")
-    head:SetPoint("TOPLEFT", 0, 0)
+    flow.Row(36, { head })
     local back = UI.Button(panel, "Zurück", 90, function()
         A.open = false
         D._inspector:Show()
         A.Sync()
     end)
-    back:SetPoint("TOPLEFT", 568, 0)
-    local function label(text, x, y)
-        local fs = Theme:Text(panel, nil, C.dim, "label")
-        fs:SetPoint("TOPLEFT", x, y - 4)
-        fs:SetText(L(text))
-        return fs
-    end
+    flow.Row(36, { back })
     local function apply() D.Apply() end
-    label("Reihenfolge", 0, -34)
-    local sort = UI.Dropdown(panel, 170, OF.AURA_SORTS, function() return get("sort")() or "auto" end, set("sort"), apply)
-    sort:SetPoint("TOPLEFT", 100, -34)
-    local reverse = UI.Check(panel, 220, "Reihenfolge umkehren", function() return get("reverse")() and true or false end,
+    local sort = UI.Dropdown(panel, 200, OF.AURA_SORTS, function() return get("sort")() or "auto" end, set("sort"), apply)
+    flow.Field("Reihenfolge", sort)
+    local reverse = UI.Check(panel, wide, "Reihenfolge umkehren", function() return get("reverse")() and true or false end,
         set("reverse"), apply)
-    reverse:SetPoint("TOPLEFT", 290, -34)
+    flow.Row(34, { reverse })
     -- The count on its own: the last row may stay partly empty.
-    label("Höchstens", 0, -70)
     local max = UI.Stepper(panel, get("max"), set("max"), 1, 200, 1, tostring, apply, { edit = true })
-    max:SetPoint("TOPLEFT", 100, -70)
-    local ownLabel = label("Eigene größer", 290, -70)
+    flow.Field("Höchstens", max)
     local own = UI.Stepper(panel, function() return tonumber(get("ownSize")()) or 0 end,
         function(v) entry(true).ownSize = v > 0 and v or nil end, 0, 60, 1, OF.AuraOwnText, apply, { edit = true })
-    own:SetPoint("TOPLEFT", 400, -70)
-    local count = UI.Check(panel, 200, "Stapelzahl zeigen", isOn("count"), set("count"), apply)
-    count:SetPoint("TOPLEFT", 0, -106)
-    local swipe = UI.Check(panel, 220, "Abklingwischer zeigen", isOn("swipe"), set("swipe"), apply)
-    swipe:SetPoint("TOPLEFT", 210, -106)
-    local tip = UI.Check(panel, 210, "Tooltip auch im Kampf", isOn("tipCombat"), set("tipCombat"), apply)
-    tip:SetPoint("TOPLEFT", 440, -106)
-    local cancel = UI.Check(panel, 320, "Rechtsklick entfernt den Buff", function() return get("cancel")() and true or false end,
+    local ownLabel = flow.Field("Eigene größer", own)
+    local count = UI.Check(panel, wide, "Stapelzahl zeigen", isOn("count"), set("count"), apply)
+    local swipe = UI.Check(panel, wide, "Abklingwischer zeigen", isOn("swipe"), set("swipe"), apply)
+    local tip = UI.Check(panel, wide, "Tooltip auch im Kampf", isOn("tipCombat"), set("tipCombat"), apply)
+    local cancel = UI.Check(panel, wide, "Rechtsklick entfernt den Buff", function() return get("cancel")() and true or false end,
         set("cancel"), apply)
-    cancel:SetPoint("TOPLEFT", 0, -138)
-    label("Maus", 340, -138)
-    local mouse = UI.Dropdown(panel, 250, OF.AURA_MOUSE, function() return get("mouse")() or "full" end, set("mouse"), apply)
-    mouse:SetPoint("TOPLEFT", 400, -138)
+    for _, c in ipairs({ count, swipe, tip, cancel }) do flow.Row(30, { c }) end
+    local mouse = UI.Dropdown(panel, 200, OF.AURA_MOUSE, function() return get("mouse")() or "full" end, set("mouse"), apply)
+    flow.Field("Maus", mouse)
     -- Filters taken out of the block: a click in the list hides one or brings it back.
-    label("Ausblenden", 0, -174)
     local function hideChoices()
         local k, list = kind(), {}
         local set = OF.AuraHiddenSet(entry())
@@ -101,7 +90,7 @@ local function build()
         end
         return list
     end
-    local hide = UI.Dropdown(panel, 250, hideChoices, function()
+    local hide = UI.Dropdown(panel, 200, hideChoices, function()
         local k, names = kind(), {}
         if not k then return "" end
         local labelOf = {}
@@ -112,20 +101,11 @@ local function build()
         local e = entry(true)
         OF.SetAuraHidden(kind(), e, name, not OF.AuraHiddenSet(e)[name])
     end, apply)
-    hide:SetPoint("TOPLEFT", 100, -174)
-    local hideHelp = Theme:Text(panel, nil, C.dimmer, "hint")
-    hideHelp:SetPoint("TOPLEFT", 360, -170)
-    hideHelp:SetWidth(inspector:GetWidth() - 360)
-    hideHelp:SetJustifyH("LEFT")
-    hideHelp:SetWordWrap(true)
-    hideHelp:SetText(L(OF.AURA_HIDE_HELP))
-    local note = Theme:Text(panel, nil, C.dim, "label")
-    note:SetPoint("TOPLEFT", 0, -210)
-    note:SetWidth(inspector:GetWidth())
-    note:SetJustifyH("LEFT")
-    note:SetWordWrap(true)
+    flow.Field("Ausblenden", hide)
+    flow.Text(C.dimmer, "hint", wide):SetText(L(OF.AURA_HIDE_HELP))
+    local note = flow.Text(C.dim, "hint", wide)
     note:SetText(L("„Eigene größer“ zeigt deine Debuffs zuerst und in dieser Größe; greift erst über der normalen Größe und nicht beim Filter „Von mir“. Die Höchstzahl gilt dann für beide Teile einzeln. Maus: „Nur Tooltip“ lässt Klicks auf das Fenster darunter durch; „Keine Maus“ auch Mouseover-Makros."))
-    parts = { head = head, debuffs = { ownLabel, own }, cancel = cancel,
+    parts = { head = head, flow = flow, debuffs = { ownLabel, own }, cancel = cancel,
         all = { sort, reverse, max, own, count, swipe, tip, cancel, mouse, hide } }
     A.more, A.panel, A.back, A.fields = more, panel, back, parts  -- tests
     A.sort, A.reverse, A.max, A.own, A.count, A.swipe, A.tip, A.cancel, A.mouse = sort, reverse, max, own, count, swipe, tip, cancel, mouse

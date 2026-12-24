@@ -150,7 +150,8 @@ local function maskBar(f, b, e, on, near)
     end
     if b == f.health then
         -- The colour of a debuff the player can remove (DispelGlow.lua).
-        for _, t in ipairs(OF.DispelGlow and OF.DispelGlow.Washes(f) or {}) do list[#list + 1] = t end
+        -- The designer's stage has none; asked by its key it would get those of the real frame.
+        for _, t in ipairs(OF.DispelGlow and not f.stage and OF.DispelGlow.Washes(f) or {}) do list[#list + 1] = t end
         e.on, e.near = on, near
         if on then f.healthCut = e end
     end
@@ -279,7 +280,7 @@ local function applyRound(f, o, g, on)
             f.power:SetFrameLevel(math.max(0, f.health:GetFrameLevel() - 1))
         end
         -- Combo points as segments at the target's ring (ClassPower.lua).
-        if f.key == "target" and OF.ClassPower then
+        if f.key == "target" and not f.stage and OF.ClassPower then
             OF.ClassPower.Ring(r.top, f.portrait, g.portraitSize * Art.GROW, not g.bare, g.mirror)
         end
         -- The target edge of a group or boss frame: a light ring around the portrait instead of
@@ -304,7 +305,7 @@ local function applyRound(f, o, g, on)
             tr.plate:SetShown(true)
             tr:SetFrameLevel(tr.level)
         end
-        if f.key == "target" and OF.ClassPower then OF.ClassPower.Ring(r.top, f.portrait, 0, false) end
+        if f.key == "target" and not f.stage and OF.ClassPower then OF.ClassPower.Ring(r.top, f.portrait, 0, false) end
         r.top:Hide()
         for _, t in ipairs({ f.portrait, r.rim, r.lvRim }) do t:SetParent(f) end
         r.rim:SetShown(false)
@@ -375,22 +376,6 @@ function OF.LayoutStyle(f, o, g, S)
     end
     -- The layout painted the usual colours: a threat colour that is up comes back.
     if f.threatLast and round then OF.RoundThreat(f, f.threatColor) end
-end
-
--- Designer preview: the round portrait.
-function OF.StylePreview(preview, g)
-    local round = g.round and true or false
-    if preview.plate then preview.plate:SetShown(not round) end
-    local port = preview.portrait
-    if port and not preview.circle and preview.CreateMaskTexture then
-        preview.circle = preview:CreateMaskTexture()
-        preview.circle:SetTexture(CIRCLE, CLAMP, CLAMP)
-        preview.circle:SetAllPoints(port)
-    end
-    if port and preview.circle and round ~= preview.circleOn then
-        if round then port:AddMaskTexture(preview.circle) else port:RemoveMaskTexture(preview.circle) end
-        preview.circleOn = round
-    end
 end
 
 -- Element register: the design lays out before the text entries.

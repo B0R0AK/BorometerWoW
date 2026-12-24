@@ -37,7 +37,12 @@ function E.Sync()
     row.dotOn:SetShown(on)
     row.sel:SetShown(E.picked)
     Theme:SetRole(row.fs, E.picked and "labelBold" or "label", E.picked and C.lite or (on and C.text or C.dimmer))
-    preview.cast.plate:SetRing(E.picked and C.gold or C.hairStrong)
+    -- The place is a quiet field; while the sample casts, or where the cast runs over the health
+    -- bar ("Lichtkante"), only the edge of the picked bar is left.
+    local quiet = D.Stage.state ~= "cast" and not (on and CL.Place(key()).side == "veil")
+    preview.cast.plate:SetRing(E.picked and C.gold or C.hairStrong, (E.picked or quiet) and 1 or 0)
+    preview.cast.plate:SetFill(C.comb, quiet and 0.5 or 0)
+    preview.cast.text:SetShown(quiet)
     D._inspector:SetShown(not E.picked)
     panel:SetShown(E.picked)
     if not E.picked then return end
@@ -50,6 +55,7 @@ function E.Sync()
     parts.note:SetText(L(replaced and "Gerade ersetzt ein anderes Addon Blizzards Zauberleiste. BoroUIs Leiste für den Spieler ist deshalb aus."
         or (free and "Eigenständig: die Leiste steht frei auf dem Bildschirm und wird im Verschiebemodus an ihren Platz gezogen."
         or "In der Vorschau ziehen setzt die Leiste über oder unter das Fenster. „Eigenständig“ löst sie vom Fenster.")))
+    parts.flow.Layout()
 end
 
 function E.Pick()
@@ -110,48 +116,37 @@ local function build()
     panel = CreateFrame("Frame", nil, win)
     panel:SetPoint("TOPLEFT", inspector, "TOPLEFT", 0, 0)
     panel:SetSize(inspector:GetWidth(), inspector:GetHeight())
-    UI.FieldHead(panel, "Zauberleiste"):SetPoint("TOPLEFT", 0, 0)
-    local function label(text, x, y)
-        local fs = Theme:Text(panel, nil, C.dim, "label")
-        fs:SetPoint("TOPLEFT", x, y - 4)
-        fs:SetText(L(text))
-        return fs
-    end
+    local flow = K.Flow(panel, 16, -14)
+    local wide = inspector:GetWidth() - 32
+    flow.Row(36, { UI.FieldHead(panel, "Zauberleiste") })
     local show = UI.Check(panel, 260, "Zauberleiste zeigen", function() return CL.Config()[key()] end,
         function(v) CL.Config()[key()] = v end, apply)
-    show:SetPoint("TOPLEFT", 0, -30)
-    local placeLabel = label("Platz", 0, -64)
+    flow.Row(36, { show })
     local place = UI.Choice(panel, CL.PLACE_CHOICES, function() return CL.PlaceChoice(key()) end,
         function(v) CL.SetPlaceChoice(key(), v) end, apply)
-    place:SetPoint("TOPLEFT", 70, -64)
-    local gapLabel = label("Abstand zum Fenster", 0, -100)
+    place:FitTo(wide - 60)
+    local placeLabel = flow.Field("Platz", place, 60)
     local gap = UI.Stepper(panel, function() return CL.Place(key()).gap end, function(v) CL.Place(key()).gap = v end,
         -20, 60, 1, px, apply, { edit = true })
-    gap:SetPoint("TOPLEFT", 150, -100)
-    local widthLabel = label("Breite", 0, -100)
+    local gapLabel = flow.Field("Abstand zum Fenster", gap, 160)
     local width = UI.Stepper(panel, function() return CL.Place(key()).width end, function(v) CL.Place(key()).width = v end,
         40, 800, 1, px, apply, { edit = true })
-    width:SetPoint("TOPLEFT", 150, -100)
-    local heightLabel = label("Höhe", 340, -100)
+    local widthLabel = flow.Field("Breite", width, 160)
     local height = UI.Stepper(panel, function() return CL.Layout(key()).height end,
         function(v) CL.Layout(key()).height = v end, 4, 60, 1, px, apply, { edit = true })
-    height:SetPoint("TOPLEFT", 400, -100)
-    local look = UI.Button(panel, "Zauberleiste gestalten", 200, function()
+    local heightLabel = flow.Field("Höhe", height, 160)
+    local look = UI.Button(panel, "Zauberleiste gestalten", wide, function()
         if ns.CastDesigner then ns.CastDesigner.Open(key()) end
     end)
-    look:SetPoint("TOPLEFT", 0, -138)
-    local move = UI.Button(panel, "Im Verschiebemodus platzieren", 240, function()
+    flow.Row(32, { look })
+    local move = UI.Button(panel, "Im Verschiebemodus platzieren", wide, function()
         local id = "CastBar_" .. key()
         win:Hide()
         ns.BlizzardPage.MoveOne(id)
     end)
-    move:SetPoint("TOPLEFT", 210, -138)
-    local note = Theme:Text(panel, nil, C.dim, "label")
-    note:SetPoint("TOPLEFT", 0, -176)
-    note:SetWidth(inspector:GetWidth())
-    note:SetJustifyH("LEFT")
-    note:SetWordWrap(true)
-    parts = { note = note, attached = { gapLabel, gap }, free = { widthLabel, width, move },
+    flow.Row(36, { move })
+    local note = flow.Text(C.dim, "hint", wide)
+    parts = { note = note, flow = flow, attached = { gapLabel, gap }, free = { widthLabel, width, move },
         shown = { placeLabel, place, heightLabel, height, look }, all = { show, place, gap, width, height } }
     E.row, E.panel, E.box, E.parts = row, panel, box, parts  -- tests
     E.show, E.place, E.gap, E.width, E.height, E.move = show, place, gap, width, height, move

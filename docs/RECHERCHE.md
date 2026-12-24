@@ -1414,3 +1414,13 @@ Nichts davon im Spiel geprüft.
 4. Leiste: runde Enden sauber (Nine-Slice bei genau 56 und 32 Höhe, Rand 28 und 16 je Seite), auch mit mehreren Zeilen; Größe auf 3840 × 1600 richtig.
 5. Raster liegt jetzt über den Elementen statt dahinter: stört das?
 6. Raid-Umschalter: Griff und Beispielkacheln wechseln, die neue Stufe ist gewählt; Plätze der anderen unverändert; im echten Raid beginnt er mit der passenden Stufe.
+
+## Designer der Einheitenfenster als Werkbank (24.12.2026): im Spiel prüfen
+Nichts davon im Spiel geprüft.
+1. Jedes Design und jedes Fenster samt Raid-Stufen auf der Bühne: Ring, Porträt, Enden der Balken, Schriften und Konturen wie am echten Fenster; scharf trotz Vergrößerung (bis 3-fach).
+2. Kästen sitzen genau auf Texten und Symbolen, auch am Ziel in „Rund“ (Name rechtsbündig) und beim Lebenstext; ein Teil ohne eigenen Platz springt beim Ziehen nicht.
+3. Zustände: Aggro pulsiert (Rand und Ring), „Zaubert“ auch mit „Lichtkante“ (die Enden sind auf der Bühne nicht rund geschnitten), „Tot“, „Offline“; nach dem Schließen vergessen.
+4. Werkzeugleiste über dem Teil, am oberen Rand darunter; Mausrad ändert nur das gewählte Teil und zoomt dabei nicht die Kamera.
+5. Pillen und Knöpfe im Kopf überlappen nicht (deutsch und englisch); Felder von „Debuffs“ und einer Zeitleiste enden in der Karte.
+6. Fenster passt auf 1920 × 1080 bei UI-Maßstab 1 und sitzt auf 3840 × 1600 gut.
+7. Kampf bei offenem Designer: Bühne bleibt, kein „Aktion blockiert“, Änderungen wirken danach.

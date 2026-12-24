@@ -314,7 +314,7 @@ function OF.AuraContainerCount()
 end
 
 -- Element register: a new faction can turn the unit to the other side.
-OF.Elements:Register({ name = "auraElements", order = 130, layoutOrder = 70, layout = OF.LayoutAuraElements,
+OF.Elements:Register({ name = "auraElements", live = true, order = 130, layoutOrder = 70, layout = OF.LayoutAuraElements,
     update = OF.UpdateAuraElements, events = { UNIT_FACTION = true } })
 
 -- /boro perf site.

@@ -265,6 +265,85 @@ function K.ListRow(list, o)
     return r
 end
 
+-- A round button that can stay lit: gold edge and bright ink. b.natural: the width its text needs.
+-- Fully round only at its usual height of 32; with a smaller `height` it has the corners of a button.
+function K.Pill(parent, text, onClick, height)
+    local Theme, C = ns.Theme, ns.Theme.color
+    local b = CreateFrame("Button", nil, parent)
+    b.plate = Theme:Plate(b, { radius = height and Theme.radius.control or Theme.radius.pill, fill = C.ridge,
+        ring = C.hairStrong, keepRing = true, grain = false })
+    b.fs = Theme:Text(b, nil, C.dim, "labelBold")  -- measured bold: lit it is not wider
+    b.fs:SetPoint("CENTER")
+    b.fs:SetText(L(text))
+    local w = b.fs:GetStringWidth() or 0
+    if w < 8 then w = #L(text) * 7 end  -- font not loaded yet
+    b.natural = math.floor(w + 0.5) + 24
+    b:SetSize(b.natural, height or 32)
+    local function paint()
+        local lit = b.active or b.hover
+        b.plate:SetFill(b.active and C.pickWash or C.ridge, not b.active and (b.hover and 0.6 or 0.25) or nil)
+        b.plate:SetRing(b.active and C.gold or (b.hover and C.ctlEdgeHi or C.hairStrong))
+        Theme:SetRole(b.fs, b.active and "labelBold" or "label", b.active and C.lite or (lit and C.inkHi or C.dim))
+    end
+    function b:SetActive(on)
+        b.active = on and true or false
+        paint()
+    end
+    b:SetScript("OnEnter", function() b.hover = true paint() end)
+    b:SetScript("OnLeave", function() b.hover = false paint() end)
+    b:SetScript("OnClick", onClick)
+    paint()
+    return b
+end
+
+-- A column of field rows in a card. A row nothing of which is shown takes no room.
+function K.Flow(parent, left, top)
+    local F, rows = {}, {}
+    -- h: height of the row, nil = as high as its wrapped text. Parts: { region, x, lower by }.
+    function F.Row(h, ...)
+        local parts = { ... }
+        rows[#rows + 1] = { h = h, parts = parts }
+        return parts
+    end
+    function F.Layout()
+        local y = top
+        for _, r in ipairs(rows) do
+            local on, h = false, r.h
+            for _, p in ipairs(r.parts) do on = on or p[1]:IsShown() end
+            if on and not h then
+                local fs = r.parts[1][1]
+                on = (fs:GetText() or "") ~= ""
+                h = math.max(14, fs:GetStringHeight() or 14) + 10
+            end
+            if on then
+                for _, p in ipairs(r.parts) do
+                    p[1]:ClearAllPoints()
+                    p[1]:SetPoint("TOPLEFT", parent, "TOPLEFT", left + (p[2] or 0), y - (p[3] or 0))
+                end
+                y = y - h
+            end
+        end
+        return y
+    end
+    -- A label with its control beside it.
+    function F.Field(text, control, x)
+        local label = ns.Theme:Text(parent, nil, ns.Theme.color.dim, "label")
+        label:SetText(L(text))
+        F.Row(34, { label, 0, 4 }, { control, x or 108 })
+        return label
+    end
+    -- A text over the card's whole width.
+    function F.Text(ink, role, w)
+        local fs = ns.Theme:Text(parent, nil, ink, role)
+        fs:SetWidth(w)
+        fs:SetJustifyH("LEFT")
+        fs:SetWordWrap(true)
+        F.Row(nil, { fs })
+        return fs
+    end
+    return F
+end
+
 -- Grid and snapping switches.
 function K.GridChecks(list, width, getGrid, setGrid, getSnap, setSnap, onGrid)
     local UI = ns.UI

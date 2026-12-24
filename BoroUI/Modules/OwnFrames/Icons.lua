@@ -287,8 +287,9 @@ local SETTERS = { role = setRole, leader = setLeader, raidtarget = setRaidTarget
 function OF.UpdateIcons(f)
     if not f.icons then return end
     local u = f.unit
-    local exists = UnitExists(u)
-    local preview = OF.IsPreview and OF.IsPreview()
+    -- The designer's stage shows samples only.
+    local exists = not f.stage and UnitExists(u)
+    local preview = f.stage or OF.IsPreview and OF.IsPreview()
     for _, ic in ipairs(ICONS) do
         local t, fs = f.icons[ic.key], f.iconLetters[ic.key]
         local res = false

@@ -417,7 +417,7 @@ function OF.SpellLabel(id)
 end
 
 -- Element register: second power bar and buff timer bars.
-OF.Elements:Register({ name = "bars", order = 110, buildOrder = 40, layoutOrder = 50, build = OF.BuildBars,
+OF.Elements:Register({ name = "bars", live = true, order = 110, buildOrder = 40, layoutOrder = 50, build = OF.BuildBars,
     layout = OF.LayoutBars, update = function(f) OF.UpdateBars(f, "other") end })
 
 -- /boro perf site.

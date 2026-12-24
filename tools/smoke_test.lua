@@ -10744,11 +10744,9 @@ test("unit frames phase B: design round, switched there and back without a reloa
     -- Preview and designer preview draw without errors.
     assert(OF.SetPreview(true), "preview in the round design")
     OF.SetPreview(false)
-    local pv = CreateFrame("Frame", nil, CreateFrame("Frame"))
-    pv.portrait = pv:CreateTexture()
-    OF.StylePreview(pv, OF.Geometry("player"), 2)
-    assert(pv.portrait.masks[pv.circle], "designer: round portrait")
-    OF.Designer.Open()
+    OF.Designer.Open("player")
+    local pv = OF.Designer.Stage.Frame()
+    assert(pv.roundParts.on and pv.portrait.masks[pv.roundParts.mask], "designer: round portrait")
     OF.Designer._state():Hide()
 
     -- Back to flat: the round dressing undone.
@@ -10758,8 +10756,9 @@ test("unit frames phase B: design round, switched there and back without a reloa
     assert(not f.health:GetStatusBarTexture().masks[r.body.masks[2]] and not r.body.back.shown and not r.lvRim.shown, "body undone")
     assert(f.plate.fill.shown ~= false and f.spark.shown, "plate and light edge back")
     assert(f.w == OF.FrameConfig("player").width, "width setting again")
-    OF.StylePreview(pv, OF.Geometry("player"), 2)
-    assert(not pv.portrait.masks[pv.circle], "designer: square portrait again")
+    OF.Designer.Open("player")
+    assert(not pv.roundParts.on and not pv.portrait.masks[pv.roundParts.mask], "designer: square portrait again")
+    OF.Designer._state():Hide()
 end)
 
 test("unit frames phase A: offline clears on reconnect, group aura size live, timer bar without spell", function()
@@ -30577,9 +30576,10 @@ test("designer windows follow the settings' look: title in capitals, no line, li
     assert(card and card.ring == nil, "the element list is a card without an edge")
     -- Nothing picked: the reset button stands below the frame's fields, not on them.
     D.Pick(nil)
-    assert(D._resetAll.points[1][2] == 0 and D._resetAll.points[1][3] == -208, "reset below the frame's fields")
+    local function at(w) return w.points[1][5] end
+    assert(at(D._resetAll) < at(D._frameFields.design) - 24, "reset below the frame's fields")
     D.Pick("name")
-    assert(D._resetAll.points[1][2] == 190 and D._resetAll.points[1][3] == -64, "an element picked: beside its own reset")
+    assert(at(D._resetAll) < at(D._layer) - 24 and at(D._resetAll) > -D._inspector.h + 24, "a part picked: below its fields, inside the card")
     D.Pick(nil)
     -- The cast bar designer has the same head row and a higher preview.
     local CD = ns.CastDesigner
@@ -30587,7 +30587,8 @@ test("designer windows follow the settings' look: title in capitals, no line, li
     assert(CD.canvas.h == 210 and CD.canvas.hint.text ~= "" and CD.canvas.points[1][3] == -56, "cast bar designer: preview right below the head")
     CD.win:Hide()
     local win = D._list.parent
-    assert(D._canvas.h == 330 and D._canvas.hint.text ~= "", "the higher preview carries the hint")
+    assert(D._canvas.h == 618 and D._canvas.hint.text ~= "", "the high stage carries the hint")
+    assert(win.w <= 1365 - 40 and win.h <= 768 - 20, "the window fits a screen of 1920 x 1080 at UI scale 1")
     assert(D._copyBtn.parent == win and D._list.points[1][5] == -56, "frame choice and copy stand in the head, the list right below")
     assert(win.h == -D._list.points[1][5] + D._list.h + 20, "the window ends one margin below the list: " .. tostring(win.h))
     local ip = D._inspector.points[1]
@@ -32759,6 +32760,292 @@ test("loot rolls: a handle in the move mode; the dragged place wins over Blizzar
     M:SetUnlocked(false)
     GroupLootContainer_Update, GroupLootContainer, GroupLootFrame1, GroupLootFrame2 = nil, nil, nil, nil
     if not ok then error(err, 0) end
+end)
+end
+
+-- The workbench: the designer with the real frame on its stage (DesignerStage.lua, DesignerTools.lua).
+do
+local OF, C = ns.OwnFramesModule, ns.Theme.color
+local D = OF.Designer
+local S2, T = D.Stage, D.Tools
+-- Opens the designer on a frame; an error inside it fails the test, settings come back afterwards.
+local function bench(key, fn)
+    local all = ns.Config:Get("ownframes")
+    local keep, print1, bad = ns.Copy(all), ns.Debug.Print, nil
+    ns.Debug.Print = function(...)
+        local line = table.concat({ ... }, " ")
+        if line:find("Error") then bad = bad or line end
+    end
+    local win
+    local ok, err = pcall(function()
+        D.Open(key)
+        win = D._state()
+        fn(win, OF.FrameConfig(key))
+        D.FlushApply()
+    end)
+    if win then win:Hide() end
+    ns.Debug.Print = print1
+    wipe(all)
+    for k, v in pairs(keep) do all[k] = v end
+    OF:Apply()
+    assert(ok, err)
+    assert(not bad, bad)
+end
+local function click(b) b:GetScript("OnClick")(b, "LeftButton") end
+local function stateButton(name) for _, b in ipairs(T.states) do if b.state == name then return b end end end
+local function pillOf(key) for _, b in ipairs(T.pills) do if b.key == key then return b end end end
+
+test("workbench: the stage shows the real frame of every setting, plain and without a unit's events", function()
+    local all = ns.Config:Get("ownframes")
+    for _, style in ipairs({ "flat", "portrait", "round" }) do
+        for _, fr in ipairs(D.Frames()) do
+            bench(fr[1], function()
+                all.style = style
+                all.barTexture = "smooth"
+                OF:Apply()
+                D.redraw()
+                local f, g = S2.Frame(), OF.Geometry(fr[1])
+                assert(f.key == fr[1] and f.shown and f.w == g.w and f.h == g.h and f.scale == D.Scale(), fr[1] .. ": size of the real frame")
+                assert(f.health.barTexture == (g.round and ns.Theme.bar or ns.Look:BarPath("smooth")), fr[1] .. ": bar texture")
+                assert((f.roundParts and f.roundParts.on or false) == (g.round or false), fr[1] .. ": round or not")
+                assert(f.portrait.shown == (g.portrait > 0), fr[1] .. ": portrait")
+                assert(not f.protected and f.template == nil and next(f.events) == nil and not f:IsMouseEnabled(), "a plain frame")
+                for _, live in pairs(OF.Frames()) do assert(live ~= f, "not among the real frames") end
+            end)
+        end
+    end
+end)
+
+test("workbench: the stage never touches the live debuff colours of the real frame", function()
+    bench("player", function()
+        local asked = OF.DispelGlow.Washes
+        local of
+        OF.DispelGlow.Washes = function(f) if f.stage then of = f end return asked(f) end
+        ns.Config:Get("ownframes").style = "round"
+        D.redraw()
+        OF.DispelGlow.Washes = asked
+        assert(of == nil, "not asked for the stage")
+    end)
+end)
+
+test("workbench: state buttons change the sample by the real rules and store nothing", function()
+    bench("party", function(win, o)
+        local all = ns.Config:Get("ownframes")
+        all.style, all.threat, all.threatPulse, all.statusText, o.text = "flat", true, true, true, "percent"
+        o.colorMode = "gradient"
+        D.redraw()
+        local before = ns.Copy(all)
+        local f = S2.Frame()
+        assert(stateButton("full").active and f.health.value == 1 and f.hpText.text == "100\194\160%", "full at first")
+        click(stateButton("low"))
+        assert(stateButton("low").active and f.health.value < 0.3 and f.hpText.text == "18\194\160%", "low health: bar and text")
+local mix = C.neg[1] + (C.amber[1] - C.neg[1]) * 0.36
+        assert(math.abs(f.health.color[1] - mix) < 0.001, "colour by the health: between red and amber")
+        click(stateButton("aggro"))
+        assert(f.threatEdge.shown and f.threatEdge.pulse.playing, "aggro: the edge, pulsing")
+        click(stateButton("dead"))
+        assert(not f.threatEdge.shown and f.health.value == 0 and f.hpText.text == ns.L("Tot"), "dead")
+        click(stateButton("offline"))
+        assert(f.alpha == OF.FAR_ALPHA and f.hpText.text == ns.L("Offline") and f.health.color[1] == ns.Theme.seriesRest[1], "offline: faded and grey")
+        click(stateButton("offline"))
+        assert(stateButton("full").active and f.alpha == 1, "the same button again: full")
+        assert(not stateButton("cast").shown, "no cast bar at the party: no button")
+        -- Design "Rund": the ring glows.
+        all.style = "round"
+        click(stateButton("aggro"))
+        assert(not f.threatEdge.shown and f.roundParts.shadow.alpha == 1 and f.roundParts.shadow.pulse.playing, "round: the ring glows")
+        all.style = "flat"
+        local function same(a, b)
+            if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+            for k, v in pairs(a) do if not same(v, b[k]) then return false end end
+            for k in pairs(b) do if a[k] == nil then return false end end
+            return true
+        end
+        assert(same(before, all), "nothing stored")
+        win:Hide()
+        D.Open("party")
+        assert(S2.state == "full", "forgotten after closing")
+        D.SelectFrame("player")
+        assert(not stateButton("offline").shown, "the player is never offline")
+    end)
+end)
+
+test("workbench: the state Zaubert fills the cast bar at its place", function()
+    local CL = ns.CastLayout
+    local cast, place = CL.Config(), CL.Place("target")
+    local was = { cast.target, place.mode, place.side, ns.Config:IsModuleEnabled("CastBar") }
+    ns.Config:SetModuleEnabled("CastBar", true)
+    cast.target, place.mode, place.side = true, "attached", "below"
+    bench("target", function()
+        local _, _, _, preview = D._state()
+        local f = S2.Frame()
+        assert(preview.cast.shown and preview.cast.text.shown and not (f.sampleCast and f.sampleCast.shown), "at rest: its place")
+        click(stateButton("cast"))
+        local c = f.sampleCast
+        local x, y, w, h = D.CastPlace("target", OF.Geometry("target"))
+        assert(c.shown and c.bar.value == 0.6 and c.w == w and c.h == h and c.points[1][5] == y, "casting, where the real bar hangs")
+        assert(not preview.cast.text.shown, "its label is gone")
+        place.side = "veil"
+        D.redraw()
+        assert(c.shown and c.h == OF.Geometry("target").health, "over the health bar")
+    end)
+    cast.target, place.mode, place.side = was[1], was[2], was[3]
+    ns.Config:SetModuleEnabled("CastBar", was[4])
+end)
+
+test("workbench: aura blocks, added bars and free texts stand on the stage as in the game", function()
+    bench("target", function(_, o)
+        o.elements = { debuffs = { show = true, size = 20, perRow = 3, max = 5, spacing = 2, x = 10, y = -50, grow = "left", growY = "up", time = true },
+            buffbar = { show = true, x = 0, y = -90, w = 100, h = 14, spell = 116, color = "crimson" },
+            text1 = { show = true, content = "hp_value", x = 4, y = -4, size = 12 } }
+        D.redraw()
+        local f = S2.Frame()
+        local n = 0
+        for _, t in ipairs(f.tiles) do if t.shown then n = n + 1 end end
+        assert(n == 5 and f.tiles[1].w == 20 and f.tiles[1].time.shown, "five icons")
+        local p1, p2, p4 = f.tiles[1].points[1], f.tiles[2].points[1], f.tiles[4].points[1]
+        assert(p2[4] == p1[4] - 22 and p4[4] == p1[4] and p4[5] == p1[5] + 22, "to the left, then up")
+        assert(p1[4] == 10 + 3 * 22 - 20 and p1[5] == -50 - 2 * 22 + 20, "from the block's lower right corner")
+        local b = f.sampleBars.buffbar
+        assert(b.shown and b.w == 100 - 15 and b.icon.shown and b.color[1] == OF.FIXED.crimson[1], "timer bar with its symbol")
+        assert(f.texts.text1.shown and f.texts.text1.text == "12.3K", "free text")
+        click(stateButton("low"))
+        assert(f.texts.text1.text ~= "12.3K", "it follows the state")
+        D.Remove("debuffs")
+        n = 0
+        for _, t in ipairs(f.tiles) do if t.shown then n = n + 1 end end
+        assert(n == 0, "removed: no icons")
+    end)
+end)
+
+test("workbench: boxes are clear at rest, light under the pointer, gold with grips when picked", function()
+    bench("player", function(_, o)
+        local _, boxes = D._state()
+        D.Pick(nil)
+        local b = boxes.name
+        local function ring() return b.plate.ring[1].vcolor end
+        assert(ring()[4] == 0 and b.text.alpha == 0 and not T.grips.shown and not T.bar.shown, "at rest nothing shows")
+        b:GetScript("OnEnter")(b)
+        assert(ring()[4] == 1 and ring()[1] == C.ctlEdgeHi[1], "a light edge under the pointer")
+        b:GetScript("OnLeave")(b)
+        assert(ring()[4] == 0, "gone again")
+        D.Pick("name")
+        assert(ring()[4] == 1 and ring()[1] == C.gold[1] and T.grips.shown and #T.grips.dots == 4, "picked: gold, four grips")
+        assert(b:GetFrameLevel() > S2.Frame():GetFrameLevel() + 30, "over the frame")
+        function b:GetLeft() return 10 end
+        function b:GetTop() return 10 end
+        D.Pick(nil)
+        b:GetScript("OnMouseDown")(b, "LeftButton")
+        assert(b.text.alpha == 1 and ring()[1] == C.gold[1] and not T.bar.shown, "dragged: its sample moves along, no tool bar")
+        b:GetScript("OnMouseUp")(b, "LeftButton")
+        assert(b.text.alpha == 0 and T.bar.shown, "dropped: clear again")
+        b.GetLeft, b.GetTop = nil, nil
+        o.showLevel = false
+        D.Pick("level")
+        assert(boxes.level.text.alpha > 0, "a hidden part shows faintly while picked")
+    end)
+end)
+
+test("workbench: tool bar by kind of part, every click one undo step, the wheel merges its notches", function()
+    bench("player", function(_, o)
+        o.elements = { name = { x = 4, y = -4, size = 12, show = true }, role = { show = true, x = 10, y = -10, size = 14 },
+            power2 = { show = true, x = 0, y = -60, w = 80, h = 4 },
+            debuffs = { show = true, size = 20, perRow = 3, max = 3, x = 0, y = -70 } }
+        D.SelectFrame("player")  -- the history starts here
+        local e = function(k) return o.elements[k] end
+        local bar = T.bar
+        D.Pick("name")
+        assert(bar.shown and bar.align[1].shown and bar.more.label.text == "A+", "text: size, alignment, hide")
+        click(bar.more)
+        click(bar.more)
+        assert(e("name").size == 14, "two steps larger")
+        D.Undo()
+        assert(e("name").size == 13, "each click is a step of its own")
+        D.Undo()
+        assert(e("name").size == 12)
+        click(bar.align[1])
+        assert(e("name").x == 0 and bar.align[1].active and not bar.align[3].active, "left, and lit")
+        D.Undo()
+        assert(e("name").x == 4 and not bar.align[1].active, "undone")
+        D.Pick("role")
+        assert(not bar.align[1].shown and bar.more.label.text == "+", "symbol: no alignment")
+        click(bar.less)
+        assert(e("role").size == 13)
+        D.Pick("power2")
+        click(bar.more)
+        assert(e("power2").h == 5 and e("power2").size == nil and e("power2").w == 80, "bar: its height")
+        D.Pick("debuffs")
+        -- The wheel over the picked part; another part does not react.
+        local _, boxes = D._state()
+        local box = boxes.debuffs
+        assert(box.wheel and not boxes.name.wheel, "only the picked part takes the wheel")
+        for _ = 1, 3 do box:GetScript("OnMouseWheel")(box, 1) end
+        assert(e("debuffs").size == 23, "one step a notch")
+        boxes.name:GetScript("OnMouseWheel")(boxes.name, 1)
+        assert(e("name").size == 12, "not the unpicked one")
+        D.Undo()
+        assert(e("debuffs").size == 20, "one undo for the turn")
+        click(bar.hide)
+        assert(e("debuffs") == nil and not bar.shown, "hidden")
+        D.Undo()
+        assert(e("debuffs").size == 20, "and back")
+        -- The limits: no change, no step.
+        D.Pick("name")
+        e("name").size = 40
+        click(bar.more)
+        assert(e("name").size == 40)
+    end)
+end)
+
+test("workbench: the tool bar stays on the stage", function()
+    bench("player", function(_, o)
+        for _, y in ipairs({ 400, 0, -400 }) do
+            o.elements = { name = { x = -300, y = y, size = 12, show = true } }
+            D.Pick("name")
+            local p = T.bar.points[1]
+            assert(p[4] >= 8 and p[4] + T.bar.w <= D._canvas.w - 8 and p[5] <= 0 and p[5] - 32 >= -D._canvas.h, "inside at " .. y)
+        end
+    end)
+end)
+
+test("workbench: pills choose the frame, all raid tiers behind one", function()
+    bench("player", function()
+        assert(pillOf("player").active and not pillOf("target").active and not D._tier.which.shown, "the player's pill is lit")
+        click(pillOf("target"))
+        assert(D.Current() == "target" and pillOf("target").active and not pillOf("player").active, "target")
+        D.Pick("name")
+        click(pillOf("target"))
+        assert(D.Picked() == "name", "the lit pill changes nothing")
+        local raid = pillOf("raid")
+        assert(raid.shown, "one pill for the raid")
+        click(raid)
+        assert(OF.Raid.IsTier(D.Current()) and raid.active and D._tier.which.shown and D._tier.new.shown, "a tier, its choice on the stage")
+        local tiers = OF.Raid.Tiers()
+        D.SelectFrame(tiers[#tiers].id)
+        assert(raid.active and D._copyBtn.shown, "another tier, the same pill")
+        click(pillOf("boss"))
+        assert(D.Current() == "boss" and not D._tier.new.shown)
+        -- The heads: pills end before the copy button at the usual text widths.
+        local last = pillOf("raid")
+        assert(last.points[1][2] + last.w < 868, "the pills leave room for the buttons on the right: " .. last.points[1][2] + last.w)
+    end)
+end)
+
+test("workbench: the fields fit the card for every part", function()
+    bench("party", function()
+        local low = 0
+        for _, key in ipairs({ "name", "text1", "role", "power2", "buffbar", "debuffs", "buffs", "private" }) do
+            if not D.Get.present(key) then D.Add(key) end
+            D.Pick(key)
+            local y = D._flow.Layout()
+            assert(y > -D._inspector.h, key .. " ends at " .. y)
+            low = math.min(low, y)
+        end
+        D.Pick("debuffs")
+        click(D.Auras.more)
+        assert(D.Auras.panel.shown and D.Auras.fields.flow.Layout() > -D._inspector.h, "the panel too")
+        click(D.Auras.back)
+    end)
 end)
 end
 

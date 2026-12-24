@@ -62,7 +62,7 @@ local function value(f)
     if b:IsShown() then b:SetValue(UnitPower(f.unit, ALT)) end
 end
 
-OF.Elements:Register({ name = "altpower", order = 115, buildOrder = 45, layoutOrder = 55, build = build,
+OF.Elements:Register({ name = "altpower", live = true, order = 115, buildOrder = 45, layoutOrder = 55, build = build,
     layout = layout, update = update, wanted = function(f) return f.altpower.wanted end,
     events = { UNIT_POWER_BAR_SHOW = update, UNIT_POWER_BAR_HIDE = update, UNIT_MAXPOWER = update,
         UNIT_POWER_UPDATE = value } })
