@@ -152,7 +152,7 @@ function P.EndCaps(s)
     s.check("Greifen/Wyvern ausblenden", cfgGet("hide", "endCaps"), cfgSet("hide", "endCaps"), hidden(s))
 end
 
--- Section "Gruppen-Lasche" of the page "Gruppe und Raid"; one state with the page "Module".
+-- Section "Gruppen-Lasche" of the page "Gruppe und Raid"; one state with the overview.
 function P.GroupTab(s)
     s.section("Gruppen-Lasche", "Blizzards Gruppenverwaltung am linken Bildschirmrand")
     ns.ModulesPage.Switch(s, "RaidControl", "Eigener Knopf mit Karte statt Blizzards Lasche am Rand")

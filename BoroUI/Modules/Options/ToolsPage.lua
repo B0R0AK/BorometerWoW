@@ -1,8 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- Settings pages "Verschieben" (move mode, Blizzard's parts, dragging windows) and "Werkzeuge" with the
--- areas "Module" (ModulesPage.lua) and "Befehle und Diagnose".
+-- Settings pages "Verschieben" (move mode, Blizzard's parts, dragging windows) and "Befehle und Diagnose".
 local P = {}
 ns.ToolsPage = P
 
@@ -224,20 +223,4 @@ function P.Build()
     local s, f = Head.Sheet({ page = "tools" })
     helpArea(s, f)
     return Head.Finish(s, f, "help")
-end
-
--- Page "Module".
-function P.BuildModules()
-    local Head = ns.PageHead
-    local s, f = Head.Sheet({ page = "modules" })
-    s.area("modules", "Module")
-    ns.ModulesPage.Sections(s, f)
-    local done = Head.Finish(s, f, "modules")
-    -- A search hit among the modules: the filter must not hide it.
-    local reveal = f.RevealObj
-    function f.RevealObj(obj)
-        ns.ModulesPage.ClearFilter()
-        reveal(obj)
-    end
-    return done
 end

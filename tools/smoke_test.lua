@@ -10022,7 +10022,6 @@ test("settings: module page, pages gated by other addons or a module that is off
     ns.Config:SetModuleEnabled("QuestTracker", false)
     assert(St.GateReason(qt) == "off", "module off")
     ns.Config:SetModuleEnabled("QuestTracker", true)
-    -- The module page builds with a switch per module.
     ns.Settings:Open("modules")
     ns.Settings:Open("questtracker")
 end)
@@ -15217,56 +15216,105 @@ test("Profile: areas by thing, dangerous actions ask with a second click and say
     BorometerSettings:Hide()
 end)
 
-test("Module: a row per module with sentence, state and a way to its page; filter; reload only while a change waits", function()
+test("overview: a tile per part with sentence, state and a way to its page; the old page Module leads here", function()
     local St, P, L, Cfg = ns.Settings, ns.ModulesPage, ns.L, ns.Config
     St:Open("modules")
-    local f = St.Page("modules")
-    assert(f ~= St.Page("tools") and not f.chips, "the modules are a page of their own")
-    -- Every known module has its row, with a sentence and a page that exists.
-    local rows = {}
-    for _, box in ipairs(P.lists) do for _, r in ipairs(box.rows) do rows[r.module[1]] = r end end
+    local f = St.Page("overview")
+    assert(f:IsShown() and St.Page("modules") == f and not St.navs.modules, "Module is the overview, without a line of its own")
+    -- Every module has its tile, with a sentence and a page that exists.
+    local listed = {}
     for _, m in ipairs(P.MODULES) do
-        if ns.modules[m[1]] then
-            local r = rows[m[1]]
-            assert(r and r.sentence.text ~= "" and r.open, "row for " .. m[1])
-            assert(St.PageEntry(m[4]), "page of " .. m[1] .. " exists")
-            assert(r.check:GetWidth() + r.open:GetWidth() + 16 <= f.inner, "row inside the card")
-        end
+        listed[m[1] or m[4]] = true
+        assert(m[3] ~= "" and St.PageEntry(m[4]), "sentence and page of " .. m[2])
+        local tile = f.tiles[m[1] or m[4]]
+        if m[1] and not P.Known(m[1]) or St.PageEntry(m[4]).hide and St.PageEntry(m[4]).hide() then assert(not tile, m[2] .. " is not in this client")
+        else assert(tile and tile.name.text == L(m[2]) and (tile.switch ~= nil) == (m[1] ~= false), "tile for " .. m[2]) end
     end
-    -- Cards by the groups of the window.
-    local heads = shownHeads(f)
-    assert(heads[L("Fenster und Leisten")] and heads[L("Aussehen")] and not heads[L("Kampf")], "a card per group")
-    -- A switch: "after /reload" beside it, the reload glows; back: nothing waits. The state at
-    -- login includes the features' own keys (ModulesPage.FEATURES), which earlier tests changed.
+    for name in pairs(ns.modules) do assert(listed[name] or name == "Dummy", "a module without a tile: " .. name) end
+    for _, b in ipairs(f.tiles) do assert(b.points[1][2] + b.w <= St.PAGE_W, "tile inside the page") end
+    -- Every line of the sidebar with a switch has a tile.
+    for key, nav in pairs(St.navs) do
+        local p = St.PageEntry(key)
+        if nav.toggle then assert(f.tiles[p.toggle == true and p.module or p.toggle], "tile for " .. key) end
+    end
+    -- A switch: "after /reload" on the tile, a notice below, the reload in the title bar glows; back: nothing waits.
+    -- Earlier tests switched parts and the look: the state at login is the one now.
     for name in pairs(P.started) do P.started[name] = P.FeatureOn(name) end
+    for key in pairs(St.toggleStart) do St.toggleStart[key] = St.ToggleOn(St.PageEntry(key)) end
+    ns.Look.inUse = ns.Look.inUse or {}
+    for k, v in pairs(Cfg:Get("look")) do ns.Look.inUse[k] = v end
     f:Refresh()
-    assert(not P.reload.hot, "nothing waits")
-    local xp = rows.XPBar.check
-    xp.scripts.OnClick(xp)
-    assert(not Cfg:IsModuleEnabled("XPBar") and P.reload.hot, "off, reload glows")
-    xp.scripts.OnClick(xp)
-    assert(Cfg:IsModuleEnabled("XPBar") and not P.reload.hot, "on again, nothing waits")
-    -- Another addon takes over: the row says which.
+    assert(not (f.notices[1] and f.notices[1].shown), "nothing waits: no notice")
+    local xp = f.tiles.XPBar
+    local ink = xp.name.tc[1]
+    xp.switch.scripts.OnClick(xp.switch)
+    assert(not Cfg:IsModuleEnabled("XPBar") and St.reload.hot and not St.navs.xpbar.toggle.on, "off, one state with the sidebar")
+    assert(xp.word.text:find(L("aus"), 1, true) and xp.word.text:find(L("nach /reload"), 1, true), "the tile says it: " .. xp.word.text)
+    assert(not xp.on and xp.name.tc[1] ~= ink, "a part that is off is quiet")
+    assert(f.notices[1].shown and f.notices[1].onClick == ReloadUI, "the notice offers the reload")
+    xp.switch.scripts.OnClick(xp.switch)
+    assert(Cfg:IsModuleEnabled("XPBar") and not St.reload.hot and not f.notices[1].shown and xp.word.text == "", "on again, nothing waits")
+    -- A skin without a line in the sidebar makes the reload glow too.
+    local micro = f.tiles.MicroMenu.switch
+    micro.scripts.OnClick(micro)
+    assert(not ns.Skin:IsEnabled("MicroMenu") and St.reload.hot, "the reload glows for a skin")
+    micro.scripts.OnClick(micro)
+    -- The info bar and the rest mode have only their own switch and turn on at once.
+    local info = f.tiles.InfoBar
+    local was, applied, apply0 = Cfg:Get("infobar").enabled, 0, ns.InfoBar.Apply
+    ns.InfoBar.Apply = function() applied = applied + 1 end
+    info.switch.scripts.OnClick(info.switch)
+    assert(Cfg:Get("infobar").enabled == not was and applied == 1 and not St.reload.hot, "the page's value, at once")
+    info.switch.scripts.OnClick(info.switch)
+    ns.InfoBar.Apply = apply0
+    assert(Cfg:Get("infobar").enabled == was)
+    -- A part without a switch goes with the module of its page.
+    local own = f.tiles.OwnFrames.switch
+    own.scripts.OnClick(own)
+    assert(not f.tiles.groupframes.on and f.tiles.comfort.on, "groups are off with the unit frames, merchants never")
+    own.scripts.OnClick(own)
+    assert(f.tiles.groupframes.on)
+    -- Another addon takes over: the tile says which, a notice too.
     local loaded = S.loaded
     S.loaded = { Bartender4 = true }
     f:Refresh()
-    assert(rows.ActionBars.check.stateNote == L("anderes Addon übernimmt: %s"):format(St.AddonTitle("Bartender4")), "names the addon: "
-        .. tostring(rows.ActionBars.check.stateNote))
+    local says = L("%s übernimmt"):format(St.AddonTitle("Bartender4"))
+    assert(f.tiles.ActionBars.word.text == says, "names the addon: " .. f.tiles.ActionBars.word.text)
+    assert(f.notices[1].shown and f.notices[1].sub.text == says, "and a notice")
+    f.notices[1].button.scripts.OnClick(f.notices[1].button)
+    assert(St.Current()[1] == "actionbars", "the notice opens the page")
     S.loaded = loaded
-    f:Refresh()
-    -- The button opens the module's page (and area).
-    rows.CastBar.open.scripts.OnClick(rows.CastBar.open)
+    St:Open("overview")
+    assert(not f.notices[1].shown, "gone with the reason")
+    -- A click opens the part's page (and area).
+    f.tiles.CastBar.scripts.OnClick(f.tiles.CastBar)
     assert(St.Page("castbars") and St.Page("castbars"):IsShown(), "cast bars open on their page")
-    St:Open("modules")
-    -- The filter narrows the rows; the search clears it and finds a module.
-    P.filterBox:SetText("quest")
-    P.filterBox.hooks[1][2](P.filterBox)
-    local shown = 0
-    for _, box in ipairs(P.lists) do shown = shown + box.matches end
-    assert(shown >= 1 and shown < 6, "filtered: " .. shown)
-    local hit = hitOn("modules", L("Erfahrungsbalken"))
+    -- The search finds a part and leads to its tile.
+    local hit = hitOn("overview", L("Erfahrungsbalken"))
     St:GoTo(hit)
-    assert(P.filter == "" and hit.obj:IsShown(), "search clears the filter and shows the row")
+    assert(f:IsShown() and hit.obj == xp, "the hit is the tile")
+    local found
+    for _, e in ipairs((St:Search("Module"))) do found = found or e.key == "overview" end
+    assert(found, "the old name of the page finds the overview")
+    BorometerSettings:Hide()
+end)
+
+test("overview: the word on a tile comes from the settings", function()
+    local St, Cfg, L = ns.Settings, ns.Config, ns.L
+    St:Open("overview")
+    local f = St.Page("overview")
+    local own, mini, tip = Cfg:Get("ownframes"), Cfg:Get("minimap"), Cfg:Get("tooltips")
+    local was = { own.style, mini.shape, tip.band, GetCVar("combinedBags") }
+    own.style, mini.shape, tip.band, S.cvars.combinedBags = "round", "square", true, "1"
+    f:Refresh()
+    assert(f.tiles.OwnFrames.word.text == L("Design %s"):format(L("Rund")), f.tiles.OwnFrames.word.text)
+    assert(f.tiles.Minimap.word.text == L("Eckig") and f.tiles.Tooltips.word.text == L("Kopfband"))
+    assert(f.tiles.Bags.word.text == L("kombiniert"), "Blizzard's own setting")
+    own.style, mini.shape, tip.band, S.cvars.combinedBags = "flat", "round", false, "0"
+    f:Refresh()
+    assert(f.tiles.OwnFrames.word.text == L("Design %s"):format(L("Flach")) and f.tiles.Minimap.word.text == L("Rund"))
+    assert(f.tiles.Tooltips.word.text == "" and f.tiles.Bags.word.text == "", "nothing to say: empty")
+    own.style, mini.shape, tip.band, S.cvars.combinedBags = was[1], was[2], was[3], was[4]
     BorometerSettings:Hide()
 end)
 
@@ -15708,22 +15756,21 @@ test("character page: Retail's window has one half: only the switches that work 
     assert(checkOf(f, "character", "Design „Bühne“") and rowOf(f, "character", "Haltbarkeit"), "these work")
 end)
 
-test("page Module: loot, micro menu, character and talent window, one state with skin and page", function()
+test("overview: loot, micro menu, character and talent window, one state with skin and page", function()
     local MP, St = ns.ModulesPage, ns.Settings
-    St:Open("modules")
-    local rows = {}
-    for _, box in ipairs(MP.lists) do for _, row in ipairs(box.rows) do rows[row.module[1]] = row end end
+    St:Open("overview")
+    local tiles = St.Page("overview").tiles
     for name, page in pairs({ LootFrame = "comfort", MicroMenu = "actionbars", CharacterFrame = "character", Talents = "character" }) do
-        local row = rows[name]
-        assert(row, name .. " listed")
-        row.check.scripts.OnClick(row.check)
+        local tile = tiles[name]
+        assert(tile, name .. " listed")
+        tile.switch.scripts.OnClick(tile.switch)
         assert(not ns.Skin:IsEnabled(name), name .. " off")
-        row.check.scripts.OnClick(row.check)
+        tile.switch.scripts.OnClick(tile.switch)
         assert(ns.Skin:IsEnabled(name) and MP.FeatureOn(name), name .. " on again")
-        row.open.scripts.OnClick(row.open)
+        tile.scripts.OnClick(tile)
         assert(St.Page(page):IsShown(), name .. " opens " .. page)
         assert(ns.SkinLabels.skins[name].page == page, name .. ": the skin list links there")
-        St:Open("modules")
+        St:Open("overview")
     end
     assert(MP.Switch(nil, "NoSuchThing", "x") == nil, "no switch for an unknown name")
     BorometerSettings:Hide()
@@ -15792,7 +15839,7 @@ test("search: words from explanations, other names for the same thing, the overv
         local _, n = pages(q)
         assert(n > 0, q .. " finds something")
     end
-    assert(hitOn("overview", "Preview"), "the overview's tile")
+    assert(hitOn("overview", "Preview"), "the overview's button")
 end)
 
 test("Buffs und Debuffs: one card sets all three windows; opening the page changes nothing", function()
@@ -16166,8 +16213,6 @@ test("Werkzeuge: tiles for the two ways to arrange, resets ask first, the comman
     local f = St.Page("tools")
     assert(#f.tiles == 0 and not f.chips, "Befehle und Diagnose: no tiles, one area")
     insideCards(f, "tools")
-    St:Open("modules")
-    insideCards(St.Page("modules"), "modules")
     -- Resetting all places asks first and says what goes.
     St:Open("move")
     local reset0, resets = ns.Mover.ResetAll, 0
@@ -16202,7 +16247,6 @@ test("Werkzeuge: tiles for the two ways to arrange, resets ask first, the comman
     assert(ran == "meterlayout", "meterlayout ran")
     SlashCmdList.BOROMETER = slash0
     -- The search finds a command and opens its area.
-    f.SetArea("modules")
     local hit = hitOn("tools", "/boro layouts")
     St:GoTo(hit)
     assert(f.area == "help" and hit.obj:IsShown(), "search opened Befehle und Diagnose")
@@ -29552,8 +29596,8 @@ test("Paket C: sidebar groups and pages, Komfort, /boro <page> [area], help in o
         for _, p in ipairs(g.pages) do keys[#keys + 1] = p[1] end
         names[g.name] = table.concat(keys, ",")
     end
-    -- Six groups; what was an area of another page (Module, Allgemein, Charakterfenster, Swingtimer) is a page.
-    assert(names.Start == "overview,profiles,modules", "Start: " .. tostring(names.Start))
+    -- Six groups; what was an area of another page (Allgemein, Charakterfenster, Swingtimer) is a page.
+    assert(names.Start == "overview,profiles", "Start: " .. tostring(names.Start))
     assert(names.Aussehen == "look,windows,character", "Aussehen: " .. tostring(names.Aussehen))
     assert(names["Fenster und Leisten"] == "ownframes,groupframes,castbars,auras,actionbars,cooldowns,swing,meter,xpbar,unitframes",
         "Fenster und Leisten: " .. tostring(names["Fenster und Leisten"]))
@@ -29565,7 +29609,8 @@ test("Paket C: sidebar groups and pages, Komfort, /boro <page> [area], help in o
     local page, area = St.Resolve("look", "general")
     assert(page == "general" and area == nil, "the old area Allgemein leads to its page")
     page, area = St.Resolve("tools", "modules")
-    assert(page == "modules" and area == nil, "the old area Module leads to its page")
+    assert(page == "overview" and area == nil, "the old area Module leads to the overview")
+    assert(St.Resolve("modules") == "overview", "so does the old page Module")
     assert(not names["Fenster und Blizzard"], "the group is gone")
     for _, a in ipairs(ns.WindowsPage.AREAS) do assert(a[1] ~= "npc", "no merchant area on the windows page") end
     -- Komfort: merchant, trainer, loot, gossip; no module gate, no head.
@@ -31181,126 +31226,32 @@ test("Details profile: one per colour theme; bronze as stored, the others with t
     Look.inUse = keep
 end)
 
--- Settings page "Übersicht" (05.12.2026): the player's own screen as a plan.
-test("overview: elements stand where they are on screen; a click picks one, a double click opens its page", function()
+test("overview: the head has the profile, the colour theme and one hot button, the edit mode", function()
     local St, O = ns.Settings, ns.OverviewPage
-    local oldW = UIParent.w
-    UIParent.w = 1600
-    local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
-    local fake = CreateFrame("Frame", nil, UIParent)
-    fake.left, fake.bottom, fake.w, fake.h, fake.shown = sw * 0.75, sh * 0.5, sw * 0.25, sh * 0.25, true
-    ns.Mover:Register(fake, "Minimap", { "TOPRIGHT", "TOPRIGHT", 0, 0 }, "Minimap")
-    local nowhere = CreateFrame("Frame", nil, UIParent)
-    ns.Mover:Register(nowhere, "Holder_test_nowhere", { "CENTER", "CENTER", 0, 0 }, "Nirgends")
-    local mine
-    for _, r in ipairs(O.Rects()) do
-        assert(r.id ~= "Holder_test_nowhere", "a frame without a place is left out")
-        if r.id == "Minimap" then mine = r end
-    end
-    -- A bar that Blizzard does not show is not on the plan.
-    local barHolder = CreateFrame("Frame", nil, UIParent)
-    barHolder.left, barHolder.bottom, barHolder.w, barHolder.h, barHolder.shown = 10, 10, 100, 20, true
-    ns.Mover:Register(barHolder, "ActionBar7", { "CENTER", "CENTER", 0, 0 }, "Leiste 7")
-    local oldBar = MultiBar6
-    MultiBar6 = CreateFrame("Frame")
-    MultiBar6:Hide()
-    for _, r in ipairs(O.Rects()) do assert(r.id ~= "ActionBar7", "a bar switched off in the game is left out") end
-    MultiBar6:Show()
-    local seen
-    for _, r in ipairs(O.Rects()) do seen = seen or r.id == "ActionBar7" end
-    assert(seen, "a bar the game shows is on the plan")
-    MultiBar6 = oldBar
-    assert(mine and mine.x == 0.75 and mine.y == 0.25 and mine.w == 0.25 and mine.h == 0.25, "shares of the screen")
-    BorometerSettings:Hide()
     St:Open("overview")
     local f = St.Page("overview")
-    assert(f and f:IsShown(), "the overview opens")
-    local piece
-    for _, b in ipairs(f.pieces) do if b.shown and b.id == "Minimap" then piece = b end end
-    assert(piece and piece.key == "minimap", "the piece knows its page")
-    local pw, ph = f.plan.w, f.plan.h
-    assert(pw == St.PAGE_W and ph == math.floor(pw * sh / sw), "the plan has the shape of the screen")
-    local pt = piece.points[1]
-    assert(math.abs(pt[4] - 0.75 * pw) < 1 and math.abs(pt[5] + 0.25 * ph) < 1, "placed by its share")
-    -- A click picks: a card on the plan, beside the part, names it and offers its buttons.
-    local sel = f.sel
-    assert(not sel.rect and not sel.shown and sel.parent == f.plan, "nothing picked at first: no card")
-    piece:GetScript("OnClick")(piece)
-    assert(f:IsShown() and O.picked == "Minimap" and sel.rect.id == "Minimap", "the click picks, the page stays")
-    assert(sel.name.text == "MINIMAP" and sel.sub.text:find("400 × ", 1, true), "name and size on screen: " .. sel.sub.text)
-    -- The minimap stands at the right edge: its card stands left of it, inside the plan.
-    assert(sel.shown and sel.points[1][4] + 310 <= piece.points[1][4] and sel.points[1][4] >= 0, "the card beside the part")
-    piece:GetScript("OnClick")(piece)
-    assert(not O.picked and not sel.shown, "a second click closes the card")
-    piece:GetScript("OnClick")(piece)
-    assert(sel.open.shown and sel.move.shown and not sel.designer.shown, "settings and move; no designer for the minimap")
-    assert(piece.pick.fill.shown and f.glow.shown, "the picked part is gold on plan and screen")
-    -- Its switch is the one of the sidebar.
-    local entry = St.PageEntry("minimap")
-    local was = St.ToggleOn(entry)
-    assert(sel.switch.shown and sel.switch.on == was, "the switch shows the part's state")
-    sel.switch.scripts.OnClick(sel.switch)
-    assert(St.ToggleOn(entry) == not was and St.navs.minimap.toggle.on == not was, "one state with the sidebar")
-    -- A part that is turned off has no place any more: the grid below turns it on again.
-    assert(not sel.rect and not O.picked, "turned off: it left the plan, nothing is picked")
-    St.SetToggle(entry, was)
-    St.RefreshNav()
-    f:Refresh()
-    -- A unit frame offers its designer.
-    local unit = CreateFrame("Frame", nil, UIParent)
-    unit.left, unit.bottom, unit.w, unit.h, unit.shown = sw * 0.2, sh * 0.3, sw * 0.1, sh * 0.05, true
-    ns.Mover:Register(unit, "Unit_player", { "CENTER", "CENTER", 0, 0 }, "Spieler")
-    O.picked = "Unit_player"
-    f:Refresh()
-    assert(sel.rect and sel.designer.shown, "a unit frame has a designer")
-    ns.Mover:SetActive("Unit_player", false)
-    f:Refresh()
-    assert(not O.picked and not sel.rect and not f.glow.shown, "a part that left the plan is forgotten")
-    -- The group chips: parts of other groups step back.
-    local chip
-    for _, b in ipairs(f.chips.chips) do if b.key == "Fenster und Leisten" then chip = b end end
-    assert(chip and #f.chips.chips == 4, "all, and the three groups of the sidebar")
-    chip:GetScript("OnClick")(chip)
-    for _, b in ipairs(f.pieces) do if b.shown and b.id == "Minimap" then piece = b end end
-    assert(O.filter == "Fenster und Leisten" and piece.alpha and piece.alpha < 0.5, "the minimap is no part of combat: faint")
-    O.filter = "all"
-    f:Refresh()
-    -- No grid of parts: the switches stand in the sidebar; a flip there makes the reload tile wait.
-    assert(not f.cells, "no second set of switches on the overview")
-    for key in pairs(St.toggleStart) do St.toggleStart[key] = St.ToggleOn(St.PageEntry(key)) end
-    -- Earlier tests changed the look: the one in use is the one now.
-    ns.Look.inUse = ns.Look.inUse or {}
-    for k, v in pairs(ns.Config:Get("look")) do ns.Look.inUse[k] = v end
-    f:Refresh()
-    local xp, sw = St.ToggleOn(St.PageEntry("xpbar")), St.navs.xpbar.toggle
-    assert(not f.notice.shown, "nothing waits: no notice in the head")
-    sw.scripts.OnClick(sw)
-    f:Refresh()
-    assert(St.ToggleOn(St.PageEntry("xpbar")) == not xp and f.notice.shown and f.notice.onClick == ReloadUI, "flipped in the sidebar: the head offers the reload")
-    sw.scripts.OnClick(sw)
-    f:Refresh()
-    assert(not f.notice.shown, "back: nothing waits")
-    assert(f.tiles.move.hot and not f.tiles.reload and not f.tiles.editmode.hot and not f.tiles.preview.hot, "three buttons, one hot")
-    assert(f.tiles.move.points[1][3] < -f.plan.h, "the buttons stand under the plan")
-    St:Open("overview")
-    for _, b in ipairs(f.pieces) do if b.shown and b.id == "Minimap" then piece = b end end
-    piece:GetScript("OnDoubleClick")(piece)
-    assert(St.Page("minimap") and St.Page("minimap"):IsShown() and not f:IsShown(), "the double click opens the page")
-    O.picked = nil
-    -- Notices: a changed look waits for a reload, with the hot button.
+    assert(f.profile.label.text == ns.Config:ProfileName(), "the profile in the dropdown: " .. tostring(f.profile.label.text))
+    assert(f.theme.text ~= "" and f.edit.hot and not f.preview.hot and f.blizzard.attr.macrotext, "one hot button; Blizzard's is a secure one")
+    local OF = ns.OwnFramesModule
+    f.preview.scripts.OnClick(f.preview)
+    assert(OF.IsPreview() and f.preview.label.text:find(ns.L("An"), 1, true), "the preview is on")
+    f.preview.scripts.OnClick(f.preview)
+    assert(not OF.IsPreview() and f.preview.label.text == ns.L("Vorschau"), "and off")
+    local movers0, opened = ns.Hub.ToggleMovers, 0
+    ns.Hub.ToggleMovers = function() opened = opened + 1 end
+    f.edit.scripts.OnClick(f.edit)
+    ns.Hub.ToggleMovers = movers0
+    assert(opened == 1, "Bearbeiten opens BoroUI's edit mode")
+    -- Notices: a changed look waits for a reload.
     local look = ns.Config:Get("look")
     local was = look.surface
     ns.Look.inUse = ns.Look.inUse or {}
     for k, v in pairs(look) do ns.Look.inUse[k] = v end
     look.surface = was == "black" and "bronze" or "black"
-    local hot
-    for _, n in ipairs(O.Notices()) do if n[5] then hot = n end end
-    assert(hot and hot[4] == ReloadUI, "reload notice")
+    assert(O.Notices()[1][4] == ReloadUI, "reload notice")
     St:Open("overview")
-    local label = St.Page("overview").notice.button.label.text
-    assert(label and label ~= "" and St.Page("overview").notice.shown, "the button of a notice carries its word")
+    assert(f.notices[1].shown and f.notices[1].button.label.text ~= "", "the button of a notice carries its word")
     look.surface = was
-    UIParent.w = oldW
     BorometerSettings:Hide()
 end)
 
@@ -31313,6 +31264,7 @@ test("settings: a switch at the sidebar line turns the page's part on and off; t
     assert(not St.navs.actionbars.toggle and not St.navs.look.toggle and not St.navs.tools.toggle, "no switch where nothing turns off")
     -- Earlier tests switched modules: the state "at login" is the one now.
     for key in pairs(St.toggleStart) do St.toggleStart[key] = St.ToggleOn(St.PageEntry(key)) end
+    for name in pairs(ns.ModulesPage.started) do ns.ModulesPage.started[name] = ns.ModulesPage.FeatureOn(name) end
     local was = St.ToggleOn(p)
     nav.toggle.scripts.OnClick(nav.toggle)
     assert(St.ToggleOn(p) == not was and nav.toggle.on == not was, "a click flips it")
@@ -31341,7 +31293,7 @@ test("settings: the sidebar lists every page; a group folds, the open page's gro
     St:Open("ownframes")
     assert(St.navs.ownframes.active and St.navs.ownframes.on.fill.shown, "the open page is raised")
     assert(St.navs.overview.shown and St.rails["Start"].shown, "the overview in the group Start")
-    assert(St.navs.modules.shown and St.navs.character.shown and St.navs.general.shown, "the pages that were areas have lines of their own")
+    assert(St.navs.character.shown and St.navs.general.shown, "the pages that were areas have lines of their own")
     assert(St.navs.minimap.shown and St.rails["Karte und Quests"].sign.text == "–", "groups start open")
     St:Open("minimap")
     St.rails["Fenster und Leisten"]:GetScript("OnClick")()
@@ -31355,104 +31307,6 @@ test("settings: the sidebar lists every page; a group folds, the open page's gro
     for _, b in pairs(St.navs) do if b.shown then low = math.min(low, b.points[1][5]) end end
     -- Room for one more line: the swing timer has one in WoW Forever only.
     assert(-low + 2 * 20 <= 700 - 38 - 26, "the last line is inside the window: " .. low)
-    BorometerSettings:Hide()
-end)
-
--- Overview: every name on the plan (inside, or beside with a line), the raid as one, a frame on screen.
-test("overview: names inside or under the pointer, raid groups as one part, hidden parts only on demand, gold frame", function()
-    local St, O = ns.Settings, ns.OverviewPage
-    local oldW = UIParent.w
-    UIParent.w = 1600
-    local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
-    local function part(id, label, x, y, w, h, shown)
-        local f = CreateFrame("Frame", nil, UIParent)
-        f.left, f.bottom, f.w, f.h, f.shown = sw * x, sh * (1 - y - h), sw * w, sh * h, shown
-        ns.Mover:Register(f, id, { "CENTER", "CENTER", 0, 0 }, label)
-        return f
-    end
-    local oldRaid = IsInRaid
-    IsInRaid = function() return false end
-    part("Tooltip", "Tooltip", 0.60, 0.60, 0.004, 0.004, true)
-    ns.Mover:SetActive("Tooltip", true)
-    part("Unit_raid10", "Raid 1–10", 0.10, 0.10, 0.10, 0.10, true)
-    part("Unit_raid25", "Raid 11–25", 0.20, 0.20, 0.10, 0.10, true)
-    part("Unit_pet", "Begleiter", 0.50, 0.50, 0.10, 0.05, false)
-    local raid, pet, raids = nil, nil, 0
-    for _, r in ipairs(O.Rects()) do
-        if r.id:find("^Unit_raid") then raid, raids = r, raids + 1 end
-        if r.id == "Unit_pet" then pet = r end
-    end
-    assert(raids == 1 and raid.label == "Raid", "the raid groups are one part")
-    assert(math.abs(raid.x - 0.10) < 1e-9 and math.abs(raid.w - 0.20) < 1e-9 and math.abs(raid.h - 0.20) < 1e-9, "the box around all")
-    assert(pet and not pet.shown, "no pet: not on screen")
-    assert(not raid.shown, "nobody in the raid: not on screen")
-
-    O.away = false
-    St:Open("overview")
-    local f = St.Page("overview")
-    local function piece(id) for _, b in ipairs(f.pieces) do if b.shown and b.id == id then return b end end end
-    assert(not f.items and not piece("Unit_pet"), "no list; what is missing is not drawn")
-    -- A part with room carries its name; a small one shows it under the pointer.
-    local mini, small = piece("Minimap"), piece("Tooltip")
-    assert(mini and mini.text.shown and not mini.tag, "named inside; no names beside the parts")
-    assert(small and small.text.shown and small.beside and small.text.points[1][1] == "LEFT", "no room inside: the name stands beside, where the plan is free")
-    assert(not mini.beside, "a name that fits stays inside")
-    small:GetScript("OnEnter")(small)
-    assert(small.pick.fill.shown and f.glow.shown, "gold on plan and screen")
-    assert(math.abs(f.glow.w - small.rect.w * sw) < 1e-6, "the frame has the size of the real part")
-    assert(not f.tip.shown, "a named part needs no name under the pointer")
-    -- A part without a place for its name shows it under the pointer.
-    small.named = false
-    small:GetScript("OnEnter")(small)
-    assert(f.tip.shown and f.tip.text.text == "Tooltip", "the name under the pointer")
-    small:GetScript("OnLeave")(small)
-    assert(not small.pick.fill.shown and not f.glow.shown and not f.tip.shown, "gone with the pointer")
-    mini:GetScript("OnEnter")(mini)
-    assert(not f.tip.shown, "a part with its name inside needs none")
-    mini:GetScript("OnLeave")(mini)
-    -- The head: the profile of the character; no character card, no played time.
-    assert(not f.card and not O.Character and not O.Played, "no character card")
-    assert(f.profile.label.text == ns.Config:ProfileName(), "the profile in the dropdown: " .. tostring(f.profile.label.text))
-    local parts = 0
-    for _, b in pairs(St.navs) do if b.toggle then parts = parts + 1 end end
-    assert(f.theme.text:find(tostring(parts), 1, true), "the line counts the parts with a switch")
-    -- The switch brings the missing ones onto the plan.
-    local before = f.h
-    O.away = true
-    f:Refresh()
-    assert(piece("Unit_pet") and piece("Unit_pet").text.shown and piece("Unit_pet").alpha < 0.5, "shown on demand, faint, with its name")
-    assert(not f.side and f.h == before, "no row under the plan; the page stays as long")
-    O.away = false
-    f:Refresh()
-    assert(not piece("Unit_pet"), "switch off: gone again")
-    UIParent.w = oldW
-    IsInRaid = oldRaid
-    BorometerSettings:Hide()
-    assert(not f.glow.shown, "the frame goes with the window")
-end)
-
--- Stacked bars are a little higher on the plan than their share and overlap: each keeps its name inside.
-test("overview: stacked bars that overlap by two pixels all carry their name inside", function()
-    local St, O = ns.Settings, ns.OverviewPage
-    local oldW = UIParent.w
-    UIParent.w = 1600
-    local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
-    for i = 1, 3 do
-        local f = CreateFrame("Frame", nil, UIParent)
-        -- 12 of 390 high on the plan, drawn 14 high.
-        f.left, f.bottom, f.w, f.h, f.shown = sw * 0.3, sh * (0.2 + i * 12 / 390), sw * 0.2, sh * 12 / 390, true
-        ns.Mover:Register(f, "Holder_test_stack" .. i, { "CENTER", "CENTER", 0, 0 }, "Stapel " .. i)
-    end
-    St:Open("overview")
-    local f, n = St.Page("overview"), 0
-    for _, b in ipairs(f.pieces) do
-        if b.shown and b.id:find("^Holder_test_stack") then
-            n = n + 1
-            assert(b.text.shown, "named inside: " .. b.id)
-        end
-    end
-    assert(n == 3, "all three stand on the plan")
-    UIParent.w = oldW
     BorometerSettings:Hide()
 end)
 
@@ -31927,32 +31781,6 @@ do
     end)
 end
 
--- Picture of the owner (06.12.2026): three stacked bars are thinner on the plan than one line of text.
-test("overview: action bars that touch are one part with the numbers in its name", function()
-    local O = ns.OverviewPage
-    local oldW, oldShown = UIParent.w, ns.ActionBarsModule.BarShown
-    UIParent.w = 1600
-    ns.ActionBarsModule.BarShown = function() return true end
-    local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
-    local function bar(n, x, y)
-        local f = CreateFrame("Frame", nil, UIParent)
-        f.left, f.bottom, f.w, f.h, f.shown = sw * x, sh * (1 - y - 0.02), sw * 0.12, sh * 0.02, true
-        ns.Mover:Register(f, "ActionBar" .. n, { "CENTER", "CENTER", 0, 0 }, "Leiste " .. n)
-    end
-    bar(1, 0.44, 0.96) bar(2, 0.44, 0.94) bar(3, 0.44, 0.92) bar(5, 0.80, 0.50)
-    local stack, alone
-    for _, r in ipairs(O.Rects()) do
-        if r.bars and #r.bars == 3 then stack = r end
-        if r.id == "ActionBar5" then alone = r end
-        assert(r.id ~= "ActionBar2" or r.bars and #r.bars == 3, "a joined bar is no part of its own")
-    end
-    assert(stack and stack.label == ns.L("Leisten %s"):format("1–3"), "one part named after its bars")
-    assert(math.abs(stack.y - 0.92) < 1e-9 and math.abs(stack.h - 0.06) < 1e-9, "the box around all three")
-    assert(alone and alone.label == "Leiste 5" and stack.key == "actionbars", "a bar far away stays alone; same page")
-    for n in pairs({ [1] = 1, [2] = 1, [3] = 1, [5] = 1 }) do ns.Mover:SetActive("ActionBar" .. n, false) end
-    UIParent.w, ns.ActionBarsModule.BarShown = oldW, oldShown
-end)
-
 test("unit frames: in a vehicle the player frame shows the vehicle, the pet frame the player", function()
     local OF = ns.OwnFramesModule
     local pl, pet = BorometerUnit_player, BorometerUnit_pet
@@ -32413,11 +32241,9 @@ test("rest mode: BoroUI's parts fade out of combat; combat, a target or the mous
     local RM = ns.RestMode
     local o = ns.Config:Get("restmode")
     assert(o.enabled == false and not RM.Resting(), "off by default")
-    local frame, quiet
-    ns.Mover.Each(function(_, entry)
-        if entry.frame:IsShown() and entry.frame:GetAlpha() == 1 then frame = frame or entry.frame end
-    end)
-    assert(frame, "an element to watch")
+    -- An element to watch that nothing else shows or hides.
+    local frame, quiet = CreateFrame("Frame", nil, UIParent), nil
+    ns.Mover:Register(frame, "Holder_test_rest", { "CENTER", "CENTER", 0, 0 }, "Ruhe")
     -- An element that is see-through on its own is left alone.
     ns.Mover.Each(function(_, entry) if entry.frame ~= frame and entry.frame:IsShown() then quiet = quiet or entry.frame end end)
     local quietWas = quiet and quiet.alpha
@@ -32490,6 +32316,7 @@ test("rest mode: BoroUI's parts fade out of combat; combat, a target or the mous
     chat:SetShown(chatShown)
     if not hadChat then ChatFrame1 = nil end
     if quiet then quiet:SetAlpha(quietWas or 1) end
+    ns.Mover:SetActive("Holder_test_rest", false)
     UnitExists = exists
 end)
 

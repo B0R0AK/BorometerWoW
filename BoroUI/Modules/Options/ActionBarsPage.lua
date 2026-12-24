@@ -7,6 +7,7 @@ ns.ActionBarsPage = P
 P.AREAS = { { "buttons", "Knöpfe" }, { "texts", "Texte" }, { "bars", "Leisten" },
     { "micro", "Mikromenü und Taschen" } }
 P.area = "buttons"
+P.MICRO = { { "bar", "Eine Leiste" }, { "buttons", "Kacheln" }, { "icons", "Nur Symbole" } }  -- looks of the micro menu
 P.bar = 1   -- the bar shown in "Leisten"
 
 -- The bars to choose from: 1 to 8, stance bar, pet bar.
@@ -194,7 +195,7 @@ function P.Build()
     local s, f = Head.Sheet({
         page = "actionbars", areas = P.AREAS,
         get = function() return P.area end, set = function(k) P.area = k end,
-        -- One state with the switch on the page "Module" (ModulesPage.FEATURES).
+        -- One state with the switch on the overview (ModulesPage.FEATURES).
         switch = { label = "Leisten von BoroUI anordnen (Knöpfe, Texte und Mikromenü gehen auch ohne)",
             get = function() return ns.ModulesPage.FeatureOn("ActionBars") end,
             set = function(v) ns.ModulesPage.SetFeature("ActionBars", v) end,
@@ -352,7 +353,7 @@ function P.Build()
     ns.ModulesPage.Switch(s, "MicroMenu", "BoroUIs eigenes Mikromenü")
     s.note("Aus: Blizzards Mikromenü. Stil, Porträt und Zeichen darunter gelten nur für BoroUIs Knöpfe.")
     s.needs(function() return ns.ModulesPage.FeatureOn("MicroMenu") end)
-    s.row("Stil", UI.Choice(f, { { "bar", "Eine Leiste" }, { "buttons", "Kacheln" }, { "icons", "Nur Symbole" } },
+    s.row("Stil", UI.Choice(f, P.MICRO,
         cfgGet("micromenu", "style"), cfgSet("micromenu", "style"), micro))
     s.check("Erst bei Maus darüber zeigen", cfgGet("micromenu", "fade"), cfgSet("micromenu", "fade"), micro)
     s.check("Porträt am Charakterknopf", cfgGet("micromenu", "portrait"), cfgSet("micromenu", "portrait"), micro)

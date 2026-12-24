@@ -142,7 +142,7 @@ function P.Build()
     local s, f = Head.Sheet({
         page = "auras", areas = P.AREAS,
         get = function() return P.area end, set = function(k) P.area = k end,
-        -- One state with the switch on the page "Module" (ModulesPage.FEATURES).
+        -- One state with the switch on the overview (ModulesPage.FEATURES).
         switch = { label = "Eigene Buff- und Debuff-Fenster (Blizzards aus)",
             get = function() return ns.ModulesPage.FeatureOn("PlayerAuras") end,
             set = function(v) ns.ModulesPage.SetFeature("PlayerAuras", v) end,

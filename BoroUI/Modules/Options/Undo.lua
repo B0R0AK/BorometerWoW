@@ -247,7 +247,7 @@ U.REDRAW = {
 U.QUIET = { general = true, look = true, skins = true, customSkins = true, windows = true, spellids = true,
     baganator = true, foreverwisp = true, raidcontrol = true, groupbuffs = true, groupdebuffs = true }
 
--- A module's switch, live as far as the page "Module" switches it live (ModulesPage.SetFeature).
+-- A module's switch, live as far as the overview switches it live (ModulesPage.SetFeature).
 local function module(name)
     if ns.Config:IsModuleEnabled(name) then ns:EnableModule(name)
     elseif not ns.ModulesPage.FEATURES[name] then ns:DisableModule(name) end
