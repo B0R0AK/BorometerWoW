@@ -177,6 +177,7 @@ function widget:IsMouseWheelEnabled() return self.wheel == true end
 function widget:GetStringWidth() if S.stringWidth then return S.stringWidth(self) end end
 widget.GetUnboundedStringWidth = widget.GetStringWidth
 function widget:GetStringHeight() if S.stringHeight then return S.stringHeight(self) end end
+function widget:GetLineHeight() if S.lineHeight then return S.lineHeight(self) end end
 function widget:Play() self.playing = true end
 function widget:Stop() self.playing = false end
 function widget:IsPlaying() return self.playing == true end

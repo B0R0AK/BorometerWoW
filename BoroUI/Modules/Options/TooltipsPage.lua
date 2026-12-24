@@ -41,6 +41,10 @@ function P.Units(s, f)
         infoGet("faction"), infoSet("faction"), tips))
     s.note("BoroUI erkennt diese Zeilen nur, wenn ihr Text frei lesbar ist und genau dem entspricht, was das Spiel "
         .. "als Gilde, Fraktion oder „PvP“ meldet. In Instanzen und im Kampf bleiben sie Blizzards.")
+    s.section("Stufe und Art", "Die Zeilen unter dem Namen einer Kreatur")
+    s.check("Stufe und Art in einer Zeile („Level 51 · Humanoid“)", infoGet("kindLine"), infoSet("kindLine"), tips)
+    s.note("Die Zeile steht leise unter dem Kopfband. BoroUI fasst nur zusammen, wenn beide Texte frei lesbar sind; "
+        .. "sonst bleiben Blizzards zwei Zeilen.")
 end
 
 function P.More(s)

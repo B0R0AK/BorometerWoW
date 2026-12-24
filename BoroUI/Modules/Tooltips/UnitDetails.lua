@@ -98,27 +98,76 @@ function UL.Quiet(tooltip, data, unit)
     end
 end
 
+-- "Level 51" and "Humanoid" as one quiet line. The kind's line is the one whose whole text is what
+-- the game reports as the creature's kind; the level's line stands right above it. Secret texts
+-- (hidden from addons in combat) are never compared: Blizzard's two lines stay then.
+local DOT = " \194\183 "
+local function kindLines(data, unit)
+    local lines = data.lines
+    if type(lines) ~= "table" or type(UnitCreatureType) ~= "function" then return end
+    local kind = UnitCreatureType(unit)
+    if not text(kind) then return end
+    for i = 3, #lines do
+        local line, above = lines[i], lines[i - 1]
+        local left, level = line.leftText, above.leftText
+        if text(left) and left == kind and text(level) then
+            return line, above, level .. DOT .. kind
+        end
+    end
+end
+-- A line of the tooltip in the quiet colour, with a new text when one is given.
+local function quiet(tooltip, index, label)
+    local fs = plain(index) and type(index) == "number" and Tips.Font(tooltip, index)
+    if not fs then return end
+    if label then fs:SetText(label) end
+    local c = C.dim
+    fs:SetTextColor(c[1], c[2], c[3])
+end
+Tips.Handle("Unit", function(tooltip, data)
+    if not Tips.Game(tooltip) then return end
+    local unit = Tips.Unit(data)
+    if not unit then return end
+    local line, above, joined = kindLines(data, unit)
+    if not line then return end
+    -- Left out by the pre call: its text joins the level's line. Else both stay, quiet.
+    quiet(tooltip, above.lineIndex, hidden[line] and joined)
+    if not hidden[line] then quiet(tooltip, line.lineIndex) end
+end)
+
 -- Before Blizzard adds the lines: mark the ones to leave out.
+local function markKind(tooltip, data)
+    if not cfg().kindLine or not Tips.Game(tooltip) or type(data) ~= "table" then return end
+    local unit = Tips.Unit(data)
+    local line = unit and kindLines(data, unit)
+    if line then hidden[line] = true end
+end
 local function mark(tooltip, data)
     if cfg().faction ~= "hide" or not Tips.Game(tooltip) or type(data) ~= "table" then return end
     local unit = Tips.Unit(data)
     if not unit or not Tips.IsPlayer(unit) or not Tips.IdentityOpen(unit) then return end
     for _, line in ipairs(quietLines(data, unit)) do hidden[line] = true end
 end
+local function unmark(data)
+    for _, line in ipairs(data.lines) do hidden[line] = nil end
+end
 local function onUnit(tooltip, data)
     if not ns.Config.ready then return end
+    -- A table Blizzard shows again starts fresh: the switches may have changed.
+    Tips.Safe(unmark, data)
     Tips.Safe(mark, tooltip, data)
+    Tips.Safe(markKind, tooltip, data)
     -- Never ends the tooltip.
 end
--- true leaves the line out. One table lookup per "None" line of any tooltip.
+-- true leaves the line out. One table lookup per "None" or kind line of any tooltip.
 local function onLine(_, lineData)
-    if hidden[lineData] and ns.Config.ready and cfg().faction == "hide" then return true end
+    if hidden[lineData] then return true end
 end
 UL._onLine = onLine  -- tests
 
-Tips.Lazy("faction", function() return cfg().faction == "hide" end, function()
+Tips.Lazy("faction", function() return cfg().faction == "hide" or cfg().kindLine end, function()
     local P, T, LT = rawget(_G, "TooltipDataProcessor"), Enum and Enum.TooltipDataType, lineTypes()
     if not (P and P.AddTooltipPreCall and P.AddLinePreCall and T and T.Unit ~= nil and LT.None ~= nil) then return end
     P.AddTooltipPreCall(T.Unit, onUnit)
     P.AddLinePreCall(LT.None, onLine)
+    if LT.UnitType ~= nil then P.AddLinePreCall(LT.UnitType, onLine) end
 end)
