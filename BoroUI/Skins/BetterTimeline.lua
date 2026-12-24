@@ -71,11 +71,7 @@ local function card(win)
     band:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
     band:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
     band:SetHeight(HEAD)
-    band:SetClipsChildren(true)
-    local inner = CreateFrame("Frame", nil, band)
-    inner:SetAllPoints(f)
-    Theme:Plate(inner, { radius = R.surface, fill = C.pitch, alpha = 0.62, ring = false, keepRing = true })
-    Theme:Hairline(f, band, "bottom", C.hairStrong)
+    local head = Theme:Band(band, f, HEAD)
     local foot = CreateFrame("Frame", nil, f)
     foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
     foot:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
@@ -88,7 +84,7 @@ local function card(win)
     line:ClearAllPoints()
     line:SetPoint("BOTTOMLEFT", foot, "TOPLEFT")
     line:SetPoint("BOTTOMRIGHT", foot, "TOPRIGHT")
-    o = { frame = f, plate = plate, parts = { band, inner, foot, footInner } }
+    o = { frame = f, plate = plate, parts = { band, foot, footInner }, head = head }
     -- Opacity, ring and title size from the page "Fenster", like every skinned window.
     o.entry = Skin.RegisterWindow(BT.KEY, win, plate, nil, false)
     state.card = o

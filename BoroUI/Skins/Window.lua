@@ -17,20 +17,6 @@ local ART_KEYS = { "Bg", "TopTileStreaks", "TitleBg", "InsetBg",
 local CLOSE_KEYS = { "CloseButton", "ClosePanelButton" }
 local MAX_DEPTH = 4
 
--- Head of a window: no band, no line; a short amber stroke under the title.
-local function headMark(frame, title, left)
-    local mark = frame:CreateTexture(nil, "ARTWORK")
-    mark:SetTexture(Theme.bar)
-    mark:SetVertexColor(C.amber[1], C.amber[2], C.amber[3], 1)
-    mark:SetSize(28, 2)
-    if left then
-        mark:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
-    else
-        mark:SetPoint("TOP", title, "BOTTOM", 0, -2)
-    end
-    return mark
-end
-
 local function has(obj, key) return isWidget(obj[key]) end
 
 -- Recognises one control by its template keys. Returns true for leaf controls (no descent).
@@ -189,9 +175,10 @@ function Skin.Window(frame, opts)
     if entry and opts.titleRole then entry.titleRole = opts.titleRole end
     local function titleInk() Skin.TitleFont(title, entry) end
     titleInk()
-    if isWidget(title) and not opts.noTitle then
-        local mark = headMark(frame, title, opts.titleLeft ~= false and type(title.ClearAllPoints) == "function")
-        if entry then entry.headMark = mark end
+    -- The head of every window: the dark band with a hairline, as on the character window.
+    if isWidget(title) and not opts.noTitle and opts.fillAlpha ~= 0 then
+        local band = Theme:Band(frame, frame, (opts.titleHeight or 24) + 1)
+        if entry then entry.head = band end
     end
     -- The title stands left in its band.
     if isWidget(title) and opts.titleLeft ~= false and not opts.noTitle and type(title.ClearAllPoints) == "function" then

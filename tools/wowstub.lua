@@ -54,8 +54,8 @@ function widget:GetRegions() end
 function widget:IsObjectType() return false end
 -- A font string of the real client has no font until a template, SetFont or SetFontObject gives one;
 -- SetText without one is an error ("Font not set"; an empty settings page, tested 02.12.2026).
-function widget:CreateFontString(_, _, template)
-    local r = S.newWidget(); r.parent = self
+function widget:CreateFontString(_, layer, template)
+    local r = S.newWidget(); r.parent = self; r.layer = layer
     r.bareFontString = template == nil
     return r
 end
@@ -142,6 +142,7 @@ function widget:SetSwipeColor(r, g, b, a) self.swipe = { r, g, b, a } end
 function widget:SetAtlas(a) self.atlas = a end
 function widget:GetAtlas() return self.atlas end
 function widget:SetTexCoord(...) self.texCoord = { ... } end
+function widget:SetBlendMode(m) self.blend = m end
 function widget:SetStatusBarTexture(t) self.barTexture = t end
 function widget:SetGradient(dir, from, to) self.gradient = { dir, from, to } end
 function widget:SetTextureSliceMargins(l, t, r, b) self.slice = { l, t, r, b } end

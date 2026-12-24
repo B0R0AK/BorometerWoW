@@ -52,13 +52,8 @@ local function card(map)
     band:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
     band:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
     band:SetHeight(BAND + 1)
-    band:SetClipsChildren(true)
-    local inner = CreateFrame("Frame", nil, band)
-    inner:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-    inner:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
-    Theme:Plate(inner, { radius = R.surface, fill = C.pitch, alpha = 0.62, ring = false, keepRing = true })
-    Theme:Hairline(f, band, "bottom", C.hairStrong)
-    o = { frame = f, plate = plate, band = band, parts = { band, inner } }
+    -- The hairline lies on the card: it stays when the band is hidden.
+    o = { frame = f, plate = plate, band = band, parts = { band }, head = Theme:Band(band, f, BAND + 1, f) }
     -- The map lies let into the card: pitch under it, a hairline and the light edge outside.
     local sc = map.ScrollContainer
     if isWidget(sc) then

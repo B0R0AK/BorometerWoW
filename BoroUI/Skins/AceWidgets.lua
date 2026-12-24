@@ -154,12 +154,7 @@ local function card(rec, f, key)
         band:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
         band:SetPoint("TOPRIGHT", host, "TOPRIGHT", 0, 0)
         band:SetHeight(BAND + 1)
-        band:SetClipsChildren(true)
-        local inner = CreateFrame("Frame", nil, band)
-        inner:SetAllPoints(host)
-        Theme:Plate(inner, { radius = R.surface, fill = C.pitch, alpha = 0.62, ring = false, keepRing = true })
-        Theme:Hairline(host, band, "bottom", C.hairStrong)
-        o = { frame = host, plate = p, parts = { host, band, inner } }
+        o = { frame = host, plate = p, parts = { host, band }, head = Theme:Band(band, host, BAND + 1) }
         -- Opacity, ring and title size from the page "Fenster", like every skinned window.
         if key and Skin.RegisterWindow then o.entry = Skin.RegisterWindow(key, f, p, nil, false) end
         list.card = o

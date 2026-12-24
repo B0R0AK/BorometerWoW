@@ -246,6 +246,47 @@ function Plate:SetShown(shown)
     end
 end
 
+-- The head band of every window: a dark strip across the top of `anchor`, a hairline under it.
+-- Its pieces lie side by side (two round corners cut from the plate's shape, plain blocks between and
+-- under them), so the see-through dark is even and no clipping frame is needed.
+-- `lineOwner` (optional): the frame that carries the hairline, when the band can be hidden without it.
+local BAND_ALPHA, SHAPE_PX = 0.62, 32  -- SHAPE_PX: side of the shape pictures (tools/gen-media.py)
+function Theme:Band(owner, anchor, height, lineOwner)
+    local look = self.look
+    local radius = self.radius.surface
+    if look and look.corners == "square" then radius = 0
+    elseif look and look.corners == "soft" then radius = 5 end
+    local shape = self.shape[radius]
+    local m = shape and shape.margin or 0
+    local c, a = self.color.pitch, BAND_ALPHA * (look and look.alpha or 1)
+    local band = { parts = {}, height = height }
+    local function piece(file)
+        local t = owner:CreateTexture(nil, "BACKGROUND", nil, -4)  -- above the plate's fill, ring and light edge
+        t:SetTexture(file or self.bar)
+        t:SetVertexColor(c[1], c[2], c[3], a)
+        band.parts[#band.parts + 1] = t
+        return t
+    end
+    local body = piece()
+    body:SetPoint("TOPLEFT", anchor, "TOPLEFT", 0, -m)
+    body:SetPoint("TOPRIGHT", anchor, "TOPRIGHT", 0, -m)
+    body:SetHeight(height - m)
+    if shape then
+        local u = m / SHAPE_PX  -- the corner's share of the picture
+        local left, right, mid = piece(shape.fill), piece(shape.fill), piece()
+        left:SetSize(m, m)
+        left:SetPoint("TOPLEFT", anchor, "TOPLEFT", 0, 0)
+        left:SetTexCoord(0, u, 0, u)
+        right:SetSize(m, m)
+        right:SetPoint("TOPRIGHT", anchor, "TOPRIGHT", 0, 0)
+        right:SetTexCoord(1 - u, 1, 0, u)
+        mid:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0)
+        mid:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT", 0, 0)
+    end
+    band.line = self:Hairline(lineOwner or owner, body, "bottom", self.color.hairStrong)
+    return band
+end
+
 -- A hairline (DESIGN.md: "Haarfuge"), horizontal under `anchor` or vertical beside it.
 function Theme:Hairline(owner, anchor, where, color)
     local t = owner:CreateTexture(nil, "BORDER")

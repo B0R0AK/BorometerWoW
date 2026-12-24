@@ -36,13 +36,7 @@ local function card(win)
     band:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
     band:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
     band:SetHeight(BAND + 1)
-    band:SetClipsChildren(true)
-    local inner = CreateFrame("Frame", nil, band)
-    inner:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-    inner:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
-    Theme:Plate(inner, { radius = R.surface, fill = C.pitch, alpha = 0.62, ring = false, keepRing = true })
-    Theme:Hairline(f, band, "bottom", C.hairStrong)
-    o = { frame = f, plate = plate, parts = { band, inner } }
+    o = { frame = f, plate = plate, parts = { band }, head = Theme:Band(band, f, BAND + 1) }
     cards[win] = o
     return o
 end

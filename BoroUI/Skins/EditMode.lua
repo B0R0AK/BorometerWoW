@@ -56,15 +56,9 @@ local function card(win, band)
         clip:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
         clip:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
         clip:SetHeight(band)
-        clip:SetClipsChildren(true)
         clip:SetFrameLevel(level(win))
-        local inner = CreateFrame("Frame", nil, clip)
-        inner:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-        inner:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
-        inner:SetFrameLevel(level(win))
-        Theme:Plate(inner, { radius = R.surface, fill = C.pitch, alpha = 0.62, ring = false, keepRing = true })
-        Theme:Hairline(f, clip, "bottom", C.hairStrong)
-        f.parts = { clip, inner }
+        f.parts = { clip }
+        f.head = Theme:Band(clip, f, band)
     end
     cards[win] = f
 end
@@ -85,8 +79,7 @@ end
 -- UIPanelButtonTemplate. `hot`: the window's one gold button, gold only while enabled.
 local function button(b, hot)
     if not isWidget(b) or not Skin.Once(b) then return end
-    for _, k in ipairs({ "Left", "Middle", "Right", "Center" }) do Skin.Hide(b[k]) end
-    Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true })
+    Skin.ButtonPlate(b)
     local h = b:GetHighlightTexture()
     if hot and type(b.SetNormalTexture) == "function" then
         -- Under the pointer the gold gets lighter.
@@ -112,23 +105,14 @@ local function button(b, hot)
         if isWidget(d) then d:SetAlpha(0) end
         Skin.ButtonFonts(b, "labelBold", "inkOnGold", "inkOnGold", "dim")
     else
-        wash(h, 1)
-        -- Stronger than the wash of small glyphs: "eine Stufe heller" was not to be seen in game.
-        if isWidget(h) then h:SetAlpha(0.32) end
+        Skin.Veil(h, 1)
         Skin.ButtonFonts(b, "label", "text", "lite", "dim")
     end
 end
 
--- UIPanelCloseButton: the red atlases go, a quiet "×" stays; hover is a small gold wash.
+-- UIPanelCloseButton: the quiet "×" of every window, without a hook.
 local function close(b)
-    if not isWidget(b) or not Skin.Once(b) then return end
-    for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture" }) do
-        Skin.Hide(b[get](b))
-    end
-    wash(b:GetHighlightTexture(), 6)
-    local glyph = Theme:Text(b, 22, C.dim, "label")
-    glyph:SetPoint("CENTER", 0, 1)
-    glyph:SetText("×")
+    if isWidget(b) then Skin.CloseGlyph(b) end
 end
 
 -- The round "i" (MainHelpPlateButton): Blizzard's art in BoroUI's inks, where it is.
@@ -152,11 +136,7 @@ end
 
 local function dropdown(dd)
     if not isWidget(dd) then return end
-    if Skin.Once(dd) then
-        Skin.Hide(dd.Background)
-        Theme:Plate(dd, { radius = R.control, fill = C.well, ring = C.hairStrong, keepRing = true })
-        Skin.Tint(dd.Arrow, C.dim, true)
-    end
+    Skin.Dropdown(dd, true)
     ink(dd.Text, "label", C.inkSoft, dd)
 end
 
@@ -178,31 +158,12 @@ end
 
 local function editBox(box)
     if not isWidget(box) then return end
-    if Skin.Once(box) then
-        for _, k in ipairs({ "Left", "Middle", "Mid", "Right" }) do Skin.Hide(box[k]) end
-        Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, inset = -2, keepRing = true })
-    end
+    Skin.EditBox(box, true)
     ink(box, "label", C.text)
 end
 
-local SCROLL_ART = { "Begin", "Middle", "End" }
 local function scrollBar(bar)
-    if not isWidget(bar) or not Skin.Once(bar) then return end
-    Skin.Hide(bar.Backplate)
-    Skin.Hide(bar.Background)
-    local track = bar.Track
-    if isWidget(track) then
-        for _, k in ipairs(SCROLL_ART) do Skin.Hide(track[k]) end
-        Theme:Plate(track, { fill = C.well, ring = false })
-        local thumb = track.Thumb
-        if isWidget(thumb) then
-            for _, k in ipairs(SCROLL_ART) do Skin.Hide(thumb[k]) end
-            Theme:Plate(thumb, { fill = C.thumb, ring = false, inset = 1 })
-        end
-    end
-    for _, key in ipairs({ "Back", "Forward" }) do
-        if isWidget(bar[key]) then Skin.Tint(bar[key].Texture, C.dim, true) end
-    end
+    if isWidget(bar) then Skin.ScrollBar(bar, true) end
 end
 
 -- A frame's children as a new list.
@@ -248,7 +209,8 @@ local function account(a)
     end
 end
 
--- The hookless helpers, shared with other skins under the same taint limit.
+-- The hookless helpers, shared with other skins under the same taint limit. The controls are
+-- Skins/Common.lua's own, called without their hooks, so both look the same.
 EM.Parts = { Ink = ink, PaintInks = paintInks, Wash = wash, Button = button, Close = close,
     Dropdown = dropdown, EditBox = editBox, ScrollBar = scrollBar, Children = children,
     ChildrenInto = childrenInto }

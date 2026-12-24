@@ -105,13 +105,7 @@ local function card(win, name)
     band:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
     band:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
     band:SetHeight(BAND + 1)
-    band:SetClipsChildren(true)
-    local inner = CreateFrame("Frame", nil, band)
-    inner:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-    inner:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
-    Theme:Plate(inner, { radius = R.surface, fill = C.pitch, alpha = 0.62, ring = false, keepRing = true })
-    Theme:Hairline(f, band, "bottom", C.hairStrong)
-    o = { frame = f, plate = plate, band = band, parts = { band, inner } }
+    o = { frame = f, plate = plate, band = band, parts = { band }, head = Theme:Band(band, f, BAND + 1) }
     -- Look per window (opacity, ring, title size) from the page "Fenster".
     if Skin.RegisterWindow then o.entry = Skin.RegisterWindow(name, win, plate, nil, false) end
     cards[win] = o

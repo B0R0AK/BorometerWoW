@@ -5895,7 +5895,7 @@ test("quest tracker: heads lose the bar art, fonts follow Blizzard's text size",
     ns.Skin.ApplyTracker()
 end)
 
-test("buttons: hover shows the gold tint and lite ink, leave restores", function()
+test("buttons: hover shows a light veil (no gold) and lite ink, leave restores", function()
     local b = w("Button")
     local fs = S.newWidget()
     function b:GetFontString() return fs end
@@ -5906,7 +5906,8 @@ test("buttons: hover shows the gold tint and lite ink, leave restores", function
     ns.Skin.Button(b)
     S.fireHooks(b, "OnEnter")
     assert(fs.font and fs.font[1] == ns.Theme.body)
-    assert(math.abs(hl.alpha - ns.Theme.color.pickWash[4]) < 1e-6, "hover wash is the highlight texture")
+    local ink = ns.Theme.color.text
+    assert(hl.blend == "ADD" and hl.vcolor[1] == ink[1] and hl.vcolor[3] == ink[3], "hover veil is the highlight texture, light, not gold")
     S.fireHooks(b, "OnLeave")
 end)
 
@@ -6728,16 +6729,58 @@ test("xpbar: the note on an XP gain adds up and can be switched off", function()
     ag.playing = false
 end)
 
-test("window skins: the head has no band, an amber stroke stands under the title; fields draw no ring", function()
-    local Skin = ns.Skin
+test("window skins: one head for both window families, a dark band with a hairline; fields draw no ring", function()
+    local Skin, Theme, C = ns.Skin, ns.Theme, ns.Theme.color
     local f = CreateFrame("Frame", "BorometerTestHeadWindow")
     f.TitleText = f:CreateFontString()
+    local made = {}
+    local create = f.CreateTexture
+    function f:CreateTexture(...) local t = create(self, ...) made[#made + 1] = t return t end
     Skin.current = "TestHeadWindow"
     Skin.Window(f)
     Skin.current = nil
-    local mark = Skin.WindowEntry("TestHeadWindow").headMark
-    assert(mark and mark.w == 28 and mark.h == 2 and mark.vcolor[1] == ns.Theme.color.amber[1], "amber stroke")
-    assert(mark.points[1][2] == f.TitleText and mark.points[1][3] == "BOTTOMLEFT", "under the title, left")
+    local entry = Skin.WindowEntry("TestHeadWindow")
+    assert(entry.headMark == nil, "the amber stroke under the title is gone")
+    for _, t in ipairs(made) do
+        assert(not (t.vcolor and t.vcolor[1] == C.amber[1] and t.w == 28), "no amber stroke drawn")
+    end
+    local head = entry.head
+    assert(head and head.height == 25 and #head.parts == 4, "band: body, two round corners, the block between them")
+    local m = Theme.shape[Theme.radius.surface].margin
+    for _, t in ipairs(head.parts) do
+        assert(t.parent == f and t.layer == "BACKGROUND", "textures on the window itself, under its content")
+        assert(t.vcolor[1] == C.pitch[1] and math.abs(t.vcolor[4] - 0.62) < 1e-6, "one dark, see-through tone on every piece")
+    end
+    local body, left, right = head.parts[1], head.parts[2], head.parts[3]
+    assert(body.h == 25 - m and body.points[1][5] == -m, "the body starts under the corners: no piece overlaps another")
+    assert(left.texture == Theme.shape[Theme.radius.surface].fill and left.w == m and left.texCoord[2] == m / 32, "corner cut from the plate's shape")
+    assert(right.texCoord[1] == 1 - m / 32 and right.texCoord[2] == 1)
+    assert(head.line.points[1][2] == body and head.line.vcolor[1] == C.hairStrong[1], "hairline under the band")
+    assert(f.TitleText.points[1][1] == "LEFT", "title left in the band")
+    -- The character family draws the very same head on its card.
+    local win = CreateFrame("Frame")
+    local card = ns.CharacterSkin.Window(win, "TestHeadCard")
+    local other = card.head
+    assert(other and #other.parts == #head.parts and other.height == head.height, "same build, same height")
+    for i, t in ipairs(other.parts) do
+        local u = head.parts[i]
+        assert(t.texture == u.texture and t.vcolor[1] == u.vcolor[1] and t.vcolor[4] == u.vcolor[4], "same pieces, same tone")
+        assert(t.parent == card.band, "on the card's own frame")
+    end
+    assert(other.line.vcolor[1] == head.line.vcolor[1])
+    -- No title, or a see-through window: no band.
+    local bare = CreateFrame("Frame", "BorometerTestHeadWindowBare")
+    bare.TitleText = bare:CreateFontString()
+    Skin.current = "TestHeadWindowBare"
+    Skin.Window(bare, { noTitle = true })
+    Skin.current = nil
+    assert(Skin.WindowEntry("TestHeadWindowBare").head == nil, "noTitle: no band")
+    -- Square corners (look): plain blocks only.
+    local look = Theme.look
+    Theme.look = setmetatable({ corners = "square" }, { __index = look })
+    local square = Theme:Band(CreateFrame("Frame"), CreateFrame("Frame"), 25)
+    Theme.look = look
+    assert(#square.parts == 1 and square.parts[1].h == 25, "square look: one block")
     local field = Skin.Field(CreateFrame("Frame"))
     assert(field.ring == nil, "a field is a quiet surface without an edge")
 end)
@@ -6830,7 +6873,7 @@ test("character: quality ring and item level on the slots", function()
     assert(plate and plate.ring[1].vcolor[1] == 0.64, "epic ring")
 end)
 
-test("buttons: a highlight set again later (game menu re-init) becomes our wash again", function()
+test("buttons: a highlight set again later (game menu re-init) becomes our veil again", function()
     local b = CreateFrame("Button")
     local hl = S.newWidget()
     function b:GetHighlightTexture() return hl end
@@ -6838,7 +6881,7 @@ test("buttons: a highlight set again later (game menu re-init) becomes our wash 
     function b:SetHighlightTexture() end
     ns.Skin.Button(b)
     b:SetHighlightAtlas("128-RedButton-Highlight")
-    assert(math.abs(hl.alpha - ns.Theme.color.pickWash[4]) < 1e-6, "Blizzard's glow replaced by the wash")
+    assert(hl.blend == "ADD" and hl.texture == ns.Theme.bar, "Blizzard's glow replaced by the veil")
 end)
 
 test("action bars: Blizzard's buttons anchored to Borometer's holders, sized and faded", function()
@@ -34178,5 +34221,107 @@ test("row workbench: pills choose meter or breakdown, the fields fit the card", 
     end)
 end)
 end
+
+-- One set of controls: Skins/Common.lua draws them, the hookless parts (EditMode.Parts) call the same code.
+test("controls: close sign is the same from both places, bright under the pointer without a script", function()
+    local Skin, Parts, C = ns.Skin, ns.EditModeSkin.Parts, ns.Theme.color
+    local function closeButton()
+        local b = CreateFrame("Button")
+        local art = { S.newWidget(), S.newWidget(), S.newWidget(), S.newWidget() }
+        function b:GetNormalTexture() return art[1] end
+        function b:GetPushedTexture() return art[2] end
+        function b:GetDisabledTexture() return art[3] end
+        function b:GetHighlightTexture() return art[4] end
+        return b, art
+    end
+    local a, artA = closeButton()
+    local b, artB = closeButton()
+    Skin.CloseButton(a)
+    Parts.Close(b)
+    local ga, gb = Skin.CloseGlyphOf(a), Skin.CloseGlyphOf(b)
+    assert(ga and gb, "both places draw the shared sign")
+    for i = 1, 4 do assert(artA[i].alpha == 0 and artB[i].alpha == 0, "Blizzard's pictures hidden, the highlight too") end
+    for _, key in ipairs({ "glyph", "lit" }) do
+        assert(ga[key].text == "×" and gb[key].text == "×")
+        assert(ga[key].font[2] == gb[key].font[2] and ga[key].tc[1] == gb[key].tc[1], key .. ": same size and ink")
+    end
+    assert(ga.glyph.tc[1] == C.dim[1] and ga.lit.tc[1] == C.inkHi[1], "quiet at rest, brighter under the pointer")
+    assert(ga.lit.layer == "HIGHLIGHT" and gb.lit.layer == "HIGHLIGHT", "the game shows the bright sign itself")
+    assert(ga.lit.tc[1] ~= C.gold[1], "hover is never gold")
+    assert(#a.hooks == 0 and #b.hooks == 0, "no script hook on the close button")
+end)
+
+test("controls: buttons, edit boxes, dropdowns and scroll bars look the same from both places", function()
+    local Skin, Parts, C, Theme = ns.Skin, ns.EditModeSkin.Parts, ns.Theme.color, ns.Theme
+    local plates = {}
+    local plate = Theme.Plate
+    function Theme:Plate(owner, opts)
+        local p = plate(self, owner, opts)
+        plates[owner] = { opts = opts, plate = p }
+        return p
+    end
+    local ok, err = pcall(function()
+        local function same(x, y, what)
+            local ox, oy = plates[x].opts, plates[y].opts
+            for _, k in ipairs({ "radius", "fill", "grad", "ring", "inset", "keepRing", "lit", "alpha" }) do
+                assert(ox[k] == oy[k], what .. ": plate option " .. k .. " differs")
+            end
+        end
+        -- Buttons: one plate, one hover veil.
+        local function button()
+            local b = CreateFrame("Button")
+            local hl = S.newWidget()
+            function b:GetHighlightTexture() return hl end
+            function b:SetHighlightTexture() end
+            function b:IsEnabled() return true end
+            return b, hl
+        end
+        local b1, h1 = button()
+        local b2, h2 = button()
+        Skin.Button(b1)
+        Parts.Button(b2)
+        same(b1, b2, "button")
+        assert(h1.blend == "ADD" and h2.blend == "ADD" and h1.alpha == h2.alpha, "same hover veil")
+        assert(h1.vcolor[1] == C.text[1] and h2.vcolor[1] == C.text[1] and h1.vcolor[1] ~= C.gold[1], "hover is light, not gold")
+        -- Edit boxes: same well; the gold focus ring in both, with a hook or read on every paint.
+        local e1, e2 = CreateFrame("EditBox"), CreateFrame("EditBox")
+        local focus = false
+        function e2:HasFocus() return focus end
+        Skin.EditBox(e1)
+        Parts.EditBox(e2)
+        same(e1, e2, "edit box")
+        S.fireHooks(e1, "OnEditFocusGained")
+        assert(Skin.EditPlate(e1).ring[1].vcolor[1] == C.gold[1], "hooked box: gold ring on focus")
+        assert(#e2.hooks == 0, "bare box: no script hook")
+        focus = true
+        Parts.EditBox(e2)
+        assert(Skin.EditPlate(e2).ring[1].vcolor[1] == C.gold[1], "bare box: gold ring on focus, read on paint")
+        focus = false
+        Parts.EditBox(e2)
+        assert(Skin.EditPlate(e2).ring[1].vcolor[1] == C.hairStrong[1], "bare box: ring back to the hairline")
+        -- Dropdowns.
+        local d1, d2 = CreateFrame("Button"), CreateFrame("Button")
+        d1.Arrow, d2.Arrow = S.newWidget(), S.newWidget()
+        Skin.Dropdown(d1)
+        Parts.Dropdown(d2)
+        same(d1, d2, "dropdown")
+        assert(d1.Arrow.vcolor[1] == C.dim[1] and d2.Arrow.vcolor[1] == C.dim[1], "arrow in smoke")
+        -- Scroll bars: same track and thumb; the bare one gets no hook.
+        local function bar()
+            local s = CreateFrame("Frame")
+            s.Track = CreateFrame("Frame")
+            s.Track.Thumb = CreateFrame("Frame")
+            return s
+        end
+        local s1, s2 = bar(), bar()
+        Skin.ScrollBar(s1)
+        Parts.ScrollBar(s2)
+        same(s1.Track, s2.Track, "scroll track")
+        same(s1.Track.Thumb, s2.Track.Thumb, "scroll thumb")
+        assert(#s2.Track.Thumb.hooks == 0, "bare scroll bar: no script hook")
+    end)
+    Theme.Plate = plate
+    if not ok then error(err, 0) end
+end)
 
 print(("OK %d tests"):format(passed))
