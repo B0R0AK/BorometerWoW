@@ -19,6 +19,7 @@ ns.CharacterBuild = B
 
 -- Blizzard chains each column to its first slot, so two anchors move all sixteen side slots.
 local ROOTS = { Head = { "TOPLEFT", 14, -60 }, Hands = { "TOPRIGHT", -14, -60 } }
+local STRIP_Y = -2  -- the strip reaches a few units up under the title band: middle of its visible part
 local STROKE = 26  -- width of the durability stroke
 local home = setmetatable({}, { __mode = "k" })  -- moved slot -> Blizzard's own anchor, read before the move
 
@@ -63,14 +64,15 @@ local function build(doll, strip)
     deck:SetAllPoints(parent)
     local level = type(parent.GetFrameLevel) == "function" and parent:GetFrameLevel()
     deck:SetFrameLevel((type(level) == "number" and level or 100) + 5)
-    -- The average stands in the strip above the model, so it never covers the figure's head.
+    -- The average stands in the strip above the model, so it never covers the figure's head. Label and number
+    -- share one line: stacked they are higher than the visible strip and reach into the title band.
     average = CreateFrame("Frame", nil, deck)
-    average:SetSize(96, 34)
-    average:SetPoint("CENTER", strip, "CENTER", 0, 0)
+    average:SetHeight(20)
+    average:SetPoint("CENTER", strip, "CENTER", 0, STRIP_Y)
     average.number = Theme:Text(average, 18, C.gold, "headline")
-    average.number:SetPoint("TOP", average, "TOP", 0, 0)
+    average.number:SetPoint("RIGHT", average, "RIGHT", 0, 0)
     average.label = Theme:Text(average, Theme.fs.micro, C.dimmer, "hint")
-    average.label:SetPoint("BOTTOM", average, "BOTTOM", 0, 0)
+    average.label:SetPoint("LEFT", average, "LEFT", 0, 0)
     average.label:SetText(Theme.Upper(L("Gegenstandsstufe")))
     average:EnableMouse(true)
     average:SetScript("OnEnter", X.LevelTip)
@@ -127,8 +129,10 @@ local function paintAverage(o)
     local _, _, exact = X.AverageItemLevel()
     local on = o.average and exact ~= nil
     average:SetShown(on and true or false)
+    if not on then return end
     -- One decimal, cut off like Blizzard's whole number.
-    if on then average.number:SetText(("%.1f"):format(math.floor(exact * 10) / 10)) end
+    average.number:SetText(("%.1f"):format(math.floor(exact * 10) / 10))
+    average:SetWidth((average.label:GetStringWidth() or 60) + 6 + (average.number:GetStringWidth() or 30))
 end
 
 function B.Paint(win, doll)
@@ -151,7 +155,7 @@ function B.Paint(win, doll)
             local fs = rawget(_G, name)
             if isWidget(fs) and isWidget(strip) then
                 fs:ClearAllPoints()
-                fs:SetPoint("LEFT", strip, "LEFT", 14, 0)
+                fs:SetPoint("LEFT", strip, "LEFT", 14, STRIP_Y)
             end
         end
     end

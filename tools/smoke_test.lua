@@ -19195,6 +19195,14 @@ test("character window rebuilt: level and durability beside each slot, the avera
         assert(avg.points[1][2] == fx.strip and avg.scripts.OnEnter == X.LevelTip, "over the figure, with the tooltip of the former head")
         assert(X.head == nil or X.head.shown == false, "the former head fields give way")
         assert(bzW(fx.levelText).points[1][1] == "LEFT" and bzW(fx.levelText).points[1][2] == fx.strip, "level and class left in the strip")
+        -- Report of the owner (24.12.2026): the number reached into the title band. The strip (36 high) starts 20 under the
+        -- window's top, the band ends at 25 (PaperDollFrame.xml, CharacterFrame.xml): both ends must lie in between.
+        local middle = -20 - 36 / 2 + avg.points[1][5]
+        assert(avg.points[1][1] == "CENTER" and avg.points[1][3] == "CENTER" and middle + avg.h / 2 <= -25 and middle - avg.h / 2 >= -56,
+            "the average lies inside the visible strip")
+        assert(avg.label.points[1][1] == "LEFT" and avg.number.points[1][1] == "RIGHT" and avg.label.points[1][5] == 0
+            and avg.number.points[1][5] == 0 and avg.w > 6, "label and number in one line")
+        assert(bzW(fx.levelText).points[1][5] == avg.points[1][5], "on the line of level and class")
         -- The switches of the page still work.
         o.itemLevel, o.durability, o.average = false, "off", false
         CS.Paint()
@@ -19353,10 +19361,33 @@ test("character window rebuilt: the tabs are pills in the head and stay Blizzard
                 and t1.base.ring[1].vcolor[1] ~= Cc.gold[1], "the choice follows Blizzard's tab")
             bzW(fx.tabs[1].SelectedTexture).shown, bzW(fx.tabs[3].SelectedTexture).shown = true, false
             bzClean("pills")  -- no script, hook or field on Blizzard's tab buttons
-            -- A long name or the folded window: the row of words under the window.
+            -- Report of the owner (24.12.2026): on "Player vs. Player" the pills went under the window, because the long
+            -- name of the page became the title. Every page keeps them in the head, at the same place.
+            local theirs, own = bzW(win.TitleContainer.TitleText), CS.OwnTitle
+            S.stringWidth = function(fs) return fs == own.text and 200 or fs == theirs and 300 or 50 end
+            theirs.GetStringWidth = function() return 300 end
+            for i, name in ipairs({ "PaperDollFrame", "ReputationFrame", "SkillsFrame", "PVPRankFrame", "TokenFrame", "StatisticsFrame" }) do
+                for k, tab in ipairs(fx.tabs) do bzW(tab.SelectedTexture).shown = k == i end
+                theirs.text, theirs.alpha = name, 1
+                CS.Paint()
+                local p = bzW(holder).points[1]
+                assert(CS.RailMode(holder) == "head" and p[3] == "TOPRIGHT" and p[4] == hp[4] and p[5] == hp[5], "pills moved on " .. name)
+                assert(CS.TabState(fx.tabs[i]).label.tc[1] == Cc.gold[1], "the pill names the page " .. name)
+                assert(theirs.alpha == 0 and theirs.text == name and own.frame.shown ~= false and own.text.text == UnitName("player"),
+                    "BoroUI's title is the character on " .. name)
+            end
+            assert(own.text.w == 631 - 38 - 6 * 69 - 14 - 16, "a long name is cut off before the first pill")
+            assert(own.frame:GetFrameLevel() == bzW(holder):GetFrameLevel(), "over Blizzard's title strip")
+            for k, tab in ipairs(fx.tabs) do bzW(tab.SelectedTexture).shown = k == 1 end
+            S.stringWidth = function() return 50 end
+            CS.Paint()
+            assert(own.text.text == UnitPVPName("player") and own.text.w == 0, "a name that fits, with its title")
+            bzClean("pills on every page")
+            -- The folded window: the row of words under the window, with Blizzard's title.
             bzW(win).w = 398
             CS.Paint()
             assert(CS.RailMode(holder) == "bottom" and bzW(holder).points[1][3] == "BOTTOMLEFT" and bzW(fx.tabs[2]).h == 26, "under the window")
+            assert(theirs.alpha == 1 and own.frame.shown == false, "Blizzard's title again")
             assert(t1.base.ring[1].vcolor[1] ~= Cc.gold[1] and t1.mark.shown and t1.label.tc[1] == Cc.text[1], "the choice as a line there")
             bzW(win).w = nil
             -- Switched off: the setting of the page decides again.

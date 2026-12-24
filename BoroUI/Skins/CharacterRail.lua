@@ -1,7 +1,7 @@
 local _, ns = ...
 
--- The mode tabs of Forever's character window: pills in the title band, a row of words under the window,
--- or Blizzard's picture buttons at the side. They stay Blizzard's own buttons, so a click runs Blizzard's code.
+-- The mode tabs of Forever's character window: pills in the title band beside the name, a row of words under
+-- the window, or Blizzard's picture buttons at the side. They stay Blizzard's buttons: a click runs Blizzard's code.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -12,7 +12,8 @@ local free = CS.Free
 
 local PILL_H, ROW_H = 20, 26
 local CLOSE = 38      -- room of the close button right of the pills
-local TITLE_PAD = 30  -- left edge of the title plus the gap to the first pill
+local TITLE_X, TITLE_GAP = 14, 16  -- left edge of the title, gap to the first pill
+local NAME_MIN = 40   -- with less room than this for the name the tabs go under the window
 
 local rails = setmetatable({}, { __mode = "k" })  -- holder -> "head" | "bottom" while its tabs are words
 local levels = setmetatable({}, { __mode = "k" })  -- holder -> its own frame level
@@ -33,9 +34,38 @@ local function lift(holder, win, up)
     holder:SetFrameLevel(math.max(base + LIFT, plain(head, 0) + 10))
 end
 
+-- BoroUI's own title beside the pills: the character's name on every page. Blizzard's title becomes the name
+-- of the page ("Player vs. Player"), too long for the room; it only turns invisible.
+local own  -- { frame, text }
+local function ownTitle(holder, win, room)
+    local theirs = isWidget(win.TitleContainer) and win.TitleContainer.TitleText or win.TitleText
+    if isWidget(theirs) then theirs:SetAlpha(room and 0 or 1) end
+    if own then own.frame:SetShown(room ~= nil) end
+    if not room then return end
+    if not own then
+        own = { frame = CreateFrame("Frame", nil, win) }
+        own.frame:SetSize(1, 1)
+        own.frame:SetPoint("LEFT", win, "TOPLEFT", TITLE_X, -13)  -- the middle of the title band
+        own.text = Theme:Display(own.frame, "section", C.text)
+        own.text:SetPoint("LEFT", own.frame, "LEFT", 0, 0)
+        own.text:SetJustifyH("LEFT")
+        CS.OwnTitle = own  -- tests
+    end
+    if type(holder.GetFrameLevel) == "function" then own.frame:SetFrameLevel(holder:GetFrameLevel()) end
+    local entry = CS.Card(win) and CS.Card(win).entry
+    if entry then entry.title = own.text end  -- the title size of the page "Fenster" goes to this one
+    Skin.TitleFont(own.text, entry)
+    -- With rank or title if that fits, else the bare name, cut off at the first pill.
+    own.text:SetWidth(0)
+    own.text:SetText(UnitPVPName("player"))
+    if plain(own.text:GetStringWidth(), room + 1) > room then
+        own.text:SetText((UnitName("player")))
+        own.text:SetWidth(room)
+    end
+end
 
 -- Tabs as words in a row. Blizzard lays the tabs out again now and then, so every paint places them.
--- Returns false when the pills do not fit beside the title.
+-- Returns false when the pills do not fit into the title band (window folded to its left half).
 local function words(holder, win, mode)
     local pill = mode == "head"
     local height, pad = pill and PILL_H or ROW_H, pill and 16 or 20
@@ -57,13 +87,12 @@ local function words(holder, win, mode)
             end
         end
     end
-    if pill then
-        local title = isWidget(win.TitleContainer) and win.TitleContainer.TitleText or win.TitleText
-        local name = isWidget(title) and plain(title:GetStringWidth(), 120) or 120
-        if TITLE_PAD + name + total + CLOSE > plain(win:GetWidth(), 631) then return false end
-    end
+    -- Measured with the window, never with Blizzard's title: that one changes from page to page.
+    local room = pill and plain(win:GetWidth(), 631) - CLOSE - total - TITLE_X - TITLE_GAP or nil
+    if room and room < NAME_MIN then return false end
     rails[holder] = mode
     lift(holder, win, pill)
+    if win == rawget(_G, "CharacterFrame") then ownTitle(holder, win, room) end
     holder:ClearAllPoints()
     if pill then
         holder:SetPoint("TOPLEFT", win, "TOPRIGHT", -(total + CLOSE), -3)
@@ -95,6 +124,7 @@ end
 local function side(holder, win)
     rails[holder] = nil
     lift(holder, win, false)
+    if win == rawget(_G, "CharacterFrame") then ownTitle(holder, win, nil) end
     holder:ClearAllPoints()
     holder:SetPoint("TOPLEFT", win, "TOPRIGHT", 0, -30)
     local prev

@@ -630,6 +630,7 @@ function UnitHealthMissing() return S.secret("missing") end
 function UnitPowerPercent() return 42 end
 function AbbreviateNumbers(v) assert(issecretvalue(v) or type(v) == "number"); return "1.2M" end
 function UnitName(unit) if unit == "player" then return "Tester" end return S.secret("name") end
+function UnitPVPName(unit) return UnitName(unit) end
 
 -- Casts. S.casts[unit] = { kind = "cast" | "channel" | "empower", castBarID = n }.
 -- Name, icon, notInterruptible and the duration are secret, like an enemy cast in an instance.
