@@ -115,6 +115,12 @@ function P.Build()
         .. "Reaktionsfarbe; der Name bleibt hell. Gibt das Spiel den Wert gerade nicht frei (im Kampf, in Instanzen), "
         .. "bleibt der Strich neutral. Kurze Hinweise mit einer Zeile bekommen kein Band. Ohne Kopfband trägt der "
         .. "Rand die Farbe. Die Größe gilt für den Tooltip, die Vergleichs-Tooltips und angeklickte Links.")
+    s.needs(cfgGet("band"))
+    s.row("Zeilenabstand", UI.Stepper(f, cfgGet("lineGap"), cfgSet("lineGap"), 2, 8, 1,
+        function(v) return ("%d\194\160px"):format(v) end, apply))
+    s.needs(nil)
+    s.note("Mehr Luft zwischen den Zeilen, auch unter dem Kopfband; der Tooltip wird etwas höher. Blizzards Abstand "
+        .. "ist 2 px. Ohne Kopfband gilt Blizzards Abstand.")
     s.section("Schrift", "Textschrift für alle Zeilen, die Kopfzeile etwas größer und halbfett")
     s.check("BoroUI-Schrift in Tooltips (Ausschalten wirkt nach /reload)", cfgGet("font"), cfgSet("font"), apply)
     s.fine()

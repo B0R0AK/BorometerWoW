@@ -13,8 +13,9 @@ ns.TooltipSkin = T
 
 -- edge: off | quiet; bar: track | below | off; anchor: blizzard | mouse | fixed; outline: key or "all"
 -- band: the first line on a lighter strip, the item's or unit's colour as a line under it
+-- lineGap: pixels between two lines while the band is on (Blizzard: 2)
 ns.Config:Register("tooltips", { edge = "quiet", alpha = 0.97, scale = 1, font = true, size = 12, outline = "all",
-    bar = "track", anchor = "blizzard", mouseGap = 12, combatHide = false, combatHideObjects = false, band = true })
+    bar = "track", anchor = "blizzard", mouseGap = 12, combatHide = false, combatHideObjects = false, band = true, lineGap = 4 })
 local function cfg() return ns.Config:Get("tooltips") end
 T.Config = cfg
 
@@ -100,8 +101,8 @@ T.BLIZZARD_FILL = BLIZZARD_FILL
 -- The head band: a lighter strip behind the first line and a thin line in its foot. BoroUI's own
 -- textures, made once per tooltip. They hang on the tooltip only: hung on Blizzard's first line,
 -- a recipe's tooltip flickered in the game (the name of the made item wrapped on every other refresh).
--- Blizzard puts the first line 10 px under the tooltip's top and the next one 2 px under it. The
--- band ends with the first line, so those 2 px stay free: they are all the room there is.
+-- Blizzard puts the first line 10 px under the tooltip's top. The band ends with the first line;
+-- the room under it is the tooltip's line spacing (`spacing` below).
 local TEXT_TOP = 10
 local probe  -- BoroUI's own hidden text: tells how high a line of the head font is
 local function bandHeight(tooltip)
@@ -205,6 +206,24 @@ function T.Colored(tooltip)
     return band ~= nil and band.colored == true
 end
 
+-- Room between the lines: Blizzard's own setting of a tooltip (2 px when unset). The engine lays
+-- the lines out with it, so no line is moved by BoroUI. Set only when it differs from the wish.
+-- Called through pcall: a tooltip that refuses keeps Blizzard's spacing.
+local spaced = setmetatable({}, { __mode = "k" })  -- tooltips whose line spacing BoroUI has set
+local function spacing(tooltip)
+    if type(tooltip.SetCustomLineSpacing) ~= "function" then return end
+    local o = cfg()
+    local want = o.band and math.max(2, math.min(8, tonumber(o.lineGap) or 4)) or nil
+    if not want and not spaced[tooltip] then return end  -- never set by BoroUI: Blizzard's own
+    if want then
+        local now = tooltip:GetCustomLineSpacing()
+        if plain(now) and now == want then return end
+    end
+    spaced[tooltip] = want and true or nil
+    -- No value means Blizzard's default; should the client want a number, 2 is that default.
+    if not pcall(tooltip.SetCustomLineSpacing, tooltip, want) and not want then tooltip:SetCustomLineSpacing(2) end
+end
+
 -- The label over a comparison tooltip: Blizzard's atlas goes, a small pitch plate stays.
 local function styleHeader(tooltip)
     local h = tooltip.CompareHeader
@@ -227,6 +246,7 @@ local function style(tooltip, _, embedded)
         p = Theme:Plate(tooltip, { radius = Theme.radius.popover, grad = Theme.grad.surfTip, ring = C.hairStrong,
             lit = true, keepRing = true, alpha = cfg().alpha })
         plates[tooltip] = p
+        pcall(spacing, tooltip)
         styleBar(tooltip)
         styleHeader(tooltip)
         return
@@ -286,6 +306,7 @@ local function apply()
         if usable(tooltip) then
             p:SetFill(Theme.grad.surfTip, o.alpha)
             styleBar(tooltip)
+            pcall(spacing, tooltip)
         end
     end
     local value = math.max(0.6, math.min(1.6, tonumber(o.scale) or 1))
@@ -333,6 +354,7 @@ end
 local function onData(tooltip, data)
     if not usable(tooltip) or not plates[tooltip] or type(data) ~= "table" then return end
     local o = cfg()
+    pcall(spacing, tooltip)  -- only sets again should the client have dropped the value
     if o.band then
         -- Data added under lines that are already there (a reward under a quest): not the head.
         local info = type(tooltip.GetProcessingTooltipInfo) == "function" and tooltip:GetProcessingTooltipInfo()
