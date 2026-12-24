@@ -514,7 +514,6 @@ ns.StartProfile.healer.data = {
             LFGParentFrame = true,
             LeatrixMaps = true,
             Legacy = true,
-            Loot = true,
             LootFrame = true,
             LootHistory = true,
             LootRoll = true,

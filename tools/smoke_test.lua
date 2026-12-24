@@ -23358,115 +23358,180 @@ test("trainer skin: Blizzard's fills and clicks repaint a frame later; closed, n
     end)
 end)
 
-local lootFx
-test("loot skin: no window, no title, every row a plate of its own with a gold rim under the mouse; quality on the symbol and the name; nothing written, no hook", function()
-    local LS, T = ns.LootSkin, ns.Theme
-    local winSkin, rowSkin = ns.Skin._byName("LootFrame"), ns.Skin._byName("Loot")
-    assert(winSkin and rowSkin and winSkin.addon == "Blizzard_UIPanels_Game", "window and rows stay two switches")
-    assert(not LS.IsOn(), "without Blizzard's window the skin stays out")
-    lootFx = S.foreverLoot(npcMk)
-    local fx = lootFx
-    withGlobals(fx.globals, function(callbacks)
-        local scans, scan, boxRows = 0, ns.Skin.Scan, ns.Skin.ScrollBoxRows
-        ns.Skin.Scan = function(...) scans = scans + 1 return scan(...) end
-        ns.Skin.ScrollBoxRows = function(...) scans = scans + 1 return boxRows(...) end
-        -- Both switches off: nothing of Blizzard's is touched.
-        LS.Paint()
-        assert(LS.RowState(fx.rare) == nil and bzW(fx.art.NineSlice).alpha == nil and bzW(fx.win.TitleContainer).alpha == nil
-            and bzW(fx.close).points == nil and bzW(fx.rare.Text).font == nil, "off: Blizzard's look")
-        winSkin.fn()
-        rowSkin.fn()
-        ns.Skin.Scan, ns.Skin.ScrollBoxRows = scan, boxRows
-        assert(LS.IsOn() and LS.window and LS.rows, "both parts run")
-        -- One way to the rows: no generic walk, one callback at the ScrollBox.
-        assert(scans == 0, "the generic window walk and its row skin no longer touch the loot window")
-        assert(callbacks[fx.box] and #callbacks[fx.box] == 1, "exactly one callback at the loot ScrollBox, got "
-            .. tostring(callbacks[fx.box] and #callbacks[fx.box]))
-        -- Window: nothing of it is left but the close button and the scroll bar.
-        assert(ns.CharacterSkin.Card(fx.win) == nil, "no window plate")
-        assert(bzW(fx.art.NineSlice).alpha == 0 and bzW(fx.art.Bg).alpha == 0, "Blizzard's frame and background invisible")
-        assert(bzW(fx.win.TitleContainer).alpha == 0, "no title")
-        assert(bzW(fx.close:GetNormalTexture()).alpha == 0 and bzW(fx.scrollBar.Backplate).alpha == 0, "close and scroll bar")
-        local close = bzW(fx.close)
-        assert(close.shown ~= false and close.alpha ~= 0 and close.w == 20, "Blizzard's close button stays, small")
-        assert(#close.points == 1 and close.points[1][1] == "BOTTOMRIGHT" and close.points[1][2] == fx.box
-            and close.points[1][3] == "TOPRIGHT", "over the right end of the first row")
-        assert(bzW(fx.shadows[1]).alpha == 0 and bzW(fx.shadows[2]).alpha == 0, "the list's shadows invisible")
-        assert(bzW(fx.win).h == 290 and bzW(fx.win).points == nil, "height and place stay Blizzard's")
-        -- Rows.
-        local r = fx.rare
-        local p = LS.RowState(r)
-        for _, key in ipairs({ "NameFrame", "BorderFrame", "QualityStripe", "PushedNameFrame" }) do
-            assert(bzW(r[key]).alpha == 0, key .. " invisible")
-        end
-        -- Each row's plate is 3 px lower than the row; with Blizzard's 2 px that is a gap of 5.
-        for _, f in ipairs({ r, fx.common, fx.money }) do
-            local q = LS.RowState(f)
-            assert(q.plate and q.plate.fill.shown ~= false and q.card.parent == f, "row plate, BoroUI's own frame")
-            assert(q.card.points[1][5] == -1 and q.card.points[2][5] == 2, "the plate leaves a gap")
-            assert(q.card._frameLevel == math.max(0, f:GetFrameLevel() - 1), "under the row")
-            -- The game shows this layer only while the mouse is on the button.
-            local rim = q.hover.ring[1]
-            assert(q.hover.owner == f.Item and rim.layer == "HIGHLIGHT" and rim.vcolor[1] == T.color.gold[1], "gold rim under the mouse")
-            assert(q.plate.ring[1].vcolor[1] == T.color.hairStrong[1], "hairline at rest")
-        end
-        assert(bzW(r.HighlightNameFrame).alpha == 0, "Blizzard's own hover frame invisible")
-        assert(p.slot and ns.Skin.QualityStrokeOf(r.Item).vcolor[2] == 0.44 and ns.Skin.QualityStrokeOf(r.Item).h == 3 and p.quality, "quality colour as a stroke at the symbol's foot")
-        assert(p.slot.ring[1].vcolor[1] == T.color.hairStrong[1], "the ring stays quiet")
-        assert(bzW(r.Item.IconBorder).alpha == 0 and math.abs(bzW(r.Item.icon).texCoord[1] - 0.08) < 1e-9, "symbol in a box, cropped")
-        assert(bzW(r.Text).font[1] == T.bodyBold and bzW(r.Text).tc[1] == 1 and bzW(r.Text).vcolor[2] == 0.44, "name semibold in its quality colour")
-        assert(bzW(fx.common.Text).vcolor[1] == T.color.text[1], "common name in BoroUI's ink")
-        assert(bzW(fx.money.Text).vcolor[1] == T.color.gold[1], "money in gold")
-        assert(bzW(r.QualityText).alpha == 0, "no quality word")
-        local count = bzW(r.Item.Count)
-        assert(count.font[1] == T.display and count.tc[1] == T.color.gold[1] and count.text == "3", "amount in gold Anton, its value untouched")
-        assert(count.points[1][1] == "RIGHT" and count.points[1][2] == p.card, "amount at the right end of the row")
-        assert(bzW(r.Text).points[2][2] == r.Item.Count, "the name ends before the amount")
-        assert(not LS.RowState(fx.common).quality and ns.Skin.QualityStrokeOf(fx.common.Item) == nil, "common white: no stroke")
-        assert(LS.RowState(fx.money) and LS.RowState(fx.empty) == nil, "money rows too; the empty element is left alone")
-        assert(bzW(r).points == nil and bzW(r).h == nil, "row size and place untouched (46 per row is Blizzard's sum)")
-        -- Blizzard reuses the row for another item: LOOT_SLOT_CHANGED, painted a frame later.
-        npcShow(fx.win, true)
-        S.runTimers(true)
-        bzW(r.NameFrame).vcolor = { 0.64, 0.21, 0.93 }
-        bzW(r.Item.Count).shown = false
-        S.fire("LOOT_SLOT_CHANGED", 1)
-        S.runTimers(true)
-        assert(ns.Skin.QualityStrokeOf(r.Item).vcolor[1] == 0.64, "stroke follows the new quality")
-        assert(bzW(r.Text).vcolor[1] == 0.64, "name follows the new quality")
-        assert(#bzW(r.Text).points == 2 and bzW(r.Text).points[2][2] == p.card, "no amount: the name has the whole row")
-        bzW(r.NameFrame).vcolor = { 1, 1, 1 }
-        LS.Paint()
-        assert(ns.Skin.QualityStrokeOf(r.Item).shown == false and bzW(r.Text).vcolor[1] == T.color.text[1], "a common item leaves no old colour")
-        bzW(r.NameFrame).vcolor = { 0.64, 0.21, 0.93 }
-        LS.Paint()
-        -- The switch off: the colour is on the ring again.
-        ns.Config:Get("skinLook").qualityStroke = false
-        LS.Paint()
-        assert(p.slot.ring[1].vcolor[1] == 0.64 and ns.Skin.QualityStrokeOf(r.Item).shown == false, "off: the coloured ring")
-        ns.Config:Get("skinLook").qualityStroke = true
-        LS.Paint()
-        -- A row filled while scrolling.
-        local late = fx.item(1, 0.5, 0)
-        callbacks[fx.box][1](nil, late)
-        assert(LS.RowState(late) and LS.RowState(late).quality, "new row through the ScrollBox's callback")
-        -- A secret colour is never compared.
-        bzW(late.NameFrame).vcolor = { S.secret("r", "number"), S.secret("g", "number"), S.secret("b", "number") }
-        fx.rows[#fx.rows + 1] = late
-        LS.Paint()
-        assert(not LS.RowState(late).quality, "secret colour: the quiet ring, no comparison")
-        assert(bzW(late.Text).vcolor[1] == 1 and bzW(late.Text).vcolor[2] == 0.5, "its name keeps the colour it had")
-        -- Closed: nothing listens.
-        npcShow(fx.win, false)
-        local paints, paint = 0, LS.Paint
-        LS.Paint = function() paints = paints + 1 end
-        S.fire("LOOT_SLOT_CLEARED", 1)
-        S.fire("GLOBAL_MOUSE_UP")
-        S.runTimers(true)
-        LS.Paint = paint
-        assert(paints == 0, "closed: no paint")
-        bzClean("loot skin")
+test("own loot window: off keeps Blizzard's window; on, BoroUI's rows come from a pool, Blizzard's window no longer hears the loot", function()
+    local LM, T, H = ns.Loot, ns.Theme, ns.Holder
+    local skin = ns.Skin._byName("LootFrame")
+    assert(skin and skin.addon == "Blizzard_UIPanels_Game" and ns.Skin._byName("Loot") == nil, "one switch: the skin \"Beute\"")
+    local fx = S.foreverLoot(npcMk)
+    local win = bzW(fx.win)
+    local function fresh(items)
+        S.loot.items, S.loot.looted, S.loot.links, S.loot.sounds, S.loot.closed, S.loot.fishing = items, {}, {}, {}, 0, false
+    end
+    local function sample()
+        return {
+            { kind = 1, icon = "sword", name = "Klinge", count = 1, quality = 3 },
+            { kind = 1, icon = "cloth", name = "Stoff", count = 3, quality = 1, questID = 7 },
+            { kind = 0 },
+            { kind = 2, icon = "coin", name = "3 Gold\n20 Silber", count = 0, quality = 0 },
+            { kind = 3, icon = "mark", name = "Marke", count = 5, quality = 2, locked = true },
+        }
+    end
+    withGlobals(fx.globals, function()
+        -- Off: the switch of the skins never runs the module (Core/Skin.lua); until it runs, Blizzard's
+        -- window keeps its events and BoroUI has no window.
+        fresh(sample())
+        S.fire("LOOT_OPENED", false, false)
+        assert(LM.Frame() == nil and rawget(_G, "BoroUILoot") == nil, "off: no window of BoroUI")
+        assert(win.events.LOOT_OPENED and win.events.LOOT_CLOSED and #S.loot.looted == 0, "off: Blizzard's window hears the loot")
+        local ran = false
+        ns.Skin:Register("LootProbe", "Blizzard_LootProbe", function() ran = true end)
+        ns.Config:Get("skins").enabled.LootProbe = false
+        S.loaded.Blizzard_LootProbe = true
+        S.fire("ADDON_LOADED", "Blizzard_LootProbe")
+        assert(not ran and not ns.Skin:IsApplied("LootProbe"), "a switch that is off runs nothing")
+        ns.Config:Get("skins").enabled.LootProbe = nil
+        -- On.
+        skin.fn()
+        local f = LM.Frame()
+        assert(f and f == BoroUILoot and f.parent == UIParent and not f.shown, "own window, closed")
+        assert(f.template == nil and f.strata == "HIGH", "a plain frame: nothing protected, free in combat")
+        assert(not win.events.LOOT_OPENED and not win.events.LOOT_CLOSED, "Blizzard's window no longer hears the loot")
+        assert(win.shown == false and win.alpha == nil and win.points == nil and win.parent == nil, "and is not touched otherwise")
+        assert(f.w == 220 and f.h == 4 * 43 + 3 * 5, "the size of four rows before the first loot")
+        local special = false
+        for _, n in ipairs(UISpecialFrames) do special = special or n == "BoroUILoot" end
+        assert(special, "Escape closes it")
+        -- Loot opens: one row per filled slot, in slot order, 5 px apart.
+        S.fire("LOOT_OPENED", false, false)
+        assert(f.shown and f.h == 4 * 43 + 3 * 5 and LM.Row(3) == nil, "four rows; the empty slot has none")
+        local r1, r2, r4, r5 = LM.Row(1), LM.Row(2), LM.Row(4), LM.Row(5)
+        assert(r1.parent == f and r1.kind == "Button" and r1.w == 220 and r1.h == 43, "a row is BoroUI's own button")
+        assert(r1.points[1][5] == 0 and r2.points[1][5] == -48 and r4.points[1][5] == -96 and r5.points[1][5] == -144, "one below the other")
+        assert(r1.plate.owner == r1 and r1.plate.ring[1].vcolor[1] == T.color.hairStrong[1], "each row its own plate")
+        assert(r1.hover.ring[1].layer == "HIGHLIGHT" and r1.hover.ring[1].vcolor[1] == T.color.gold[1], "gold rim under the mouse")
+        assert(r1.icon.texture == "sword" and math.abs(r1.icon.texCoord[1] - 0.08) < 1e-9, "symbol, cropped")
+        assert(r1.name.text == "Klinge" and r1.name.font[1] == T.bodyBold and r1.name.tc[2] == 0.44, "name semibold in its quality colour")
+        assert(ns.Skin.QualityStrokeOf(r1.box).vcolor[2] == 0.44 and ns.Skin.QualityStrokeOf(r1.box).shown ~= false, "quality as a stroke")
+        assert(not r1.count.shown and r1.name.points[2][2] == r1, "one piece: no amount, the name has the whole row")
+        assert(r2.count.shown and r2.count.text == 3 and r2.count.tc[1] == T.color.gold[1] and r2.count.font[1] == T.display,
+            "amount in gold Anton")
+        assert(r2.count.points[1][1] == "RIGHT" and r2.name.points[2][2] == r2.count, "at the right end; the name ends before it")
+        assert(r2.name.tc[1] == T.color.text[1] and ns.Skin.QualityStrokeOf(r2.box) == nil, "common: BoroUI's ink, no stroke")
+        assert(r2.quest.shown and r2.quest.texture == "quest-bang" and not r1.quest.shown, "quest mark where the game names a quest")
+        assert(r4.name.text == "3 Gold, 20 Silber" and r4.name.tc[1] == T.color.gold[1] and not r4.count.shown, "money in gold, on one line")
+        assert(r5.name.text == "Marke" and r5.count.text == 5 and r5.icon.vcolor[1] == T.color.danger[1], "currency; a locked slot is tinted")
+        assert(r1.icon.vcolor[1] == 1, "a free slot is not")
+        -- Clicks and the tooltip.
+        local tips, tip = {}, GameTooltip
+        GameTooltip = setmetatable({ SetLootItem = function(_, slot) tips[#tips + 1] = "item" .. slot end,
+            SetLootCurrency = function(_, slot) tips[#tips + 1] = "currency" .. slot end }, { __index = tip })
+        r1.scripts.OnEnter(r1)
+        r5.scripts.OnEnter(r5)
+        r4.scripts.OnEnter(r4)
+        GameTooltip = tip
+        assert(#tips == 2 and tips[1] == "item1" and tips[2] == "currency5", "the item's own tooltip; money has none")
+        r2.scripts.OnClick(r2, "LeftButton")
+        assert(#S.loot.looted == 1 and S.loot.looted[1] == 2 and #S.loot.links == 0, "a click loots the slot")
+        S.shift = true
+        r1.scripts.OnClick(r1, "LeftButton")
+        S.shift = false
+        assert(#S.loot.looted == 1 and S.loot.links[1] == GetLootSlotLink(1), "shift-click links it instead")
+        -- A slot is looted: its row goes back to the pool, the others stay where they are.
+        S.fire("LOOT_SLOT_CLEARED", 2)
+        assert(LM.Row(2) == nil and not r2.shown and r4.points[1][5] == -96 and f.h == 187, "the row leaves a gap")
+        -- A slot changes (somebody took a part of it).
+        S.loot.items[5].count, S.loot.items[5].locked = 1, false
+        S.fire("LOOT_SLOT_CHANGED", 5)
+        assert(not r5.count.shown and r5.icon.vcolor[1] == 1 and r5.name.points[2][2] == r5, "the row follows the slot")
+        S.fire("LOOT_SLOT_CHANGED", 2)  -- no row: nothing happens
+        -- The game ends the loot: closed, and the loot is given back once.
+        S.fire("LOOT_CLOSED")
+        assert(not f.shown and S.loot.closed == 1, "closed")
+        -- The next loot reuses the rows.
+        local made = 0
+        local create = CreateFrame
+        CreateFrame = function(...) made = made + 1 return create(...) end
+        fresh({ { kind = 1, icon = "a", name = "A", count = 1, quality = 4 }, { kind = 1, icon = "b", name = "B", count = 1, quality = 1 } })
+        S.fire("LOOT_OPENED", false, true)
+        CreateFrame = create
+        assert(made == 0 and f.shown and f.h == 2 * 43 + 5 and LM.Row(1).name.text == "A", "rows from the pool")
+        assert(ns.Skin.QualityStrokeOf(LM.Row(2).box) == nil or ns.Skin.QualityStrokeOf(LM.Row(2).box).shown == false,
+            "a reused row carries no old quality")
+        assert(S.loot.sounds[1] == "open", "loot from an item sounds like Blizzard's")
+        -- The close button and Escape hide the window; hiding gives the loot back.
+        LM.close.scripts.OnClick(LM.close)
+        assert(not f.shown and S.loot.closed == 1, "the close button ends the loot")
+        -- Fishing has its sound; nothing in the loot closes it at once.
+        fresh({ { kind = 1, icon = "f", name = "Fisch", count = 1, quality = 1 } })
+        S.loot.fishing = true
+        S.fire("LOOT_OPENED", true, false)
+        assert(S.loot.sounds[1] == "reel" and f.shown, "fishing")
+        fresh({})
+        S.fire("LOOT_OPENED", false, false)
+        assert(not f.shown and S.loot.closed >= 1, "empty loot: closed right away")
+        -- Secret values are shown, never compared.
+        fresh({ { kind = 1, icon = S.secret("icon", "number"), name = S.secret("name", "string"), count = S.secret("n", "number"),
+            quality = S.secret("q", "number"), locked = S.secret("l", "boolean"), questID = S.secret("quest", "number") } })
+        S.fire("LOOT_OPENED", false, false)
+        local rs = LM.Row(1)
+        assert(issecretvalue(rs.name.text) and issecretvalue(rs.icon.texture) and not rs.count.shown and not rs.quest.shown
+            and rs.name.tc[1] == T.color.text[1], "secret loot: handed to the widgets, the quiet look")
+        -- In combat nothing waits: the window is not protected.
+        S.inCombat = true
+        fresh(sample())
+        local pending = ns.Combat:Pending()
+        S.fire("LOOT_OPENED", false, false)
+        assert(f.shown and LM.Row(5) and ns.Combat:Pending() == pending, "opens in combat, nothing deferred")
+        S.inCombat = false
+        -- Place: at the mouse, on BoroUI's holder, or where Blizzard's window stands.
+        local held, get = H.IsHeld, ns.LootMouse.Get
+        local holder = BorometerHolder_loot
+        assert(holder, "the holder exists from the start")
+        H.IsHeld = function(_, key) return key == "loot" end
+        ns.LootMouse.Get = function() return false end
+        S.fire("LOOT_OPENED", false, false)
+        assert(#f.points == 1 and f.points[1][1] == "TOPLEFT" and f.points[1][2] == holder, "on the holder: the saved place stays")
+        H.IsHeld = function() return false end
+        S.fire("LOOT_OPENED", false, false)
+        assert(f.points[1][2] == fx.win and f.points[1][3] == "TOPLEFT", "not held: where Edit Mode keeps Blizzard's window")
+        ns.LootMouse.Get = function() return true end
+        S.cursor = { 800, 600 }
+        S.fire("LOOT_OPENED", false, false)
+        assert(f.points[1][2] == UIParent and f.points[1][4] == 776 and f.points[1][5] == 621.5, "at the mouse: the first row under the pointer")
+        S.cursor = { 800, 10 }
+        S.fire("LOOT_OPENED", false, false)
+        assert(f.points[1][5] == f.h + 8, "never below the screen")
+        S.cursor = { 0, 0 }
+        H.IsHeld, ns.LootMouse.Get = held, get
+        S.fire("LOOT_CLOSED")
+        fresh({})
+        bzClean("own loot window")
     end)
+end)
+
+test("own loot window: the handle in the move mode has the size of BoroUI's window", function()
+    local H, LM = ns.Holder, ns.Loot
+    local known
+    for _, e in ipairs(H:Entries()) do if e.key == "loot" then known = e.spec end end
+    assert(known.fitSize and known.fitFrame() == LM.Frame() and LM.Frame(), "the loot holder measures BoroUI's window")
+    local blizz = CreateFrame("Frame", "HolderFitTest", UIParent)
+    blizz:SetSize(220, 290)
+    local own = CreateFrame("Frame")
+    own:SetSize(220, 91)
+    local h = H:Hold({ key = "fittest", frame = "HolderFitTest", label = "Fit", point = "TOPLEFT", noParent = true, noHook = true,
+        fitSize = true, events = { "LOOT_OPENED" }, fitFrame = function() return own end, pos = { "TOPLEFT", "TOPLEFT", 16, -116 } })
+    assert(h.w == 220 and h.h == 91, "as large as the own window, not as Blizzard's")
+    own:SetSize(220, 187)
+    S.fire("LOOT_OPENED", false, false)
+    S.runTimers()
+    assert(h.h == 187, "measured again a frame after the loot opened")
+    -- Without an own part the holder has the frame's size, as before.
+    local plain = CreateFrame("Frame", "HolderFitPlain", UIParent)
+    plain:SetSize(60, 75)
+    local h2 = H:Hold({ key = "fitplain", frame = "HolderFitPlain", label = "Plain", point = "TOPLEFT", noParent = true, noHook = true,
+        fitSize = true, pos = { "TOPLEFT", "TOPLEFT", 0, 0 } })
+    assert(h2.w == 60 and h2.h == 75, "the frame's own size")
+    HolderFitTest, HolderFitPlain = nil, nil
 end)
 
 test("loot roll skin: card under Blizzard's timer, quality ring, timer as a fine trace, roll buttons keep their art and clicks; no hook", function()

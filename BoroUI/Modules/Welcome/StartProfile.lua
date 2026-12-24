@@ -463,7 +463,6 @@ ns.StartProfile.data = {
             ItemTextFrame = true,
             LFGParentFrame = true,
             LeatrixMaps = true,
-            Loot = true,
             LootFrame = true,
             LootHistory = true,
             MailDetails = true,

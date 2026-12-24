@@ -115,10 +115,11 @@ function H:Hold(spec)
     h:SetSize(spec.size and spec.size[1] or 200, spec.size and spec.size[2] or 60)
     h:SetFrameStrata(f:GetFrameStrata() or "LOW")
     e.holder = h
-    -- fitSize: the holder has the frame's size.
+    -- fitSize: the holder has the frame's size, or the size of BoroUI's own part that stands in for it.
     if spec.fitSize then
         local function fit()
-            local w, ht = f:GetWidth(), f:GetHeight()
+            local m = spec.fitFrame and spec.fitFrame() or f
+            local w, ht = m:GetWidth(), m:GetHeight()
             if w and ht and w > 0 and ht > 0 then h:SetSize(w, ht) end
         end
         fit()

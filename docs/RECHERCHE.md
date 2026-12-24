@@ -1440,3 +1440,22 @@ Nichts davon im Spiel geprüft. Blizzards Aufbau (Kopf, Zeilenabstände, eigene 
 3. Zahlen im Format des Clients (Edit Mode „Zahlen“: Minimal, Kompakt, Vollständig).
 4. Kästen sitzen auf den Buchstaben der ersten Zeile; Ziehen, Mausrad, Werkzeugleiste; lange Namen enden am Wert.
 5. Während eines Kampfes mit offenem Designer: keine Fehler, das echte Meter läuft weiter.
+
+## Eigenes Beutefenster (`Modules/Loot/Loot.lua`, 24.12.2026): belegt und im Spiel prüfen
+Belegt am Forever-Quelltext (`Blizzard_UIPanels_Game/Mainline/LootFrame.lua`, in Retail derselbe Aufbau):
+- Blizzards `LootFrame` öffnet nur aus `LOOT_OPENED` (`OnEvent` → `Open`) und schließt aus `LOOT_CLOSED`; `LOOT_SLOT_CLEARED`/`LOOT_SLOT_CHANGED` hört es nur, solange es offen ist. Die Zeilen rufen `GetLootSlotInfo`, `GetLootSlotType`, `GetLootSlotLink`, `LootSlot`, im `OnHide` `CloseLoot`. Diese globalen Funktionen stehen in keiner Tabelle der erzeugten API-Doku (also ohne Schutz- oder Secret-Angabe); Blizzard ruft sie aus gewöhnlichen `OnClick`-Skripten.
+- `LOOT_BIND_CONFIRM` (Rückfrage „wird beim Aufheben gebunden“) behandelt `Blizzard_Game/…/EventImplementation.lua`, nicht das Beutefenster; die Rückfrage bleibt also.
+- Plündermeister: Blizzards Menü liest `LootFrame.selectedSlot` und Verwandte, die nur Blizzards Zeilenklick setzt; im Quelltext steht dazu, die Rahmen seien außer Betrieb („If these frames are returned to service“). BoroUI schreibt diese Felder nicht (das wäre Taint) und bietet den Plündermeister nicht an.
+- Stilllegen: `LootFrame:UnregisterEvent("LOOT_OPENED")` und `("LOOT_CLOSED")`. Kein Feld, kein Skript, kein Haken, kein Umhängen; das Fenster bleibt Edit-Mode-System und zeigt sich in Blizzards Edit Mode wie bisher (dort jetzt ohne BoroUI-Look).
+- Escape: `UISpecialFrames` (wie die anderen eigenen Fenster). `RegisterGameMenuEscHandler` wird nicht benutzt: die Liste der Handler ist eine lokale Tabelle, in die Addon-Code Taint trüge.
+
+### Offen / im Spiel prüfen
+Nichts davon im Spiel geprüft. Annahmen: `LootSlot`, `CloseLoot`, `GetLootSlot*` sind für Addon-Code frei, auch im Kampf; Beutedaten sind nie geheim (der Code vergleicht trotzdem nur geprüfte Werte); das Abmelden der zwei Ereignisse taintet weder `LootFrame` noch den Edit Mode.
+1. `/console taintLog 1`, dann plündern (auch im Kampf), Blizzards Edit Mode öffnen, Layout wechseln, speichern: kein „Aktion blockiert“, kein Eintrag zu `LootFrame` oder `EditModeManagerFrame` im Taint-Log.
+2. Klick plündert, Umschalt-Klick verlinkt im Chat, Tooltip des Gegenstands und der Währung; „beim Aufheben gebunden“ fragt weiter nach.
+3. Auto-Plündern: Fenster blitzt nur kurz auf oder gar nicht; bei vollen Taschen bleiben die Reste stehen und lassen sich einzeln nehmen.
+4. Geld (eine Zeile, gold), Währung (Name, Menge), Questgegenstand (Rahmen bzw. „!“), gesperrter Platz (rot getönt), Angeln (Ton), Beute aus einem Gegenstand (Ton), leere Beute (schließt sofort, ohne Fehlermeldung).
+5. Escape und der Schließen-Knopf beenden die Beute; nach `LOOT_CLOSED` (weggelaufen) ist das Fenster zu.
+6. Platz: Griff im Verschiebemodus so groß wie das Fenster (vier Zeilen, solange nichts offen war); der gespeicherte Platz stimmt; „Beutefenster an der Maus“: erste Zeile unter dem Zeiger, nie unter dem Bildschirmrand; Halter aus: dort, wo Blizzards Edit Mode das Beutefenster hat.
+7. Schalter „Beute“ aus und `/reload`: Blizzards Fenster ist vollständig zurück.
+8. Retail (12.1.5): dieselben Punkte; nicht geprüft.

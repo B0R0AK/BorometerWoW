@@ -120,7 +120,6 @@ Skins\Popups.lua
 Skins\GroupDialogs.lua
 Skins\Alerts.lua
 Skins\Trainer.lua
-Skins\Loot.lua
 Skins\LootRoll.lua
 Skins\Gossip.lua
 Skins\Talents.lua
@@ -244,6 +243,7 @@ Modules\Npc\Repair.lua
 Modules\Npc\LootMouse.lua
 Modules\Npc\GossipKeys.lua
 Modules\Npc\TrainAll.lua
+Modules\Loot\Loot.lua
 Modules\OwnFrames\Designer.lua
 Modules\OwnFrames\DesignerStage.lua
 Modules\OwnFrames\DesignerTools.lua

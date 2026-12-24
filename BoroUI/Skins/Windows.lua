@@ -22,7 +22,7 @@ local WINDOWS = {
     { "GuildRegistrarFrame", UIPANELS },
     { "PetitionFrame", UIPANELS },
     { "TaxiFrame", UIPANELS, { keep = { "InsetBg" } } },  -- InsetBg is the flight map itself
-    -- LootFrame has its own skin without hooks, window and rows: Skins/Loot.lua.
+    -- Not here: LootFrame. BoroUI shows its own loot window instead (Modules/Loot).
     { "AddonList", "Blizzard_AddOnList" },
     { "ChatConfigFrame", "Blizzard_ChatFrame" },
     { "ChannelFrame", "Blizzard_Channels" },  -- "Chat Channels", from the chat's channel button

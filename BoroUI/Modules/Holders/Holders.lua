@@ -32,6 +32,8 @@ local SPECS = {
     -- follows the holder. No hook and no script on them (noHook): they are placed again after events. late: held once Edit Mode has put them where the player's layout wants them.
     { key = "loot", frame = "LootFrame", label = "Beutefenster", point = "TOPLEFT", noParent = true, noHook = true, fitSize = true,
         events = { "LOOT_OPENED" },
+        -- With BoroUI's own loot window the handle in the move mode has that window's size.
+        fitFrame = function() return ns.Loot.Frame() end,
         posFromFrame = true, late = true, pos = { "TOPLEFT", "TOPLEFT", 16, -116 }, size = { 220, 280 },
         -- "Open loot window at mouse" is the player's choice; then Blizzard places it.
         free = function() return GetCVarBool and GetCVarBool("lootUnderMouse") end },

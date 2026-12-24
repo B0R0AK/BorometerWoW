@@ -2805,38 +2805,36 @@ function S.foreverTrainer(mk)
     return fx
 end
 
+-- Loot (the client's global functions; undocumented, as in Blizzard's LootFrame.lua). S.loot.items:
+-- { icon, name, count, quality, kind (Enum.LootSlotType: 1 item, 2 money, 3 currency), locked, questID, ... }.
+S.loot = { items = {}, looted = {}, links = {}, sounds = {}, closed = 0 }
+function GetNumLootItems() return #S.loot.items end
+function GetLootSlotType(slot) local it = S.loot.items[slot] return it and it.kind or 0 end
+function GetLootSlotInfo(slot)
+    local it = S.loot.items[slot]
+    if not it or not it.kind then return end
+    return it.icon, it.name, it.count, it.currency, it.quality, it.locked, it.questItem, it.questID, it.active
+end
+function GetLootSlotLink(slot) return "|Hitem:" .. slot .. "|h[Loot]|h" end
+function LootSlot(slot) S.loot.looted[#S.loot.looted + 1] = slot end
+function CloseLoot() S.loot.closed = S.loot.closed + 1 end
+function IsFishingLoot() return S.loot.fishing == true end
+function IsModifiedClick() return S.shift == true end
+function HandleModifiedItemClick(link) S.loot.links[#S.loot.links + 1] = link end
+function PlaySound(id) S.loot.sounds[#S.loot.sounds + 1] = id end
+SOUNDKIT = SOUNDKIT or { UI_CONTAINER_ITEM_OPEN = "open", FISHING_REEL_IN = "reel" }
+TEXTURE_ITEM_QUEST_BANG, TEXTURE_ITEM_QUEST_BORDER = "quest-bang", "quest-border"
+UISpecialFrames = UISpecialFrames or {}
+
+-- Blizzard's LootFrame as BoroUI's own loot window needs it: an Edit Mode system that hears two events.
 function S.foreverLoot(mk)
-    local k = npcKit(mk)
-    local fx = { globals = k.globals, kit = k, rows = {} }
-    -- LootFrameItemElementTemplate; Blizzard colours NameFrame and Text per quality (SetVertexColor).
-    function fx.item(r, g, b, money)
-        local keys = { NameFrame = mk.tex(), BorderFrame = mk.tex(), HighlightNameFrame = mk.tex(), PushedNameFrame = mk.tex(),
-            IconQuestTexture = mk.tex(), Text = k.text("Item"),
-            Item = mk.button("ItemButton", { icon = mk.tex(), IconBorder = mk.tex(), Count = k.text("3") }, { "Normal" }) }
-        if not money then keys.QualityStripe, keys.QualityText = mk.tex(), k.text("Rare") end
-        local row = mk.frame("Frame", keys)
-        local nf = mk.w(keys.NameFrame)
-        nf.vcolor = { r, g, b }
-        function nf:GetVertexColor() return self.vcolor[1], self.vcolor[2], self.vcolor[3] end
-        mk.w(keys.HighlightNameFrame).shown = false
-        return row
-    end
-    fx.rare, fx.common, fx.money = fx.item(0, 0.44, 0.87), fx.item(1, 1, 1), fx.item(1, 1, 1, true)
-    fx.empty = mk.frame("Frame")  -- LootFrameBaseElementTemplate
-    fx.rows[1], fx.rows[2], fx.rows[3], fx.rows[4] = fx.rare, fx.common, fx.money, fx.empty
-    fx.box, fx.scrollBar = k.scrollBox(fx.rows), k.scrollBar()
-    fx.shadows = { mk.tex(), mk.tex() }
-    local bw = mk.w(fx.box)
-    function bw:GetUpperShadowTexture() return fx.shadows[1] end
-    function bw:GetLowerShadowTexture() return fx.shadows[2] end
-    fx.close = mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" })
-    fx.title = k.text("Items")
-    fx.art = { NineSlice = mk.frame("Frame"), Bg = mk.frame("Frame") }
-    fx.win = mk.frame("Frame", { NineSlice = fx.art.NineSlice, Bg = fx.art.Bg, ScrollBox = fx.box, ScrollBar = fx.scrollBar,
-        TitleContainer = mk.frame("Frame", { TitleText = fx.title }), ClosePanelButton = fx.close })
+    local fx = { globals = {} }
+    fx.win = mk.frame("Frame")
     local w = mk.w(fx.win)
-    w.shown, w.h = false, 290
-    k.g("LootFrame", fx.win)
+    w.shown, w.w, w.h = false, 220, 290
+    w:RegisterEvent("LOOT_OPENED")
+    w:RegisterEvent("LOOT_CLOSED")
+    fx.globals.LootFrame = fx.win
     return fx
 end
 
