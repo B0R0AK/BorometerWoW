@@ -24,6 +24,8 @@ TB.Config = cfg
 local QUIET = 0.12    -- the class picture behind the cards
 local PAD, GAP = 6, 6
 local TOP = 48        -- the strip over the cards: Blizzard's "Active" label and its button stand there
+-- One tone per tree, bright to quiet: the card's line, the overview's split line and its list share them.
+TB.TONES = { C.lite, C.amber, C.dim }
 local HEAD = 44       -- name, points and line of a card
 
 local built = setmetatable({}, { __mode = "k" })   -- talent tab -> { cards, foot, toggle }
@@ -45,16 +47,28 @@ local function fade(f, on)
     f:SetAlpha(on and 0 or 1)
 end
 
--- One card. Its sides hang on Blizzard's dividers, so it follows the place Blizzard gives each tree.
-local function card(t, left, right)
-    local c = CreateFrame("Frame", nil, t)
+-- BoroUI's own frame in the talent tab, right above it: under the nodes and every button.
+local function own(t)
+    local f = CreateFrame("Frame", nil, t)
     local level = t:GetFrameLevel()
-    c:SetFrameLevel((type(level) == "number" and level or 100) + 1)  -- under the nodes and every button
-    local back = t.ClassBackground
-    c:SetPoint("TOP", back, "TOP", 0, -TOP)
+    f:SetFrameLevel((type(level) == "number" and level or 100) + 1)
+    return f
+end
+
+-- Places a card. Its sides hang on Blizzard's dividers, so it follows the place Blizzard gives each tree.
+local function hang(c, t, top)
+    local back, left, right = t.ClassBackground, c.left, c.right
+    c:ClearAllPoints()
+    c:SetPoint("TOP", back, "TOP", 0, -top)
     c:SetPoint("BOTTOM", back, "BOTTOM", 0, PAD)
     if left then c:SetPoint("LEFT", left, "CENTER", GAP / 2, 0) else c:SetPoint("LEFT", back, "LEFT", PAD, 0) end
     if right then c:SetPoint("RIGHT", right, "CENTER", -GAP / 2, 0) else c:SetPoint("RIGHT", back, "RIGHT", -PAD, 0) end
+end
+
+local function card(t, i, left, right)
+    local c = own(t)
+    c.left, c.right = left, right
+    hang(c, t, TOP)
     c.plate = Theme:Plate(c, { radius = R.popover, fill = C.well, ring = C.hair })
     c.title = Theme:Display(c, "section", C.text)
     c.title:SetPoint("TOPLEFT", c, "TOPLEFT", 14, -12)
@@ -62,13 +76,14 @@ local function card(t, left, right)
     c.spent:SetPoint("TOPRIGHT", c, "TOPRIGHT", -14, -12)
     c.title:SetPoint("RIGHT", c.spent, "LEFT", -8, 0)
     c.title:SetJustifyH("LEFT")
-    -- The progress line: this tree's share of all points. A StatusBar, so the game draws the width.
+    -- The progress line: this tree's share of all points, in the tree's tone. A StatusBar, so the game draws the width.
     c.bar = CreateFrame("StatusBar", nil, c)
     c.bar:SetHeight(2)
     c.bar:SetPoint("TOPLEFT", c, "TOPLEFT", 14, -(HEAD - 4))
     c.bar:SetPoint("TOPRIGHT", c, "TOPRIGHT", -14, -(HEAD - 4))
     c.bar:SetStatusBarTexture(Theme.bar)
-    c.bar:SetStatusBarColor(C.amber[1], C.amber[2], C.amber[3])
+    local tone = TB.TONES[i]
+    c.bar:SetStatusBarColor(tone[1], tone[2], tone[3])
     c.track = c.bar:CreateTexture(nil, "BACKGROUND")
     c.track:SetTexture(Theme.bar)
     c.track:SetVertexColor(C.text[1], C.text[2], C.text[3], 0.1)
@@ -77,10 +92,10 @@ local function card(t, left, right)
 end
 
 local function build(t)
-    local b = { cards = {
-        card(t, nil, t.DividerVerticalLeft),
-        card(t, t.DividerVerticalLeft, t.DividerVerticalRight),
-        card(t, t.DividerVerticalRight, nil),
+    local b = { top = TOP, cards = {
+        card(t, 1, nil, t.DividerVerticalLeft),
+        card(t, 2, t.DividerVerticalLeft, t.DividerVerticalRight),
+        card(t, 3, t.DividerVerticalRight, nil),
     } }
     -- The foot has no mouse and no plate: Blizzard's Apply, Reset and Undo stand in the same strip.
     local foot = CreateFrame("Frame", nil, t)
@@ -114,6 +129,50 @@ function TB.Toggle()
     ns.TalentsSkin.watch.Refresh()
 end
 
+-- The strip over the cards. Blizzard's "Active" label and "Activate" button stay where Blizzard put them
+-- (re-anchoring them is not proven safe); BoroUI draws a small badge behind the label and a hairline to
+-- both sides. Without the dual spec Blizzard shows neither, and the cards take the strip's room.
+local function strip(t, b, on)
+    local spec = t.ActiveSpec
+    local shown = on and isWidget(spec) and spec:IsShown() and true or false
+    local top = (shown or not on) and TOP or PAD
+    if b.top ~= top then
+        b.top = top
+        for _, c in ipairs(b.cards) do hang(c, t, top) end
+    end
+    if not shown and not b.strip then return end
+    local s = b.strip
+    if not s then
+        s = own(t)
+        s:SetPoint("TOP", spec, "TOP", 0, 0)
+        s:SetPoint("BOTTOM", spec, "BOTTOM", 0, 0)
+        s:SetPoint("LEFT", t.ClassBackground, "LEFT", PAD, 0)
+        s:SetPoint("RIGHT", t.ClassBackground, "RIGHT", -PAD, 0)
+        s.lines = {}
+        for i = 1, 2 do
+            local line = Theme:PixelLine(s:CreateTexture(nil, "ARTWORK"), true)
+            line:SetTexture(Theme.bar)
+            line:SetVertexColor(C.hairStrong[1], C.hairStrong[2], C.hairStrong[3], C.hairStrong[4] or 1)
+            s.lines[i] = line
+        end
+        s.lines[1]:SetPoint("LEFT", s, "LEFT", 14, 0)
+        s.lines[1]:SetPoint("RIGHT", spec, "LEFT", -12, 0)
+        s.lines[2]:SetPoint("LEFT", spec, "RIGHT", 12, 0)
+        s.lines[2]:SetPoint("RIGHT", s, "RIGHT", -14, 0)
+        b.strip = s
+        local label = spec.ActiveLabel
+        if isWidget(label) then
+            s.badge = own(t)
+            s.badge:SetPoint("TOPLEFT", label, "TOPLEFT", -12, 4)
+            s.badge:SetPoint("BOTTOMRIGHT", label, "BOTTOMRIGHT", 12, -4)
+            Theme:Plate(s.badge, { radius = R.popover, fill = C.well, ring = C.hair })
+        end
+    end
+    s:SetShown(shown)
+    -- The badge only while Blizzard shows the label; the other spec has the button there.
+    if s.badge then s.badge:SetShown(shown and spec.ActiveLabel:IsShown() and true or false) end
+end
+
 local function paintCards(b, m)
     local all = m and (m.spent + (m.free or 0)) or 0
     for i, c in ipairs(b.cards) do
@@ -139,6 +198,7 @@ function TB.Paint(win, t)
     b = b or build(t)
     for _, c in ipairs(b.cards) do c:SetShown(on) end
     b.foot:SetShown(on)
+    strip(t, b, on)
     t.ClassBackground:SetAlpha(on and QUIET or ns.TalentsSkin.CLASS_ALPHA)
     local m = on and D.Summary(t) or nil
     -- Blizzard's tree heads go only when the cards can name the trees themselves.

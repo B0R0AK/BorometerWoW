@@ -15,7 +15,8 @@ ns.TalentOverview = OV
 
 local WIDTH, SIDE, ROW, HEAD, GAP = 248, 14, 18, 24, 6
 local INNER = WIDTH - 2 * SIDE
-local SPLIT = { C.amber, C.dim, C.deep }  -- one quiet ink per tree in the split line
+local TONES = ns.TalentBuild.TONES  -- one tone per tree: split line, list heads and card lines
+local SLIT = 2                      -- the gap between two parts of the split line
 
 local frame, scroll, body, thumb, owner
 local rows, heads, parts = {}, {}, {}
@@ -54,20 +55,26 @@ local function row(i)
     return r
 end
 
--- The head of a tree in the list: small capitals and a line to the right edge.
-local function head(i, title, y)
+-- The head of a tree in the list: a dot in the tree's tone, small capitals and a line to the right edge.
+local function head(i, title, y, tone)
     local h = heads[i]
     if not h then
         h = { text = Theme:Text(body, Theme.fs.micro, C.dimmer, "labelBold") }
+        h.dot = body:CreateTexture(nil, "ARTWORK")
+        h.dot:SetTexture(Theme.shape.round.fill)
+        h.dot:SetSize(6, 6)
+        h.dot:SetPoint("RIGHT", h.text, "LEFT", -6, 0)
         h.line = Theme:PixelLine(body:CreateTexture(nil, "ARTWORK"), true)
         h.line:SetTexture(Theme.bar)
         h.line:SetVertexColor(C.hairStrong[1], C.hairStrong[2], C.hairStrong[3], C.hairStrong[4] or 1)
         h.line:SetPoint("LEFT", h.text, "RIGHT", 8, 0)
-        h.line:SetPoint("RIGHT", h.text, "LEFT", INNER, 0)
+        h.line:SetPoint("RIGHT", h.text, "LEFT", INNER - 12, 0)
         heads[i] = h
     end
+    h.dot:SetVertexColor(tone[1], tone[2], tone[3], 1)
+    h.dot:Show()
     h.text:ClearAllPoints()
-    h.text:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -(y + 9))
+    h.text:SetPoint("TOPLEFT", body, "TOPLEFT", 12, -(y + 9))
     h.text:SetText(IsPlain(title) and type(title) == "string" and Theme.Upper(title) or title)
     h.text:Show()
     h.line:Show()
@@ -122,22 +129,15 @@ local function build(win, t)
     parts.label:SetText(Theme.Upper(L("Verteilung")))
     parts.split = Theme:Text(frame, Theme.fs.xl, C.gold, "section")
     parts.split:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -SIDE, -10)
+    -- The split line: one part per tree, then a quiet track for the points not spent. Placed on every paint.
     parts.track = frame:CreateTexture(nil, "ARTWORK")
     parts.track:SetTexture(Theme.bar)
-    parts.track:SetVertexColor(C.text[1], C.text[2], C.text[3], 0.1)
-    parts.track:SetSize(INNER, 4)
-    parts.track:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDE, -42)
+    parts.track:SetVertexColor(C.hair[1], C.hair[2], C.hair[3], C.hair[4] or 1)
     parts.segments = {}
-    for i, ink in ipairs(SPLIT) do
-        local s = frame:CreateTexture(nil, "ARTWORK", nil, 1)
+    for i, tone in ipairs(TONES) do
+        local s = frame:CreateTexture(nil, "ARTWORK")
         s:SetTexture(Theme.bar)
-        s:SetVertexColor(ink[1], ink[2], ink[3], 1)
-        s:SetHeight(4)
-        if i == 1 then
-            s:SetPoint("LEFT", parts.track, "LEFT", 0, 0)
-        else
-            s:SetPoint("LEFT", parts.segments[i - 1], "RIGHT", 0, 0)
-        end
+        s:SetVertexColor(tone[1], tone[2], tone[3], 1)
         parts.segments[i] = s
     end
     scroll = CreateFrame("ScrollFrame", nil, frame)
@@ -176,27 +176,41 @@ local function build(win, t)
     OV.frame, OV.scroll, OV.parts = frame, scroll, parts
 end
 
--- The split "31 / 20 / 0" and its line in three parts.
+-- One part of the split line, `x` px from its left end. Returns where the next part starts.
+local function part(tex, x, wide)
+    tex:SetShown(wide > 0)
+    if wide <= 0 then return x end
+    tex:ClearAllPoints()
+    tex:SetSize(wide, 4)
+    tex:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDE + x, -42)
+    return x + wide + SLIT
+end
+
+-- The split "31 / 20 / 0" and its line: a part per tree with points, as wide as its share, slits between.
 local function paintSplit(m)
-    local text, all = "", m.spent + (m.free or 0)
+    local text, free, count = "", m.free or 0, 0
     for i, tr in ipairs(m.trees) do
         text = text .. (i > 1 and " / " or "") .. tr.spent
+        if parts.segments[i] and tr.spent > 0 then count = count + 1 end
     end
     parts.split:SetText(text)
+    local all = m.spent + free
+    if free > 0 then count = count + 1 end
+    local room = INNER - SLIT * math.max(0, count - 1)  -- what is left for the parts themselves
+    local x = 0
     for i, s in ipairs(parts.segments) do
         local tr = m.trees[i]
-        local wide = tr and all > 0 and INNER * tr.spent / all or 0
-        s:SetShown(wide > 0)
-        s:SetWidth(math.max(wide, 0.001))
+        x = part(s, x, tr and all > 0 and room * tr.spent / all or 0)
     end
+    part(parts.track, x, all > 0 and room * free / all or (all == 0 and INNER or 0))
 end
 
 local function paintList(m)
     local y, n, h = 0, 0, 0
-    for _, tr in ipairs(m.trees) do
+    for i, tr in ipairs(m.trees) do
         if tr.count > 0 then
             h = h + 1
-            head(h, tr.name, y)
+            head(h, tr.name, y, TONES[i] or C.dim)
             y = y + HEAD
             for _, item in ipairs(tr.rows) do
                 n = n + 1
@@ -217,6 +231,7 @@ local function paintList(m)
     for i = h + 1, #heads do
         heads[i].text:Hide()
         heads[i].line:Hide()
+        heads[i].dot:Hide()
     end
     total = y
     body:SetHeight(math.max(1, y))

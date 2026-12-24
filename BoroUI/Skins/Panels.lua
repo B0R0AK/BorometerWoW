@@ -81,7 +81,8 @@ local TAB_ART = { "Left", "Right", "Middle", "LeftActive", "RightActive", "Middl
     "RightHighlight", "LeftDisabled", "RightDisabled", "MiddleDisabled" }
 
 -- One tab. `metrics`: Blizzard font object whose face and size the text keeps.
--- `shape` (optional): { top, bottom, side } px off the plate, rest = true for a plate at rest.
+-- `shape` (optional): { top, bottom, side } px off the plate, rest = true for a plate at rest,
+-- pill = true for a round plate whose gold ring and gold word mark the open tab.
 -- Font objects are set on every paint: Blizzard puts its own back.
 function PS.Tab(tab, metrics, shape)
     if not isWidget(tab) or not CS.Free(tab) then return end
@@ -102,7 +103,7 @@ function PS.Tab(tab, metrics, shape)
                 hover:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -3, 3)
             end
         end
-        t = {}
+        t = { anchor = anchor }
         if shape and shape.rest then
             t.off = Theme:Plate(tab, { radius = R.nest, grad = Theme.grad.lift1, ring = false, inset = 2,
                 anchor = anchor })
@@ -124,9 +125,17 @@ function PS.Tab(tab, metrics, shape)
     else
         chosen = type(tab.IsEnabled) == "function" and tab:IsEnabled() == false
     end
-    t.on:SetShown(chosen)
-    t.mark:SetShown(chosen)
-    if t.off then t.off:SetShown(not chosen) end
+    local pill = shape and shape.pill or false
+    if pill and not t.pill then
+        t.pill = Theme:Plate(tab, { radius = R.popover, fill = C.comb, alpha = 0.9, ring = C.hair, inset = 1, anchor = t.anchor })
+    end
+    if t.pill then
+        t.pill:SetShown(pill)
+        t.pill:SetRing(chosen and C.gold or C.hair)
+    end
+    t.on:SetShown(chosen and not pill)
+    t.mark:SetShown(chosen and not pill)
+    if t.off then t.off:SetShown(not chosen and not pill) end
     t.chosen = chosen
     t.locked = not chosen and type(tab.IsEnabled) == "function" and tab:IsEnabled() == false
     if type(tab.SetNormalFontObject) ~= "function" then return end
@@ -135,7 +144,7 @@ function PS.Tab(tab, metrics, shape)
         return Theme:FontObject(role, ink)
     end
     if chosen then
-        local f = font("labelBold", "lite")
+        local f = font("labelBold", pill and "gold" or "lite")
         tab:SetNormalFontObject(f)
         tab:SetHighlightFontObject(f)
         tab:SetDisabledFontObject(f)

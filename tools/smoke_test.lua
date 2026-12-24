@@ -24074,7 +24074,7 @@ test("talent skin (Camelot), rebuilt layout switched off: card, tree heads, bars
 end)
 
 -- The rebuilt talent tab of WoW Forever (Skins/TalentData.lua, TalentBuild.lua, TalentOverview.lua; 24.12.2026).
-test("talent tab rebuilt (Camelot): three cards behind the trees with name, points and line; free points in the foot; the overview opens beside the window, follows trait events and keeps its state; nodes and Blizzard's buttons untouched; secrets never computed; switch off gives the plain skin", function()
+test("talent tab rebuilt (Camelot): three cards behind the trees with name, points and line; dual spec tabs as pills; a badge and hairlines in the strip of the active label; free points in the foot; the overview opens beside the window with a split line in three toned parts, follows trait events and keeps its state; nodes and Blizzard's buttons untouched; secrets never computed; switch off gives the plain skin", function()
     local TL, TB, OV, T = ns.TalentsSkin, ns.TalentBuild, ns.TalentOverview, ns.Theme
     local gold, amber = T.color.gold, T.color.amber
     local cfg = ns.Config:Get("talents")
@@ -24125,7 +24125,67 @@ test("talent tab rebuilt (Camelot): three cards behind the trees with name, poin
         assert(c1.spent.text == "31" and c1.spent.tc[1] == gold[1] and c2.spent.text == "20" and c3.spent.text == "0", "points spent, gold")
         assert(c1.bar.kind == "StatusBar" and c1.bar.max == 53 and c1.bar.value == 31 and c2.bar.value == 20 and c3.bar.value == 0,
             "line: 31 of 53 points (spent and free); the engine draws the width")
-        assert(c1.bar.color[1] == amber[1] and c1.bar.color[3] == amber[3], "the line in amber, no tree colours")
+        local tones = TB.TONES
+        assert(#tones == 3 and tones[1] == T.color.lite and tones[2] == amber and tones[3] == T.color.dim, "one tone of the theme per tree, bright to quiet")
+        for i, c in ipairs(b.cards) do
+            assert(c.bar.color[1] == tones[i][1] and c.bar.color[3] == tones[i][3], "card " .. i .. ": the line in its tree's tone")
+        end
+        -- The dual spec tabs: pills. Gold ring and gold word on the tab on screen; check mark and lock stay.
+        local PS = ns.PanelSkin
+        local t1, t2 = PS.TabState(fx.primary), PS.TabState(fx.secondary)
+        local p1, p2 = bzW(fx.primary), bzW(fx.secondary)
+        assert(t1.pill and t2.pill and t1.pill.fill.shown and t2.pill.fill.shown, "both tabs carry a pill")
+        assert(t1.pill.radius == T.radius.popover and t1.pill.owner == fx.primary, "round like the character window's pills, drawn on the tab itself")
+        assert(t1.pill.ring[1].vcolor[1] == gold[1] and t1.pill.ring[1].shown, "the tab on screen: gold ring")
+        assert(t2.pill.ring[1].vcolor[1] == T.color.hair[1] and t2.pill.ring[1].vcolor[4] == T.color.hair[4], "the other tab: a quiet ring")
+        assert(not t1.on.fill.shown and not t1.mark.shown and not t1.off.fill.shown and not t2.off.fill.shown,
+            "no box and no stroke of the plain skin under the pills")
+        assert(p1.normalFont == PS.FontCopy("GameFontNormal", "gold") and p1.disabledFont == p1.normalFont, "the tab on screen: gold word, Blizzard's metrics")
+        assert(p2.normalFont == PS.FontCopy("GameFontNormal", "dim") and p2.disabledFont == PS.FontCopy("GameFontNormal", "dimmer") and t2.locked,
+            "the other tab quiet, the locked one ash")
+        assert(bzW(fx.primary.Text).text:find("Talents%-Checkmark") and bzW(fx.secondary.Text).text:find("Talents%-lock"),
+            "check mark (active spec) and lock stay in Blizzard's text")
+        assert(bzW(fx.primary.Text).font == nil and p1.w == nil and p1.h == nil and p2.w == nil, "text face and tab size are never set")
+        -- Blizzard shows the other spec: the gold ring follows the tab on screen, the check mark stays with the active spec.
+        fx.kit.select(fx.primary, false)
+        fx.kit.select(fx.secondary, true)
+        TL.Paint()
+        assert(t2.pill.ring[1].vcolor[1] == gold[1] and t1.pill.ring[1].vcolor[1] == T.color.hair[1]
+            and p2.normalFont == PS.FontCopy("GameFontNormal", "gold") and p1.normalFont == PS.FontCopy("GameFontNormal", "dim"),
+            "shown and active are two things: ring and word follow the tab on screen")
+        assert(bzW(fx.primary.Text).text:find("Talents%-Checkmark"), "the check mark is Blizzard's and stays on the active spec")
+        fx.kit.select(fx.primary, true)
+        fx.kit.select(fx.secondary, false)
+        bzW(fx.secondary).enabled = false
+        TL.Paint()
+        -- The strip over the cards: a badge behind Blizzard's "Active" label, a hairline to both sides.
+        local spec, strip = a.ActiveSpec, b.strip
+        assert(strip and strip.shown and strip.parent == fx.talents and strip:GetFrameLevel() == 101 and strip._mouse == nil,
+            "the strip: BoroUI's own frame without mouse, far under Blizzard's label and button (level 1010)")
+        assert(#strip.lines == 2 and strip.lines[1].points[2][2] == spec and strip.lines[2].points[1][2] == spec
+            and strip.lines[1].vcolor[1] == T.color.hairStrong[1], "a hairline from each side up to Blizzard's label")
+        local badge = strip.badge
+        assert(badge and badge.shown and badge.parent == fx.talents and badge.points[1][2] == fx.activeLabel and badge.points[2][2] == fx.activeLabel
+            and badge._mouse == nil, "the badge: a plate of BoroUI's own behind the label, as wide as its text")
+        assert(bzW(spec).points == nil and bzW(spec).parent == nil and bzW(fx.activeLabel).points == nil and bzW(fx.activeLabel).w == nil,
+            "label and its frame stay where Blizzard put them")
+        assert(bzW(fx.activate).points == nil and bzW(fx.activate.Left).alpha == 0 and fx.activate:GetNormalTexture() == nil,
+            "Activate: a quiet BoroUI button at Blizzard's place")
+        assert(point(c1, "TOP")[5] == -48 and point(c2, "TOP")[5] == -48, "cards start under the strip")
+        -- The other spec on screen: Blizzard hides the label and shows its button; the badge goes.
+        bzW(fx.activeLabel).shown = false
+        TL.Paint()
+        assert(not badge.shown and strip.shown, "no badge behind the Activate button; the hairlines stay")
+        bzW(fx.activeLabel).shown = true
+        -- No dual spec (or another player's talents): Blizzard hides label and button, the cards take the room.
+        bzW(spec).shown = false
+        TL.Paint()
+        assert(not strip.shown and not badge.shown, "no strip without Blizzard's label")
+        assert(#c1.points == 4 and point(c1, "TOP")[5] == -6 and point(c3, "TOP")[5] == -6 and point(c1, "RIGHT")[2] == a.DividerVerticalLeft,
+            "the cards reach up to the top; their sides stay on the dividers")
+        bzW(spec).shown = true
+        TL.Paint()
+        assert(strip.shown and badge.shown and #c1.points == 4 and point(c1, "TOP")[5] == -48, "and back under the strip")
         -- Blizzard's own heads and points display go (alpha only), nothing is moved.
         for i, h in ipairs(fx.heads) do
             assert(bzW(h).alpha == 0 and bzW(h).points == nil, "Blizzard's tree head " .. i .. " invisible, not moved")
@@ -24160,14 +24220,27 @@ test("talent tab rebuilt (Camelot): three cards behind the trees with name, poin
         assert(b.toggle.label.tc[1] == gold[1], "gold marks the open overview")
         local p = OV.parts
         assert(p.split.text == "31 / 20 / 0" and p.split.tc[1] == gold[1], "the split, gold")
-        local inner = 220
-        assert(math.abs(p.segments[1].w - inner * 31 / 53) < 0.01 and math.abs(p.segments[2].w - inner * 20 / 53) < 0.01
-            and p.segments[1].shown and p.segments[2].shown and not p.segments[3].shown, "the line in three parts, by points")
-        assert(p.segments[1].vcolor[1] == amber[1] and p.segments[2].vcolor[1] == T.color.dim[1], "quiet inks of the theme")
+        -- The split line: a part per tree with points, 2 px slits, then a quiet track for the free points.
+        local room = 220 - 2 * 2  -- two trees with points and the track: two slits
+        local s1, s2, s3, track = p.segments[1], p.segments[2], p.segments[3], p.track
+        local function near(x, y) return math.abs(x - y) < 0.01 end
+        assert(near(s1.w, room * 31 / 53) and near(s2.w, room * 20 / 53) and s1.shown and s2.shown, "parts as wide as their share of all points")
+        assert(not s3.shown, "a tree without points has no part")
+        assert(near(s1.points[1][4], 14) and near(s2.points[1][4], 14 + s1.w + 2), "a slit of 2 px between two parts")
+        assert(track.shown and near(track.w, room * 2 / 53) and near(track.points[1][4], 14 + s1.w + 2 + s2.w + 2)
+            and near(track.points[1][4] + track.w, 14 + 220), "the points not spent: a track up to the line's end")
+        assert(track.vcolor[1] == T.color.hair[1] and track.vcolor[4] == T.color.hair[4], "the track quiet")
+        for i, s in ipairs(p.segments) do
+            assert(s.vcolor[1] == tones[i][1] and s.vcolor[2] == tones[i][2] and s.h == 4 or not s.shown and s.vcolor[1] == tones[i][1],
+                "part " .. i .. " in its tree's tone")
+        end
+        assert(s1.vcolor[2] ~= s2.vcolor[2] and s2.vcolor[2] ~= s3.vcolor[2], "three different tones")
         -- The list: per tree with points its chosen talents in the tree's order (top to bottom, left to right).
         local rows, heads = OV.Rows()
         assert(OV.count == 4 and OV.heads == 2, "four chosen talents under two tree heads (the tree without points has none)")
         assert(heads[1].text.text == "DISCIPLINE" and heads[2].text.text == "HOLY", "tree heads")
+        assert(heads[1].dot.shown and heads[1].dot.vcolor[1] == tones[1][1] and heads[2].dot.vcolor[2] == tones[2][2]
+            and heads[1].dot.w == 6 and heads[1].dot.points[1][2] == heads[1].text, "a dot in the tree's tone before each head")
         assert(rows[1].label.text == "Unbreakable Will" and rows[2].label.text == "Inner Focus" and rows[3].label.text == "Mental Agility", "order of the tree")
         assert(rows[1].rank.text == "5/5" and rows[1].rank.tc[1] == gold[1] and rows[2].rank.text == "1/1", "rank in gold")
         assert(rows[4].label.text == "Improved Renew" and rows[4].rank.text == "2/3", "a talent without an own name carries its spell's")
@@ -24187,6 +24260,23 @@ test("talent tab rebuilt (Camelot): three cards behind the trees with name, poin
         assert(paints == 1, "three events, one paint")
         assert(rows[4].rank.text == "3/3" and not rows[4].mark.shown and not p.legend.shown and p.split.text == "31 / 21 / 0"
             and p.free.text == "1" and c2.spent.text == "21" and b.foot.number.text == "1", "applied: list, split, cards and foot follow")
+        assert(near(s2.w, room * 21 / 53) and near(track.w, room * 1 / 53), "the split line follows")
+        -- Only the last tree has points and none is free: one part over the whole line, no slit, no track;
+        -- its list head carries the third tone.
+        data.groups[1].spent, data.groups[2].spent, data.groups[3].spent, data.free = 0, 0, 5, 0
+        data.nodes[4].rank = 5
+        TL.Paint()
+        assert(not s1.shown and not s2.shown and s3.shown and near(s3.w, 220) and near(s3.points[1][4], 14) and not track.shown,
+            "one tree alone: the whole line, nothing else")
+        do
+            local third
+            for i = 1, OV.heads do if heads[i].text.text == "SHADOW" then third = heads[i] end end
+            assert(third and third.dot.vcolor[1] == tones[3][1] and third.dot.vcolor[2] == tones[3][2], "the dot follows the tree, not the row of the head")
+        end
+        data.groups[1].spent, data.groups[2].spent, data.groups[3].spent, data.free = 31, 21, 0, 1
+        data.nodes[4].rank = 0
+        TL.Paint()
+        assert(s1.shown and s2.shown and not s3.shown and near(s2.w, room * 21 / 53), "and back")
         TL.Paint = paint
         -- Secret values (data the game hides from addons): shown or left out, never computed or compared.
         local calls = S.traitCalls.GetDefinitionInfo
@@ -24222,9 +24312,13 @@ test("talent tab rebuilt (Camelot): three cards behind the trees with name, poin
         assert(bzW(fx.heads[1]).alpha == 1 and bzW(fx.currency).alpha == 1 and bzW(a.ClassBackground).alpha == 0.3,
             "switch off: Blizzard's heads and points display back, the class picture as in the plain skin")
         assert(bzW(fx.heads[1].Name).font[1] == T.display and bzW(fx.heads[1].Text).tc[1] == gold[1], "the plain skin's tree heads")
+        assert(not t1.pill.fill.shown and not t2.pill.fill.shown and not t1.pill.ring[1].shown and t1.on.fill.shown and t1.mark.shown and t2.off.fill.shown
+            and p1.normalFont == PS.FontCopy("GameFontNormal", "lite"), "switch off: the plain skin's boxes, no pills")
+        assert(not strip.shown and not badge.shown, "switch off: no strip, no badge")
         cfg.rebuilt = true
         TL.watch.Refresh()
         assert(c1.shown and bzW(fx.heads[1]).alpha == 0 and OV.frame.shown, "and on again")
+        assert(t1.pill.fill.shown and t1.pill.ring[1].shown and not t1.on.fill.shown and strip.shown and badge.shown, "pills and strip back")
         -- No talents readable (no C_Traits): the cards stay, Blizzard names its trees itself.
         C_Traits = nil
         TL.Paint()
