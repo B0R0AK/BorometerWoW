@@ -3000,11 +3000,25 @@ end
 -- Forever's group finder (Blizzard_GroupFinder_VanillaStyle, Mainline files): LFGParentFrame with three
 -- icon tabs at its side, the eye in the corner and three pages, each a portrait window of its own.
 -- `fx.entry(kind)` and `fx.whoRow()` build rows as Blizzard's ScrollBox hands them out.
+-- Regions, sizes and anchors of the page "list yourself" follow Blizzard's XML: the first skin went
+-- wrong in the game where this stand-in knew less than the XML (role pictures of the button's size,
+-- kind buttons that size themselves by their hover picture).
 function S.foreverGroupFinder(mk)
     local k = npcKit(mk)
     local fx = { globals = k.globals, kit = k, pages = {}, tabs = {}, rows = {} }
     local g, text = k.g, k.text
-    local function check() return mk.button("CheckButton", nil, { "Normal", "Pushed", "Highlight", "Checked" }) end
+    local function check()
+        local b = mk.button("CheckButton", nil, { "Normal", "Pushed", "Highlight", "Checked" })
+        mk.w(b).GetChecked = function(self) return self.checked or false end
+        return b
+    end
+    -- A region with the size and the anchors the XML gives it.
+    local function sized(region, w, h, ...)
+        local r = mk.w(region)
+        r.w, r.h = w, h
+        if select("#", ...) > 0 then r.points = { ... } end
+        return region
+    end
     local function square()
         local b = mk.button("Button", { Icon = mk.tex() }, { "Normal", "Pushed", "Highlight" })
         return mk.art(b, { b.Icon, b:GetNormalTexture(), b:GetPushedTexture(), b:GetHighlightTexture() })
@@ -3047,6 +3061,7 @@ function S.foreverGroupFinder(mk)
             Enumerate = mk.frame("Frame", { Icons = icons }), Solo = mk.frame("Frame", { Roles = solo, RolesText = text("Roles:") }),
             PlayerCount = mk.frame("Frame", { Icon = mk.tex(), Count = text("7", 1, 1, 1) }), DelistButton = square() })
         local row = mk.button("Button", { ResultBG = mk.tex(), Selected = mk.tex(), Highlight = mk.tex(), PartyIcon = mk.tex(),
+            NewPlayerFriendlyIcon = sized(atlas("newplayerchat-chaticon-newcomer"), 20, 20, { "LEFT" }),
             Name = text("Aldric", 0.78, 0.61, 0.43), Level = text("Lvl 60", 0.5, 0.5, 0.5), ClassIcon = mk.tex(),
             ActivityName = text("Scholomance", 0.5, 0.5, 0.5), DataDisplay = display, isDelisted = false, resultID = 1,
             PlaystyleLabel = kind == "nested" and text("Casual", 0, 1, 0) or nil })
@@ -3086,25 +3101,45 @@ function S.foreverGroupFinder(mk)
         ScrollBox = fx.whoBox, ScrollBar = k.scrollBar(), WhoFrameTotals = text("2 players", 1, 0.82, 0) }, 5)
 
     -- List yourself: roles, the kinds of groups, the activities with the note, two buttons.
-    local function role(name)
-        local bg = mk.tex()
-        local b = mk.button("Button", { Background = bg, cover = mk.tex(), CheckButton = check() }, { "Normal", "Highlight" })
-        mk.w(b:GetNormalTexture()).atlas = name
-        return b
+    -- LFGListingRoleTemplate: 64 x 64, a round background of 80, the grey disc `cover` (shown on a role the
+    -- class is not made for) and the role picture in the button's size. With `ticks`: the check box in
+    -- the lower left corner (LFGListingRoleButtonTemplate).
+    local function role(name, ticks)
+        local keys = { Background = sized(mk.tex(), 80, 80, { "CENTER" }), cover = mk.tex(),
+            CheckButton = ticks and sized(check(), 24, 24, { "BOTTOMLEFT", nil, "BOTTOMLEFT", -5, -5 }) or nil }
+        local b = sized(mk.button("Button", keys, { "Normal" }), 64, 64)
+        mk.w(b:GetNormalTexture()).atlas, mk.w(keys.cover).shown = name, false
+        return mk.art(b, { keys.Background, keys.cover, b:GetNormalTexture() })
     end
-    fx.solo = { Tank = role("UI-LFG-RoleIcon-Tank"), Healer = role("UI-LFG-RoleIcon-Healer"), DPS = role("UI-LFG-RoleIcon-DPS") }
-    fx.groupRole = mk.button("Button", { Background = mk.tex(), cover = mk.tex() }, { "Normal" })
+    fx.solo = { Tank = role("UI-LFG-RoleIcon-Tank", true), Healer = role("UI-LFG-RoleIcon-Healer", true),
+        DPS = role("UI-LFG-RoleIcon-DPS", true) }
+    fx.groupRole = role("UI-LFG-ICON-ROLES")
     fx.poll, fx.roleDropdown = k.panelButton("Role Poll"), k.dropdown()
-    fx.friendly = mk.button("Button", { CheckButton = check() }, { "Normal" })
+    -- "Friendly to new players": 84 x 84, the leader's crown as its picture, a nameless newcomer badge of
+    -- 20 in the upper right corner and a check box.
+    fx.badge = sized(atlas("newplayerchat-chaticon-newcomer"), 20, 20, { "TOPRIGHT", nil, "TOPRIGHT", -8, -7 })
+    fx.friendly = sized(mk.button("Button", { CheckButton = sized(check(), 24, 24, { "BOTTOMLEFT", nil, "BOTTOMLEFT", 6, 5 }) },
+        { "Normal" }), 84, 84)
+    mk.w(fx.friendly:GetNormalTexture()).atlas = "UI-LFG-RoleIcon-Leader"
+    mk.art(fx.friendly, { fx.badge, fx.friendly:GetNormalTexture() })
+    -- LFGListingCategoryTemplate, a ResizeLayoutFrame: it has no size of its own. Picture and cover fill
+    -- the button, the label hangs at its left edge; only the hover picture has a size and a centre anchor.
+    fx.KIND_W, fx.KIND_H = 312, 52
     function fx.kind(label)
-        local fs = text(label, 1, 0.82, 0)
-        local b = mk.button("Button", { Icon = atlas("groupfinder-button-dungeons"), Cover = mk.tex(), HighlightTexture = mk.tex(),
-            Label = fs, categoryID = 2 }, { "Pushed" })
+        local fs = sized(text(label, 1, 0.82, 0), nil, nil, { "LEFT", nil, "LEFT", 20, 0 })
+        local b = mk.button("Button", { Icon = atlas("groupfinder-button-dungeons"), Cover = mk.tex(),
+            HighlightTexture = sized(mk.tex(), fx.KIND_W, fx.KIND_H, { "CENTER" }), Label = fs, categoryID = 2 }, { "Pushed" })
         local w = mk.w(b)
-        function w:SetNormalFontObject(o) self.normalFont = o end
-        function w:SetHighlightFontObject(o) self.highlightFont = o end
-        function w:SetDisabledFontObject(o) self.disabledFont = o end
-        return b
+        function w:GetText() return mk.w(fs).text end
+        function w:GetFontString() return fs end
+        return mk.art(b, { b.Icon, b.Cover, b:GetPushedTexture(), b.HighlightTexture })
+    end
+    -- What Blizzard's ResizeLayoutMixin:Layout makes of the button: the extents of the hover picture, if
+    -- it still has its size and its one centre anchor; else only the label is left to measure (20 + text).
+    function fx.kindSize(b)
+        local h = mk.w(b.HighlightTexture)
+        if h.points and #h.points == 1 and h.points[1][1] == "CENTER" then return h.w, h.h end
+        return 20 + 8 * #mk.w(b.Label).text, 14
     end
     fx.kinds = { fx.kind("Dungeons"), fx.kind("Raids") }
     function fx.activityRow()
@@ -3125,7 +3160,10 @@ function S.foreverGroupFinder(mk)
     fx.rolesArt = mk.tex()
     fx.rolesSection = mk.art(mk.frame("Frame"), { fx.rolesArt })
     fx.categoryView = mk.frame("Frame", { CategoryButtons = fx.kinds })
+    -- Both foot buttons are 28 high and stand 16 above the page's lower edge.
     fx.post, fx.back = k.panelButton("List Myself"), k.panelButton("Back")
+    sized(fx.post, 109, 28, { "BOTTOMRIGHT", nil, "BOTTOMRIGHT", -21, 16 })
+    sized(fx.back, 111, 28, { "BOTTOMLEFT", nil, "BOTTOMLEFT", 21, 16 })
     local listInset, listInsetBg = inset()
     fx.divider = mk.frame("Frame")
     fx.listing = page("LFGListingFrame", { Inset = listInset, RolesSection = fx.rolesSection, DividerFrame = fx.divider,
@@ -3134,6 +3172,7 @@ function S.foreverGroupFinder(mk)
         NewPlayerFriendlyButton = fx.friendly, PostButton = fx.post, BackButton = fx.back,
         LockedView = mk.frame("Frame", { ErrorText = text("Only the leader", 1, 0.82, 0), ActivityText = text("Listed for", 1, 0.82, 0) }) }, 0)
     fx.pages.LFGListingFrame.insetBg = listInsetBg
+    mk.w(fx.listing).w, mk.w(fx.listing).h = 458, 535  -- LFGParentFrame's size; the pages fill it
 
     -- The window: no art of its own, a close button under its name, the eye, three side tabs.
     for i, key in ipairs({ "ListingTab", "BrowsingTab", "WhoListingTab" }) do

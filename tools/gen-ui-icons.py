@@ -3,6 +3,7 @@
 
 Same family as the micro menu (full shapes, few gaps): grid and pen come from tools/gen-micro-icons.py.
 Signs on unit frames lie on coloured bars, so they carry a dark edge in the picture; the tint leaves it dark.
+The roles of the group finder are the same shapes without that edge, at 64 px.
 Files are 32 px for small places and 64 px for buttons: the game only mixes four pixels when it shrinks a picture.
 With --sheet PATH it also writes a preview: every sign, also the micro menu's, at 14, 20 and 40 px, light,
 gold and dimmed, shrunk the way the game does it.
@@ -46,6 +47,13 @@ def damager(p):  # one broad sword
 def combat(p):  # two crossed swords
     sword(p, 3.5, 4, 5.8, 2.6)
     p.im.paste(255, mask=p.im.transpose(Image.FLIP_LEFT_RIGHT))
+
+
+def newcomer(p):  # a sprout: two leaves on a stem
+    leaf = curve((12, 13.4), (6.4, 13.8), (2.6, 10), (2.4, 4)) + curve((2.4, 4), (8.4, 3.6), (12, 7.4), (12, 13.4))
+    p.shape(*leaf)
+    p.shape(*mirror(leaf))
+    p.shape(*box(10.5, 9, 13.5, 22, 1.4))
 
 
 def assist(p):  # two chevrons, a badge of rank
@@ -162,6 +170,7 @@ def offline(p):
 
 FRAME = {"tank": tank, "healer": healer, "damager": damager, "leader": micro.legacy, "assist": assist, "combat": combat,
          "resting": resting, "ready": ready, "notready": notready, "waiting": waiting}
+ROLES = {"tank": tank, "healer": healer, "damager": damager, "newcomer": newcomer}  # large, for the group finder
 ARROWS = {"left": left, "down": down}
 STATUS = {"online": online, "away": away, "busy": busy, "offline": offline}
 LARGE = {"sort": sort, "repair": repair, "repairall": repairall, "repairguild": repairguild, "junk": junk,
@@ -233,6 +242,8 @@ def sheet(path):
 if __name__ == "__main__":
     for name, fn in FRAME.items():
         save("unit-" + name + ".tga", *picture(fn, 32, True))
+    for name, fn in ROLES.items():
+        save("role-" + name + ".tga", *picture(fn, 64))
     for name, fn in {**ARROWS, **STATUS}.items():
         save("sign-" + name + ".tga", *picture(fn, 32, soft=name in ARROWS))
     for name, fn in LARGE.items():

@@ -43,8 +43,9 @@ local function quiet(fs, c)
 end
 GF.Quiet = quiet
 
--- BoroUI's sign in Blizzard's own texture, in the role's colour. Blizzard sets alpha and grey on these
--- textures with every update (a delisted group is dimmed), so a second picture above would not follow.
+-- BoroUI's sign in Blizzard's own texture, in the role's colour. Only for the small pictures of the list
+-- rows: they have a fixed size, and Blizzard sets alpha and grey on them with every update (a delisted
+-- group is dimmed), which a second picture above would not follow.
 local function roleSign(tex, key, tone)
     local r = ROLE[key]
     if not CS.IsTexture(tex) or not r then return end
@@ -54,7 +55,6 @@ local function roleSign(tex, key, tone)
     tex:SetVertexColor(tone[1], tone[2], tone[3], 1)
     signed[tex] = key
 end
-GF.RoleSign = roleSign
 function GF.SignOf(tex) return signed[tex] end  -- tests
 
 -- Blizzard puts a role, a class or an empty place into the same texture: the atlas name tells which.
@@ -102,6 +102,12 @@ local function entry(row)
         face(row.PlaystyleLabel, Theme.body)
         face(d.Comment, Theme.body)
         PS.IconButton(d.DelistButton)
+        -- "Friendly to new players": BoroUI's sprout in Blizzard's picture, which has a fixed size.
+        if CS.IsTexture(row.NewPlayerFriendlyIcon) then
+            row.NewPlayerFriendlyIcon:SetTexture("Interface\\AddOns\\BoroUI\\Media\\role-newcomer.tga")
+            row.NewPlayerFriendlyIcon:SetTexCoord(0, 1, 0, 1)
+            Skin.Tint(row.NewPlayerFriendlyIcon, C.inkSoft)
+        end
     end
     -- Names and notes keep Blizzard's colours (class, matching activity, delisted). Numbers are gold,
     -- but not on a delisted group: Blizzard greys those.
