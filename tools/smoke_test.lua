@@ -10563,9 +10563,8 @@ test("unit frames: groove, dark edge and shadow in every design, the raid only w
     local e = r.body
     assert(e.rim.shown and e.rim.vcolor[1] == pitch[1] and e.rim.h == g.body + 4 and e.rim.masks[e.rimMask] and e.back.h == g.body + 2, "a dark edge around the light one, in the bar's shape")
     assert(f.health.shade[3].masks[e.masks[2]], "the groove is cut round")
-    assert(r.shadow.vcolor[4] == 0 and r.barShadow.shown, "shadow under the bars, none under the ring")
-    assert(r.barShadow.points[1][4] > 0 and r.barShadow.points[1][4] < g.portrait and tr.barShadow.points[1][4] < 0, "it begins under the ring, mirrored on the target")
-    assert(not BorometerUnit_party1.roundParts.barShadow and not raid.roundParts, "no bar shadow in the group, the raid stays flat")
+    assert(r.shadow.vcolor[4] == 0 and r.barShadow == nil, "round: no shadow under ring or bars")
+    assert(tr.barShadow == nil and not raid.roundParts, "none on the target either, the raid stays flat")
     -- Threat still colours ring and edge; the dark edge stays.
     local was = c.threatRound
     c.threatRound, S.threat = "all", 3
@@ -10579,10 +10578,10 @@ test("unit frames: groove, dark edge and shadow in every design, the raid only w
     -- The switch.
     c.shadow = false
     OF:Apply()
-    assert(r.shadow.vcolor[4] == 0 and not r.barShadow.shown and e.rim.shown, "off: no shadow, the edge stays")
+    assert(r.shadow.vcolor[4] == 0 and e.rim.shown, "off: no shadow, the edge stays")
     c.style = "flat"
     OF:Apply()
-    assert(not f.plate.shadow.shown and not r.barShadow.shown and not e.rim.shown, "off in the flat design; nothing of the round one left")
+    assert(not f.plate.shadow.shown and not e.rim.shown, "off in the flat design; nothing of the round one left")
     c.shadow = true
     OF:Apply()
     assert(f.plate.shadow.shown, "on again")

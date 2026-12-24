@@ -214,14 +214,6 @@ local function applyRound(f, o, g, on)
             r.shadow = Art.Texture(f, Art.SHADOW, "BACKGROUND", -8)
             -- Child frames draw over their parent's textures. Portrait and ring move onto a frame
             -- above the bars, so the bars can begin under the ring.
-            -- The same under the bars, except in a group: the rows stand too close for it.
-            if not f.isGroup then
-                r.barShadow = f:CreateTexture(nil, "BACKGROUND", nil, -8)
-                r.barShadow:SetTexture(Theme.shadow.file)
-                local m = Theme.shadow.margin
-                r.barShadow:SetTextureSliceMargins(m, m, m, m)
-                r.barShadow:SetVertexColor(0, 0, 0, 0.7)
-            end
             r.top = CreateFrame("Frame", nil, f)
             r.top:SetAllPoints(f)
             f.roundParts = r
@@ -240,15 +232,6 @@ local function applyRound(f, o, g, on)
             r.shadow:ClearAllPoints()
             r.shadow:SetPoint("CENTER", f.portrait, "CENTER", 0, -2)
             if not f.threatLast then r.shadow:SetVertexColor(0, 0, 0, ringShade()) end
-        end
-        if r.barShadow then
-            -- Its near end fades out under the ring.
-            local cut = g.bare and -6 or (g.under - 14)
-            local left, right = g.mirror and -6 or cut, g.mirror and cut or -6
-            r.barShadow:SetShown(ns.Config:Get("ownframes").shadow ~= false)
-            r.barShadow:ClearAllPoints()
-            r.barShadow:SetPoint("TOPLEFT", f, "TOPLEFT", g.barX + left, g.barY + 4)
-            r.barShadow:SetPoint("BOTTOMRIGHT", f, "TOPLEFT", g.barX + g.barW - right, g.barY - (g.body or g.health) - 8)
         end
         if not r.on then f.portrait:AddMaskTexture(r.mask) end
         f.portrait:SetTexCoord(0, 1, 0, 1)
@@ -332,7 +315,6 @@ local function applyRound(f, o, g, on)
         r.rim:SetShown(false)
         r.lvRim:SetShown(false)
         r.shadow:SetShown(false)
-        if r.barShadow then r.barShadow:SetShown(false) end
         f.portrait:RemoveMaskTexture(r.mask)
         f.portrait:SetTexCoord(0.12, 0.88, 0.12, 0.88)
         if f.power and r.powerLevel then f.power:SetFrameLevel(r.powerLevel) end
