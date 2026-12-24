@@ -125,6 +125,9 @@ Skins\Trainer.lua
 Skins\LootRoll.lua
 Skins\Gossip.lua
 Skins\Talents.lua
+Skins\TalentData.lua
+Skins\TalentBuild.lua
+Skins\TalentOverview.lua
 Skins\Baganator.lua
 Skins\AuctionParts.lua
 Skins\SpellBook.lua

@@ -179,6 +179,7 @@ U.REDRAW = {
     end,
     micromenu = function() call(ns.Skin, "ApplyMicroMenu") end,
     character = character,
+    talents = function() call(ns.TalentsSkin and ns.TalentsSkin.watch, "Refresh") end,
     skinLook = function()
         ns.Skin.ApplyAllLooks()
         ns.Skin.ApplyQuestDark()

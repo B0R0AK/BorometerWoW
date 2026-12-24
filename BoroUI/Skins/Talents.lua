@@ -3,6 +3,7 @@ local _, ns = ...
 -- Talent window of WoW Forever: the shell, head and foot of the talent tab, tree heads, tabs.
 -- Nodes, arrows, gates and the points display carry state and are not restyled.
 -- The talent tab gets no hook, script, field or anchor change; Retail's spec tab keeps its hooks.
+-- Forever's three trees get cards and an overview on top of this skin (Skins/TalentBuild.lua).
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -16,6 +17,7 @@ ns.TalentsSkin = TL
 TL.DUAL_SPEC_FONT = "GameFontNormal"
 -- The plate follows the text Blizzard sets 4 px low; the unchosen spec gets a quiet box.
 TL.DUAL_SPEC_SHAPE = { top = 8, bottom = 0, side = 1, rest = true }
+TL.CLASS_ALPHA = 0.3  -- the class picture behind the trees, quiet
 
 local done = setmetatable({}, { __mode = "k" })
 local TALENT_ART = { "Background", "BackgroundBorder", "DividerHorizontalLeft",
@@ -46,7 +48,7 @@ local function talents(t)
     if not done[t] then
         done[t] = true
         for _, key in ipairs(TALENT_ART) do Skin.Hide(t[key]) end
-        if CS.IsTexture(t.ClassBackground) then t.ClassBackground:SetAlpha(0.3) end
+        if CS.IsTexture(t.ClassBackground) then t.ClassBackground:SetAlpha(TL.CLASS_ALPHA) end
         Theme:Plate(t, { fill = C.pitch, ring = C.hair })
         local apply = t.ApplyButton
         if CS.Free(apply) then Parts.Button(apply, true) end  -- the one hot button of the talent bar
@@ -80,11 +82,14 @@ function TL.Paint()
     end
     if isWidget(frame.TabSystem) then PS.Tabs(frame.TabSystem.tabs) end
     talents(frame.TalentsFrame)
+    ns.TalentBuild.Paint(frame, frame.TalentsFrame)
     Parts.PaintInks()
 end
 
+-- The trait events tell that a point was set or taken back; all of them end in one paint a frame later.
 local EVENTS = { "TRAIT_CONFIG_UPDATED", "TRAIT_CONFIG_LIST_UPDATED", "ACTIVE_COMBAT_CONFIG_CHANGED",
-    "PLAYER_TALENT_UPDATE", "ACTIVE_PLAYER_SPECIALIZATION_CHANGED", "SELECTED_LOADOUT_CHANGED" }
+    "PLAYER_TALENT_UPDATE", "ACTIVE_PLAYER_SPECIALIZATION_CHANGED", "SELECTED_LOADOUT_CHANGED",
+    "TRAIT_NODE_CHANGED", "TRAIT_TREE_CHANGED", "TRAIT_TREE_CURRENCY_INFO_UPDATED" }
 TL.watch = PS.Watcher("Talents", function() TL.Paint() end, EVENTS)
 function TL.IsOn() return TL.on == true end
 
