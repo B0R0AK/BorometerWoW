@@ -352,6 +352,8 @@ function P.Build()
     s.row("Stil", UI.Choice(f, { { "bar", "Eine Leiste" }, { "buttons", "Kacheln" }, { "icons", "Nur Symbole" } },
         cfgGet("micromenu", "style"), cfgSet("micromenu", "style"), micro))
     s.check("Erst bei Maus darüber zeigen", cfgGet("micromenu", "fade"), cfgSet("micromenu", "fade"), micro)
+    s.check("Porträt am Charakterknopf", cfgGet("micromenu", "portrait"), cfgSet("micromenu", "portrait"), micro)
+    s.check("Blizzards Symbole statt BoroUIs Zeichen", cfgGet("micromenu", "blizzard"), cfgSet("micromenu", "blizzard"), micro)
     ns.BlizzardPage.Micro(s, f)
     ns.BlizzardPage.Bags(s, f)
 
