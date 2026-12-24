@@ -21694,6 +21694,81 @@ test("tooltips: head band behind the first line of a data tooltip with a body; c
     ITEM_QUALITY_COLORS, o.alpha = oldColors, 0.97
 end)
 
+test("tooltips: line spacing follows the setting while the band is on; band off hands Blizzard's back", function()
+    local TS = ns.TooltipSkin
+    local o = ns.Config:Get("tooltips")
+    assert(o.lineGap == 4 and o.band == true, "4 px by default (Blizzard: 2)")
+    tipWrites, tipReads = {}, {}
+    TS.lastError = nil
+    local body = { { leftText = S.secret("name", "string") }, { leftText = S.secret("line", "string") } }
+    local function show(tip) S.tipData(tip, { type = Enum.TooltipDataType.Item, plainType = Enum.TooltipDataType.Item, id = 100, lines = body }) end
+    local p, w = newTip()
+    local sets, set = 0, w.SetCustomLineSpacing
+    w.SetCustomLineSpacing = function(self, n) sets = sets + 1 return set(self, n) end
+    TS.Style(p)
+    assert(w.lineSpacing == 4 and sets == 1, "set once when the tooltip is styled")
+    for _ = 1, 3 do show(p) end
+    TS.Apply()
+    assert(sets == 1, "not set again while the value stays: " .. sets)
+    local box = TS.Band(p)
+    assert(box and #box.points == 2 and box.points[1][2] == p and box.points[2][2] == p and box.h == TS.BandHeight(p),
+        "the band still hangs on the tooltip only, with a fixed height")
+    -- Should the client drop the value, the next data bring it back.
+    w.lineSpacing = nil
+    show(p)
+    assert(w.lineSpacing == 4 and sets == 2, "set again after a loss")
+    -- The stepper on the page.
+    o.lineGap = 6
+    TS.Apply()
+    assert(w.lineSpacing == 6 and sets == 3 and box.h == TS.BandHeight(p), "the setting works at once; the band keeps its height")
+    o.lineGap = 40
+    TS.Apply()
+    assert(w.lineSpacing == 8, "kept inside 2 to 8")
+    -- A value the client hides is never compared.
+    w.GetCustomLineSpacing = function() return S.secret("spacing") end
+    o.lineGap = 4
+    TS.Apply()
+    assert(w.lineSpacing == 4 and TS.lastError == nil, "a secret answer: set, nothing compared")
+    w.GetCustomLineSpacing = nil
+    -- Band off: Blizzard's default (no value) comes back, once.
+    sets = 0
+    o.band = false
+    TS.Apply()
+    assert(w.lineSpacing == nil and sets == 1, "band off: Blizzard's spacing")
+    TS.Apply()
+    show(p)
+    assert(sets == 1, "and left alone afterwards")
+    -- A tooltip BoroUI never spaced keeps what Blizzard gave it.
+    local p2, w2 = newTip()
+    w2.lineSpacing = 9
+    TS.Style(p2)
+    TS.Apply()
+    assert(w2.lineSpacing == 9, "not BoroUI's: untouched")
+    -- A client that wants a number: 2 is Blizzard's default.
+    o.band = true
+    TS.Apply()
+    assert(w.lineSpacing == 4 and w2.lineSpacing == 4)
+    w.SetCustomLineSpacing = function(self, n) if n == nil then error("usage") end self.lineSpacing = n end
+    o.band = false
+    TS.Apply()
+    assert(w.lineSpacing == 2 and w2.lineSpacing == nil and TS.lastError == nil, "refused: the default as a number")
+    o.band = true
+    TS.Apply()
+    -- An embedded tooltip has no plate: its spacing stays Blizzard's.
+    local p3, w3 = newTip({ IsEmbedded = true })
+    TS.Style(p3)
+    show(p3)
+    assert(w3.lineSpacing == nil, "embedded: untouched")
+    assert(#tipWrites == 0 and #tipReads == 0, "no field written, no line read: " .. table.concat(tipWrites, ","))
+    -- On the page: the stepper under the head band's switch.
+    local St = ns.Settings
+    St:Open("tooltips", "look")
+    local found
+    for _, e in ipairs(St.BuildIndex()) do if e.text == ns.L("Zeilenabstand") then found = e.key end end
+    assert(found == "tooltips", "the stepper is on the page Tooltips")
+    BorometerSettings:Hide()
+end)
+
 test("tooltips: place as Blizzard, at the mouse or fixed (mover Tooltip); unit tooltips hidden in combat", function()
     local TS = ns.TooltipSkin
     local P = TS.Place

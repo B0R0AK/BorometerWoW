@@ -109,6 +109,9 @@ function widget:GetTop() return self.bottom and self.h and self.bottom + self.h 
 function widget:GetHeight() return self.h end
 function widget:SetScale(s) self.scale = s end
 function widget:GetScale() return self.scale or 1 end
+-- A tooltip's line spacing: nil until set, as in the client.
+function widget:SetCustomLineSpacing(n) self.lineSpacing = n end
+function widget:GetCustomLineSpacing() return self.lineSpacing end
 function widget:SetFrameStrata(st) self.strata = st end
 function widget:GetFrameStrata() return self.strata or "MEDIUM" end
 function widget:GetName() return self.name end
