@@ -101,11 +101,12 @@ T.BLIZZARD_FILL = BLIZZARD_FILL
 -- textures, made once per tooltip. They hang on the tooltip only and are as tall as one line of
 -- the head font: hung on Blizzard's first line, a recipe's tooltip flickered in the game (the
 -- name of the made item wrapped on every other refresh).
-local TEXT_TOP, BAND_FOOT = 10, 5  -- Blizzard's gap above the first line; room under the name
+local TEXT_TOP, LINE = 10, 1.2  -- Blizzard's gap above the first line; a line's height per font size
 local function bandHeight()
     local o = cfg()
     local size = o.font and math.max(9, (tonumber(o.size) or 12) + 2) or 14
-    return TEXT_TOP + size + BAND_FOOT
+    -- Ends where the first line ends: the second line keeps Blizzard's gap to the band.
+    return TEXT_TOP + math.floor(size * LINE + 0.5)
 end
 local SHAPE_SIZE = 32  -- pixels of the corner pictures (Media/round9.tga)
 local function buildBand(tooltip, line)
