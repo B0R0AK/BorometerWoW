@@ -20906,8 +20906,8 @@ test("tooltips: head band behind the first line of a data tooltip with a body; c
     assert(TS.Band(p) == box and not box.shown, "the strip itself is never drawn")
     assert(box.points[1][2] == p and box.points[2][2] == p and box.points[1][4] == 1 and box.points[1][5] == -1,
         "one pixel inside the plate: its ring stays visible")
-    assert(box.points[3][1] == "BOTTOM" and box.points[3][2] == name and box.points[3][3] == "BOTTOM",
-        "as high as the first line, by anchor: a name that wraps takes the band along")
+    -- Report of the owner (24.12.2026, video): hung on Blizzard's first line, a recipe's tooltip flickered.
+    assert(#box.points == 2 and box.h and box.h > 20, "hung on the tooltip only, one head line high")
     for _, t in ipairs({ fill, left, right, mid }) do
         assert(t.shown and sameColor(t, C.ridge) and math.abs(t.vcolor[4] - 0.9) < 0.001, "lighter than the plate, its opacity")
     end
@@ -21028,10 +21028,8 @@ test("tooltips: head band behind the first line of a data tooltip with a body; c
     end
     show(p4, { type = T.Item, id = 100, lines = body })
     show(p4, { type = T.Item, id = 100, lines = body })
-    assert(TS.Band(p4) == nil and made == 6 and TS.lastError == nil, "refused anchor: hidden, built once: " .. made)
-    refuse = false
-    show(p4, { type = T.Item, id = 100, lines = body })
-    assert(TS.Band(p4) ~= nil and made == 6, "allowed later: the same textures show")
+    -- Nothing hangs on Blizzard's line any more, so there is nothing the client could refuse.
+    assert(TS.Band(p4) ~= nil and made == 6 and TS.lastError == nil, "no anchor on the first line, built once: " .. made)
     assert(setPoint == w4.TextLeft1.SetPoint, "Blizzard's line keeps its methods")
 
     -- A forbidden first line: no band, the line is not touched.

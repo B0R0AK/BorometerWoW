@@ -97,9 +97,16 @@ local function styleBar(tooltip)
 end
 T.BLIZZARD_FILL = BLIZZARD_FILL
 
--- The head band: a lighter strip behind the first line and a 2 px line under it. BoroUI's own
--- textures, made once per tooltip. They hang on the first line, so they follow a name that wraps;
--- nothing is measured or read.
+-- The head band: a lighter strip behind the first line and a thin line in its foot. BoroUI's own
+-- textures, made once per tooltip. They hang on the tooltip only and are as tall as one line of
+-- the head font: hung on Blizzard's first line, a recipe's tooltip flickered in the game (the
+-- name of the made item wrapped on every other refresh).
+local TEXT_TOP, BAND_FOOT = 10, 5  -- Blizzard's gap above the first line; room under the name
+local function bandHeight()
+    local o = cfg()
+    local size = o.font and math.max(9, (tonumber(o.size) or 12) + 2) or 14
+    return TEXT_TOP + size + BAND_FOOT
+end
 local SHAPE_SIZE = 32  -- pixels of the corner pictures (Media/round9.tga)
 local function buildBand(tooltip, line)
     local band = { parts = {}, name = line }
@@ -156,11 +163,7 @@ local function setBand(tooltip, shown, r, g, b)
         band = buildBand(tooltip, line)
         bands[tooltip] = band
     end
-    if shown and not band.hung then
-        -- Should the client refuse the anchor on Blizzard's line: no band now, tried again later.
-        band.hung = pcall(band.box.SetPoint, band.box, "BOTTOM", band.name, "BOTTOM", 0, 0)
-        shown = band.hung
-    end
+    if shown then band.box:SetHeight(bandHeight()) end
     band.shown, band.colored = shown, shown and r ~= nil
     local fill, alpha = C.ridge, cfg().alpha
     for i = 1, #band.parts do
