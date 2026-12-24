@@ -1,13 +1,12 @@
 local _, ns = ...
-local L = ns.L
 
 -- Entry points: /boro, addon compartment, BoroUI's edit mode, Blizzard's Edit Mode. Edit Mode is
 -- followed through EventRegistry only; nothing is registered into Edit Mode itself ("taint":
 -- the game marks what addon code touches and later blocks protected actions).
+-- The windows themselves are in the addon BoroUI_Options; ns.WithOptions loads it first
+-- (Core/OptionsLoader.lua). Choosing an element in the game: its file HubPick.lua.
 local Hub = {}
 ns.Hub = Hub
-local Theme = ns.Theme
-local C = Theme.color
 
 -- Blizzard decorations that can be hidden.
 ns.Config:Register("hide", { endCaps = false, bagBar = false })
@@ -68,6 +67,7 @@ end
 
 -- Opens BoroUI's edit mode (never toggles). The bar: EditBar.lua.
 function Hub:ToggleMovers()
+    ns.LoadOptions()  -- the edit bar and the quick settings come with the options
     Hub.returnToSettings = BorometerSettings ~= nil and BorometerSettings:IsShown()
     if BorometerSettings then BorometerSettings:Hide() end
     if ns.Mover.picking then ns.Mover:SetUnlocked(false) end
@@ -76,102 +76,29 @@ end
 
 -- Opens the settings window.
 function Hub:Toggle()
-    ns.Settings:Toggle()
+    ns.WithOptions(function() ns.Settings:Toggle() end)
 end
 
 function Hub:Show()
-    ns.Settings:Open()
+    ns.WithOptions(function() ns.Settings:Open() end)
 end
-
--- Switch "places per Edit Mode layout".
-local layoutChecks = {}
-local function layoutCheck(parent)
-    local c
-    c = ns.UI.Check(parent, 150, "Plätze je Layout",
-        function() return ns.MoverLayouts.Mode() == "layout" end,
-        function(v) ns.MoverLayouts:SetMode(v and "layout" or "profile") end,
-        function() for _, other in ipairs(layoutChecks) do other:Refresh() end end)
-    c:HookScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:SetText(L("Plätze je Layout"))
-        Theme:TipLine(GameTooltip, L("BoroUI merkt die Plätze für jedes Layout von Blizzards Edit Mode einzeln und wechselt sie mit dem Layout."), true)
-        Theme:TipLine(GameTooltip, L("Beim Umschalten geht nichts verloren."), true)
-        GameTooltip:Show()
-    end)
-    c:HookScript("OnLeave", function() GameTooltip:Hide() end)
-    layoutChecks[#layoutChecks + 1] = c
-    c:Refresh()
-    return c
-end
-Hub.LayoutCheck = layoutCheck
-
--- "Im Spiel anklicken …": the handles show, a click on one opens the element's settings.
-local pickBar
-local reopen  -- the settings window was open before
-local function buildPickBar()
-    pickBar = CreateFrame("Frame", "BorometerPickBar", UIParent)
-    pickBar:SetFrameStrata("FULLSCREEN")  -- above the handles
-    pickBar:SetPoint("TOP", 0, -12)
-    pickBar:EnableMouse(true)
-    Theme:Plate(pickBar, { radius = Theme.radius.surface, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
-    local text = Theme:Text(pickBar, nil, C.text, "label")
-    text:SetPoint("LEFT", 14, 0)
-    text:SetText(L("Klick auf ein Element öffnet seine Einstellungen · Esc bricht ab"))
-    pickBar.cancel = ns.UI.Button(pickBar, "Abbrechen", 90, function() Hub:EndPick() end)
-    pickBar.cancel:SetPoint("RIGHT", -10, 0)
-    pickBar:SetSize(14 + (text:GetStringWidth() or 400) + 16 + 90 + 10, 40)
-end
-
-function Hub:Pick()
-    if InCombatLockdown() then
-        ns.Debug.Print("Im Kampf nicht möglich.")
-        return
-    end
-    reopen = ns.Settings:IsShown()
-    if reopen then BorometerSettings:Hide() end
-    if ns.Mover:IsUnlocked() then ns.Mover:SetUnlocked(false) end
-    ns.Mover.picking = true
-    ns.Mover:SetUnlocked(true)
-end
-
--- id: the element clicked; nil: cancelled, the settings come back as they were.
-function Hub:EndPick(id)
-    ns.Mover:SetUnlocked(false)
-    if id then
-        local key = ns.QuickSettings.PageOf(id)
-        ns.Settings:Open(key or "move", key and ns.Settings.AreaOf(key, id))
-    elseif reopen then
-        ns.Settings:Open()
-    end
-end
-
--- Tooltip of a handle: "Einheitenfenster › Ziel".
-function Hub.PickTitle(entry)
-    local p = ns.Settings.PageEntry(ns.QuickSettings.PageOf(entry.id) or "move")
-    return L(p[2]) .. " › " .. L(entry.label)
-end
-
-hooksecurefunc(ns.Mover, "SetUnlocked", function()
-    local picking = ns.Mover.picking
-    if picking and not pickBar then buildPickBar() end
-    if pickBar then pickBar:SetShown(picking and true or false) end
-end)
 
 -- Blizzard's Edit Mode is its own thing: BoroUI's handles do not show in it. A running visit of
 -- BoroUI's edit mode ends (its changes stay, or go when the player chose "Verwerfen" on the
 -- way here); BoroUI's button shows beside Blizzard's window.
 local function onEnterEditMode()
     local M = ns.Mover
+    local bar = ns.EditBar  -- nil until BoroUI_Options is loaded
     if M.picking then
         M:SetUnlocked(false)
     elseif M:IsUnlocked() then
-        if ns.EditBar.pending == "discard" then ns.MoverSession.Discard() else ns.MoverSession.Save() end
+        if bar and bar.pending == "discard" then ns.MoverSession.Discard() else ns.MoverSession.Save() end
     end
-    ns.EditBar.ShowSide()
+    ns.WithOptions(function() ns.EditBar.ShowSide() end)
 end
 
 local function onExitEditMode()
-    ns.EditBar.HideSide()
+    if ns.EditBar then ns.EditBar.HideSide() end
 end
 
 -- BoroUI's button in the game menu: our own frame, never from Blizzard's button pool (taint).
@@ -181,7 +108,7 @@ local function gameMenuButton()
     local b = ns.UI.Button(menu, "BoroUI", 200, function()
         if PlaySound and SOUNDKIT then PlaySound(SOUNDKIT.IG_MAINMENU_OPTION) end
         if HideUIPanel then HideUIPanel(menu) else menu:Hide() end
-        ns.Settings:Open()
+        Hub:Show()
     end)
     Hub.gameMenuButton = b
     local ROOM = 14
@@ -220,3 +147,17 @@ end)
 function Borometer_OnAddonCompartmentClick()
     Hub:Toggle()
 end
+
+-- First start of BoroUI on this character: the welcome assistant, a moment after the world is in.
+-- Only this test runs at every login; the assistant's files load when it is due.
+local first = {}
+ns.Events:Register("PLAYER_ENTERING_WORLD", first, function()
+    ns.Events:Unregister("PLAYER_ENTERING_WORLD", first)
+    if not BorometerDB or (BorometerDB.welcomed and BorometerDB.welcomed[ns.charKey]) then return end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(3, function()
+            if InCombatLockdown() then return end
+            ns.WithOptions(function() ns.Debug.Guard("Welcome", ns.Welcome.Open) end)
+        end)
+    end
+end)

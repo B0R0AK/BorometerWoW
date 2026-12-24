@@ -162,6 +162,15 @@ Stand: 2026-10-17. **Nichts davon wurde im Spiel getestet.**
 
 Prüfmethode je Punkt: `/console scriptErrors 1`, Secrets erzwingen (siehe oben), Ergebnis hier nachtragen.
 
+### Zweites Addon `BoroUI_Options`, LoadOnDemand (24.12.2026)
+Belegt (`AddOnsDocumentation.lua`, Branch `forever`): `C_AddOns.LoadAddOn(name)` liefert `loaded, value` (Grund als Text), ist nicht als geschützt markiert und trägt keine Kampf-Einschränkung; `IsAddOnLoaded` liefert `loadedOrLoading, loaded`.
+Annahmen, im Spiel prüfen (Retail und Forever):
+- `## LoadOnDemand: 1` mit `## Dependencies: BoroUI` lädt in beiden Clients erst bei `LoadAddOn`; die Interface-Zeile `120105, 16001` gilt wie beim Kern.
+- Der Grund bei fehlendem oder ausgeschaltetem Addon ist `MISSING` bzw. `DISABLED` (BoroUI zeigt ihn nur an, wertet ihn nicht aus).
+- Die Dateien von `BoroUI_Options` legen beim Laden keine Frames an (am Code geprüft). Das erste Laden im Kampf schiebt BoroUI trotzdem auf (`ns.Combat:Defer`), weil rund 700 KB Lua den Kampf stocken ließen; wie lange das erste Öffnen außerhalb des Kampfs dauert, ist nicht gemessen.
+- `ADDON_LOADED` für `BoroUI_Options` erreicht alle Handler des Kerns; im Stub läuft das ohne Fehler.
+- Die Globale `BoroUI_NS` ist von Addon-Code geschrieben (getaintet); nur BoroUIs eigene Dateien lesen sie.
+
 ## Stand nach Welle 1 (gebaut, nicht im Spiel getestet)
 Gebaut: Cast-Balken, Auren (AuraContainer), Frame-Extras, Cooldown Manager, Boss-Timeline, Damage-Meter-Skin, 12 Fenster-Skins. Der Smoke-Test prüft Struktur und Secret-Sicherheit gegen Attrappen, nicht das Verhalten des Clients.
 

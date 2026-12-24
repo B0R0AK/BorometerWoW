@@ -6,6 +6,8 @@ local T = ns.LocaleEN
 
 -- General
 T["Im Kampf nicht möglich."] = "Not possible in combat."
+T["BoroUI_Options ist nicht installiert oder ausgeschaltet (%s)."] = "BoroUI_Options is not installed or switched off (%s)."
+T["Die Einstellungen öffnen sich nach dem Kampf."] = "The settings open after the fight."
 T["an"] = "on"
 T["aus"] = "off"
 T["nach /reload"] = "after /reload"

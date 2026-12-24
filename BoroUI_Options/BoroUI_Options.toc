@@ -1,0 +1,71 @@
+## Interface: 120105, 16001
+## Title: BoroUI Options
+## Title-deDE: BoroUI Einstellungen
+## Notes: Settings window, designers and the welcome assistant of BoroUI. Loads when you open them.
+## Notes-deDE: Einstellungen, Designer und Assistent von BoroUI. Lädt erst, wenn du sie öffnest.
+## Author: B0R0AK
+## Version: 0.1.0
+## Category: Unit Frames
+## Category-deDE: Einheitenfenster
+## Dependencies: BoroUI
+## LoadOnDemand: 1
+## IconTexture: Interface\AddOns\BoroUI\Media\icon
+## X-Website: https://github.com/B0R0AK/BorometerWoW
+
+Modules\Options\Undo.lua
+Modules\Options\ApplyAll.lua
+Modules\Options\FineRows.lua
+Modules\Options\Tiles.lua
+Modules\Options\DesignBench.lua
+Modules\Options\QuickSettings.lua
+Modules\DamageMeterSkin\LayoutOptions.lua
+Modules\DamageMeterSkin\Options.lua
+Modules\DamageMeterSkin\RowStage.lua
+Modules\DamageMeterSkin\RowDesigner.lua
+Modules\OwnFrames\AuraOptions.lua
+Modules\OwnFrames\RaidOptions.lua
+Modules\OwnFrames\Designer.lua
+Modules\OwnFrames\DesignerStage.lua
+Modules\OwnFrames\DesignerTools.lua
+Modules\OwnFrames\CastDesigner.lua
+Modules\OwnFrames\CastStage.lua
+Modules\OwnFrames\CastInspector.lua
+Modules\OwnFrames\CastOptions.lua
+Modules\OwnFrames\DesignerCast.lua
+Modules\OwnFrames\DesignerAuras.lua
+Modules\OwnFrames\DesignerPower.lua
+Modules\XPBar\Options.lua
+Modules\Minimap\TrayOptions.lua
+Modules\Minimap\Options.lua
+Modules\UnitFrames\Options.lua
+Modules\Options\Settings.lua
+Modules\Options\PageHead.lua
+Modules\Options\GeneralPage.lua
+Modules\Options\LookPreview.lua
+Modules\Options\LookPage.lua
+Modules\Options\ProfilesPage.lua
+Modules\Options\ToolsPage.lua
+Modules\Options\AurasPage.lua
+Modules\Options\ActionBarsPreview.lua
+Modules\Options\ActionBarsPlan.lua
+Modules\Options\ActionBarsPage.lua
+Modules\Options\WorldMapPage.lua
+Modules\Options\CooldownsPage.lua
+Modules\Options\QuestTrackerPage.lua
+Modules\Options\ChatPage.lua
+Modules\Options\TooltipsPage.lua
+Modules\Options\CharacterSection.lua
+Modules\Options\NpcSection.lua
+Modules\Options\ComfortPage.lua
+Modules\Options\HudPage.lua
+Modules\Options\OverviewPage.lua
+Modules\Options\WindowsPage.lua
+Modules\Options\BlizzardPage.lua
+Modules\Options\OwnFramesBlocks.lua
+Modules\Options\OwnFramesPage.lua
+Modules\Options\HubPick.lua
+Modules\Options\EditBar.lua
+Modules\Options\EditBarMore.lua
+Modules\Welcome\StartProfile.lua
+Modules\Welcome\StartHealer.lua
+Modules\Welcome\Welcome.lua

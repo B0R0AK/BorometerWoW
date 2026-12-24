@@ -165,7 +165,7 @@ function Card.Build(button, onToggle)
 
     -- Blizzard's filters act on its own raid frames only; BoroUI's frames have their own settings.
     card.frames = action(L("Gruppenfenster einstellen"), PAD, y, W - 2 * PAD, function()
-        ns.Settings.OpenPage("groupframes", "party")
+        ns.WithOptions(function() ns.Settings.OpenPage("groupframes", "party") end)
     end)
     card.frames:SetHeight(24)
     card:SetSize(W, y + 24 + PAD)

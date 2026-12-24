@@ -1,6 +1,8 @@
 local ADDON, ns = ...
 
 ns.name = ADDON
+-- The one global for BoroUI's tables: the files of BoroUI_Options read them from it (OptionsLoader.lua).
+BoroUI_NS = ns
 ns.version = C_AddOns and C_AddOns.GetAddOnMetadata(ADDON, "Version") or "dev"
 
 -- Secret values exist from 12.0. The fallback keeps Core testable outside the client.

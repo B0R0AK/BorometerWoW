@@ -39,6 +39,7 @@ Core\EditBoxes.lua
 Core\Skin.lua
 Core\Spec.lua
 Core\SpecProfile.lua
+Core\OptionsLoader.lua
 Core\Slash.lua
 
 Media\Theme.lua
@@ -159,23 +160,13 @@ Skins\BigWigs.lua
 Skins\QuestieJourney.lua
 
 Modules\Options\Widgets.lua
-Modules\Options\Undo.lua
-Modules\Options\ApplyAll.lua
-Modules\Options\FineRows.lua
-Modules\Options\Tiles.lua
 Modules\Options\DesignKit.lua
-Modules\Options\DesignBench.lua
-Modules\Options\QuickSettings.lua
 
 Modules\DamageMeterSkin\DetailsLook.lua
 Modules\DamageMeterSkin\Entries.lua
 Modules\DamageMeterSkin\DamageMeterSkin.lua
 Modules\DamageMeterSkin\BlizzLayout.lua
-Modules\DamageMeterSkin\LayoutOptions.lua
-Modules\DamageMeterSkin\Options.lua
 Modules\DamageMeterSkin\RowDesign.lua
-Modules\DamageMeterSkin\RowStage.lua
-Modules\DamageMeterSkin\RowDesigner.lua
 Modules\DamageMeterSkin\Link.lua
 Modules\DamageMeterSkin\Visibility.lua
 
@@ -226,7 +217,6 @@ Modules\OwnFrames\AuraFilters.lua
 Modules\OwnFrames\AuraElements.lua
 Modules\OwnFrames\BossAuras.lua
 Modules\OwnFrames\PrivateAuras.lua
-Modules\OwnFrames\AuraOptions.lua
 Modules\OwnFrames\AuraRoles.lua
 Modules\OwnFrames\Status.lua
 Modules\OwnFrames\Vehicle.lua
@@ -234,7 +224,6 @@ Modules\OwnFrames\Layers.lua
 Modules\OwnFrames\ClassPower.lua
 Modules\OwnFrames\Raid.lua
 Modules\OwnFrames\RaidLayout.lua
-Modules\OwnFrames\RaidOptions.lua
 Modules\OwnFrames\BlizzardOff.lua
 Modules\OwnFrames\FrameCopy.lua
 Modules\SpellIDs\SpellIDs.lua
@@ -255,16 +244,6 @@ Modules\Npc\GossipKeys.lua
 Modules\Npc\TrainAll.lua
 Modules\Loot\Loot.lua
 Modules\MicroMenu\MicroMenu.lua
-Modules\OwnFrames\Designer.lua
-Modules\OwnFrames\DesignerStage.lua
-Modules\OwnFrames\DesignerTools.lua
-Modules\OwnFrames\CastDesigner.lua
-Modules\OwnFrames\CastStage.lua
-Modules\OwnFrames\CastInspector.lua
-Modules\OwnFrames\CastOptions.lua
-Modules\OwnFrames\DesignerCast.lua
-Modules\OwnFrames\DesignerAuras.lua
-Modules\OwnFrames\DesignerPower.lua
 Modules\Auras\PlayerAuras.lua
 Modules\RaidControl\Card.lua
 Modules\RaidControl\RaidControl.lua
@@ -287,7 +266,6 @@ Modules\XPBar\Bar.lua
 Modules\XPBar\Modes.lua
 Modules\XPBar\Tooltip.lua
 Modules\XPBar\Gain.lua
-Modules\XPBar\Options.lua
 Modules\Minimap\TrayList.lua
 Modules\Minimap\Tray.lua
 Modules\Minimap\Takeover.lua
@@ -309,43 +287,10 @@ Modules\Minimap\Ping.lua
 Modules\Minimap\North.lua
 Modules\Minimap\ZoneDock.lua
 Modules\Minimap\Minimap.lua
-Modules\Minimap\TrayOptions.lua
-Modules\Minimap\Options.lua
 Modules\Minimap\Button.lua
 Modules\UnitFrames\UnitFrames.lua
-Modules\UnitFrames\Options.lua
 Modules\Skins\Custom.lua
 Modules\Skins\Labels.lua
 Modules\Skins\Skins.lua
-Modules\Options\Settings.lua
-Modules\Options\PageHead.lua
-Modules\Options\GeneralPage.lua
-Modules\Options\LookPreview.lua
-Modules\Options\LookPage.lua
-Modules\Options\ProfilesPage.lua
 Modules\Options\ModulesPage.lua
-Modules\Options\ToolsPage.lua
-Modules\Options\AurasPage.lua
-Modules\Options\ActionBarsPreview.lua
-Modules\Options\ActionBarsPlan.lua
-Modules\Options\ActionBarsPage.lua
-Modules\Options\WorldMapPage.lua
-Modules\Options\CooldownsPage.lua
-Modules\Options\QuestTrackerPage.lua
-Modules\Options\ChatPage.lua
-Modules\Options\TooltipsPage.lua
-Modules\Options\CharacterSection.lua
-Modules\Options\NpcSection.lua
-Modules\Options\ComfortPage.lua
-Modules\Options\HudPage.lua
-Modules\Options\OverviewPage.lua
-Modules\Options\WindowsPage.lua
-Modules\Options\BlizzardPage.lua
-Modules\Options\OwnFramesBlocks.lua
-Modules\Options\OwnFramesPage.lua
 Modules\Options\Hub.lua
-Modules\Options\EditBar.lua
-Modules\Options\EditBarMore.lua
-Modules\Welcome\StartProfile.lua
-Modules\Welcome\StartHealer.lua
-Modules\Welcome\Welcome.lua

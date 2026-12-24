@@ -54,8 +54,13 @@ ns.SlashTaken = TAKEN  -- tests
 
 -- One help line for all pages: the keys /boro opens.
 local function pageLine()
-    local keys = ns.Settings and ns.Settings.CommandKeys and ns.Settings.CommandKeys(TAKEN) or {}
+    local keys = ns.LoadOptions() and ns.Settings.CommandKeys(TAKEN) or {}
     return ns.L("/boro <Seite> [Bereich] - eine Seite der Einstellungen öffnen: %s"):format(table.concat(keys, ", "))
+end
+
+local function printHelp()
+    for _, line in ipairs(help) do ns.Debug.Print(line) end
+    ns.Debug.Print(pageLine())
 end
 
 -- A destructive command runs on its second identical call within this many seconds.
@@ -77,18 +82,18 @@ SlashCmdList.BOROMETER = function(msg)
     cmd = (cmd or ""):lower()
     -- Everything after the first word, as typed (zone names and note texts keep their spaces).
     local rest = strtrim(msg or ""):match("^%S+%s+(.*)$") or ""
-    if cmd == "" and ns.Hub then
+    if cmd == "" then
         ns.Hub:Toggle()
     elseif cmd == "unlock" then
-        if ns.Mover:IsUnlocked() or not ns.Hub then ns.Mover:Toggle() else ns.Hub:ToggleMovers() end
-    elseif cmd == "pick" and ns.Hub then
-        ns.Hub:Pick()
+        if ns.Mover:IsUnlocked() then ns.Mover:Toggle() else ns.Hub:ToggleMovers() end
+    elseif cmd == "pick" then
+        ns.WithOptions(function() ns.Hub:Pick() end)
     elseif cmd == "skin" and a == "add" then
         ns.Skin.AddCustom()
     elseif cmd == "skin" and a == "remove" then
         ns.Skin.RemoveCustom(b)
     elseif cmd == "settings" and a == "debug" then
-        ns.Settings:Report()
+        ns.WithOptions(function() ns.Settings:Report() end)
     elseif cmd == "version" then
         ns.Debug.Print(ns.L("Build %s"):format(ns.build or "?"))
     elseif cmd == "wpicon" and ns.WaypointUISkin then
@@ -97,14 +102,14 @@ SlashCmdList.BOROMETER = function(msg)
         ns.Perf.Command(a and a:lower())
     elseif cmd == "status" then
         ns.StatusReport.Show()
-    elseif cmd == "xp" and ns.XPBarOptions then
-        ns.XPBarOptions:Toggle()
-    elseif cmd == "frames" and ns.Settings then
-        ns.Settings:Open("ownframes")
-    elseif cmd == "blizzframes" and ns.UnitFrameOptions then
-        ns.UnitFrameOptions:Toggle()
-    elseif cmd == "welcome" and ns.Welcome then
-        ns.Welcome.Open()
+    elseif cmd == "xp" then
+        ns.WithOptions(function() ns.XPBarOptions:Toggle() end)
+    elseif cmd == "frames" then
+        ns.WithOptions(function() ns.Settings:Open("ownframes") end)
+    elseif cmd == "blizzframes" then
+        ns.WithOptions(function() ns.UnitFrameOptions:Toggle() end)
+    elseif cmd == "welcome" then
+        ns.WithOptions(function() ns.Welcome.Open() end)
     elseif cmd == "ids" and ns.SpellIDs then
         ns.SpellIDs.ReportLast()
     elseif cmd == "meterlayout" and ns.MeterLayout then
@@ -138,12 +143,16 @@ SlashCmdList.BOROMETER = function(msg)
         ns.MinimapVisibility.Toggle()
     elseif cmd == "minimap" and a == "debug" then
         ns:GetModule("Minimap"):Report()
-    elseif cmd == "minimap" and ns.MinimapOptions then
-        if a then ns.Settings.OpenPage("minimap", a:lower()) else ns.MinimapOptions:Toggle() end
+    elseif cmd == "minimap" then
+        ns.WithOptions(function()
+            if a then ns.Settings.OpenPage("minimap", a:lower()) else ns.MinimapOptions:Toggle() end
+        end)
     elseif cmd == "tray" and ns.MinimapTray then
         ns.MinimapTray:Report()
-    elseif cmd == "meter" and ns.MeterOptions then
-        if a then ns.Settings.OpenPage("meter", a:lower()) else ns.MeterOptions:Toggle() end
+    elseif cmd == "meter" then
+        ns.WithOptions(function()
+            if a then ns.Settings.OpenPage("meter", a:lower()) else ns.MeterOptions:Toggle() end
+        end)
     elseif cmd == "skins" and a == "list" then
         ns.SkinsPanel:PrintList()
     elseif cmd == "skins" then
@@ -167,11 +176,14 @@ SlashCmdList.BOROMETER = function(msg)
     elseif cmd == "module" and a and ns.modules[a] and (b == "on" or b == "off") then
         ns.Config:SetModuleEnabled(a, b == "on")
         -- Switching on also sets the feature's own key (one switch per feature, ModulesPage.lua).
-        if b == "on" and ns.ModulesPage and ns.ModulesPage.SetFeature then ns.ModulesPage.SetFeature(a, true) end
-    elseif not TAKEN[cmd] and ns.Settings and ns.Settings.OpenPage and ns.Settings.OpenPage(cmd, a and a:lower()) then
-        return
+        if b == "on" then ns.ModulesPage.SetFeature(a, true) end
+    elseif TAKEN[cmd] then
+        printHelp()
     else
-        for _, line in ipairs(help) do ns.Debug.Print(line) end
-        ns.Debug.Print(pageLine())
+        -- Any other word may be a page of the settings; without the options only the help is left.
+        local ok = ns.WithOptions(function()
+            if not ns.Settings.OpenPage(cmd, a and a:lower()) then printHelp() end
+        end)
+        if ok == false then printHelp() end
     end
 end

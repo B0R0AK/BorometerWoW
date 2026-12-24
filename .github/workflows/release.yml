@@ -16,7 +16,7 @@ jobs:
         run: |
           toc=$(grep -m1 '^## Version:' BoroUI/BoroUI.toc | awk '{print $3}')
           [ "v$toc" = "${GITHUB_REF_NAME}" ] || { echo "tag ${GITHUB_REF_NAME} != toc v$toc"; exit 1; }
-      - run: zip -r "BoroUI-${GITHUB_REF_NAME}.zip" BoroUI
+      - run: zip -r "BoroUI-${GITHUB_REF_NAME}.zip" BoroUI BoroUI_Options
       - uses: softprops/action-gh-release@v2
         with:
           files: BoroUI-*.zip

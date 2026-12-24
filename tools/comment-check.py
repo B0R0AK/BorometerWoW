@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Proves that a change touched only comments: compares every Lua file under BoroUI/
+"""Proves that a change touched only comments: compares every Lua file under BoroUI/ and BoroUI_Options/
 with the same file at a git revision, comments and blank lines removed.
 Usage: python3 tools/comment-check.py <revision>   (exit 1 on any code difference)"""
 import pathlib
@@ -45,7 +45,7 @@ def main():
     rev = sys.argv[1]
     root = pathlib.Path(__file__).resolve().parent.parent
     bad = 0
-    for path in sorted((root / "BoroUI").rglob("*.lua")):
+    for path in sorted([*(root / "BoroUI").rglob("*.lua"), *(root / "BoroUI_Options").rglob("*.lua")]):
         rel = path.relative_to(root).as_posix()
         old = subprocess.run(["git", "show", f"{rev}:{rel}"], cwd=root, capture_output=True)
         if old.returncode != 0:

@@ -116,6 +116,7 @@ end
 function OF.AuraRolesLink(s)
     s.bare()
     s.action("Aurenfilter nach Rolle …", 210, "Heiler, Tank oder Schaden: Seite „Gruppe und Raid“, Bereich „Auren der Gruppe“", function()
+        -- A card of the settings window: the options are loaded while it shows.
         ns.Settings:Open("groupframes", "auras")
         ns.Settings:GoTo({ key = "groupframes", area = "auras", obj = OF.auraRoleRow })
     end)

@@ -74,7 +74,7 @@ function M.Menu(owner)
         root:CreateTitle(L("Erfahrungsbalken"))
         root:CreateButton(L("Sitzung zurücksetzen"), M.ResetSession)
         root:CreateButton(L("Einstellungen öffnen"), function()
-            if ns.Settings and ns.Settings.Open then ns.Settings:Open("xpbar") end
+            ns.WithOptions(function() ns.Settings:Open("xpbar") end)
         end)
     end)
 end

@@ -22,6 +22,7 @@ Borometer/                das Addon (wird gezippt)
     MoverSnap.lua         Einrasten (auch an Blizzards Rahmen), Hilfslinien beim Ziehen, Raster
     MoverGroups.lua       Griff-Gruppen im Bearbeitungsmodus (ein-/ausblenden), kein Griff für Elemente abgeschalteter Module
     Skin.lua              Skin-Registry, lazy pro Blizzard-Addon
+    OptionsLoader.lua     ns.LoadOptions, ns.WithOptions: lädt das zweite Addon BoroUI_Options bei Bedarf
     Slash.lua             /bm, /borometer
   Media/Theme.lua         Design-Tokens aus Borometers DESIGN.md: Farben, Verläufe, Schriftrollen, Radien
   Media/Plate.lua         Theme:Plate (Metallplatte: Rundung, Verlauf, Ring, Lichtkante, Schatten), Haarlinien
@@ -71,9 +72,46 @@ Borometer/                das Addon (wird gezippt)
                           Infofelder (Fields.lua, FieldData.lua), Sichtbarkeit, Pin-Filter, Formen
                           (ShapeArt.lua), Pings, Nordmarke, Zonenkarte andocken (ZoneDock.lua)
     (geplant) History, Breakdown, Live, Optionen, siehe docs/vorhaben/BACKLOG.md
-tools/                    check.sh, Smoke-Test, Referenzen, gen-media.py (Ring-Texturen), gen-masks.py
-                          (Masken der runden Formen)
+    Options/              im Kern nur: Widgets.lua (ns.UI), DesignKit.lua, Hub.lua (Einstiege), ModulesPage.lua (Modulliste)
+BoroUI_Options/           zweites Addon (wird mitgezippt), LoadOnDemand: Einstellungsfenster, Designer, Assistent
+  BoroUI_Options.toc      `## LoadOnDemand: 1`, `## Dependencies: BoroUI`, keine SavedVariables
+  Modules/…               dieselben Pfade wie im Kern (Options/, OwnFrames/Designer*.lua, Welcome/ …)
+tools/                    check.sh, Smoke-Tests (smoke_test.lua beide Addons, smoke_core.lua Kern allein),
+                          Referenzen, gen-media.py (Ring-Texturen), gen-masks.py (Masken der runden Formen)
 ```
+
+## Zwei Addons: Kern und Einstellungen (24.12.2026)
+
+`BoroUI/` lädt bei jedem Login. `BoroUI_Options/` trägt alles, was nur beim Einstellen gebraucht wird
+(56 Dateien, rund 700 KB: Seiten des Einstellungsfensters, Suche, Rückgängig, Bearbeitungsleiste und
+Schnelleinstellungen des Bearbeitungsmodus, die Designer für Einheitenfenster, Zauberleiste und
+Meter-Zeilen, Willkommen-Assistent mit den Basisprofilen). Blizzard lädt es erst auf Zuruf
+(`LoadOnDemand`). Beide Ordner gehören nach `Interface/AddOns`, beide müssen in der Addon-Liste an sein.
+
+- **Ein Namensraum.** `Core/Init.lua` legt die Tabelle des Kerns unter der einen Globalen `BoroUI_NS`
+  ab; jede Datei in `BoroUI_Options/` beginnt mit `local ns = BoroUI_NS`. Gespeichert wird weiter nur
+  `BorometerDB` (Kern). `Config:Register` aus einer Options-Datei füllt das geladene Profil nach.
+- **Ein Lader.** `ns.LoadOptions()` ruft `C_AddOns.LoadAddOn("BoroUI_Options")`: `true` geladen,
+  `false` fehlt oder ist ausgeschaltet (eine Zeile im Chat, einmal; BoroUI schaltet es nie selbst
+  ein), `nil` im Kampf (das erste Laden wartet, damit der Kampf nicht stockt). `ns.WithOptions(fn)`
+  lädt und ruft `fn`; im Kampf sagt es „Die Einstellungen öffnen sich nach dem Kampf“ und holt den
+  letzten Aufruf über `ns.Combat:Defer` nach. Ist das Addon einmal geladen, verhält sich alles wie
+  vorher (das Fenster öffnet auch im Kampf).
+- **Regel: Der Kern ruft die Oberfläche nur über den Lader.** Erlaubt sind `ns.WithOptions(function()
+  … end)` und eine Prüfung auf `nil` (`if ns.QuickSettings then …`). `tools/syntax.py` führt die
+  Kern-Dateien, die Tabellen aus `BoroUI_Options` nennen (`OPTIONS_CALLERS`); eine neue Datei dort
+  fällt auf. `tools/smoke_core.lua` fährt den Kern allein durch Login, Kampf, Gruppe, Ziel.
+- **Einstiege** (alle über `Hub.lua` oder `Slash.lua`): `/boro` und `/boro <Seite>`, `frames`,
+  `blizzframes`, `xp`, `minimap`, `meter`, `skins`, `pick`, `welcome`, `settings debug`, `help` (für die
+  Seitenliste); Addon-Fach (`Borometer_OnAddonCompartmentClick`), Minimap-Knopf, Knopf im Spielmenü,
+  Rechtsklick-Menüs (XP-Balken, Minimap), Karte der Raid-Steuerung, Bearbeitungsmodus
+  (`Hub:ToggleMovers` lädt Leiste und Schnelleinstellungen), Blizzards Edit Mode (Knopf daneben),
+  Willkommen beim ersten Login (der Test auf `BorometerDB.welcomed` steht in `Hub.lua`).
+  Ohne Options-Addon gehen `/boro status`, `perf`, `modules`, `module`, `skin`, `unlock` (Griffe ohne Leiste).
+- **Im Kern geblieben**, weil die Laufzeit sie braucht: `Widgets.lua` (Fenster von Notizen, Chat-Kopie,
+  Spec-Profil, Raid-Steuerung), `DesignKit.lua` (Rückfrage „Alles lernen“), `Hub.lua` (Einstiege,
+  Endkappen/Taschenleiste ausblenden), `ModulesPage.lua` (Modulliste für `/boro status` und
+  `/boro module`), `Locale/enUS.lua` (Texte beider Teile, nicht geteilt).
 
 ## Datenquelle: `C_DamageMeter`
 - `IsDamageMeterAvailable()`, `GetAvailableCombatSessions()` (`sessionID`, `name`, `durationSeconds`), `GetCombatSessionFromType(sessionType, meterType)` und `…FromID(sessionID, meterType)` liefern `combatSources` (Spieler/Gegner), `GetCombatSessionSourceFromType/FromID(…, sourceGUID, sourceCreatureID)` liefert `combatSpells` (Zauber, Summe, pro Sekunde, Overkill).

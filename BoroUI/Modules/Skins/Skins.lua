@@ -76,7 +76,7 @@ function M:SetAll(state, names)
 end
 
 function M:Toggle()
-    ns.Settings:Toggle("skins")
+    ns.WithOptions(function() ns.Settings:Toggle("skins") end)
 end
 
 -- `/bm skin <name> on|off`

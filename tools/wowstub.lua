@@ -580,7 +580,31 @@ function S.runTimers(zeroOnly)
         else t[2]() end
     end
 end
-C_AddOns = { GetAddOnMetadata = function() return "0.0.0" end, IsAddOnLoaded = function(n) return S.loaded and S.loaded[n] or false end }
+-- Addons that load on demand: S.demand[name] = { dir = folder, disabled = bool, loaded = bool }.
+-- LoadAddOn runs the files of the folder's TOC with a namespace table of their own, as the game does.
+S.demand = {}
+C_AddOns = {
+    GetAddOnMetadata = function() return "0.0.0" end,
+    IsAddOnLoaded = function(n)
+        if S.demand[n] and S.demand[n].loaded then return true, true end
+        return S.loaded and S.loaded[n] or false
+    end,
+    LoadAddOn = function(n)
+        local a = S.demand[n]
+        if not a then return false, "MISSING" end
+        if a.loaded then return true end
+        if a.disabled then return false, "DISABLED" end
+        a.loaded, a.loads = true, (a.loads or 0) + 1
+        local addonTable = {}
+        for line in io.lines(a.dir .. "/" .. n .. ".toc") do
+            if line:match("%.lua%s*$") then
+                assert(loadfile(a.dir .. "/" .. line:gsub("\\", "/"):gsub("%s+$", "")))(n, addonTable)
+            end
+        end
+        S.fire("ADDON_LOADED", n)
+        return true
+    end,
+}
 
 -- Unit API: every combat value is secret, like in an instance fight.
 RAID_CLASS_COLORS = { WARRIOR = { r = .78, g = .61, b = .43 } }
