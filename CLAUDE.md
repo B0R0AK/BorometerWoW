@@ -1,6 +1,6 @@
 # Borometer (WoW)
 
-Addon für WoW Retail (Midnight, Interface 120105 = Patch 12.1.5) und WoW Forever (Interface 16001, derselbe 12.x-Client mit Spieltyp `camelot`), in Lua. Name des Addons: **BoroUI** (bis 01.12.2026 Borometer; Ordner `BoroUI/`, Befehl `/boro`, gespeicherte Variable weiter `BorometerDB`), Repo: **BorometerWoW**. Das Repo trug früher den Namen BoroFrame (ein größeres UI, das aufgegeben wurde).
+Addon für WoW Retail (Midnight, Interface 120105 = Patch 12.1.5) und WoW Forever (Interface 16001, derselbe 12.x-Client mit Spieltyp `camelot`), in Lua. Name des Addons: **BoroUI** (bis 01.12.2026 Borometer; Ordner `BoroUI/` und `BoroUI_Options/` (Einstellungen, Designer und Assistent; lädt erst beim Öffnen über `ns.LoadOptions`, teilt den Namensraum über die Globale `BoroUI_NS`), Befehl `/boro`, gespeicherte Variable weiter `BorometerDB`), Repo: **BorometerWoW**. Das Repo trug früher den Namen BoroFrame (ein größeres UI, das aufgegeben wurde).
 Aufgabe: (1) Blizzards eingebautes Damage Meter im Borometer-Design skinnen, (2) eigene Zusatzanzeigen auf Basis von `C_DamageMeter` (der Glutring als Auswertung nach dem Kampf wurde am 01.12.2026 entfernt, er doppelte Blizzards Meter), (3) schlanke UI im selben Design: Skalierung, Fenster verschieben, Charakter- und Talentfenster, XP-Balken, Minimap.
 Design: Borometers `DESIGN.md` („Glühendes Metall“, Repo `B0R0AK/Borometer-Rework`), übertragen in `BoroUI/Media/Theme.lua` (Tokens, Schriftrollen) und `Media/Plate.lua` (Flächen). Abweichungen stehen in `docs/ARCHITEKTUR.md`, Abschnitt Design.
 
