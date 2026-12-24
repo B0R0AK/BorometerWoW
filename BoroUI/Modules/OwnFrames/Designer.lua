@@ -347,12 +347,10 @@ end
 local function paintBox(key)
     local b = boxes[key]
     local on, over = picked == key, b.over
-    b.plate:SetRing(on and C.gold or C.ctlEdgeHi, (on or over) and 1 or 0)
-    b.plate:SetFill(C.pitch, (b.downX or not on and over) and 0.2 or 0)
+    K.PaintGlass(b, on, b.downX or not on and over)
     local ghost = b.downX and 1 or (on or over) and not shownOf(key) and 0.5 or 0
     b.text:SetAlpha(ghost)
     if b.tex then b.tex:SetAlpha(ghost) end
-    b:EnableMouseWheel(on)
 end
 
 -- Place and size of one box, guarded per element. Its hidden text is as wide as the real one.

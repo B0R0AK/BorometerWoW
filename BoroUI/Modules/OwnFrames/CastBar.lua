@@ -101,12 +101,8 @@ local function tickCount(spellID, s, e)
     return n >= 2 and math.min(n, 20) or 0
 end
 M.TickCount = tickCount  -- tests
-local function ticks(c, channel)
-    local n = 0
-    if channel and c.key == "player" and cfg().ticks ~= false then
-        local _, _, _, s, e, _, _, spellID = UnitChannelInfo(c.unit)
-        n = tickCount(spellID, s, e)
-    end
+-- Strokes for n ticks; none below two.
+local function drawTicks(c, n)
     c.ticks = c.ticks or {}
     local ink = Theme.color.pitch
     for i = 1, math.max(n - 1, #c.ticks) do
@@ -126,6 +122,15 @@ local function ticks(c, channel)
             t:SetPoint("BOTTOM", c.bar, "BOTTOMLEFT", x, 0)
         end
     end
+end
+M.DrawTicks = drawTicks
+local function ticks(c, channel)
+    local n = 0
+    if channel and c.key == "player" and cfg().ticks ~= false then
+        local _, _, _, s, e, _, _, spellID = UnitChannelInfo(c.unit)
+        n = tickCount(spellID, s, e)
+    end
+    drawTicks(c, n)
 end
 
 local function hide(c)
@@ -209,6 +214,20 @@ local function update(c)
 end
 M.Update = update
 
+-- Look of an ended cast ("done" | "failed"): the flash in its colour, a word instead of the spell.
+local function paintEnd(c, state, word)
+    local col = CL.Color(state)
+    c.flash:SetVertexColor(col[1], col[2], col[3], 1)
+    -- Over the health bar the flash stays light.
+    c.flash:SetAlpha((state == "failed" and 1 or 0.8) * (c.veil and 0.5 or 1))
+    c.flash:SetShown(state == "failed" or cfg().flash ~= false)
+    if state == "failed" then
+        c.name:SetText(word or "")
+        c.time:SetText("")
+    end
+end
+M.PaintEnd = paintEnd
+
 -- End of a cast: "done" flashes and fades, "failed" holds the failed colour, then fades.
 -- A failed attempt with another cast ID is ignored.
 local function finish(c, state, word, castID)
@@ -222,17 +241,10 @@ local function finish(c, state, word, castID)
     c.spark:Hide()
     c.latency:Hide()
     ticks(c, false)
-    local col = CL.Color(state)
-    local show = state == "failed" or cfg().flash ~= false
-    c.flash:SetVertexColor(col[1], col[2], col[3], 1)
-    -- Over the health bar the flash stays light.
-    c.flash:SetAlpha((state == "failed" and 1 or 0.8) * (c.veil and 0.5 or 1))
-    c.flash:SetShown(show)
-    if state == "failed" then
-        c.name:SetText(word or "")
-        if c.binding and type(c.binding.SetEnabled) == "function" then pcall(c.binding.SetEnabled, c.binding, false) end
-        c.time:SetText("")
+    if state == "failed" and c.binding and type(c.binding.SetEnabled) == "function" then
+        pcall(c.binding.SetEnabled, c.binding, false)
     end
+    paintEnd(c, state, word)
     if c.fade then
         c.fade.alpha:SetStartDelay(state == "failed" and 0.5 or 0.1)
         c.fade.alpha:SetDuration(state == "failed" and 0.3 or 0.25)
@@ -405,6 +417,7 @@ local function binding(c)
     if type(b.Enable) == "function" then pcall(b.Enable, b) end
     c.binding = b
 end
+M.Binding = binding
 
 local function build(u, f)
     local c = CreateFrame("Frame", "BorometerCast_" .. u.key, f)

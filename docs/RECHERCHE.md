@@ -1424,3 +1424,11 @@ Nichts davon im Spiel geprüft.
 5. Pillen und Knöpfe im Kopf überlappen nicht (deutsch und englisch); Felder von „Debuffs“ und einer Zeitleiste enden in der Karte.
 6. Fenster passt auf 1920 × 1080 bei UI-Maßstab 1 und sitzt auf 3840 × 1600 gut.
 7. Kampf bei offenem Designer: Bühne bleibt, kein „Aktion blockiert“, Änderungen wirken danach.
+
+## Zauberleisten-Designer als Werkbank (24.12.2026): im Spiel prüfen
+Nichts davon im Spiel geprüft.
+1. Leiste auf der Bühne wie die echte (Textur, Symbolplatz, Funke, Schrift, Kontur), scharf trotz Vergrößerung.
+2. „Zaubert“ füllt sich, „Kanalisiert“ läuft ab, die Restzeit zählt mit, alles beginnt von selbst neu; bei gewähltem Funken steht es.
+3. Kästen sitzen auf den Buchstaben von Name und Restzeit; beim Ziehen geht der Text mit und bleibt nach dem Loslassen stehen; ein Klick verschiebt nichts.
+4. Werkzeugleiste, Mausrad, dünne Ränder; das Schild ist nur in „Nicht unterbrechbar“ oder über die Liste wählbar.
+5. Kopf: Titel, Pillen, „Alle wie die des Spielers“ und die drei Knöpfe überlappen nicht (deutsch und englisch).

@@ -1,12 +1,9 @@
 local _, ns = ...
-local L = ns.L
 
 -- What the unit frame designer is operated with: the pills that choose the frame, the state
--- buttons of the stage, the grips and the tool bar at the picked part, the mouse wheel.
+-- buttons of the stage, the tool bar at the picked part, the mouse wheel. Parts: DesignBench.lua.
 local OF = ns.OwnFramesModule
 local D, K = OF.Designer, ns.DesignKit
-local Theme = ns.Theme
-local C = Theme.color
 local G, S = D.Get, D.Stage
 local T = {}
 D.Tools = T
@@ -40,111 +37,21 @@ function T.Wheel(dir)
 end
 
 -- Grips and tool bar ----------------------------------------------------------------------------------
-local bar, grips
-local GAP = 8
-
-local function tool(text, x, w, fn)
-    local b = ns.UI.Button(bar, text, w, fn)
-    b:SetPoint("LEFT", x, 0)
-    b.searchText = nil
-    return b
-end
-
-local function buildBar(canvas, preview)
-    -- Four small golden squares on the corners of the picked part.
-    grips = CreateFrame("Frame", nil, preview)
-    grips.dots = {}
-    for i, p in ipairs({ "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }) do
-        local t = grips:CreateTexture(nil, "OVERLAY")
-        t:SetTexture(Theme.bar)
-        t:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
-        t:SetSize(6, 6)
-        t:SetPoint("CENTER", grips, p, 0, 0)
-        grips.dots[i] = t
-    end
-    bar = CreateFrame("Frame", nil, canvas)
-    bar:SetHeight(32)
-    bar:EnableMouse(true)
-    Theme:Plate(bar, { radius = Theme.radius.pill, grad = Theme.grad.lift2, ring = C.hairStrong, keepRing = true, lit = true })
-    bar.less = tool("A–", 6, 30, function() T.Step(-1) end)
-    bar.more = tool("A+", 38, 30, function() T.Step(1) end)
-    bar.align = {}
-    for i, a in ipairs({ { "left", "Links" }, { "hcenter", "Mitte" }, { "right", "Rechts" } }) do
-        local b = K.Pill(bar, a[2], function() D.Align(a[1]) end, 24)
-        b.where = a[1]
-        bar.align[i] = b
-    end
-    bar.hide = tool("Ausblenden", 0, 86, function() D.Remove(D.Picked()) end)
-    T.bar, T.grips = bar, grips
-end
-
--- Places grips and bar at the box of the picked part; without one both hide.
+-- Places both at the box of the picked part; without one they hide.
 function T.Refresh(box, x, y)
-    if not bar then return end
+    if not T.bar then return end
     local key = D.Picked()
-    local on = key ~= nil and box ~= nil and box:IsShown()
-    bar:SetShown(on)
-    grips:SetShown(on)
-    if not on then return end
-    grips:SetFrameLevel(box:GetFrameLevel() + 20)
-    grips:ClearAllPoints()
-    grips:SetPoint("TOPLEFT", box, "TOPLEFT", -box.pad, box.pad)
-    grips:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", box.pad, -box.pad)
+    if not (key and box) then return T.bar.Place(nil) end
     -- "A" stands for a text; symbols, bars and aura blocks show the plain signs.
     local text = G.isText[key] == true
-    bar.less.label:SetText(text and "A–" or "–")
-    bar.more.label:SetText(text and "A+" or "+")
-    local w = 74
-    for _, b in ipairs(bar.align) do
-        b:SetShown(text)
-        if text then
-            b:SetPoint("LEFT", w, 0)
-            b:SetActive(D.IsAligned(b.where))
-            w = w + b.natural + 4
-        end
-    end
-    bar.hide:SetPoint("LEFT", w, 0)
-    w = w + 86 + 6
-    bar:SetWidth(w)
-    -- Above the part, below it where the stage ends; always inside the stage.
-    local bw, bh = box:GetWidth() or 0, box:GetHeight() or 0
-    local top = y + box.pad + GAP + 32
-    if top > -D.StageTop() then top = y - bh - box.pad - GAP end
-    top = math.max(-D._canvas:GetHeight() + 40, math.min(-D.StageTop(), top))
-    bar:ClearAllPoints()
-    bar:SetPoint("TOPLEFT", D._canvas, "TOPLEFT",
-        math.max(8, math.min(D._canvas:GetWidth() - w - 8, x + (bw - w) / 2)), top)
+    T.bar.Place(box, { x = x, y = y, w = box:GetWidth() or 0, h = box:GetHeight() or 0, top = D.StageTop(), text = text,
+        aligned = text and D.IsAligned or nil })
 end
 -- While a part is dragged the bar is out of the way.
-function T.HideBar() if bar then bar:Hide() end end
+function T.HideBar() if T.bar then T.bar:Hide() end end
 
--- State buttons at the left edge of the stage --------------------------------------------------------------
-local function buildStates(canvas)
-    local head = Theme:Text(canvas, nil, C.dimmer, "hint")
-    head:SetPoint("TOPLEFT", 14, -14)
-    head:SetText(L("Zustand zeigen"))
-    T.states = {}
-    for _, st in ipairs(S.STATES) do
-        local b = K.Pill(canvas, st[2], function() S.Set(st[1]) end)
-        b:SetWidth(100)
-        b.state = st[1]
-        T.states[#T.states + 1] = b
-    end
-end
 -- Only the states this frame knows, the shown one lit.
-function T.RefreshStates()
-    local y = -34
-    for _, b in ipairs(T.states or {}) do
-        local on = S.Knows(b.state)
-        b:SetShown(on)
-        if on then
-            b:ClearAllPoints()
-            b:SetPoint("TOPLEFT", 12, y)
-            b:SetActive(b.state == S.state)
-            y = y - 37
-        end
-    end
-end
+function T.RefreshStates() if T.states then T.states.Refresh(S.state, S.Knows) end end
 
 -- The frame's pills in the head: one per window, all raid tiers behind one ------------------------------------
 local function isRaid(key) return OF.Raid ~= nil and OF.Raid.IsTier(key) end
@@ -166,17 +73,10 @@ local function choose(key)
 end
 
 function T.Build(win, canvas, preview, x, y)
-    T.pills = {}
     local list = { unpack(D.FRAMES) }
     if OF.Raid then list[#list + 1] = { "raid", "Raid" } end
-    for i, fr in ipairs(list) do
-        local b = K.Pill(win, fr[2], function() choose(fr[1]) end)
-        b:SetPoint("TOPLEFT", x, y)
-        b.key = fr[1]
-        x = x + b.natural + 6
-        T.pills[i] = b
-    end
-    buildStates(canvas)
-    buildBar(canvas, preview)
-    bar:SetFrameLevel(canvas:GetFrameLevel() + 90)
+    T.pills = K.Pills(win, list, choose, x, y)
+    T.states = K.StateButtons(canvas, S.STATES, 100, S.Set)
+    T.bar, T.grips = K.ToolBar(canvas, preview, { step = T.Step, align = function(where) D.Align(where) end,
+        hide = function() D.Remove(D.Picked()) end })
 end

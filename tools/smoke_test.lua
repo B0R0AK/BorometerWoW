@@ -3436,9 +3436,14 @@ test("cast designer: opens, drag, arrow keys, undo and redo, reset, per bar or s
         r.GetBottom = function() return b end
     end
     at(sample.bar, 20, 220, 14, 0)
-    at(boxes.name, 150, 190, 12, 2)
+    at(boxes.name, 23, 63, 12, 2)
     boxes.name:GetScript("OnMouseDown")(boxes.name)
     assert(boxes.name.moving, "dragging")
+    -- A click without movement moves nothing.
+    boxes.name:GetScript("OnMouseUp")(boxes.name)
+    assert(CL.Layout("player").name.point == "LEFT" and CL.Layout("player").name.x == 3, "a click writes nothing")
+    boxes.name:GetScript("OnMouseDown")(boxes.name)
+    at(boxes.name, 150, 190, 12, 2)
     boxes.name:GetScript("OnMouseUp")(boxes.name)
     lay = CL.Layout("player")
     assert(lay.name.point == "RIGHT" and lay.name.x == -30 and lay.name.y == 0, "dropped on the right: "
@@ -30579,10 +30584,11 @@ test("designer windows follow the settings' look: title in capitals, no line, li
     D.Pick("name")
     assert(at(D._resetAll) < at(D._layer) - 24 and at(D._resetAll) > -D._inspector.h + 24, "a part picked: below its fields, inside the card")
     D.Pick(nil)
-    -- The cast bar designer has the same head row and a higher preview.
+    -- The cast bar designer is the same workbench: same width, stage right below the head.
     local CD = ns.CastDesigner
     CD.Open("player")
-    assert(CD.canvas.h == 210 and CD.canvas.hint.text ~= "" and CD.canvas.points[1][3] == -56, "cast bar designer: preview right below the head")
+    assert(CD.canvas.w == D._canvas.w and CD.canvas.hint.text ~= "" and CD.canvas.points[1][3] == -56, "cast bar designer: stage right below the head")
+    assert(CD.win.w == D._list.parent.w and CD.win.h == 56 + CD.bench.list.h + 20 and CD.win.h <= 768 - 20, "and fits the same screens")
     CD.win:Hide()
     local win = D._list.parent
     assert(D._canvas.h == 618 and D._canvas.hint.text ~= "", "the high stage carries the hint")
@@ -33043,6 +33049,156 @@ test("workbench: the fields fit the card for every part", function()
         click(D.Auras.more)
         assert(D.Auras.panel.shown and D.Auras.fields.flow.Layout() > -D._inspector.h, "the panel too")
         click(D.Auras.back)
+    end)
+end)
+end
+
+-- The workbench of the cast bars (CastDesigner.lua, CastStage.lua on Options/DesignBench.lua).
+do
+local CL, D, CB, C = ns.CastLayout, ns.CastDesigner, ns.CastBarModule, ns.Theme.color
+local function click(b) b:GetScript("OnClick")(b, "LeftButton") end
+local function named(list, field, key) for _, b in ipairs(list) do if b[field] == key then return b end end end
+local function same(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+    for k, v in pairs(a) do if not same(v, b[k]) then return false end end
+    for k in pairs(b) do if a[k] == nil then return false end end
+    return true
+end
+-- Opens the designer with fresh layouts; what was stored comes back afterwards.
+local function bench(key, fn)
+    local o = CL.Config()
+    local keep = ns.Copy(o)
+    o.layouts, o.shared, o.ticks, o.colors = {}, true, true, {}
+    local ok, err = pcall(function()
+        D.Open(key)
+        local win, boxes, sample = D._state()
+        fn(sample, boxes, D.bench, o, win)
+    end)
+    D.win:Hide()
+    wipe(o)
+    for k, v in pairs(keep) do o[k] = v end
+    CB:Apply()
+    assert(ok, err)
+end
+
+test("cast workbench: the stage shows a real cast bar in the chosen look, without a unit", function()
+    bench("player", function(c, boxes, B)
+        local l = CL.Layout("player")
+        l.texture, l.height, l.icon.side, l.icon.size, l.icon.gap = "smooth", 20, "right", 30, 4
+        l.spark.w, l.name.outline = 5, "thick"
+        D.Change()
+        local real = BorometerCast_player
+        assert(c.bar.barTexture == ns.Look:BarPath("smooth") and c.bar.barTexture == real.bar.barTexture, "texture")
+        assert(c.h == 20 and c.icon.w == 30 and c.icon.points[1][1] == "RIGHT" and c.spark.w == 5, "sizes and side")
+        assert(c.name.font[3] == real.name.font[3] and c.name.font[2] == real.name.font[2], "font as on the real bar")
+        assert(next(c.events) == nil and not c.protected and c ~= real, "a plain frame")
+        assert(c.scale > 1 and boxes.name.glass.scale == 1 / c.scale, "enlarged, the edges stay thin")
+        assert(B.mid.points[1][4] > 0, "beside the state buttons")
+        for _, u in pairs(CB.bars) do assert(u ~= c, "not among the real bars") end
+    end)
+end)
+
+test("cast workbench: states colour the sample by the real rules, run on the engine's timer, store nothing", function()
+    bench("player", function(c, _, B, o, win)
+        local before = ns.Copy(o)
+        local fill = c.bar:GetStatusBarTexture()
+        local function state(k) return named(B.states, "state", k) end
+        local function ink(k) local x = CL.Color(k) return fill.vcolor[1] == x[1] and fill.vcolor[3] == x[3] end
+        assert(#B.states == 5 and state("cast").active and ink("cast"), "casting at first")
+        local loop = D.Stage.loop
+        assert(loop.playing and c.bar.timer[1].dur == 3 and c.bar.scripts.OnUpdate == nil, "filled by the engine")
+        assert(c.spark.shown and c.latency.shown and c.shield.alpha == 0, "live parts")
+        click(state("channel"))
+        assert(ink("channel") and c.bar.timer[3] == Enum.StatusBarTimerDirection.RemainingTime, "a channel runs down")
+        assert(c.latency.points[1][1] == "TOPLEFT" and c.ticks[1].shown and c.ticks[2].shown and not (c.ticks[3] and c.ticks[3].shown), "latency left, a tick a second")
+        click(state("locked"))
+        assert(ink("locked") and c.shield.alpha == 1 and not c.ticks[1].shown, "grey with the shield")
+        click(state("failed"))
+        local red = CL.Color("failed")
+        assert(c.flash.shown and c.flash.vcolor[1] == red[1] and c.name.text == ns.L("Unterbrochen") and c.time.text == "", "interrupted")
+        assert(not loop.playing and not c.spark.shown and not c.latency.shown, "stands still")
+        click(state("done"))
+        assert(c.flash.shown and c.flash.alpha == 0.8 and c.bar.value == 1, "done: flash over the full bar")
+        click(state("done"))
+        assert(D.Probe() == "cast" and loop.playing and not c.flash.shown, "the same button again: casting")
+        -- A picked spark stands still.
+        D.Pick("spark")
+        assert(not loop.playing and c.bar.value == 0.6, "still for the spark")
+        D.Pick(nil)
+        assert(same(before, o), "nothing stored")
+        click(state("failed"))
+        win:Hide()
+        assert(D.Probe() == "cast" and not loop.playing, "forgotten after closing, nothing runs")
+    end)
+end)
+
+test("cast workbench: tool bar and wheel change the entry, one undo step a click or turn", function()
+    bench("player", function(c, boxes, B, o)
+        local function e(k) return CL.Layout("player")[k] end
+        D.Pick("name")
+        assert(B.bar.shown and B.bar.more.label.text == "A+" and B.bar.align[1].active and #B.grips.dots == 4, "text: size, alignment")
+        assert(boxes.name.plate.ring[1].vcolor[1] == C.gold[1] and boxes.time.plate.ring[1].vcolor[4] == 0, "gold box, the others clear")
+        local auto = CL.TextSize(e("name"), 14)
+        click(B.bar.more)
+        assert(e("name").size == auto + 1 and c.name.font[2] == auto + 1 and BorometerCast_player.name.font[2] == auto + 1, "larger than the automatic size")
+        D.Undo()
+        assert(e("name").size == 0, "undone")
+        click(B.bar.align[3])
+        assert(e("name").point == "RIGHT" and B.bar.align[3].active and not B.bar.align[1].active, "right")
+        D.Undo()
+        for _ = 1, 3 do boxes.name:GetScript("OnMouseWheel")(boxes.name, 1) end
+        assert(e("name").size == auto + 3 and boxes.name.wheel and not boxes.time.wheel, "a notch, a step")
+        boxes.time:GetScript("OnMouseWheel")(boxes.time, 1)
+        assert(e("time").size == 0, "not the unpicked one")
+        D.Undo()
+        assert(e("name").size == 0, "one undo for the turn")
+        D.Pick("bar")
+        assert(not B.bar.hide.shown and not B.bar.align[1].shown and B.bar.more.label.text == "+", "bar: only its height")
+        click(B.bar.less)
+        assert(e("height") == 13)
+        D.Pick("latency")
+        assert(not B.bar.more.shown and B.bar.hide.shown, "latency: only hide")
+        click(B.bar.hide)
+        assert(e("latency").show == false and not B.bar.shown and not c.latency.shown and D.Picked() == nil, "hidden")
+        D.Undo()
+        assert(e("latency").show ~= false, "and back")
+        -- A hidden part shows faintly while its row is under the pointer.
+        D.ToggleShown("time")
+        assert(not c.time.shown)
+        D.Hover("time", true)
+        assert(c.time.shown and c.time.alpha == 0.4 and B.rows[4].hover.fill.shown ~= false, "faint")
+        D.Hover("time", false)
+        assert(not c.time.shown, "gone")
+    end)
+end)
+
+test("cast workbench: pills choose the bar, the fields fit the card", function()
+    bench("player", function(c, boxes, B, o)
+        local target = named(B.pills, "key", "target")
+        assert(#B.pills == #CL.KEYS and named(B.pills, "key", "player").active, "one pill a bar")
+        assert(boxes.latency.shown and not boxes.shield.shown, "the shield's box only in its state")
+        D.Pick("name")
+        click(target)
+        assert(D.Leaf() == "target" and target.active and D.Picked() == nil and not boxes.latency.shown and not c.latency.shown, "the target's bar")
+        D.Pick("name")
+        click(target)
+        assert(D.Picked() == "name", "the lit pill changes nothing")
+        local place = CL.Place("target")
+        place.mode, place.side = "attached", "veil"
+        D.Refresh()
+        assert(B.note.shown, "light edge: says that this look does not apply")
+        place.mode = "free"
+        place.width = 300
+        D.Refresh()
+        assert(not B.note.shown and c.w == 300, "own width when free")
+        for _, el in ipairs(D.ELEMENTS) do
+            D.Pick(el.key)
+            assert(B.flow.Layout() > -B.card.h, el.key .. " fits the card")
+        end
+        assert(D.Picked() == "latency")
+        local x = 18
+        for _, b in ipairs(B.pills) do x = x + b.w + 6 end
+        assert(20 + 230 + x + 214 < 1320 - 48 - 100 - 6 - 100 - 10 - 104, "the head has room: " .. x)
     end)
 end)
 end
