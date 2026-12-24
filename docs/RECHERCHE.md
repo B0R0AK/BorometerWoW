@@ -1557,7 +1557,6 @@ Annahmen: (1) Ein FontString in der Ebene `HIGHLIGHT` eines Buttons wird wie ein
 5. Abschnittsköpfe beim Lehrer und in den Berufen: Haarlinie unter dem Kopf in Wortbreite; Baganators Kategoriekopf mit Haarlinie unter dem Band.
 6. Balken: Ruf und Fertigkeiten (Spur), Talentkarten (Spur im selben Ton), Lehrer und Legacy (Bahn).
 
-<<<<<<< HEAD
 ## Questdialog (24.12.2026): im Spiel prüfen
 Belegt im Forever-Quelltext: `QuestFrame`, `QuestInfo` und `QuestFrameTemplates.xml` kommen aus `Mainline/` (Camelot gehört zur Familie). `QuestFrameProgressItems_Update` und `QuestInfo_ShowRequiredMoney` setzen „Benötigtes Geld“ immer dunkel. `QuestInfoItem_OnClick` versetzt `QuestInfoItemHighlight` um -8/7 zum Knopf (147 × 41).
 1. Alle vier Seiten nacheinander beim selben NPC: Grund dunkel, Text hell, kein kurzes Aufblitzen in Blizzards Farben.
@@ -1566,7 +1565,6 @@ Belegt im Forever-Quelltext: `QuestFrame`, `QuestInfo` und `QuestFrameTemplates.
 4. „Annehmen“ ist bis zum Ende des Textes gesperrt und dann gold; die Linie unter „Questziele“ kommt mit dem Kopf (Sofort-Questtext aus und an).
 5. Fortschritt: „3/5“ passt in das Symbol; stimmt nach dem Einsammeln.
 6. Annehmen und Abgeben im Kampf, ohne Taint-Meldung. Questlog und Popup sehen mit denselben Kästen stimmig aus.
-=======
 ## Taschen: ein Aufbau (`Skins/Bags.lua`, 24.12.2026): belegt und im Spiel prüfen
 Belegt an `.refs/wow-ui-forever` (`Blizzard_UIPanels_Game.toc`, `Mainline/ContainerFrame.lua/.xml`, `Camelot/ContainerFrame.lua`):
 - Forever lädt für die Taschen den Mainline-Code (`[Family]\ContainerFrame.lua/.xml`), dazu eine kleine Camelot-Datei. Es gibt also `ContainerFrameCombinedBags`, `ContainerFrameSettingsManager`, `BagItemSearchBox`, `BagItemAutoSortButton` und die Geldzeile (`ContainerMoneyFrameTemplate`) wie in Retail. Umschalten: CVar `combinedBags`, im Menü des Porträtknopfs (`AddButtons_BagModeToggle`, Texte `BAG_COMMAND_CONVERT_TO_COMBINED/INDIVIDUAL`). BoroUI setzt die CVar nicht.
@@ -1585,4 +1583,3 @@ Annahmen: (1) `SetPoint`/`SetSize` am Porträtknopf und eine eigene Textur darau
 5. Leere Plätze: ruhige dunkle Mulde ohne graues Taschenbild; beim Überfahren eines Taschenplatzes der Leiste leuchten die Plätze der Tasche weiter (`BagIndicator`).
 6. Retail: dasselbe mit Reagenzientasche (eigenes Fenster, eigene Zahl im Kopf).
 
->>>>>>> worktree-agent-a485d58bad64457b9
