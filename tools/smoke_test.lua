@@ -3687,6 +3687,8 @@ test("own unit frames: round design shows threat on the ring, on the bar edges b
     assert(r.rim.vcolor[2] ~= red[2] or r.rim.vcolor[1] ~= red[1], "no threat: the ring's own colour")
     assert(r.shadow.vcolor[1] == 0 and r.shadow.vcolor[4] == 0, "the glow is gone again")
     assert(not r.shadow.pulse:IsPlaying(), "no threat: nothing breathes")
+    -- Report of the owner (24.12.2026): a black shadow stayed around the ring after the fight.
+    assert(r.shadow.alpha == 0, "the shadow is invisible again after the pulse")
     S.threat = nil
     c.style, c.threatRound = oldStyle, oldRound
     OF:ApplyChanged()
