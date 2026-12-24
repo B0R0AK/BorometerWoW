@@ -18,15 +18,21 @@ local rails = setmetatable({}, { __mode = "k" })  -- holder -> "head" | "bottom"
 local levels = setmetatable({}, { __mode = "k" })  -- holder -> its own frame level
 local LIFT = 200  -- frame levels above the window: over every page that fills it
 
+local function plain(v, fallback) return IsPlain(v) and type(v) == "number" and v or fallback end
+
 -- Inside the window the tabs must lie above its pages, or those take the clicks.
 local function lift(holder, win, up)
     if type(holder.GetFrameLevel) ~= "function" then return end
     levels[holder] = levels[holder] or holder:GetFrameLevel()
     local base = up and type(win.GetFrameLevel) == "function" and win:GetFrameLevel()
-    holder:SetFrameLevel(type(base) == "number" and base + LIFT or levels[holder])
+    if type(base) ~= "number" then return holder:SetFrameLevel(levels[holder]) end
+    -- The title strip lies far above the window (Blizzard gives it its own level) and takes the
+    -- mouse for dragging: the pills go above it too.
+    local head = isWidget(win.TitleContainer) and type(win.TitleContainer.GetFrameLevel) == "function"
+        and win.TitleContainer:GetFrameLevel()
+    holder:SetFrameLevel(math.max(base + LIFT, plain(head, 0) + 10))
 end
 
-local function plain(v, fallback) return IsPlain(v) and type(v) == "number" and v or fallback end
 
 -- Tabs as words in a row. Blizzard lays the tabs out again now and then, so every paint places them.
 -- Returns false when the pills do not fit beside the title.
