@@ -116,6 +116,11 @@ function Theme:Plate(owner, opts)
             s:SetVertexColor(0, 0, 0, 0.4)
             s:SetPoint("TOPLEFT", anchor, "TOPLEFT", inset - 5, -inset + 2)
             s:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -inset + 5, inset - 6)
+        elseif opts.shadow == "frame" then
+            -- Unit frames: denser and all around, so the block stands off the ground.
+            s:SetVertexColor(0, 0, 0, 0.7)
+            s:SetPoint("TOPLEFT", anchor, "TOPLEFT", inset - 6, -inset + 4)
+            s:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -inset + 6, inset - 8)
         else
             s:SetVertexColor(0, 0, 0, 0.75)
             s:SetPoint("TOPLEFT", anchor, "TOPLEFT", inset - 14, -inset + 6)

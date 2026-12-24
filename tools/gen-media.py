@@ -160,22 +160,27 @@ for CAP, tag in ((128, ""), (64, "-64"), (32, "-32")):
     write_shape("uf-arc-right%s.tga" % tag, np.where(left, 0.0, arc))
 
 # Body ends for the round design: health and power bar share one rounded block. Like the caps, but
-# with corners of three tenths of the height instead of a half circle. Used as masks only.
+# with corners that take a third of the height. The corner is a superellipse (exponent 2.5): it
+# leaves the straight edge gently instead of with a kink. Drawn 8 times larger, then averaged down.
+# Used as masks only.
+CORNER, POWER = 0.34, 2.5
 for CAP, tag in ((128, ""), (64, "-64"), (32, "-32")):
-    yy, xx = np.mgrid[0:CAP, 0:CAP] + 0.5
-    rad = CAP * 0.3
-    for side, x in (("right", xx), ("left", CAP - xx)):
-        d = np.hypot(np.maximum(x - (CAP - rad), 0), np.maximum(np.abs(yy - CAP / 2) - (CAP / 2 - rad), 0)) - rad
-        write_shape("uf-body-%s%s.tga" % (side, tag), np.clip(0.5 - d, 0, 1))
+    n = CAP * 8
+    yy, xx = (np.mgrid[0:n, 0:n] + 0.5) / n
+    dx = np.maximum(xx - (1 - CORNER), 0) / CORNER
+    dy = np.maximum(np.abs(yy - 0.5) - (0.5 - CORNER), 0) / CORNER
+    solid = (dx ** POWER + dy ** POWER <= 1).reshape(CAP, 8, CAP, 8).mean(axis=(1, 3))
+    write_shape("uf-body-right%s.tga" % tag, solid)
+    write_shape("uf-body-left%s.tga" % tag, solid[:, ::-1])
 
-# Shadow under the round portrait ring: dark under the ring, fading out softly. The ring's outer
-# edge lies at SHADOW_EDGE of the half texture.
+# Shadow under the round portrait ring: dark under the ring, falling off fast at first and then
+# softly to exactly 0. The ring's outer edge lies at SHADOW_EDGE of the half texture.
 SHADOW_EDGE = 0.7
 yy, xx = np.mgrid[0:128, 0:128] + 0.5
 r = np.hypot(xx - 64, yy - 64) / 64
 fall = np.clip((1 - r) / (1 - SHADOW_EDGE), 0, 1)
-write_shape("uf-shadow.tga", (fall * fall * (3 - 2 * fall)) * 0.8)
-print("wrote uf-cap-*.tga, uf-arc-*.tga, uf-shadow.tga")
+write_shape("uf-shadow.tga", dithered(fall ** 1.8 * 0.85))
+print("wrote uf-cap-*.tga, uf-arc-*.tga, uf-body-*.tga, uf-shadow.tga")
 
 # Debuff colour "like Blizzard" (OwnFrames/DispelGlow.lua): a fade that is full at the top and
 # gone at the bottom, and thin diagonal stripes that repeat without a seam.

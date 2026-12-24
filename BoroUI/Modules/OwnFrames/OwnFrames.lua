@@ -47,7 +47,9 @@ local function frameDefaults(key)
 end
 local defaults = { enabled = true, text = "percent", classColor = true, style = "flat", frames = {},
     -- Colours: health class | reaction | fixed | gradient; lane comb | pitch | loss; power type | accent.
-    colorMode = nil, fixedColor = "jade", lane = "comb", powerColor = "type", barTexture = "flat",
+    colorMode = nil, fixedColor = "jade", lane = "comb", powerColor = "type", barTexture = "brushed",
+    -- A soft shadow under single frames and the portrait ring.
+    shadow = true,
     -- Class colours on health darkened like the damage meter's rows (bright classes only).
     classMuted = false,
     -- Name colour: text | class.
@@ -689,20 +691,16 @@ function M.ScaleOf(o)
     return math.max(0.5, math.min(2, o.scale or 1)) * all
 end
 
--- Depth on a bar: the fill lighter at the top and darker at the bottom, the empty lane
--- shaded under its upper edge. Three plain textures with a gradient; no art file.
-local function shade(b, on)
+-- Depth on a bar: the fill lighter at the top and darker at the bottom, the empty part a groove.
+-- `own`: the bar's picture brings its own light, only the groove shows.
+local function shade(b, own)
     local s = b.shade
     if not s then
-        if not on then return end
-        s = { b:CreateTexture(nil, "ARTWORK", nil, 2), b:CreateTexture(nil, "ARTWORK", nil, 2),
-            b:CreateTexture(nil, "BACKGROUND", nil, 1) }
-        for _, t in ipairs(s) do t:SetColorTexture(1, 1, 1, 1) end
+        s = { b:CreateTexture(nil, "ARTWORK", nil, 2), b:CreateTexture(nil, "ARTWORK", nil, 2), ns.Look.Groove(b) }
+        s[1]:SetColorTexture(1, 1, 1, 1)
+        s[2]:SetColorTexture(1, 1, 1, 1)
         s[1]:SetGradient("VERTICAL", CreateColor(1, 1, 1, 0), CreateColor(1, 1, 1, 0.24))
         s[2]:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0.32), CreateColor(0, 0, 0, 0))
-        s[3]:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, 0.6))
-        s[3]:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
-        s[3]:SetPoint("BOTTOMRIGHT", b, "RIGHT", 0, 0)
         -- A thin light line along the top of the fill.
         s[4] = b:CreateTexture(nil, "ARTWORK", nil, 3)
         s[4]:SetColorTexture(1, 1, 1, 0.28)
@@ -720,7 +718,7 @@ local function shade(b, on)
     s[4]:ClearAllPoints()
     s[4]:SetPoint("TOPLEFT", fill, "TOPLEFT", 0, 0)
     s[4]:SetPoint("TOPRIGHT", fill, "TOPRIGHT", 0, 0)
-    for _, t in ipairs(s) do t:SetShown(on) end
+    for i, t in ipairs(s) do t:SetShown(i == 3 or not own) end
 end
 
 -- Layout of one frame (out of combat: the frame is protected).
@@ -747,15 +745,15 @@ local function layout(f)
     end
 
     f.plate:SetShown(true)
-    -- A plate that is not painted casts no shadow.
-    if f.plate.shadow then f.plate.shadow:SetShown(S.alpha > 0) end
-    f.plate:SetFill(C.pitch, S.alpha)
-    f.plate:SetRing(S.ring == false and { 0, 0, 0, 0 } or C.hairStrong)
-    -- Lane and bar texture.
     local c0 = cfg()
+    -- A plate that is not painted casts no shadow.
+    if f.plate.shadow then f.plate.shadow:SetShown(S.alpha > 0 and c0.shadow ~= false) end
+    f.plate:SetFill(C.pitch, S.alpha)
+    -- A crisp dark edge around both bars.
+    f.plate:SetRing(S.ring == false and { 0, 0, 0, 0 } or C.pitch)
+    -- Lane and bar texture.
     local laneC = M.LaneColor(f.key)
     local function path(key) return ns.Look and ns.Look.BarPath and ns.Look:BarPath(key) or Theme.bar end
-    local tex = path(c0.barTexture)
     local laneTex = path(c0.laneTexture)
     for _, lane in ipairs(f.lanes) do
         if laneTex == Theme.bar then
@@ -766,10 +764,13 @@ local function layout(f)
         end
         lane:SetAlpha(S.lane)
     end
-    f.health:SetStatusBarTexture(tex)
-    if f.power then f.power:SetStatusBarTexture(tex) end
-    shade(f.health, true)
-    if f.power then shade(f.power, true) end
+    local own = ns.Look.HasDepth(c0.barTexture)
+    f.health:SetStatusBarTexture(ns.Look:BarFile(f, c0.barTexture, g.health))
+    shade(f.health, own)
+    if f.power then
+        f.power:SetStatusBarTexture(ns.Look:BarFile(f, c0.barTexture, powerH))
+        shade(f.power, own)
+    end
     -- Shield, heal absorb and incoming heals: texture and colour.
     local sc = type(c0.shieldRGB) == "table" and c0.shieldRGB or C.info
     local sa = c0.shieldAlpha or 0.7
@@ -1054,7 +1055,7 @@ local function decorate(f, u)
     f.threatSelf = (u.key == "player" or u.key == "pet" or f.isGroup) and true or false
     -- A soft shadow under single frames; group tiles stand too close for one.
     f.plate = Theme:Plate(f, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.9, ring = C.hairStrong,
-        shadow = not (f.isGroup or f.managed) and "soft" or nil })
+        shadow = not (f.isGroup or f.managed) and "frame" or nil })
     f.portrait = f:CreateTexture(nil, "ARTWORK")
     f.portrait:SetTexCoord(0.12, 0.88, 0.12, 0.88)
     f.portraitPlate = Theme:Plate(f, { anchor = f.portrait, inset = -1, fill = C.comb, ring = C.hairStrong })

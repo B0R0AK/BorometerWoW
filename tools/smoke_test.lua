@@ -3333,7 +3333,7 @@ test("cast bars: place \"Lichtkante\", the health bar is the bar, a veil with a 
     CB:Apply()
     assert(c.veil and c:GetParent() == f and c.points[1][2] == f.health, "on the health bar")
     assert(c:GetFrameLevel() == f:GetFrameLevel() + 4 and c.top:GetFrameLevel() < f:GetFrameLevel() + 20, "above the health bar, below the frame's texts")
-    assert(c.lane.alpha == 0 and c.spark.on and c.spark.w == 2, "no lane of its own, the edge always shows")
+    assert(c.lane.alpha == 0 and not c.groove.shown and c.spark.on and c.spark.w == 2, "no lane of its own, the edge always shows")
     assert(c.icon.points[1][1] == "BOTTOMLEFT" and c.time.points[1][1] == "RIGHT" and c.name.points[2][2] == c.time, "symbol and spell at the lower left, the time at the far end, a long name cut before it")
     assert(CB.BelowFrame("target") == nil and CB.GroupExtra("boss1") >= 0, "no room taken under the frame")
     -- The fill is a veil: the colours go to the engine with the veil's alpha.
@@ -3716,6 +3716,8 @@ test("own unit frames: round design shows threat on the ring, on the bar edges b
     c.threatRound = nil
     OF.UpdateThreat(f)
     assert(r.rim.vcolor[2] == red[2] and line.vcolor[1] == usual and line.vcolor[2] ~= red[2], "only the ring")
+    -- With the shadow switched off nothing may stay behind.
+    c.shadow = false
     S.threat = 0
     OF.UpdateThreat(f)
     assert(r.rim.vcolor[2] ~= red[2] or r.rim.vcolor[1] ~= red[1], "no threat: the ring's own colour")
@@ -3723,6 +3725,7 @@ test("own unit frames: round design shows threat on the ring, on the bar edges b
     assert(not r.shadow.pulse:IsPlaying(), "no threat: nothing breathes")
     -- Report of the owner (24.12.2026): a black shadow stayed around the ring after the fight.
     assert(r.shadow.alpha == 0, "the shadow is invisible again after the pulse")
+    c.shadow = true
     S.threat = nil
     c.style, c.threatRound = oldStyle, oldRound
     OF:ApplyChanged()
@@ -10543,13 +10546,13 @@ test("unit frames: bars have depth, the round design casts shadows", function()
     local c = ns.Config:Get("ownframes")
     local style = c.style
     local f = BorometerUnit_player
-    local all = c.allScale
-    c.style, c.allScale = "flat", nil
+    local all, tex = c.allScale, c.barTexture
+    c.style, c.allScale, c.barTexture = "flat", nil, "flat"
     OF:Apply()
     local s = f.health.shade
     local fill = f.health:GetStatusBarTexture()
     assert(s and s[1].shown and s[1].gradient and s[1].points[1][2] == fill and s[2].points[2][2] == fill, "light and shade follow the fill")
-    assert(s[3].shown and s[3].points[1][2] == f.health and f.power.shade[1].shown, "lane shaded under its upper edge, power bar too")
+    assert(s[3].shown and s[3].texture == ns.Look.GROOVE and f.power.shade[1].shown and f.power.shade[3].shown, "the empty part is a groove, power bar too")
     assert(f.plate.shadow.shown and not BorometerUnit_party1.plate.shadow, "a soft shadow under the plate, none under group tiles")
     c.style = "portrait"
     OF:Apply()
@@ -10566,9 +10569,98 @@ test("unit frames: bars have depth, the round design casts shadows", function()
     c.allScale = 1
     assert(OF.ScaleOf({ scale = 1 }) == 1, "size of all frames by the setting")
     assert(f.absorb and f.overStripes.masks[e.masks[2]] and f.overEdge.masks[e.masks[2]], "shield beyond full health cut to the round end")
-    c.allScale = all
+    c.allScale, c.barTexture = all, tex
     c.style = style
     OF:Apply()
+end)
+
+test("unit frames: BoroUI's own bar textures in every design, the quiet copy on thin bars, a stored choice stays", function()
+    local OF, Look = ns.OwnFramesModule, ns.Look
+    local c = ns.Config:Get("ownframes")
+    local style, tex = c.style, c.barTexture
+    local f, raid = BorometerUnit_player, nil
+    for key, m in pairs(OF.Frames()) do if key:find("^raid") then raid = m break end end
+    assert(ns.Config:Defaults("ownframes").barTexture == "brushed" and Look.OWN_BARS[1][1] == "brushed", "the default of a new profile")
+    local old = { barTexture = "flat" }
+    ns.Config._fill(old, ns.Config:Defaults("ownframes"))
+    assert(old.barTexture == "flat" and old.shadow == true, "a stored texture stays, the shadow is on")
+    local unit = 768 / select(2, GetPhysicalScreenSize()) / f:GetEffectiveScale()
+    assert(Look:BarFile(f, "brushed", 30 * unit):find("bar%-gebuerstet%.tga$"), "a usual bar: the full picture")
+    assert(Look:BarFile(f, "brushed", 6 * unit):find("bar%-gebuerstet%-low%.tga$"), "a thin bar: the quiet copy")
+    assert(Look:BarFile(f, "flat", 6 * unit) == ns.Theme.bar, "flat has no copy")
+    for _, design in ipairs({ "flat", "portrait", "round" }) do
+        c.style, c.barTexture = design, "brushed"
+        OF:Apply()
+        local g, s = OF.Geometry("player"), f.health.shade
+        assert(f.health.barTexture == Look:BarFile(f, "brushed", g.health) and f.power.barTexture:find("gebuerstet"), design .. ": the picture on both bars")
+        assert(not s[1].shown and not s[2].shown and not s[4].shown and s[3].shown, design .. ": its own light, only the groove on top")
+        assert(raid.health.barTexture:find("gebuerstet"), design .. ": raid tiles too")
+        c.barTexture = "flat"
+        OF:Apply()
+        assert(f.health.barTexture == ns.Theme.bar and s[1].shown, design .. ": flat takes its depth back")
+    end
+    c.style, c.barTexture = style, tex
+    OF:Apply()
+end)
+
+test("unit frames: groove, dark edge and shadow in every design, the raid only what is cheap, one switch", function()
+    local OF, Look = ns.OwnFramesModule, ns.Look
+    local c = ns.Config:Get("ownframes")
+    local pitch = ns.Theme.color.pitch
+    local style = c.style
+    local f, target, raid = BorometerUnit_player, BorometerUnit_target, nil
+    for key, m in pairs(OF.Frames()) do if key:find("^raid") then raid = m break end end
+    for _, design in ipairs({ "flat", "portrait" }) do
+        c.style = design
+        OF:Apply()
+        for _, m in ipairs({ f, raid }) do
+            assert(m.health.shade[3].texture == Look.GROOVE and m.plate.ring[1].shown and m.plate.ring[1].vcolor[1] == pitch[1], design .. ": groove and a dark edge")
+        end
+        assert(f.plate.shadow.shown and not raid.plate.shadow, design .. ": a shadow, none in the raid")
+    end
+    c.style = "round"
+    OF:Apply()
+    local r, tr, g = f.roundParts, target.roundParts, OF.Geometry("player")
+    local e = r.body
+    assert(e.rim.shown and e.rim.vcolor[1] == pitch[1] and e.rim.h == g.body + 4 and e.rim.masks[e.rimMask] and e.back.h == g.body + 2, "a dark edge around the light one, in the bar's shape")
+    assert(f.health.shade[3].masks[e.masks[2]], "the groove is cut round")
+    assert(r.shadow.shown and r.shadow.vcolor[4] > 0 and r.barShadow.shown, "shadow under ring and bars")
+    assert(r.barShadow.points[1][4] > 0 and r.barShadow.points[1][4] < g.portrait and tr.barShadow.points[1][4] < 0, "it begins under the ring, mirrored on the target")
+    assert(not BorometerUnit_party1.roundParts.barShadow and not raid.roundParts, "no bar shadow in the group, the raid stays flat")
+    -- Threat still colours ring and edge; the dark edge stays.
+    local was = c.threatRound
+    c.threatRound, S.threat = "all", 3
+    OF.UpdateThreat(f)
+    assert(r.rim.vcolor[1] == f.threatColor[1] and e.back.vcolor[2] == f.threatColor[2] and r.shadow.vcolor[1] == f.threatColor[1], "threat on ring, edge and glow")
+    assert(e.rim.vcolor[1] == pitch[1], "the dark edge keeps its colour")
+    S.threat = 0
+    OF.UpdateThreat(f)
+    assert(r.shadow.vcolor[1] == 0 and r.shadow.vcolor[4] > 0, "the shadow is back")
+    c.threatRound, S.threat = was, nil
+    -- The switch.
+    c.shadow = false
+    OF:Apply()
+    assert(r.shadow.vcolor[4] == 0 and not r.barShadow.shown and e.rim.shown, "off: no shadow, the edge stays")
+    c.style = "flat"
+    OF:Apply()
+    assert(not f.plate.shadow.shown and not r.barShadow.shown and not e.rim.shown, "off in the flat design; nothing of the round one left")
+    c.shadow = true
+    OF:Apply()
+    assert(f.plate.shadow.shown, "on again")
+    c.style = style
+    OF:Apply()
+end)
+
+test("cast bars: the same groove and dark edge, their own texture", function()
+    local c, lay = BorometerCast_player, ns.CastLayout.Layout("player")
+    local tex, h = lay.texture, lay.height
+    lay.texture, lay.height = "brushed", 8
+    ns.CastBarModule:Apply()
+    local pitch = ns.Theme.color.pitch
+    assert(c.groove.shown and c.groove.texture == ns.Look.GROOVE and c.plate.ring[1].vcolor[1] == pitch[1], "groove and edge")
+    assert(c.bar.barTexture == ns.Look:BarFile(c, "brushed", 8), "the texture of the cast bar designer")
+    lay.texture, lay.height = tex, h
+    ns.CastBarModule:Apply()
 end)
 
 test("round design: hover and target edge follow the ring instead of a square", function()
@@ -15080,6 +15172,8 @@ test("look: BoroUI's own bar textures are files that exist, in every list of bar
         assert(path:find("BoroUI\\Media\\bar%-%l+%.tga$"), e[1] .. ": own file")
         local ok, w, h = exists(path)
         assert(ok and w == 256 and h == 32, e[1] .. ": 256 x 32, 32 bit")
+        ok, w, h = exists((path:gsub("%.tga$", "-low.tga")))
+        assert(ok and w == 256 and h == 8, e[1] .. ": the copy for thin bars, 256 x 8")
         assert(at[e[1]] and at[e[1]] < at.blizzard, e[1] .. ": listed before Blizzard's")
     end
     assert(Look:BarPath("gradient"):find("bar%-verlauf%.tga$"), "the old key shows the gradient texture")
@@ -34567,7 +34661,7 @@ test("workbench: the stage shows the real frame of every setting, plain and with
                 D.redraw()
                 local f, g = S2.Frame(), OF.Geometry(fr[1])
                 assert(f.key == fr[1] and f.shown and f.w == g.w and f.h == g.h and f.scale == D.Scale(), fr[1] .. ": size of the real frame")
-                assert(f.health.barTexture == (g.round and ns.Theme.bar or ns.Look:BarPath("smooth")), fr[1] .. ": bar texture")
+                assert(f.health.barTexture == ns.Look:BarPath("smooth"), fr[1] .. ": bar texture")
                 assert((f.roundParts and f.roundParts.on or false) == (g.round or false), fr[1] .. ": round or not")
                 assert(f.portrait.shown == (g.portrait > 0), fr[1] .. ": portrait")
                 assert(not f.protected and f.template == nil and next(f.events) == nil and not f:IsMouseEnabled(), "a plain frame")

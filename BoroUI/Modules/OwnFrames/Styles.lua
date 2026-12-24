@@ -4,7 +4,6 @@ local _, ns = ...
 local OF = ns.OwnFramesModule
 local Theme = ns.Theme
 local C = Theme.color
-local plain = ns.IsPlain
 
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local CLAMP = "CLAMPTOBLACKADDITIVE"
@@ -28,10 +27,7 @@ end
 -- Picks the ring picture for a ring drawn `side` wide: the full one (256 pixels) or a smaller
 -- copy (128, 64). A picture drawn far smaller than it is looks jagged.
 function Art.SizedFile(region, file, side)
-    local _, screen = GetPhysicalScreenSize()
-    local scale = region:GetEffectiveScale()
-    -- Width on the monitor in real pixels.
-    local px = plain(scale) and plain(screen) and scale and screen and side * scale * screen / 768 or 256
+    local px = ns.Look.Pixels(region, side) or 256
     local small = px <= 64 and 64 or px <= 128 and 128 or nil
     return small and (file:gsub("%.tga$", "-" .. small .. ".tga")) or file
 end
@@ -55,9 +51,7 @@ Art.SHADOW, Art.SHADOW_EDGE = MEDIA .. "uf-shadow.tga", 0.7
 -- The copy of a cap picture (128, 64 or 32 pixels) nearest to a bar `h` high on the monitor:
 -- a picture drawn far smaller than it is looks jagged.
 function Art.CapFile(region, file, h)
-    local _, screen = GetPhysicalScreenSize()
-    local scale = region:GetEffectiveScale()
-    local px = plain(scale) and plain(screen) and scale and screen and h * scale * screen / 768 or 128
+    local px = ns.Look.Pixels(region, h) or 128
     local tag = px <= 40 and "-32" or px <= 80 and "-64" or nil
     return tag and (file:gsub("%.tga$", tag .. ".tga")) or file
 end
@@ -111,9 +105,29 @@ function Art.Body()
     return ns.Config:Get("ownframes").barEnds == "full" and Art.CAP or Art.BODY
 end
 
--- Masks for the whole body, `h` high from the health bar's top, and its edge: one dark block
--- behind both bars, a little larger, so the edge has no seams. The end at the ring (`near`)
--- stays flat and has no edge.
+-- One block behind both bars, `out` larger than them, its far end cut round by a mask of its own.
+local function block(f, b, e, name, sub, out, far, w, h)
+    local t = e[name]
+    if not t then
+        t = f:CreateTexture(nil, "BACKGROUND", nil, sub)
+        t:SetTexture(Theme.bar)
+        e[name], e[name .. "Mask"] = t, f:CreateMaskTexture()
+        t:AddMaskTexture(e[name .. "Mask"])
+    end
+    local m = e[name .. "Mask"]
+    h = h + out * 2
+    t:ClearAllPoints()
+    t:SetPoint("TOP" .. SIDE[far], b, "TOP" .. SIDE[far], far == 2 and out or -out, out)
+    t:SetSize(w + out, h)
+    m:SetTexture(Art.CapFile(b, Art.Body()[far], h), "CLAMP", "CLAMP")
+    m:SetSize(h, h)
+    m:ClearAllPoints()
+    m:SetPoint("TOP" .. SIDE[far], t, "TOP" .. SIDE[far], 0, 0)
+end
+
+-- Masks for the whole body, `h` high from the health bar's top, and its edge: a block in the
+-- edge's colour, 1 larger than the bars, on a dark one 2 larger, so the edge has no seams and
+-- stands out on any ground. The end at the ring (`near`) stays flat and has no edge.
 local function fitBody(f, b, e, near, w, h)
     for i = 1, 2 do
         e.masks[i]:SetTexture(Art.CapFile(b, Art.Body()[i], h), "CLAMP", "CLAMP")
@@ -121,21 +135,9 @@ local function fitBody(f, b, e, near, w, h)
         e.masks[i]:ClearAllPoints()
         e.masks[i]:SetPoint("TOP" .. SIDE[i], b, "TOP" .. SIDE[i], 0, 0)
     end
-    local far = 3 - near
-    if not e.back then
-        e.back = f:CreateTexture(nil, "BACKGROUND", nil, 1)
-        e.back:SetTexture(Theme.bar)
-        e.backMask = f:CreateMaskTexture()
-        e.back:AddMaskTexture(e.backMask)
-    end
-    local out = far == 2 and 1 or -1
-    e.back:ClearAllPoints()
-    e.back:SetPoint("TOP" .. SIDE[far], b, "TOP" .. SIDE[far], out, 1)
-    e.back:SetSize(w + 1, h + 2)
-    e.backMask:SetTexture(Art.CapFile(b, Art.Body()[far], h + 2), "CLAMP", "CLAMP")
-    e.backMask:SetSize(h + 2, h + 2)
-    e.backMask:ClearAllPoints()
-    e.backMask:SetPoint("TOP" .. SIDE[far], e.back, "TOP" .. SIDE[far], 0, 0)
+    block(f, b, e, "back", 1, 1, 3 - near, w, h)
+    block(f, b, e, "rim", 0, 2, 3 - near, w, h)
+    e.rim:SetVertexColor(C.pitch[1], C.pitch[2], C.pitch[3], 1)
 end
 
 -- Cuts fill and lane (and the shield bar over health) to the pill, or lets them go.
@@ -168,7 +170,10 @@ local function maskBar(f, b, e, on, near)
         end
     end
     for i, t in ipairs(e.lines) do t:SetShown(on and i ~= near) end
-    if e.back then e.back:SetShown(on) end
+    if e.back then
+        e.back:SetShown(on)
+        e.rim:SetShown(on)
+    end
 end
 
 -- Colour of an outline by its setting: "dark", "custom" with a picked colour, else the light steel.
@@ -192,8 +197,8 @@ function OF.CutHealth(f)
     if e then maskBar(f, f.health, e, e.on, e.near) end
 end
 
--- The ring casts no shadow; the texture only glows on threat.
-local SHADE = 0
+-- Strength of the shadow under the ring; none with the switch off, then it only glows on threat.
+local function ringShade() return ns.Config:Get("ownframes").shadow ~= false and 0.45 or 0 end
 local function applyRound(f, o, g, on)
     local r = f.roundParts
     if on then
@@ -207,9 +212,16 @@ local function applyRound(f, o, g, on)
             r.lvRim = Art.Texture(f, Art.DISC, "OVERLAY", 1)
             -- A soft shadow under the ring.
             r.shadow = Art.Texture(f, Art.SHADOW, "BACKGROUND", -8)
-            r.shadow:SetVertexColor(0, 0, 0, SHADE)
             -- Child frames draw over their parent's textures. Portrait and ring move onto a frame
             -- above the bars, so the bars can begin under the ring.
+            -- The same under the bars, except in a group: the rows stand too close for it.
+            if not f.isGroup then
+                r.barShadow = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+                r.barShadow:SetTexture(Theme.shadow.file)
+                local m = Theme.shadow.margin
+                r.barShadow:SetTextureSliceMargins(m, m, m, m)
+                r.barShadow:SetVertexColor(0, 0, 0, 0.7)
+            end
             r.top = CreateFrame("Frame", nil, f)
             r.top:SetAllPoints(f)
             f.roundParts = r
@@ -227,6 +239,16 @@ local function applyRound(f, o, g, on)
             r.shadow:SetSize(side, side)
             r.shadow:ClearAllPoints()
             r.shadow:SetPoint("CENTER", f.portrait, "CENTER", 0, -2)
+            if not f.threatLast then r.shadow:SetVertexColor(0, 0, 0, ringShade()) end
+        end
+        if r.barShadow then
+            -- Its near end fades out under the ring.
+            local cut = g.bare and -6 or (g.under - 14)
+            local left, right = g.mirror and -6 or cut, g.mirror and cut or -6
+            r.barShadow:SetShown(ns.Config:Get("ownframes").shadow ~= false)
+            r.barShadow:ClearAllPoints()
+            r.barShadow:SetPoint("TOPLEFT", f, "TOPLEFT", g.barX + left, g.barY + 4)
+            r.barShadow:SetPoint("BOTTOMRIGHT", f, "TOPLEFT", g.barX + g.barW - right, g.barY - (g.body or g.health) - 8)
         end
         if not r.on then f.portrait:AddMaskTexture(r.mask) end
         f.portrait:SetTexCoord(0, 1, 0, 1)
@@ -235,7 +257,6 @@ local function applyRound(f, o, g, on)
         local ec = edgeColor()
         r.edges = r.edges or {}
         for _, b in ipairs(roundBars(f)) do
-            b:SetStatusBarTexture(Theme.bar)
             if b.lane then
                 b.lane:SetTexture(Theme.bar)
                 b.lane:SetVertexColor(laneC[1], laneC[2], laneC[3], 1)
@@ -311,6 +332,7 @@ local function applyRound(f, o, g, on)
         r.rim:SetShown(false)
         r.lvRim:SetShown(false)
         r.shadow:SetShown(false)
+        if r.barShadow then r.barShadow:SetShown(false) end
         f.portrait:RemoveMaskTexture(r.mask)
         f.portrait:SetTexCoord(0.12, 0.88, 0.12, 0.88)
         if f.power and r.powerLevel then f.power:SetFrameLevel(r.powerLevel) end
@@ -332,8 +354,8 @@ function OF.RoundThreat(f, c)
     -- Only the glow breathes; the ring itself stays steady. The pulse stops before the colour is
     -- set: a stopped pulse puts back the full alpha, which would leave a black shadow.
     OF.SetPulse(r.shadow, c ~= nil and ns.Config:Get("ownframes").threatPulse ~= false)
-    if c then r.shadow:SetVertexColor(c[1], c[2], c[3], 1) else r.shadow:SetVertexColor(0, 0, 0, SHADE) end
-    r.shadow:SetAlpha(c and 1 or SHADE)
+    if c then r.shadow:SetVertexColor(c[1], c[2], c[3], 1) else r.shadow:SetVertexColor(0, 0, 0, ringShade()) end
+    r.shadow:SetAlpha((c or ringShade() > 0) and 1 or 0)
     -- The bar edges stay calm unless asked for, or the frame shows no portrait.
     if c and ns.Config:Get("ownframes").threatRound ~= "all" and f.portrait:IsShown() then c = nil end
     local ec = c or edgeColor()

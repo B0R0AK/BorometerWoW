@@ -79,6 +79,7 @@ function OF.BuildBars(f)
     b:SetFrameLevel(f:GetFrameLevel() + 3)
     b:SetStatusBarTexture(Theme.bar)
     b.lane = lane(b)
+    ns.Look.Groove(b)
     b.plate = Theme:Plate(b, { radius = 0, fill = C.pitch, alpha = 0, ring = C.hairStrong, inset = -1 })
     b:Hide()
     f.power2 = b
@@ -318,9 +319,8 @@ function OF.LayoutBars(f, o)
     local b, e = f.power2, entryOf(o, "power2")
     if b then
         if type(e) == "table" and e.show then
-            placeBar(f, b, e, "power2", o)
-            local tex = ns.Look and ns.Look.BarPath and ns.Look:BarPath(ns.Config:Get("ownframes").barTexture) or Theme.bar
-            b:SetStatusBarTexture(tex)
+            local _, bh = placeBar(f, b, e, "power2", o)
+            b:SetStatusBarTexture(ns.Look:BarFile(f, ns.Config:Get("ownframes").barTexture, bh))
             b.wanted = true
         else
             b.wanted = false

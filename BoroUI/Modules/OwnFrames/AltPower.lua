@@ -19,6 +19,7 @@ local function build(f)
     local lane = b:CreateTexture(nil, "BACKGROUND")
     lane:SetAllPoints(b)
     lane:SetColorTexture(C.comb[1], C.comb[2], C.comb[3], 1)
+    ns.Look.Groove(b)
     Theme:Plate(b, { radius = 0, fill = C.pitch, alpha = 0, ring = C.hairStrong, inset = -1 })
     b:Hide()
     f.altpower = b
@@ -34,8 +35,7 @@ local function layout(f, o, g)
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", f, "TOPLEFT", x, y)
     b:SetSize(e.w or w, e.h or h)
-    local tex = ns.Look and ns.Look.BarPath and ns.Look:BarPath(ns.Config:Get("ownframes").barTexture) or Theme.bar
-    b:SetStatusBarTexture(tex)
+    b:SetStatusBarTexture(ns.Look:BarFile(f, ns.Config:Get("ownframes").barTexture, e.h or h))
 end
 
 -- Shown while the unit has a bar; Blizzard hides some bars from everyone but their owner.

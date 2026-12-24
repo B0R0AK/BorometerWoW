@@ -198,8 +198,9 @@ end
 
 -- Bar textures: flat, BoroUI's own (tools/gen-bars.py), Blizzard's, and LibSharedMedia's status
 -- bars when installed. "gradient" is the older key of "Verlauf".
-local BAR_MEDIA = "Interface\\AddOns\\BoroUI\\Media\\bar-"
-Look.OWN_BARS = { { "gradient", "Verlauf", "verlauf" }, { "glut", "Glut" }, { "glas", "Glas" }, { "stahl", "Stahl" },
+local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\"
+local BAR_MEDIA = MEDIA .. "bar-"
+Look.OWN_BARS = { { "brushed", "Gebürstet", "gebuerstet" }, { "gradient", "Verlauf", "verlauf" }, { "glut", "Glut" }, { "glas", "Glas" }, { "stahl", "Stahl" },
     { "streifen", "Streifen" } }
 local OWN_BARS = {}
 for _, e in ipairs(Look.OWN_BARS) do OWN_BARS[e[1]] = BAR_MEDIA .. (e[3] or e[1]) .. ".tga" end
@@ -239,6 +240,34 @@ function Look:BarPath(key)
     if own and own[key] then return own[key] end
     local lsm = LibStub and LibStub("LibSharedMedia-3.0", true)
     return lsm and lsm:Fetch("statusbar", key, true) or Theme.bar
+end
+
+-- Height or width of a region in real pixels of the monitor; nil while its scale is unknown.
+function Look.Pixels(region, units)
+    local _, screen = GetPhysicalScreenSize()
+    local scale = region:GetEffectiveScale()
+    return ns.IsPlain(scale) and ns.IsPlain(screen) and scale and screen and units * scale * screen / 768 or nil
+end
+
+-- The picture for a unit frame's bar `h` high. A thin bar takes the quiet copy of BoroUI's own:
+-- 32 rows squeezed into a few pixels would show stray lines.
+local THIN = 13
+function Look:BarFile(region, key, h)
+    local path = self:BarPath(key)
+    if OWN_BARS[key] and (self.Pixels(region, h) or THIN + 1) <= THIN then path = path:gsub("%.tga$", "-low.tga") end
+    return path
+end
+
+-- BoroUI's own pictures carry their light and shade; a flat bar gets it from textures on top.
+function Look.HasDepth(key) return OWN_BARS[key] ~= nil end
+
+-- The groove: shade inside an empty bar, over its background and under the fill.
+Look.GROOVE = MEDIA .. "uf-groove.tga"
+function Look.Groove(bar)
+    local t = bar:CreateTexture(nil, "BACKGROUND", nil, 1)
+    t:SetTexture(Look.GROOVE)
+    t:SetAllPoints(bar)
+    return t
 end
 
 -- Choices for the font pickers: client fonts and, when installed, LibSharedMedia's.
