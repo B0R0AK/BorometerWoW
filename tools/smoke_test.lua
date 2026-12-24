@@ -21521,12 +21521,37 @@ test("tooltips: head band behind the first line of a data tooltip with a body; c
     -- Showing again makes nothing new.
     for _ = 1, 3 do show(p, { type = T.Item, id = 100, lines = body }) end
     assert(#w.made == n + 6, "one band per tooltip")
+    -- Blizzard's layout (GameTooltip): the first line 10 px under the top, the next one 2 px under it.
+    -- Report of the owner (24.12.2026, picture): the band ended inside the second line ("Level 51" stuck to it).
+    local oldHeight, heights = S.lineHeight, { [GameTooltipHeaderText] = 14.7, [GameTooltipText] = 12.6 }
+    S.lineHeight = function(fs) return heights[fs.fontObject] end
+    local function gap(line)
+        show(p, { type = T.Item, id = 100, lines = body })
+        local foot = 1 + box.h  -- the strip starts 1 px under the top
+        return 10 + line + 2 - foot, foot - (10 + line)
+    end
+    local free, over = gap(14.7)
+    assert(free >= 1.5 and over >= 0 and over < 1, "the band ends with the first line, Blizzard's gap stays free: " .. free)
+    assert(box.h == TS.BandHeight(p) and #box.points == 2, "a fixed height on the tooltip, no anchor on a line")
+    -- Another head font (GameSmallHeaderTooltip names its own): its line is measured.
+    w.textLeft1Font = "GameTooltipText"
+    free, over = gap(12.6)
+    assert(free >= 1.5 and over >= 0 and over < 1, "smaller head font: " .. free)
+    w.textLeft1Font = S.secret("font", "string")
+    assert(gap(14.7) >= 1.5 and TS.lastError == nil, "a secret font name: the usual head font")
+    w.textLeft1Font = nil
+    -- A height the client hides or does not know: the size from the settings, nothing computed with a secret.
+    heights[GameTooltipHeaderText] = S.secret("height")
+    free = gap(14)
+    assert(free == 2 and TS.lastError == nil, "secret line height: font size instead")
+    S.lineHeight = oldHeight
+    assert(gap(14) == 2, "no measure: font size")
     -- Without a known colour: the quiet line, and the name keeps Blizzard's colour.
     local function quiet(data, why)
         show(p, { type = T.Item, id = 100, lines = body })
         name.tc = nil
         show(p, data)
-        assert(TS.Band(p) == box and rule.shown and sameColor(rule, C.hairStrong), why .. ": quiet line")
+        assert(TS.Band(p) == box and rule.shown and sameColor(rule, C.hairStrong) and rule.h == 1, why .. ": quiet hairline")
         assert(name.tc == nil and not TS.Colored(p), why .. ": the name keeps its colour")
     end
     quiet({ type = T.Item, id = 101, lines = body }, "common")
@@ -21544,6 +21569,8 @@ test("tooltips: head band behind the first line of a data tooltip with a body; c
     UnitSelectionColor = function() return sel[1], sel[2], sel[3] end
     show(p, { type = T.Unit, guid = "Player-1", lines = body })
     assert(sameColor(rule, { .78, .61, .43 }) and TS.Colored(p), "a player: class colour")
+    assert(rule.h == 2 and rule.vcolor[4] > 0.7 and rule.vcolor[4] < 1 and rule.points[1][2] == box
+        and rule.points[1][1] == "BOTTOMLEFT", "a unit: 2 px, inside the band's foot")
     isPlayer = false
     show(p, { type = T.Unit, guid = "Creature-1", lines = body })
     assert(sameColor(rule, { 1, 0, 0 }), "a creature: selection colour")
@@ -22131,12 +22158,12 @@ test("tooltip contents: own guild stands out, rank on request; faction and PvP l
         assert(sameRGB(tip:Color(4), C.dimmer[1], C.dimmer[2], C.dimmer[3]) and sameRGB(tip:Color(5), C.dimmer[1], C.dimmer[2], C.dimmer[3]),
             "faction and PvP quiet")
         assert(tip:Color(3)[1] == nil, "level line untouched")
-        assert(calls(S.tip.linePre, LT.None) == linePre, "no line pre call until a line is to be left out")
         -- Hide: Blizzard's pre calls leave the lines out; nothing is written into the line tables.
         info.faction = "hide"
         ns.Tips.Apply()
         ns.Tips.Apply()
-        assert(calls(S.tip.linePre, LT.None) == linePre + 1, "one line pre call, once")
+        -- Registered at login since the level and kind line (on by default) needs the same pre calls.
+        assert(info.kindLine == true and linePre == 1 and calls(S.tip.linePre, LT.None) == 1, "one line pre call, once")
         local data = anna()
         S.tipBuild(tip, data)
         assert(#tip.lines == 3 and tip:Left(3) == "Stufe 80 Orc Kriegerin", "faction and PvP line left out")
@@ -22165,6 +22192,55 @@ test("tooltip contents: own guild stands out, rank on request; faction and PvP l
         info.faction, info.guildRank = "show", false
     end)
     PVP = oldPVP
+end)
+
+test("tooltip contents: level and kind of a creature as one quiet line; secret texts keep Blizzard's lines", function()
+    local C = ns.Theme.color
+    local units = { mouseover = { guid = "Creature-0-1-2-3-77-0", name = "Wolf" } }
+    local oldKind = rawget(_G, "UnitCreatureType")
+    local kind = "Humanoid"
+    UnitCreatureType = function() return kind end
+    local function wolf(a, b, typed)
+        return unitData("Creature-0-1-2-3-77-0", { { type = LT.UnitName, leftText = "Wolf" },
+            { type = typed and LT.UnitLevel or LT.None, leftText = a or "Level 51" },
+            { type = typed and LT.UnitType or LT.None, leftText = b or "Humanoid" }, { type = LT.None, leftText = "Skinnable" } })
+    end
+    local function dim(tip, i) return sameRGB(tip:Color(i), C.dim[1], C.dim[2], C.dim[3]) end
+    assert(info.kindLine == true, "on by default")
+    tips(units, nil, function(tip)
+        for _, typed in ipairs({ false, true }) do
+            S.tipBuild(tip, wolf(nil, nil, typed))
+            assert(#tip.lines == 3 and tip:Left(2) == "Level 51 \194\183 Humanoid" and dim(tip, 2), "one line, quiet: " .. tostring(tip:Left(2)))
+            assert(tip:Left(3) == "Skinnable" and tip:Color(3)[1] == nil, "the next line moved up, untouched")
+            tipCase.untouched()
+        end
+        -- Secret texts or a secret kind: nothing is compared or joined.
+        local secret = S.secret("level", "string")
+        S.tipBuild(tip, wolf(secret))
+        assert(#tip.lines == 4 and rawequal(tip:Left(2), secret) and tip:Color(2)[1] == nil, "secret level line: Blizzard's lines")
+        S.tipBuild(tip, wolf(nil, S.secret("kind", "string")))
+        assert(#tip.lines == 4 and tip:Color(3)[1] == nil, "secret kind line: Blizzard's lines")
+        kind = S.secret("kind", "string")
+        S.tipBuild(tip, wolf())
+        assert(#tip.lines == 4 and tip:Left(2) == "Level 51" and tip:Color(2)[1] == nil, "secret kind from the API: Blizzard's lines")
+        kind = "Humanoid"
+        -- No line with the kind's text: nothing.
+        S.tipBuild(tip, wolf(nil, "Beast"))
+        assert(#tip.lines == 4 and tip:Color(2)[1] == nil, "another text: untouched")
+        -- Switch off: both lines stay, quiet.
+        info.kindLine = false
+        S.tipBuild(tip, wolf())
+        assert(#tip.lines == 4 and tip:Left(2) == "Level 51" and tip:Left(3) == "Humanoid" and dim(tip, 2) and dim(tip, 3), "off: two quiet lines")
+        info.kindLine = true
+        -- The same data shown again after the switch changed: marks start fresh.
+        local data = wolf()
+        S.tipBuild(tip, data)
+        info.kindLine = false
+        S.tipBuild(tip, data)
+        assert(#tip.lines == 4, "a table shown again follows the switch")
+        info.kindLine = true
+    end)
+    UnitCreatureType = oldKind
 end)
 
 test("tooltip contents: quest items say which quest needs them", function()

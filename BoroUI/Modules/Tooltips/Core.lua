@@ -16,6 +16,7 @@ ns.Config:Register("tipinfo", {
     guildOwn = true,        -- the own guild stands out
     guildRank = false,      -- rank behind the guild
     faction = "show",       -- faction and PvP line: show | dim | hide
+    kindLine = true,        -- "Level 51" and "Humanoid" as one line
     itemCount = true,       -- "Im Besitz: 12 (Bank 30)"
     questItem = true,       -- "Benötigt für: <Quest> (3/8)"
     auraSource = true,      -- "Von: <Name>"

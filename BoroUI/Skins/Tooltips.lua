@@ -98,16 +98,26 @@ end
 T.BLIZZARD_FILL = BLIZZARD_FILL
 
 -- The head band: a lighter strip behind the first line and a thin line in its foot. BoroUI's own
--- textures, made once per tooltip. They hang on the tooltip only and are as tall as one line of
--- the head font: hung on Blizzard's first line, a recipe's tooltip flickered in the game (the
--- name of the made item wrapped on every other refresh).
-local TEXT_TOP, LINE = 10, 1.2  -- Blizzard's gap above the first line; a line's height per font size
-local function bandHeight()
+-- textures, made once per tooltip. They hang on the tooltip only: hung on Blizzard's first line,
+-- a recipe's tooltip flickered in the game (the name of the made item wrapped on every other refresh).
+-- Blizzard puts the first line 10 px under the tooltip's top and the next one 2 px under it. The
+-- band ends with the first line, so those 2 px stay free: they are all the room there is.
+local TEXT_TOP = 10
+local probe  -- BoroUI's own hidden text: tells how high a line of the head font is
+local function bandHeight(tooltip)
+    local key = tooltip.textLeft1Font  -- Blizzard's name of the font of this tooltip's first line
+    local font = rawget(_G, plain(key) and type(key) == "string" and key or "GameTooltipHeaderText")
     local o = cfg()
-    local size = o.font and math.max(9, (tonumber(o.size) or 12) + 2) or 14
-    -- Ends where the first line ends: the second line keeps Blizzard's gap to the band.
-    return TEXT_TOP + math.floor(size * LINE + 0.5)
+    local line = o.font and math.max(9, (tonumber(o.size) or 12) + 2) or 14
+    if type(font) == "table" then
+        probe = probe or CreateFrame("Frame"):CreateFontString()
+        probe:SetFontObject(font)
+        local h = probe:GetLineHeight()
+        if plain(h) and type(h) == "number" and h > 0 then line = h end
+    end
+    return TEXT_TOP - 1 + math.floor(line + 0.5)  -- the strip starts 1 px under the tooltip's top
 end
+T.BandHeight = bandHeight  -- tests
 local SHAPE_SIZE = 32  -- pixels of the corner pictures (Media/round9.tga)
 local function buildBand(tooltip, line)
     local band = { parts = {}, name = line }
@@ -146,17 +156,16 @@ local function buildBand(tooltip, line)
     local rule = tooltip:CreateTexture(nil, "BACKGROUND", nil, -4)
     rule:SetTexture(Theme.bar)
     rule:Hide()
-    -- A thin line inside the band's foot: the gap to the second line stays free.
-    rule:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 0, 0)
+    rule:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 0, 0)  -- inside the band's foot
     rule:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, 0)
-    rule:SetHeight(1)
     band.rule = rule
     return band
 end
 
-local RULE_ALPHA = 0.7  -- the coloured line is quiet, not a bar
+local RULE_ALPHA, UNIT_ALPHA = 0.7, 0.85  -- the coloured line is quiet, not a bar
 -- Shows or hides the band. r, g, b: the colour of the line (plain numbers), nil for the quiet line.
-local function setBand(tooltip, shown, r, g, b)
+-- strong: a unit's line, 2 px; an item's quality and the quiet line are 1 px.
+local function setBand(tooltip, shown, r, g, b, strong)
     local band = bands[tooltip]
     if not band then
         local line = tooltip.TextLeft1
@@ -164,7 +173,8 @@ local function setBand(tooltip, shown, r, g, b)
         band = buildBand(tooltip, line)
         bands[tooltip] = band
     end
-    if shown then band.box:SetHeight(bandHeight()) end
+    if shown then band.box:SetHeight(bandHeight(tooltip)) end
+    band.rule:SetHeight(r and strong and 2 or 1)
     band.shown, band.colored = shown, shown and r ~= nil
     local fill, alpha = C.ridge, cfg().alpha
     for i = 1, #band.parts do
@@ -175,7 +185,7 @@ local function setBand(tooltip, shown, r, g, b)
     band.rule:SetShown(shown)
     if not shown then return end
     if r then
-        band.rule:SetVertexColor(r, g, b, RULE_ALPHA)
+        band.rule:SetVertexColor(r, g, b, strong and UNIT_ALPHA or RULE_ALPHA)
         -- The colour shows once, as the line: the name itself turns light.
         local ink = C.text
         band.name:SetTextColor(ink[1], ink[2], ink[3])
@@ -346,7 +356,7 @@ local function onData(tooltip, data)
     -- The band needs a head and a body: a tooltip of one line stays a plain plate.
     local lines = data.lines
     edge(tooltip)
-    setBand(tooltip, type(lines) == "table" and lines[2] ~= nil, r, g, b)
+    setBand(tooltip, type(lines) == "table" and lines[2] ~= nil, r, g, b, types ~= nil and plain(kind) and kind == types.Unit)
 end
 local function reset(tooltip)
     edge(tooltip)

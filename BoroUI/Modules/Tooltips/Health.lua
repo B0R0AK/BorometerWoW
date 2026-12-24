@@ -41,7 +41,7 @@ local function place(tooltip)
         label:SetPoint("RIGHT", holder, "RIGHT", 0, 0)
         TH.holder, TH.label = holder, label  -- tests
     end
-    -- In the head band as a gold number, on the height of the name.
+    -- In the head band as a gold number, on the middle of the name's line (4 px under the band's own).
     local strip = band(tooltip)
     local inside = strip ~= nil and reserve(tooltip)
     if inside ~= inBand then
@@ -50,7 +50,7 @@ local function place(tooltip)
     end
     holder:ClearAllPoints()
     if inside then
-        holder:SetPoint("RIGHT", strip, "RIGHT", -9, -3)
+        holder:SetPoint("RIGHT", strip, "RIGHT", -9, -4)
     else
         -- Under the tooltip's right corner; below the bar when that sits under the tooltip.
         local below = ns.Config:Get("tooltips").bar == "below"
