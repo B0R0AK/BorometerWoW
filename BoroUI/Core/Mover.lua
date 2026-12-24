@@ -1,13 +1,15 @@
 local _, ns = ...
 local L = ns.L
 
--- Saved positions and an unlock mode with drag overlays.
+-- Saved positions and BoroUI's own edit mode: drag handles ("overlays") over every element.
 local Mover = {}
 ns.Mover = Mover
 
 local registered = {}
 local overlays
 local unlocked = false
+local paused = false    -- in combat: handles and keys are away, the visit goes on afterwards
+local resumeQuick       -- the quick settings were open when the pause began
 local selected          -- overlay picked last (click or drag): the arrow keys move it
 local keys              -- keyboard catcher while the move mode is open
 local hovered           -- overlay under the mouse
@@ -15,7 +17,8 @@ local tucked = {}       -- ids whose handle is put away until the move mode clos
 local MIN_W, MIN_H = 60, 22
 -- Mover.picking: the handles only choose whose settings open (Hub:Pick); nothing moves.
 
--- hidden: groups of handles switched off in Edit Mode (Core/MoverGroups.lua), per profile.
+-- hidden: groups of handles switched off (Core/MoverGroups.lua), per profile.
+-- bar (set once moved): place of the edit bar, { x, y } from the top middle of the screen.
 ns.Config:Register("moverOptions", { snap = true, grid = false, gridSize = 16, hidden = {} })
 
 -- Settings page of an element, by its id.
@@ -85,9 +88,14 @@ function Mover:SetScaleKeepingCenter(frame, id, scale)
         end
     end
     frame:SetScale(scale)
-    if pos and pos[1] == "CENTER" and pos[2] == "CENTER" then
-        pos[3], pos[4] = (pos[3] - ax) * old / scale + ax, (pos[4] - ay) * old / scale + ay
+    local function rescale(p)
+        if type(p) == "table" and p[1] == "CENTER" and p[2] == "CENTER" then
+            p[3], p[4] = (p[3] - ax) * old / scale + ax, (p[4] - ay) * old / scale + ay
+        end
     end
+    rescale(pos)
+    -- The place "Verwerfen" goes back to keeps its spot on screen at the new size too.
+    if Mover.Snapshot then rescale((Mover.Snapshot() or {})[id]) end
     if entry then apply(entry) end
 end
 
@@ -127,33 +135,14 @@ function Mover:SetLabel(id, label)
     if o and o.tagLabel then o.tagLabel:SetText(L(label)) end
 end
 
--- Blizzard's Edit Mode: its grid and snap setting decide while it is open. Only read, never set.
-local function editMode()
-    local e = rawget(_G, "EditModeManagerFrame")
-    if not (e and type(e.IsEditModeActive) == "function" and e:IsEditModeActive()) then return nil end
-    return e
-end
+-- Grid and snapping of the edit mode. Snapping (Mover.SnapShift), its guide lines and the
+-- grid (Mover.UpdateGrid): Core/MoverSnap.lua.
 local function gridStep()
-    local e = editMode()
-    if e then
-        local g = e.Grid
-        if g and g.IsShown and g:IsShown() and type(g.gridSpacing) == "number" and g.gridSpacing > 0 then
-            return g.gridSpacing
-        end
-        return nil
-    end
     local opt = ns.Config:Get("moverOptions")
     return opt.grid and (opt.gridSize or 16) or nil
 end
-local function snapOn()
-    local e = editMode()
-    if e and type(e.IsSnapEnabled) == "function" then return e:IsSnapEnabled() and true or false end
-    return ns.Config:Get("moverOptions").snap
-end
+local function snapOn() return ns.Config:Get("moverOptions").snap end
 Mover.GridStep, Mover.SnapOn = gridStep, snapOn
-
--- Snapping (Mover.SnapShift), its guide lines and the grid (Mover.UpdateGrid): Core/MoverSnap.lua.
-Mover.EditMode = editMode
 
 local function save(entry, o)
     local cx, cy = o:GetCenter()
@@ -256,7 +245,7 @@ function Mover.IsVoid(focus)
     return false
 end
 local function onGlobalMouseDown()
-    if not selected then return end
+    if not selected or paused then return end
     local focus
     if GetMouseFoci then
         local foci = GetMouseFoci()
@@ -334,12 +323,13 @@ local function keyCatcher()
         elseif key == "ESCAPE" and Mover.picking then
             ns.Hub:EndPick()
             used = true
-        elseif key == "ESCAPE" and selected then
-            -- Escape drops the selection first; the next one closes the move mode.
-            Mover.Select(nil)
+        elseif key == "ESCAPE" then
+            -- Escape drops the selection first; the next one leaves the edit mode (and asks
+            -- when places were changed).
+            if selected then Mover.Select(nil) else ns.MoverSession.Leave() end
             used = true
         end
-        -- Other keys (and arrows or Escape without a selection) go on to the game.
+        -- Other keys (and arrows without a selection) go on to the game.
         if not InCombatLockdown() then self:SetPropagateKeyboardInput(not used) end
     end)
     return keys
@@ -358,6 +348,7 @@ local function createOverlay(entry)
     o:SetScript("OnEnter", function(self)
         hovered = self
         hot(true)
+        ns.MoverLook.Dim()
         -- The keys stand once at the edge of the screen; the tooltip only names the element.
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(Mover.picking and ns.Hub.PickTitle(entry) or L(entry.label))
@@ -366,7 +357,16 @@ local function createOverlay(entry)
     o:SetScript("OnLeave", function(self)
         if hovered == self then hovered = nil end
         hot(false)
+        ns.MoverLook.Dim()
         GameTooltip:Hide()
+    end)
+    -- The wheel walks through the handles under the mouse, like clicking the same spot again.
+    -- A frame that takes the wheel keeps it: over a handle the camera does not zoom.
+    o:EnableMouseWheel(true)
+    o:SetScript("OnMouseWheel", function(self, delta)
+        if Mover.picking then return end
+        local pick = ns.MoverLook.Wheel(self, delta)
+        if pick then Mover.Select(pick) end
     end)
     o.hot = hot
     -- A press that becomes a drag is no click: OnMouseUp follows a drag too.
@@ -432,12 +432,21 @@ local function createOverlay(entry)
     return o
 end
 
+-- A drag cut short (combat begins): ended and saved now, while the frames may still be moved.
+local function endDrags()
+    for _, o in pairs(overlays) do
+        if o.dragging then o:GetScript("OnDragStop")(o) end
+    end
+    ns.MoverSnap.End()  -- no guide line and no OnUpdate stays
+end
+
 function Mover:SetUnlocked(state)
     if state and InCombatLockdown() then
         ns.Debug.Print("Im Kampf nicht möglich.")
         return
     end
     unlocked = state
+    paused, resumeQuick = false, nil
     if not state then Mover.picking = nil end
     overlays = overlays or {}
     local k = keyCatcher()
@@ -447,13 +456,9 @@ function Mover:SetUnlocked(state)
         ns.Events:Register("GLOBAL_MOUSE_DOWN", keys, onGlobalMouseDown)
         ns.MoverSnap.Collect()  -- Blizzard's frames to snap to, once per visit
     else
-        -- A drag cut short (combat begins): ended and saved now, while the frames may still be moved.
-        for _, o in pairs(overlays) do
-            if o.dragging then o:GetScript("OnDragStop")(o) end
-        end
+        endDrags()
         k:Hide()
         ns.Events:Unregister("GLOBAL_MOUSE_DOWN", keys)
-        ns.MoverSnap.End()  -- a drag cut short (combat) leaves no guide line and no OnUpdate
         wipe(tucked)
         hovered = nil
         local old = selected
@@ -465,6 +470,35 @@ function Mover:SetUnlocked(state)
     changed()
     Mover.RefreshHandles(true)
 end
+
+-- Pause in combat: handles, keys and grid go away; the visit, the selection and the hidden
+-- groups stay. Only plain frames are touched here, so this may run in combat.
+function Mover.SetPaused(on)
+    on = on and true or false
+    if not unlocked or paused == on then return end
+    paused = on
+    local Q = ns.QuickSettings
+    keys:EnableKeyboard(not on)
+    keys:SetShown(not on)
+    if on then
+        endDrags()
+        hovered = nil
+        GameTooltip:Hide()
+        resumeQuick = Q and Q.IsOpen() or nil
+        if Q then Q.Close() end
+    end
+    Mover.UpdateGrid()
+    Mover.RefreshHandles(true)
+    if not on then
+        if resumeQuick and selected and Q then Q.Open(selected) end
+        resumeQuick = nil
+        -- Places that waited for the end of combat are set by now: the handles follow them.
+        C_Timer.After(0, function() if unlocked and not paused then Mover.RefreshHandles(true) end end)
+    end
+    changed()
+end
+function Mover:IsPaused() return paused end
+function Mover.Hovered() return hovered end
 
 -- Which elements get a handle; a hidden handle takes no mouse and is no snap target.
 local function wanted(entry)
@@ -481,7 +515,7 @@ function Mover.Each(fn)
 end
 local function refreshOne(id, entry, all)
     local o = overlays[id]
-    if unlocked and wanted(entry) then
+    if unlocked and not paused and wanted(entry) then
         local fresh = not o or not o:IsShown()
         o = o or createOverlay(entry)
         overlays[id] = o
@@ -490,7 +524,7 @@ local function refreshOne(id, entry, all)
         if fresh then o.hot(false) end  -- line widths for the screen scale of now
         Mover.PlaceTag(o)
     elseif o then
-        if selected == o then Mover.Select(nil) end
+        if selected == o and not paused then Mover.Select(nil) end
         o:Hide()
     end
 end
@@ -512,8 +546,15 @@ function Mover:SetActive(id, on)
     if overlays then refreshOne(id, entry, on) end
 end
 
+-- /boro unlock: into the edit mode, or out of it (asks when places were changed).
 function Mover:Toggle()
-    self:SetUnlocked(not unlocked)
+    if not unlocked then
+        self:SetUnlocked(true)
+    elseif Mover.picking then
+        self:SetUnlocked(false)
+    else
+        ns.MoverSession.Leave()
+    end
 end
 
 function Mover:ResetAll()
@@ -528,9 +569,12 @@ function Mover:ResetAll()
     end
 end
 
+-- Combat pauses the edit mode; choosing an element (Hub:Pick) just ends.
 ns.Events:Register("PLAYER_REGEN_DISABLED", Mover, function()
-    if unlocked then Mover:SetUnlocked(false) end
+    if not unlocked then return end
+    if Mover.picking then Mover:SetUnlocked(false) else Mover.SetPaused(true) end
 end)
+ns.Events:Register("PLAYER_REGEN_ENABLED", Mover, function() Mover.SetPaused(false) end)
 
 -- One element back to its default place.
 function Mover:ResetOne(id)
@@ -547,14 +591,10 @@ function Mover:ResetOne(id)
     changed()
 end
 
--- Blizzard's "Revert All Changes" also puts BoroUI's elements back.
-local snapshot
-local copy = ns.Copy
-function Mover:TakeSnapshot() snapshot = copy(ns.Config:Get("movers")) end
-
 -- Every element to its saved place again. Protected frames wait for the end of combat.
 function Mover:Reapply(retake)
-    if retake and snapshot then self:TakeSnapshot() end
+    -- Another set of places took over (Core/MoverLayouts.lua): "Verwerfen" goes back to that one.
+    if retake and Mover.Snapshot and Mover.Snapshot() then self:TakeSnapshot() end
     for id, entry in pairs(registered) do
         ns.Combat:Defer(apply, entry)
         if unlocked and overlays and overlays[id] then
@@ -578,6 +618,7 @@ function Mover:Resized(id, dw, dh, corner)
             pos[3], pos[4] = pos[3] + (0.5 - cx) * dw, pos[4] + (cy - 0.5) * dh
         end
         shift(ns.Config:Get("movers"))
+        if Mover.Snapshot then shift(Mover.Snapshot()) end
         if ns.MoverLayouts then ns.MoverLayouts.EachStored(shift) end
     end
     ns.Combat:Defer(function()
@@ -588,30 +629,6 @@ function Mover:Resized(id, dw, dh, corner)
         changed()
     end)
 end
-
-function Mover:RevertToSnapshot()
-    if not snapshot then return end
-    local movers = ns.Config:Get("movers")
-    wipe(movers)
-    for k, v in pairs(copy(snapshot)) do movers[k] = v end
-    self:Reapply()
-end
-local edit = {}
-ns.Events:Register("PLAYER_LOGIN", edit, function()
-    if EventRegistry and type(EventRegistry.RegisterCallback) == "function" then
-        EventRegistry:RegisterCallback("EditMode.Enter", function() Mover:TakeSnapshot() end, edit)
-    end
-    local e = rawget(_G, "EditModeManagerFrame")
-    -- Only the button "Revert All Changes" itself reverts BoroUI's places.
-    local btn = e and e.RevertAllChangesButton
-    if type(btn) == "table" and type(btn.HookScript) == "function" then
-        btn:HookScript("OnClick", function() Mover:RevertToSnapshot() end)
-    end
-    -- Blizzard's Save keeps the state: the next revert goes back to here.
-    if e and type(e.SaveLayouts) == "function" then
-        hooksecurefunc(e, "SaveLayouts", function() Mover:TakeSnapshot() end)
-    end
-end)
 
 function Mover._overlay(id) return overlays and overlays[id] end  -- tests
 function Mover.Overlays() return overlays end                      -- MoverSnap.lua: the other handles

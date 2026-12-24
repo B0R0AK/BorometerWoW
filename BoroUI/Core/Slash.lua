@@ -11,7 +11,7 @@ SLASH_BOROMETERRELOAD1 = "/rl"
 SlashCmdList.BOROMETERRELOAD = function() ReloadUI() end
 
 local help = {
-    "/boro unlock - BoroUIs Rahmen (XP-Balken, Minimap, Einheitenfenster) verschieben an/aus",
+    "/boro unlock - BoroUIs Bearbeitungsmodus an/aus: Rahmen verschieben, oben die Leiste mit Speichern und Verwerfen",
     "/boro pick - ein Element im Spiel anklicken und seine Einstellungen öffnen",
     "/boro scale <0.3-1|auto|off> - UI-Skalierung, auto = pixelgenau, off = Blizzards Regler",
     "/boro - Einstellungen von BoroUI, /boro help - diese Liste, /rl - Oberfläche neu laden",
@@ -79,7 +79,7 @@ SlashCmdList.BOROMETER = function(msg)
     if cmd == "" and ns.Hub then
         ns.Hub:Toggle()
     elseif cmd == "unlock" then
-        ns.Mover:Toggle()
+        if ns.Mover:IsUnlocked() or not ns.Hub then ns.Mover:Toggle() else ns.Hub:ToggleMovers() end
     elseif cmd == "pick" and ns.Hub then
         ns.Hub:Pick()
     elseif cmd == "skin" and a == "add" then
