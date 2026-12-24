@@ -15638,6 +15638,15 @@ test("group auras: \"Für alle Auren\" sets group, raid tiers and bosses; raid a
     BorometerSettings:Hide()
 end)
 
+-- Report of the owner (24.12.2026): "Edit Mode" in the settings' title bar opened Blizzard's menu.
+test("settings: the title bar's edit button opens BoroUI's own edit mode", function()
+    ns.Settings:Open()
+    local b = ns.Settings.edit
+    assert(b and not (b.GetAttribute and b:GetAttribute("macrotext")), "a plain button, no /editmode macro")
+    b:GetScript("OnClick")(b)
+    assert(ns.Mover:IsUnlocked() and not BorometerSettings:IsShown(), "BoroUI's mode is open, the window is closed")
+    ns.Mover:SetUnlocked(false)
+end)
 test("controls: disabled look, hover without gold, pressed label, one ink for a check", function()
     local UI, C = ns.UI, ns.Theme.color
     local clicks = 0

@@ -287,7 +287,7 @@ function P.Build()
     for _, t in ipairs({
         { "move", "Rahmen verschieben", 170, function() if ns.Hub then ns.Hub:ToggleMovers() end end, { hot = true } },
         { "preview", "Vorschau", 150, function() if OF.SetPreview then OF.SetPreview(not OF.IsPreview()) end refresh() end },
-        { "editmode", "Edit Mode", 110, function() ns.PageHead.CloseSettings() end,
+        { "editmode", "Blizzards Edit Mode", 170, function() ns.PageHead.CloseSettings() end,
             { macro = _G.SLASH_EDITMODE1 or "/editmode" } },
     }) do
         local b = UI.ActionTile(f, t[3], TILE_H, t[2], "", t[4], t[5])
@@ -541,10 +541,11 @@ function P.Build()
             b:ClearAllPoints()
             b:SetPoint("TOPLEFT", b.x, -y)
         end
-        away:ClearAllPoints()
-        away:SetPoint("TOPRIGHT", 0, -y - 2)
         -- The filter has a line of its own: its chips are as wide as their words.
         y = y + TILE_H + 10
+        -- The switch stands right of the filter: beside the tiles it ran into them.
+        away:ClearAllPoints()
+        away:SetPoint("TOPRIGHT", 0, -y - 4)
         chips:ClearAllPoints()
         chips:SetPoint("TOPLEFT", 0, -y)
         y = y + 34

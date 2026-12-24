@@ -1246,7 +1246,9 @@ local function build()
     Settings.pick = pick  -- tests
     local close = UI.Glyph(over, "×", function() frame:Hide() end)
     close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -(TITLE - 24) / 2)
-    local edit = UI.EditModeButton(over, 96, function() frame:Hide() end)
+    -- BoroUI's own edit mode; Blizzard's is reached from its bar ("…").
+    local edit = UI.Button(over, "Bearbeiten", 96, function() if ns.Hub then ns.Hub:ToggleMovers() end end)
+    Settings.edit = edit  -- tests
     edit:SetPoint("RIGHT", close, "LEFT", -8, 0)
     reloadButton = UI.Button(over, "Neu laden", 88, ReloadUI)
     reloadButton:SetPoint("RIGHT", edit, "LEFT", -6, 0)
