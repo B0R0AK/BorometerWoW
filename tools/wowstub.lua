@@ -504,6 +504,7 @@ function debugprofilestop() return os.clock() * 1000 end
 -- Own field: the addon keeps its watched unit in f.watched.
 function RegisterUnitWatch(f) f.unitWatch = true end
 function RegisterStateDriver(f, state, cond) f.stateDriver = { state, cond } end
+function SetPortraitTexture(texture, unit) texture.portrait = unit end
 SlashCmdList = {}
 function CreateFont(name)
     local f = S.newWidget()

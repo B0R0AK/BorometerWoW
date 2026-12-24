@@ -56,7 +56,6 @@ Skins\Tooltips.lua
 Skins\TooltipPlace.lua
 Skins\Bags.lua
 Skins\ObjectiveTracker.lua
-Skins\MicroMenu.lua
 Skins\BagBar.lua
 Skins\ActionButton.lua
 Skins\ActionText.lua
@@ -244,6 +243,7 @@ Modules\Npc\LootMouse.lua
 Modules\Npc\GossipKeys.lua
 Modules\Npc\TrainAll.lua
 Modules\Loot\Loot.lua
+Modules\MicroMenu\MicroMenu.lua
 Modules\OwnFrames\Designer.lua
 Modules\OwnFrames\DesignerStage.lua
 Modules\OwnFrames\DesignerTools.lua

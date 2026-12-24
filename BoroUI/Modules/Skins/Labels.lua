@@ -35,7 +35,7 @@ ns.SkinLabels = {
         Tooltips = { "Tooltips", "Fenster", "Ein und aus auf der Seite „Tooltips“", page = "tooltips" },
         ObjectiveTracker = { "Quest-Tracker", "Fenster", "Ein und aus auf der Seite „Quest-Tracker“, Bereich „Blizzards Tracker“",
             page = "questtracker", area = "blizzard" },
-        MicroMenu = { "Mikromenü", "System", "Kleine Menüknöpfe unten rechts" },
+        MicroMenu = { "Mikromenü", "System", "BoroUIs eigene Menüknöpfe über Blizzards unsichtbarem Mikromenü" },
         BagBar = { "Taschenleiste", "Charakter", "Taschenplätze unten rechts" },
         ActionBars = { "Aktionsleisten", "Charakter", "Knöpfe der Aktionsleisten" },
         VehicleLeave = { "Fahrzeug verlassen", "Charakter",
