@@ -70,4 +70,12 @@ function O.Build(s, f)
     s.note("Ein Klick auf ein Set legt es an, das angelegte trägt den goldenen Rand. „+“ speichert die angelegte "
         .. "Ausrüstung als neues Set. Im Kampf wechselt BoroUI kein Set.")
     s.check("Betrachten-Fenster: Qualitätsrand, Stufe je Platz und Durchschnitt", get("inspect"), set("inspect"), apply)
+    -- The talent window has no page of its own: its one switch stands here.
+    s.section("Talentfenster", "Die drei Talentbäume als Karten und die Übersicht daneben")
+    s.check("Talentfenster neu aufgebaut", function() return ns.Config:Get("talents").rebuilt end,
+        function(v) ns.Config:Get("talents").rebuilt = v end,
+        function() if ns.TalentsSkin then ns.TalentsSkin.watch.Refresh() end end)
+    s.note("WoW Forever: jeder Baum liegt auf einer eigenen Karte mit Name, Punkten und Fortschrittsstrich, die freien "
+        .. "Punkte stehen in der Fußleiste. „Übersicht“ klappt rechts neben dem Fenster die Verteilung und die Liste "
+        .. "der gewählten Talente aus. Aus: der bisherige Skin.")
 end

@@ -2899,6 +2899,72 @@ function S.foreverGossip(mk)
     return fx
 end
 
+-- C_Traits as the talent window reads it, from plain test data:
+-- d.groups = { { id, name, spent } }, d.free, d.staged = { nodeID, ... },
+-- d.nodes = { { id, group, rank, max, x, y, entry, name, spell } } (one entry and one definition per node).
+-- S.traitCalls counts the calls by name; a call that would change a talent raises.
+function S.traits(d)
+    local T = {}
+    S.traitCalls = {}
+    local function count(name) S.traitCalls[name] = (S.traitCalls[name] or 0) + 1 end
+    local function node(key, id)
+        for _, n in ipairs(d.nodes) do if n[key] == id then return n end end
+    end
+    function T.GetGroupDisplayInfoByTreeID(tree)
+        count("GetGroupDisplayInfoByTreeID")
+        local out = {}
+        for i, g in ipairs(d.groups) do
+            out[i] = { groupID = g.id, treeID = tree, orderIndex = i, displayName = g.name, icon = 136000 + i }
+        end
+        return out
+    end
+    function T.GetGroupCurrencyInfo(_, ids)
+        count("GetGroupCurrencyInfo")
+        local out = {}
+        for _, g in ipairs(d.groups) do
+            for _, id in ipairs(ids) do
+                if id == g.id then out[#out + 1] = { traitNodeGroupID = g.id, currencyInfos = { { traitCurrencyID = 1, quantity = 0, spent = g.spent } } } end
+            end
+        end
+        return out
+    end
+    function T.GetTreeCurrencyInfo(_, _, excludeStaged)
+        count("GetTreeCurrencyInfo")
+        assert(excludeStaged == false, "the staged state, like Blizzard's window")
+        return { { traitCurrencyID = 1, quantity = d.free, spent = 0 } }
+    end
+    function T.GetTreeNodes()
+        count("GetTreeNodes")
+        local out = {}
+        for i, n in ipairs(d.nodes) do out[i] = n.id end
+        return out
+    end
+    function T.GetNodeInfo(_, id)
+        count("GetNodeInfo")
+        local n = node("id", id)
+        return { ID = id, posX = n.x, posY = n.y, ranksPurchased = n.rank, currentRank = n.rank, activeRank = n.rank,
+            maxRanks = n.max, groupIDs = { n.group }, entryIDs = { n.entry }, activeEntry = { entryID = n.entry, rank = n.rank } }
+    end
+    function T.GetEntryInfo(_, entry)
+        count("GetEntryInfo")
+        return { definitionID = entry + 1000, maxRanks = node("entry", entry).max }
+    end
+    function T.GetDefinitionInfo(def)
+        count("GetDefinitionInfo")
+        local n = node("entry", def - 1000)
+        return { spellID = n.spell, overrideName = n.name }
+    end
+    function T.GetStagedChanges()
+        count("GetStagedChanges")
+        return d.staged or {}, {}, {}
+    end
+    for _, name in ipairs({ "PurchaseRank", "RefundRank", "RefundAllRanks", "SetSelection", "CommitConfig", "RollbackConfig",
+        "ResetTree", "ResetTreeByCurrency", "CascadeRepurchaseRanks", "ClearCascadeRepurchaseHistory" }) do
+        T[name] = function() error("C_Traits." .. name .. " changes talents: not for an addon's skin", 2) end
+    end
+    return T
+end
+
 -- PlayerSpellsFrame with the Camelot talent tab. fx.layoutAdds counts regions given to the points
 -- display (a ResizeLayoutFrame); fx.nodes are talent buttons, which no skin may touch.
 function S.foreverTalents(mk)
@@ -2941,8 +3007,13 @@ function S.foreverTalents(mk)
         ClassCurrencyDisplay = fx.currency, treeHeaders = fx.heads, ButtonsParent = mk.frame("Frame") }) do
         t[key] = v
     end
+    -- Blizzard's own getters of the tab (TalentFrameBaseMixin): the config and tree it shows.
+    fx.configID, fx.treeID = 7, 11
+    t.GetConfigID = function() return fx.configID end
+    t.GetTalentTreeID = function() return fx.treeID end
     fx.talentArt = t
     fx.talents = mk.frame("Frame", t)
+    mk.w(fx.talents)._frameLevel = 100
     mk.w(fx.talents).GetChildren = function() return fx.nodes[1] end
     fx.tabs = { k.tab(false, "Specialization"), k.tab(true, "Talents"), k.tab(false, "Spellbook") }
     fx.max = mk.button("Button", nil, { "Normal", "Pushed", "Highlight" })

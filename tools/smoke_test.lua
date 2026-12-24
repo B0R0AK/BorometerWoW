@@ -819,6 +819,8 @@ test("skins: talents lazy with Blizzard_PlayerSpells; spec art dimmed once, its 
     assert(ns.TalentsSkin.IsOn() and ns.Skin:IsApplied("Talents"), "runs with the addon")
     assert(f.NineSlice.alpha == 0 and f.TalentsFrame.Background.alpha == 0)
     assert(class.alpha == 0.3, "spec art quiet (alpha survives Blizzard's SetAtlas on every spec change)")
+    assert(ns.TalentBuild.On(f.TalentsFrame) == false and ns.TalentBuild.Parts(f.TalentsFrame) == nil,
+        "a talent tab without Forever's tree dividers (Retail) keeps the plain skin: no cards")
     assert(overlay.alpha == nil, "the additive overlay copies are animation layers: untouched")
     assert(tab.Left.alpha == 0)
     assert(#tab.hooks == 0 and tab.SetTabSelected == setSelected and tabs.AddTab == addTab,
@@ -23950,8 +23952,13 @@ test("gossip skin: card, rows with Blizzard's symbol and a hover wash, Goodbye a
     look.questDark = dark
 end)
 
-test("talent skin (Camelot): card, tree heads, bars; the dual spec switch keeps check mark and lock; nodes untouched; nothing written, no hook", function()
+-- Since 24.12.2026 Forever's talent tab is rebuilt by default (Skins/TalentBuild.lua, tested below);
+-- this test holds the plain skin, which the switch "Talentfenster neu aufgebaut" gives back.
+test("talent skin (Camelot), rebuilt layout switched off: card, tree heads, bars; the dual spec switch keeps check mark and lock; nodes untouched; nothing written, no hook", function()
     local TL, T, PS = ns.TalentsSkin, ns.Theme, ns.PanelSkin
+    local talentCfg = ns.Config:Get("talents")
+    assert(talentCfg.rebuilt == true and talentCfg.overview == false, "defaults: rebuilt, the overview closed")
+    talentCfg.rebuilt = false
     local skin = ns.Skin._byName("Talents")
     local fx = S.foreverTalents(npcMk)
     local oldFont = rawget(_G, "GameFontNormal")
@@ -24059,9 +24066,176 @@ test("talent skin (Camelot): card, tree heads, bars; the dual spec switch keeps 
         S.runTimers(true)
         assert(paints == 4, "closed again")
         TL.Paint = paint
+        assert(ns.TalentBuild.Parts(fx.talents) == nil and bzW(fx.currency).alpha == nil, "switch off: no cards, Blizzard's points display stays")
         bzClean("talent skin")
     end)
     GameFontNormal = oldFont
+    talentCfg.rebuilt = true
+end)
+
+-- The rebuilt talent tab of WoW Forever (Skins/TalentData.lua, TalentBuild.lua, TalentOverview.lua; 24.12.2026).
+test("talent tab rebuilt (Camelot): three cards behind the trees with name, points and line; free points in the foot; the overview opens beside the window, follows trait events and keeps its state; nodes and Blizzard's buttons untouched; secrets never computed; switch off gives the plain skin", function()
+    local TL, TB, OV, T = ns.TalentsSkin, ns.TalentBuild, ns.TalentOverview, ns.Theme
+    local gold, amber = T.color.gold, T.color.amber
+    local cfg = ns.Config:Get("talents")
+    local fx = S.foreverTalents(npcMk)
+    local data = {
+        groups = { { id = 101, name = "Discipline", spent = 31 }, { id = 102, name = "Holy", spent = 20 }, { id = 103, name = "Shadow", spent = 0 } },
+        free = 2, staged = { 3 },
+        nodes = {
+            { id = 1, group = 101, rank = 5, max = 5, x = 300, y = 900, entry = 11, name = "Mental Agility", spell = 14520 },
+            { id = 2, group = 101, rank = 5, max = 5, x = 300, y = 300, entry = 12, name = "Unbreakable Will", spell = 14522 },
+            { id = 3, group = 102, rank = 2, max = 3, x = 4300, y = 300, entry = 13, spell = 14908 },  -- named by its spell
+            { id = 4, group = 103, rank = 0, max = 5, x = 8300, y = 300, entry = 14, name = "Spirit Tap", spell = 15270 },
+            { id = 5, group = 101, rank = 1, max = 1, x = 900, y = 300, entry = 15, name = "Inner Focus", spell = 14751 },
+        },
+    }
+    local old = { traits = rawget(_G, "C_Traits"), spell = rawget(_G, "C_Spell"), tip = GameTooltip.SetSpellByID, owner = GameTooltip.SetOwner }
+    C_Traits = S.traits(data)
+    C_Spell = { GetSpellName = function(id) return id == 14908 and "Improved Renew" or nil end }
+    local tipped
+    GameTooltip.SetSpellByID = function(_, id) tipped = id end
+    GameTooltip.SetOwner = function() end
+    local ok, err = pcall(withGlobals, fx.globals, function()
+        ns.Skin._byName("Talents").fn()
+        assert(TB.On(fx.talents), "on where the talent skin is on")
+        local b = TB.Parts(fx.talents)
+        local a = fx.talentArt
+        -- Three cards, BoroUI's own frames under the nodes, hung on Blizzard's dividers.
+        assert(b and #b.cards == 3, "three cards")
+        local function point(f, name)
+            for _, p in ipairs(f.points) do if p[1] == name then return p end end
+        end
+        for i, c in ipairs(b.cards) do
+            assert(c.parent == fx.talents and c:GetFrameLevel() == 101, "card " .. i .. ": a child of the tab, right above it and far under the nodes (level 1000)")
+            assert(c.scripts.OnMouseDown == nil and c._mouse == nil, "card " .. i .. ": no mouse, the nodes and the drag of the tree stay Blizzard's")
+            assert(point(c, "TOP")[2] == a.ClassBackground and point(c, "BOTTOM")[2] == a.ClassBackground, "card " .. i .. ": height from the class picture")
+            assert(c.plate and c.shown, "card " .. i .. ": a plate")
+        end
+        local c1, c2, c3 = b.cards[1], b.cards[2], b.cards[3]
+        assert(point(c1, "LEFT")[2] == a.ClassBackground and point(c1, "RIGHT")[2] == a.DividerVerticalLeft, "first card: up to the left divider")
+        assert(point(c2, "LEFT")[2] == a.DividerVerticalLeft and point(c2, "RIGHT")[2] == a.DividerVerticalRight, "middle card: between the dividers")
+        assert(point(c3, "LEFT")[2] == a.DividerVerticalRight and point(c3, "RIGHT")[2] == a.ClassBackground, "last card: from the right divider")
+        for _, key in ipairs({ "Background", "BackgroundBorder", "ClassBackground", "DividerVerticalLeft", "DividerVerticalRight" }) do
+            assert(bzW(a[key]).points == nil and bzW(a[key]).w == nil, key .. ": never re-anchored or sized")
+        end
+        assert(bzW(a.ClassBackground).alpha == 0.12, "the class picture very quiet behind the cards")
+        -- Heads: name in Anton, points in gold, the tree's share of all points as a line.
+        assert(c1.title.text == "DISCIPLINE" and c1.title.font[1] == T.display and c2.title.text == "HOLY" and c3.title.text == "SHADOW", "names")
+        assert(c1.spent.text == "31" and c1.spent.tc[1] == gold[1] and c2.spent.text == "20" and c3.spent.text == "0", "points spent, gold")
+        assert(c1.bar.kind == "StatusBar" and c1.bar.max == 53 and c1.bar.value == 31 and c2.bar.value == 20 and c3.bar.value == 0,
+            "line: 31 of 53 points (spent and free); the engine draws the width")
+        assert(c1.bar.color[1] == amber[1] and c1.bar.color[3] == amber[3], "the line in amber, no tree colours")
+        -- Blizzard's own heads and points display go (alpha only), nothing is moved.
+        for i, h in ipairs(fx.heads) do
+            assert(bzW(h).alpha == 0 and bzW(h).points == nil, "Blizzard's tree head " .. i .. " invisible, not moved")
+        end
+        assert(bzW(fx.currency).alpha == 0 and fx.layoutAdds == 0 and bzW(fx.currency).points == nil, "Blizzard's points display invisible; no region, no anchor")
+        -- Foot: free points, the overview button; Blizzard's buttons stay where Blizzard put them.
+        assert(b.foot.parent == fx.talents and b.foot._mouse == nil, "the foot: a child of the tab without mouse, so Blizzard's buttons in the strip keep every click")
+        assert(b.foot.label.text == T.Upper(ns.L("Freie Punkte")) and b.foot.label.tc[1] == T.color.dimmer[1], "the label quiet")
+        assert(b.foot.number.text == "2" and b.foot.number.tc[1] == gold[1] and b.foot.number.shown, "free points in gold")
+        for _, key in ipairs({ "apply", "reset", "undo", "search", "primary", "secondary", "activate" }) do
+            assert(bzW(fx[key]).points == nil and bzW(fx[key]).parent == nil, key .. ": place and parent stay Blizzard's")
+        end
+        assert(fx.apply:GetNormalTexture() ~= nil, "Apply stays the one hot button")
+        local n = fx.nodes[1]
+        assert(bzW(n).alpha == nil and bzW(n).points == nil and bzW(n.Icon).alpha == nil and bzW(n.StateBorder).alpha == nil
+            and bzW(n.StateBorder).vcolor == nil and bzW(n.SpendText).font == nil, "talent nodes untouched")
+        assert(bzW(a.ButtonsParent).points == nil and bzW(a.ButtonsParent).alpha == nil, "the nodes' parent untouched")
+        -- The overview: closed until asked for; the cheap summary alone was read.
+        assert(OV.frame == nil or not OV.frame.shown or OV.frame.parent ~= fx.talents, "closed")
+        assert(S.traitCalls.GetNodeInfo == nil, "closed: no node is read")
+        assert(b.toggle.kind == "Button" and b.toggle.label.tc[1] == T.color.text[1], "the button at rest")
+        npcShow(fx.win, true)
+        S.runTimers(true)
+        b.toggle.scripts.OnClick(b.toggle)
+        assert(cfg.overview == true, "the choice is kept in the profile")
+        local f = OV.frame
+        assert(f and f.shown and f.parent == fx.talents, "open: BoroUI's own frame, a child of the tab")
+        assert(f.points[1][1] == "TOPLEFT" and f.points[1][2] == fx.win and f.points[1][3] == "TOPRIGHT"
+            and f.points[2][2] == fx.win and f.points[2][3] == "BOTTOMRIGHT", "beside the window, on its right edge")
+        assert(bzW(fx.win).w == nil and bzW(fx.win).points == nil and bzW(fx.talents).w == nil, "the window keeps its size and place")
+        assert(OV.inside == false and f:GetFrameLevel() == 101 and f.w == 248, "beside the window while the screen has room there")
+        assert(b.toggle.label.tc[1] == gold[1], "gold marks the open overview")
+        local p = OV.parts
+        assert(p.split.text == "31 / 20 / 0" and p.split.tc[1] == gold[1], "the split, gold")
+        local inner = 220
+        assert(math.abs(p.segments[1].w - inner * 31 / 53) < 0.01 and math.abs(p.segments[2].w - inner * 20 / 53) < 0.01
+            and p.segments[1].shown and p.segments[2].shown and not p.segments[3].shown, "the line in three parts, by points")
+        assert(p.segments[1].vcolor[1] == amber[1] and p.segments[2].vcolor[1] == T.color.dim[1], "quiet inks of the theme")
+        -- The list: per tree with points its chosen talents in the tree's order (top to bottom, left to right).
+        local rows, heads = OV.Rows()
+        assert(OV.count == 4 and OV.heads == 2, "four chosen talents under two tree heads (the tree without points has none)")
+        assert(heads[1].text.text == "DISCIPLINE" and heads[2].text.text == "HOLY", "tree heads")
+        assert(rows[1].label.text == "Unbreakable Will" and rows[2].label.text == "Inner Focus" and rows[3].label.text == "Mental Agility", "order of the tree")
+        assert(rows[1].rank.text == "5/5" and rows[1].rank.tc[1] == gold[1] and rows[2].rank.text == "1/1", "rank in gold")
+        assert(rows[4].label.text == "Improved Renew" and rows[4].rank.text == "2/3", "a talent without an own name carries its spell's")
+        assert(rows[4].mark.shown and not rows[1].mark.shown and p.legend.shown, "set but not applied yet: a quiet mark and its legend")
+        assert(p.free.text == "2" and p.free.tc[1] == gold[1] and not p.empty.shown, "free points at the foot")
+        rows[1].scripts.OnEnter(rows[1])
+        assert(tipped == 14522, "a row shows the talent's tooltip")
+        -- Trait events: several in one frame, one paint, the list follows.
+        local paints, paint = 0, TL.Paint
+        TL.Paint = function() paints = paints + 1 paint() end
+        data.nodes[3].rank, data.groups[2].spent, data.free, data.staged = 3, 21, 1, {}
+        S.fire("TRAIT_NODE_CHANGED", 3)
+        S.fire("TRAIT_TREE_CURRENCY_INFO_UPDATED", 11)
+        S.fire("TRAIT_CONFIG_UPDATED", 7)
+        assert(rows[4].rank.text == "2/3", "nothing before the next frame")
+        S.runTimers(true)
+        assert(paints == 1, "three events, one paint")
+        assert(rows[4].rank.text == "3/3" and not rows[4].mark.shown and not p.legend.shown and p.split.text == "31 / 21 / 0"
+            and p.free.text == "1" and c2.spent.text == "21" and b.foot.number.text == "1", "applied: list, split, cards and foot follow")
+        TL.Paint = paint
+        -- Secret values (data the game hides from addons): shown or left out, never computed or compared.
+        local calls = S.traitCalls.GetDefinitionInfo
+        data.free, data.groups[2].spent, data.nodes[1].rank = S.secret("free"), S.secret("spent"), S.secret("rank")
+        TL.Paint()
+        assert(not b.foot.number.shown and not b.foot.label.shown and bzW(fx.currency).alpha == 1,
+            "secret free points: BoroUI shows none and Blizzard's own display is back")
+        assert(c2.spent.text == "0" and c1.bar.max == 31, "a secret number is left out of the sums")
+        assert(OV.count == 3 and rows[2].label.text == "Inner Focus", "a node with a secret rank is left out of the list")
+        assert(S.traitCalls.GetDefinitionInfo == calls, "names are read once, not on every paint")
+        data.free, data.groups[2].spent, data.nodes[1].rank = 1, 21, 5
+        -- Closed and opened again: the overview comes back by itself.
+        npcShow(fx.win, false)
+        npcShow(fx.win, true)
+        S.runTimers(true)
+        assert(cfg.overview == true and OV.frame.shown and OV.count == 4, "the open state is remembered")
+        b.toggle.scripts.OnClick(b.toggle)
+        assert(cfg.overview == false and not OV.frame.shown and b.toggle.label.tc[1] == T.color.text[1], "closed by the same button")
+        -- No room beside the window (screen edge): the overview lies over the window's right part, above the nodes.
+        local uw, ww = UIParent.w, bzW(fx.win)
+        UIParent.w, ww.left, ww.w = 1365, 73, 1218
+        b.toggle.scripts.OnClick(b.toggle)
+        assert(OV.inside == true and f.points[1][1] == "TOPRIGHT" and f.points[1][2] == fx.win and f.points[1][3] == "TOPRIGHT"
+            and f:GetFrameLevel() == 1600, "inside the window's right edge, over the nodes")
+        b.toggle.scripts.OnClick(b.toggle)
+        UIParent.w, ww.left, ww.w = uw, nil, nil
+        assert(bzW(fx.win).points == nil, "the window itself is never moved or sized")
+        -- The switch: back to the plain skin, everything of Blizzard's visible again.
+        b.toggle.scripts.OnClick(b.toggle)
+        cfg.rebuilt = false
+        TL.watch.Refresh()
+        assert(not TB.On(fx.talents) and not c1.shown and not c3.shown and not b.foot.shown and not OV.frame.shown, "switch off: cards, foot and overview gone")
+        assert(bzW(fx.heads[1]).alpha == 1 and bzW(fx.currency).alpha == 1 and bzW(a.ClassBackground).alpha == 0.3,
+            "switch off: Blizzard's heads and points display back, the class picture as in the plain skin")
+        assert(bzW(fx.heads[1].Name).font[1] == T.display and bzW(fx.heads[1].Text).tc[1] == gold[1], "the plain skin's tree heads")
+        cfg.rebuilt = true
+        TL.watch.Refresh()
+        assert(c1.shown and bzW(fx.heads[1]).alpha == 0 and OV.frame.shown, "and on again")
+        -- No talents readable (no C_Traits): the cards stay, Blizzard names its trees itself.
+        C_Traits = nil
+        TL.Paint()
+        assert(c1.shown and not c1.title.shown and bzW(fx.heads[1]).alpha == 1 and bzW(fx.currency).alpha == 1 and not OV.frame.shown,
+            "without data: empty cards, Blizzard's heads and points display, no overview")
+        npcShow(fx.win, false)
+        bzClean("talent tab rebuilt")
+    end)
+    cfg.rebuilt, cfg.overview = true, false
+    C_Traits, C_Spell, GameTooltip.SetSpellByID, GameTooltip.SetOwner = old.traits, old.spell, old.tip, old.owner
+    if not ok then error(err, 0) end
 end)
 
 -- Helpers at merchant, trainer, loot and gossip windows (Modules/Npc, 02.12.2026) -------------------
