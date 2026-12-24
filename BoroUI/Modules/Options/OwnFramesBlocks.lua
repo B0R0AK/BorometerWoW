@@ -264,6 +264,7 @@ function B.General(s, f)
     local designs = UI.ChoiceTiles(f, s.inner, 4, B.DESIGNS, function() return OF.DesignName() end, OF.PickDesign, apply)
     s.custom(designs, designs:GetHeight() + 8)
     s.note("Im Designer verschobene Texte gehören zu dem Design, in dem du sie verschoben hast; ein anderes Design zeigt seine eigenen Plätze.")
+    s.section("Größe und Texte", "Gilt für alle Fenster")
     s.action("Textplätze zurücksetzen", 200, "Setzt Name, Leben, Stufe und Ressource aller Fenster auf die Plätze des Designs", function()
         OF.ResetTextPlaces()
         apply()
@@ -274,7 +275,6 @@ function B.General(s, f)
     s.note("Der Lebenstext gilt für alle Fenster, die unter „Texte und Anordnung“ „Wie alle“ haben.")
 
     s.section("Farben", "Gilt für alle Fenster")
-    s.sub("Leben")
     -- One list over colour mode and fixed colour: a colour's name means mode "fixed".
     s.row("Lebensfarbe", UI.Dropdown(f, 220, { { "class", "Klasse" }, { "reaction", "Reaktion" }, { "gradient", "Nach Leben" },
         { "jade", "Jade" }, { "gold", "Gold" }, { "frost", "Frost" }, { "crimson", "Karmin" }, { "smoke", "Rauch" },
@@ -291,8 +291,10 @@ function B.General(s, f)
     s.row("Hintergrund", colorChoice(f, { { "comb", "Dunkel" }, { "pitch", "Schwarz" }, { "loss", "Verlust (rot)" } },
         og("lane"), os_("lane"), og("laneRGB"), os_("laneRGB"), apply))
     s.fineEnd()
+    s.row("Kraftfarbe", UI.Choice(f, { { "type", "Nach Art" }, { "accent", "Akzent" } }, og("powerColor"), os_("powerColor"), apply))
+    s.row("Namensfarbe", UI.Choice(f, { { "text", "Hell" }, { "class", "Klasse" } }, og("nameColor"), os_("nameColor"), apply))
     -- Outlines of the designs with a round portrait: light, dark, or a picked colour.
-    s.sub("Ränder (Design „Rund“)")
+    s.section("Ränder im Design „Rund“", "Balkenende, Balkenrand und Porträtring; in anderen Designs ohne Wirkung")
     s.needs(round)
     s.row("Balkenende", UI.Choice(f, { { "soft", "Leicht rund" }, { "full", "Ganz rund" } },
         function() return ns.Config:Get("ownframes").barEnds or "soft" end, os_("barEnds"), apply))
@@ -303,10 +305,6 @@ function B.General(s, f)
             function() return og(field)() or "light" end, os_(field), og(field .. "RGB"), os_(field .. "RGB"), apply))
     end
     s.fineEnd()
-    s.needs(nil)
-    s.sub("Kraft und Name")
-    s.row("Kraftfarbe", UI.Choice(f, { { "type", "Nach Art" }, { "accent", "Akzent" } }, og("powerColor"), os_("powerColor"), apply))
-    s.row("Namensfarbe", UI.Choice(f, { { "text", "Hell" }, { "class", "Klasse" } }, og("nameColor"), os_("nameColor"), apply))
 
     -- Shields and healing.
     s.section("Schilde und Heilung", "Absorbschild, Heilabsorption und eingehende Heilung; gilt für alle Fenster")
@@ -335,9 +333,7 @@ function B.General(s, f)
             apply()
         end)
 
-    -- Aggro, tooltip, state.
-    s.section("Aggro, Tooltip und Zustand", "Gilt für alle Fenster")
-    s.sub("Aggro")
+    s.section("Aggro", "Gilt für alle Fenster")
     s.check("Aggro als farbiger Rand (gelb, orange, rot)", og("threat"), os_("threat"), apply)
     local function threat() return og("threat")() ~= false end
     s.needs(threat)
@@ -349,7 +345,7 @@ function B.General(s, f)
         function() return ns.Config:Get("ownframes").threatRound or "ring" end,
         function(v) ns.Config:Get("ownframes").threatRound = v end, apply))
     s.fineEnd()
-    s.needs(nil)
+    s.section("Tooltip und Zustand", "Gilt für alle Fenster")
     s.sub("Tooltip")
     s.check("Tooltip beim Überfahren", og("tooltip"), os_("tooltip"), apply)
     s.action("Tooltips im Kampf …", 190, "Steht auf der Seite „Tooltips“ unter „Platz“",

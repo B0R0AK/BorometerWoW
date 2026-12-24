@@ -53,7 +53,7 @@ function E.Sync()
     for _, part in ipairs(parts.all) do if part.Refresh then part:Refresh() end end
     local replaced = key() == "player" and ns.CastBarModule.Replaced()
     parts.note:SetText(L(replaced and "Gerade ersetzt ein anderes Addon Blizzards Zauberleiste. BoroUIs Leiste für den Spieler ist deshalb aus."
-        or (free and "Eigenständig: die Leiste steht frei auf dem Bildschirm und wird im Verschiebemodus an ihren Platz gezogen."
+        or (free and "Eigenständig: die Leiste steht frei auf dem Bildschirm und wird im Bearbeitungsmodus an ihren Platz gezogen."
         or "In der Vorschau ziehen setzt die Leiste über oder unter das Fenster. „Eigenständig“ löst sie vom Fenster.")))
     parts.flow.Layout()
 end
@@ -139,7 +139,7 @@ local function build()
         if ns.CastDesigner then ns.CastDesigner.Open(key()) end
     end)
     flow.Row(32, { look })
-    local move = UI.Button(panel, "Im Verschiebemodus platzieren", wide, function()
+    local move = UI.Button(panel, "Im Bearbeitungsmodus platzieren", wide, function()
         local id = "CastBar_" .. key()
         win:Hide()
         ns.BlizzardPage.MoveOne(id)

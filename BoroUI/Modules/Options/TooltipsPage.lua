@@ -92,7 +92,7 @@ function P.Build()
     s, f = Head.Sheet({
         page = "tooltips", areas = P.AREAS,
         get = function() return P.area end, set = function(k) P.area = k end,
-        switch = { label = "Tooltips im BoroUI-Look", get = skinOn,
+        switch = { label = "Tooltips mit BoroUI-Skin", get = skinOn,
             set = function(v) ns.Config:Get("skins").enabled.Tooltips = v and true or false end,
             hint = "Fläche, Schrift, Lebensbalken und Platz aller Tooltips. Ein- und Ausschalten wirkt nach /reload; "
                 .. "die Zeilen aus „Einheiten“, „Gegenstände“ und „Auren und IDs“ kommen auch ohne den Skin dazu." },
@@ -136,7 +136,7 @@ function P.Build()
     s.row("Platz", UI.Choice(f, { { "blizzard", "Wie Blizzard" }, { "mouse", "An der Maus" },
         { "fixed", "An fester Stelle" } }, cfgGet("anchor"), cfgSet("anchor"), apply))
     s.note("„Wie Blizzard“: unten rechts, verschiebbar in Blizzards Edit Mode. „An fester Stelle“: der Griff "
-        .. "„Tooltip“ im Verschiebemodus; der Tooltip wächst von dort in den Schirm hinein. Tooltips, die an "
+        .. "„Tooltip“ im Bearbeitungsmodus; der Tooltip wächst von dort in den Schirm hinein. Tooltips, die an "
         .. "ihrem Knopf hängen (Taschen, Menüs, Minimap), bleiben dort.")
     -- The unit frames' part is stored with BoroUI's unit frames, as "show in combat".
     s.row("Im Kampf ausblenden", UI.Choice(f, { { "none", "Nichts" }, { "units", "Einheiten" }, { "all", "Alles" } }, function()

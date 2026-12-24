@@ -102,7 +102,7 @@ local function build()
     local s, f = Head.Sheet({
         page = "minimap", areas = Options.AREAS,
         get = function() return Options.area end, set = function(k) Options.area = k end,
-        switch = { label = "Minimap im BoroUI-Design",
+        switch = { label = "Minimap mit BoroUI-Skin",
             get = function() return ns.Config:IsModuleEnabled("Minimap") end,
             set = function(v) ns.Config:SetModuleEnabled("Minimap", v) end,
             hint = "Eckige Karte mit Kopfleiste, Knöpfen und Addon-Tasche. Ein- und Ausschalten wirkt nach /reload." },
@@ -129,7 +129,7 @@ local function build()
     s.section("Größe und Platz", "Ein eigener Rahmen für die Karte, unabhängig von Blizzards Edit Mode")
     reloadCheck(s, "takeover", "Minimap in BoroUIs Rahmen")
     s.needs(getter("takeover"))
-    s.action("Platz und Größe …", 190, "Breite, Höhe und Größe der ganzen Karte stehen neben der Karte im Verschiebemodus",
+    s.action("Platz und Größe …", 190, "Breite, Höhe und Größe der ganzen Karte stehen neben der Karte im Bearbeitungsmodus",
         function() ns.BlizzardPage.MoveOne("Minimap") end)
     -- The height follows the width until it is set; the round map has no height of its own.
     s.needs(function() return cfg().takeover and cfg().shape ~= "round" end)

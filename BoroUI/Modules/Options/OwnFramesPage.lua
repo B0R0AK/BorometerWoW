@@ -143,7 +143,7 @@ function P.Build()
     s.needs(function() return ns.Config:Get("ownframes").classPower ~= false end)
     -- "Frei": a place of its own in the move mode.
     s.row(P.CLASSPOWER_POS[1], UI.Choice(f, P.CLASSPOWER_POS[2], og("classPowerPos"), os_("classPowerPos"), cpApply))
-    s.note("„Frei“: die Leisten bekommen im Verschiebemodus einen eigenen Platz, z. B. zwischen Spieler- und Zielfenster.")
+    s.note("„Frei“: die Leisten bekommen im Bearbeitungsmodus einen eigenen Platz, z. B. zwischen Spieler- und Zielfenster.")
     -- Forever only: there Blizzard has the combo points on its target frame.
     if rawget(_G, "ComboFrame") then
         s.row("Combopunkte", UI.Choice(f, { { "segments", "Segmente am Ziel" }, { "dots", "Punkte am Ziel" },

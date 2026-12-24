@@ -102,6 +102,6 @@ function R.BuildOptions(s, f)
         if OF.Designer then OF.Designer.Open(sel()) end
     end, 228)
     s.skip(34)
-    s.note("Die Stufe richtet sich nach der Zahl der Spieler im Raid. Größe, Texte, Symbole und Auren jeder Stufe setzt der Designer; dort lässt sich auch das Layout einer anderen Stufe übernehmen. Jede Stufe hat ihren eigenen Platz im Verschiebemodus, außer bei „Gleicher Platz“.")
+    s.note("Die Stufe richtet sich nach der Zahl der Spieler im Raid. Größe, Texte, Symbole und Auren jeder Stufe setzt der Designer; dort lässt sich auch das Layout einer anderen Stufe übernehmen. Jede Stufe hat ihren eigenen Platz im Bearbeitungsmodus, außer bei „Gleicher Platz“.")
     return sel, function(v) selected = v end
 end

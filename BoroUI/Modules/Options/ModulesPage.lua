@@ -2,7 +2,8 @@ local _, ns = ...
 local L = ns.L
 
 -- Area "Module" of the page "Werkzeuge": a row per module with switch, state and a button to its
--- settings. A module that is off does not start at the next login.
+-- settings. A module that is off does not start at the next login. A name that is no module is a skin
+-- (BoroUI's look for one Blizzard window) and is switched like one.
 local P = {}
 ns.ModulesPage = P
 
@@ -11,16 +12,20 @@ P.MODULES = {
     { "OwnFrames", "Einheitenfenster (BoroUI)", "Spieler, Ziel, Fokus, Gruppe, Raid und Boss als BoroUI-Fenster; aus: Blizzards Fenster", "ownframes" },
     { "CastBar", "Zauberleisten", "Zauberleisten an BoroUIs Einheitenfenstern", "castbars" },
     { "PlayerAuras", "Buffs und Debuffs", "Eigene Fenster für deine Buffs und Debuffs; aus: Blizzards Buff-Leiste", "auras" },
-    { "ActionBars", "Aktionsleisten anordnen", "BoroUI ordnet Blizzards Leisten an; aus: Blizzard ordnet sie, Knöpfe, Texte und Mikromenü bleiben im BoroUI-Look", "actionbars" },
-    { "DamageMeterSkin", "Damage-Meter-Skin", "Blizzards Damage Meter im BoroUI-Design", "meter" },
+    { "ActionBars", "Aktionsleisten anordnen", "BoroUI ordnet Blizzards Leisten an; aus: Blizzard ordnet sie, Knöpfe, Texte und Mikromenü behalten den BoroUI-Skin", "actionbars" },
+    { "MicroMenu", "Mikromenü", "BoroUIs eigene Menüknöpfe; aus: Blizzards Mikromenü", "actionbars", "micro" },
+    { "DamageMeterSkin", "Damage-Meter-Skin", "Blizzards Damage Meter mit BoroUI-Skin", "meter" },
     { "MeterVisibility", "Damage Meter: Sichtbarkeit", "Meter ein- und ausblenden, Kopf erst bei Mausberührung", "meter", "general" },
     { "Minimap", "Minimap", "Form, Kopfleiste und Knöpfe der Minimap", "minimap" },
     { "MapExtras", "Weltkarte", "Dungeoneingänge und Wege in andere Gebiete auf der Karte", "worldmap" },
     { "QuestTracker", "Quest-Tracker", "BoroUIs Quest-Tracker; aus: Blizzards Tracker (oder Questie, Kaliel's Tracker)", "questtracker" },
     { "XPBar", "Erfahrungsbalken", "Eigener Balken für Erfahrung, Ruf und Ehre", "xpbar" },
-    { "Skins", "Skins", "Blizzards Fenster und die anderer Addons im BoroUI-Look, auch Chat und Taschen", "windows" },
+    { "Skins", "Skins", "Blizzards Fenster und die anderer Addons mit BoroUI-Skin, auch Chat und Taschen", "windows" },
+    { "CharacterFrame", "Charakterfenster", "Ausrüstung, Werte, Ruf und Währungen; aus: Blizzards Fenster", "character" },
+    { "Talents", "Talentfenster", "Talentbäume und Spezialisierung; aus: Blizzards Fenster", "character" },
+    { "LootFrame", "Beutefenster", "BoroUIs eigenes Beutefenster; aus: Blizzards Fenster", "comfort" },
     { "Holders", "Blizzards Teile platzieren", "Platz und Größe für Blizzards Leisten, Menüs, Buffs und Chat", "move" },
-    { "UnitFrames", "Skin für Blizzards Einheitenfenster", "Blizzards Spieler, Ziel und Fokus im BoroUI-Look, wenn BoroUIs eigene aus sind", "unitframes" },
+    { "UnitFrames", "Skin für Blizzards Einheitenfenster", "Blizzards Spieler, Ziel und Fokus mit BoroUI-Skin, wenn BoroUIs eigene aus sind", "unitframes" },
     { "RaidControl", "Raid-Steuerung", "Gruppen-Steuerung als Knopf mit eigener Karte", "groupframes", "party" },
     { "WindowMover", "Fenster verschieben", "Blizzards Fenster mit der Maus ziehen und ihren Platz merken", "move" },
     { "UIScale", "UI-Skalierung", "Skalierung der Oberfläche, auch unter Blizzards Grenze", "general" },
@@ -35,6 +40,7 @@ P.FEATURES = {
     RaidControl = { "raidcontrol", "enabled" },
 }
 function P.FeatureOn(name)
+    if not ns.modules[name] then return ns.Config:IsModuleEnabled("Skins") and ns.Skin:IsEnabled(name) end
     if not ns.Config:IsModuleEnabled(name) then return false end
     local k = P.FEATURES[name]
     local sec = k and ns.Config:Get(k[1])
@@ -42,6 +48,11 @@ function P.FeatureOn(name)
 end
 function P.SetFeature(name, on)
     on = on and true or false
+    if not ns.modules[name] then
+        ns.Skin:SetEnabled(name, on)
+        if on then ns.Config:SetModuleEnabled("Skins", true) end
+        return
+    end
     local k = P.FEATURES[name]
     local sec = k and ns.Config:Get(k[1])
     if type(sec) == "table" then sec[k[2]] = on end
@@ -150,9 +161,9 @@ local function moduleList(s, f, list, onChange)
     return box, full
 end
 
--- A module's switch on the page it belongs to, with the note that it waits for a reload.
+-- The switch of a module or skin on the page it belongs to, with the note that it waits for a reload.
 function P.Switch(s, name, label)
-    if not ns.modules[name] then return end
+    if not (ns.modules[name] or ns.Skin._byName(name)) then return end
     if P.started[name] == nil then P.started[name] = P.FeatureOn(name) end
     local c = s.check(label, function() return P.FeatureOn(name) end, function(v) P.SetFeature(name, v) end)
     c.Refresh0 = c.Refresh
@@ -168,7 +179,7 @@ function P.Sections(s, f)
     -- Modules grouped like the settings window; unknown ones go to "Weitere".
     local byGroup, known = {}, {}
     for _, m in ipairs(P.MODULES) do
-        if ns.modules[m[1]] then
+        if ns.modules[m[1]] or ns.Skin._byName(m[1]) then
             local p = ns.Settings.PageEntry(m[4])
             local g = p and p.group or "Weitere"
             byGroup[g] = byGroup[g] or {}

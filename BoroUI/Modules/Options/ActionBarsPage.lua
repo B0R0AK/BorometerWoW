@@ -349,11 +349,15 @@ function P.Build()
     s.area("micro", "Mikromenü und Taschen", { free = true })
     s.section("Mikromenü", "Die kleinen Menüknöpfe für Charakter, Talente, Sammlungen und das Spielmenü")
     local function micro() if ns.Skin.ApplyMicroMenu then ns.Skin.ApplyMicroMenu() end s.refresh() end
+    ns.ModulesPage.Switch(s, "MicroMenu", "BoroUIs eigenes Mikromenü")
+    s.note("Aus: Blizzards Mikromenü. Stil, Porträt und Zeichen darunter gelten nur für BoroUIs Knöpfe.")
+    s.needs(function() return ns.ModulesPage.FeatureOn("MicroMenu") end)
     s.row("Stil", UI.Choice(f, { { "bar", "Eine Leiste" }, { "buttons", "Kacheln" }, { "icons", "Nur Symbole" } },
         cfgGet("micromenu", "style"), cfgSet("micromenu", "style"), micro))
     s.check("Erst bei Maus darüber zeigen", cfgGet("micromenu", "fade"), cfgSet("micromenu", "fade"), micro)
     s.check("Porträt am Charakterknopf", cfgGet("micromenu", "portrait"), cfgSet("micromenu", "portrait"), micro)
     s.check("Blizzards Symbole statt BoroUIs Zeichen", cfgGet("micromenu", "blizzard"), cfgSet("micromenu", "blizzard"), micro)
+    s.needs(nil)
     ns.BlizzardPage.Micro(s, f)
     ns.BlizzardPage.Bags(s, f)
 

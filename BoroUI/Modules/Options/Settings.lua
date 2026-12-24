@@ -110,6 +110,11 @@ local function sheet(width, opts)
         f.searchItems[#f.searchItems + 1] = { text = text, hint = hint, obj = obj, sec = cur, fine = fine,
             areaLabel = cur and cur.areaLabel }
     end
+    -- An explaining sentence: the search finds with it the row it stands under (or its area).
+    local function explain(text)
+        local last = f.searchItems[#f.searchItems]
+        if last and (last.sec == cur or last.areaKey) then last.hint = (last.hint and last.hint .. " " or "") .. text end
+    end
     -- The values of a choice or a fixed dropdown, as words the search also finds ("16:9", "Rund").
     local function choiceWords(control)
         local list = type(control) == "table" and control.choices
@@ -321,6 +326,7 @@ local function sheet(width, opts)
             h:SetWordWrap(true)
             h:SetText(L(hintText))
             b.hintText = h
+            explain(L(hintText))
             items[#items + 1] = { obj = h, sec = cur, fine = fine, follow = true }
         end
         y = y - 34
@@ -347,6 +353,7 @@ local function sheet(width, opts)
         fs:SetWordWrap(true)
         fs:SetText(L(text))
         track(fs, indent, y)
+        explain(L(text))
         y = y - math.max(18, (fs:GetStringHeight() or 14) + 6)
         return fs
     end
@@ -508,10 +515,10 @@ PAGES = {
     -- moved: areas that became pages of their own; old links still find them.
     { "look", "Schrift und Farben", "Schrift, Kontur, Akzentfarbe, Flächen und Ränder",
         function() return ns.LookPage and ns.LookPage.Build() end, moved = { general = { "general" } } },
-    { "windows", "Fenster und Skins", "Blizzards Fenster und die anderer Addons im BoroUI-Look",
+    { "windows", "Fenster und Skins", "Blizzards Fenster und die anderer Addons mit BoroUI-Skin",
         function() return ns.WindowsPage and ns.WindowsPage.Build() end, module = "Skins", toggle = true, addons = {} },
-    { "character", "Charakterfenster", "Ausrüstungsplätze, Kopf des Charakter-Reiters und das Betrachten-Fenster",
-        function() return ns.CharacterOptions and ns.CharacterOptions.Page() end },
+    { "character", "Charakter und Talente", "Charakterfenster, Betrachten-Fenster und Talentfenster",
+        function() return ns.CharacterOptions and ns.CharacterOptions.Page() end, module = "Skins", addons = {} },
     { header = "Fenster und Leisten", icon = "bars", screen = true },
     -- moved: areas that became pages of their own; old links still find them.
     { "ownframes", "Einheitenfenster", "BoroUIs Einheitenfenster: Spieler, Ziel, Fokus, Begleiter, Boss",
@@ -877,6 +884,7 @@ local function buildIndex()
                     local same = t and areaHit[t .. "\0" .. where]
                     if same and not same.obj then
                         same.obj = it.obj
+                        same.hint = (same.hint or "") .. " " .. (it.hint or "")
                     elseif t and #t > 1 and not seen[id] then
                         seen[id] = true
                         local e = { key = p[1], page = where, text = t, hint = it.hint, obj = it.obj, area = it.areaKey }
@@ -899,6 +907,39 @@ local function low(text)
     return (text:lower():gsub("Ä", "ä"):gsub("Ö", "ö"):gsub("Ü", "ü"))
 end
 
+-- Words that mean the same to a player, German and English. A search for one also finds the others.
+local SAME = {
+    { "loot", "beute", "plündern" }, { "itemlevel", "item level", "ilvl", "gegenstandsstufe" },
+    { "bags", "bag", "taschen", "inventory", "inventar" },
+    { "castbar", "cast bar", "zauberleiste" }, { "unitframes", "unit frames", "einheitenfenster" },
+    { "raidframes", "raid frames", "raidfenster" }, { "partyframes", "party frames", "group frames", "gruppenfenster" },
+    { "buffs", "debuffs", "auras", "auren" }, { "minimap", "minikarte" }, { "tooltip", "mouseover", "überfahren" },
+    { "micromenu", "micro menu", "mikromenü" }, { "talents", "talente", "skill tree", "talentbaum" },
+    { "durability", "haltbarkeit", "repair", "reparatur", "reparieren" },
+    { "edit mode", "editmode", "bearbeitungsmodus", "verschiebemodus", "verschieben", "bewegen", "move" },
+    { "font", "schrift", "schriftart" }, { "scale", "skalierung", "größe", "size" },
+    { "profile", "profil", "import", "export" }, { "xp", "experience", "erfahrung", "erfahrungsbalken" },
+    { "meter", "dps", "damage meter", "recount", "schadensmeter" },
+    { "action bars", "actionbars", "aktionsleisten" }, { "cooldowns", "cooldown", "abklingzeit" },
+    { "keybinds", "hotkeys", "keybinding", "tastenbelegung", "tastenkürzel" },
+    { "quests", "quest tracker", "questlog", "objectives" }, { "vendor", "merchant", "händler" },
+    { "junk", "plunder", "grey items", "verkaufen" }, { "threat", "aggro", "bedrohung" },
+    { "skin", "look", "aussehen", "theme", "design" }, { "color", "colour", "farbe" },
+    { "character", "charakter", "paperdoll" }, { "stats", "werte", "wertespalte", "attribute" },
+}
+
+-- A search word and what else it may be called. Three letters or fewer count only as a whole word.
+local function meanings(word)
+    local out = { word }
+    for _, group in ipairs(SAME) do
+        local hit = false
+        for _, w in ipairs(group) do hit = hit or w == word or #word > 3 and w:sub(1, #word) == word end
+        -- Short ones ("xp") would be found inside other words.
+        if hit then for _, w in ipairs(group) do if w ~= word and #w > 3 then out[#out + 1] = w end end end
+    end
+    return out
+end
+
 -- Hits: whole words first, then starts of words, then anywhere; pages before items.
 -- Several words: each must stand in the label, its hint or the page's name ("chat schrift").
 -- Second return: how many entries matched in all.
@@ -906,8 +947,11 @@ function Settings:Search(query)
     query = low(query or ""):gsub("^%s+", ""):gsub("%s+$", "")
     if #query < 2 then return {}, 0 end
     if not index then buildIndex() end
+    -- Per word its meanings; two words that are one name ("item level") stay together.
     local words = {}
-    for w in query:gmatch("%S+") do words[#words + 1] = w end
+    local whole = meanings(query)
+    if #whole > 1 then words[1] = whole
+    else for w in query:gmatch("%S+") do words[#words + 1] = meanings(w) end end
     local hits = {}
     for _, e in ipairs(index) do
         -- Lower case once per entry.
@@ -919,18 +963,25 @@ function Settings:Search(query)
         local t = e.low
         -- The whole query in the label counts best; else every word somewhere.
         local pos = t:find(query, 1, true)
-        local all = pos ~= nil
+        local all, other = pos ~= nil, false
         if not all then
             all = true
-            for _, w in ipairs(words) do
-                local at = t:find(w, 1, true)
-                if at then pos = pos or at
-                elseif not (e.hintLow:find(w, 1, true) or e.pageLow:find(w, 1, true)) then all = false break end
+            for _, list in ipairs(words) do
+                local found = false
+                for i, w in ipairs(list) do
+                    local at = t:find(w, 1, true)
+                    if at or e.hintLow:find(w, 1, true) or e.pageLow:find(w, 1, true) then
+                        found, pos, other = true, pos or at, other or i > 1
+                        break
+                    end
+                end
+                if not found then all = false break end
             end
         end
         if all then
             local score = pos and (pos == 1 and 0 or (t:sub(pos - 1, pos - 1):match("[%s%-/(„]") and 1 or 2)) or 3
             if e.isPage then score = score - 0.5 end
+            if other then score = score + 0.2 end  -- the player's own word comes first
             hits[#hits + 1] = { entry = e, score = score }
         end
     end

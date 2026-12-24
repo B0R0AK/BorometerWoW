@@ -61,7 +61,7 @@ function P.Build()
     end, 10, 17, 0.5, pt, apply))
     s.note("Die Zahl ist die Größe der Questtitel; Überschrift und Ziele wachsen mit. Schriftart und Kontur kommen aus "
         .. "„Schrift und Farben“.")
-    s.action("Platz und Größe …", 190, "Breite und höchste Höhe stehen neben dem Tracker im Verschiebemodus",
+    s.action("Platz und Größe …", 190, "Breite und höchste Höhe stehen neben dem Tracker im Bearbeitungsmodus",
         function() ns.BlizzardPage.MoveOne("QuestTracker") end)
     s.note("Eine längere Liste scrollt mit dem Mausrad; eine schmale Spur am rechten Rand zeigt, dass es weitergeht. "
         .. "Im Kampf mit sichtbarem Questgegenstand steht die Liste still.")
@@ -186,7 +186,7 @@ function P.Build()
     local Skin = ns.Skin
     local skinStart = Skin:IsEnabled("ObjectiveTracker")
     local function skinOn() return Skin:IsEnabled("ObjectiveTracker") end
-    local sk = s.check("Blizzards Tracker im BoroUI-Look", skinOn, function(v) Skin:SetEnabled("ObjectiveTracker", v) end)
+    local sk = s.check("Blizzards Tracker mit BoroUI-Skin", skinOn, function(v) Skin:SetEnabled("ObjectiveTracker", v) end)
     sk.Refresh0 = sk.Refresh
     function sk:Refresh() self:Refresh0(skinOn() ~= skinStart and L("nach /reload") or nil) end
     P.skinCheck = sk  -- tests

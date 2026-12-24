@@ -225,7 +225,7 @@ end
 function P.Build()
     local Settings, UI = ns.Settings, ns.UI
     local width = Settings.PAGE_W
-    local _, f = Settings.Sheet(width)
+    local s, f = Settings.Sheet(width)
     local refresh = function() f:Refresh() end
 
     -- Head: the profile of this character (another one is used after a reload) and a line of state.
@@ -298,6 +298,7 @@ function P.Build()
         b.x = x
         x = x + t[3] + 8
         tiles[t[1]] = b
+        s.search(t[2], b)
     end
     local items = { { "all", "Alle" } }
     for _, g in ipairs(Settings.GROUPS) do
@@ -308,6 +309,7 @@ function P.Build()
     hint:SetText(L("Ein Klick wählt ein Teil, ein zweiter schließt die Karte, ein Doppelklick öffnet seine Einstellungen."))
     local away = UI.Check(f, 250, "Auch zeigen, was gerade fehlt", function() return P.away end,
         function(v) P.away = v end, refresh)
+    s.search("Auch zeigen, was gerade fehlt", away)
 
     -- A gold frame around the real element on screen, behind this window.
     local glow = CreateFrame("Frame", nil, UIParent)

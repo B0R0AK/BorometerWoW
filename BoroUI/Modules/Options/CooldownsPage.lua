@@ -115,7 +115,7 @@ local function swing(s, f)
     s.area("swing", "Swingtimer")
     -- Its own switch first: the head switch is the Cooldown Manager's only.
     s.section("Swingtimer", "Eigener Schalter, unabhängig vom Cooldown Manager")
-    f.swing.skin = skinCheck(s, "SwingTimer", "Blizzards Swingtimer im BoroUI-Look")
+    f.swing.skin = skinCheck(s, "SwingTimer", "Blizzards Swingtimer mit BoroUI-Skin")
     s.note("Blizzards Schlagbalken in WoW Forever: Haupthand, Nebenhand, Distanz. Ein- und Ausschalten wirkt nach /reload.")
     if not SW.Available() then
         s.note("Dieser Client hat Blizzards Swingtimer nicht (es gibt ihn nur in WoW Forever). Die Einstellungen bleiben ohne Wirkung.")
@@ -184,7 +184,7 @@ function P.Build()
     local s, f = Head.Sheet({
         page = "cooldowns", areas = P.AREAS,
         get = function() return P.area end, set = function(k) P.area = k end,
-        switch = { label = "Blizzards Cooldown Manager im BoroUI-Look",
+        switch = { label = "Blizzards Cooldown Manager mit BoroUI-Skin",
             get = function() return Skin:IsEnabled("CooldownManager") end,
             set = function(v) Skin:SetEnabled("CooldownManager", v) end,
             hint = "Symbole und Balken von Blizzards Abklingzeiten-Anzeige. Ein- und Ausschalten wirkt nach /reload." },

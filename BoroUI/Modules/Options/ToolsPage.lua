@@ -107,7 +107,7 @@ local function moveCards(s, f)
     s.area("move", "Verschieben")
     -- The edit bar's switches, same state (EditBar.lua).
     local function mo() return ns.Config:Get("moverOptions") end
-    s.section("Verschiebemodus", "Dieselben Schalter wie in der Leiste von BoroUIs Bearbeitungsmodus")
+    s.section("Bearbeitungsmodus", "Dieselben Schalter wie in der Leiste, die dabei oben im Bild steht")
     P.perLayout = s.check("Plätze je Layout", function() return ns.MoverLayouts.Mode() == "layout" end,
         function(v) ns.MoverLayouts:SetMode(v and "layout" or "profile") end)
     s.note("BoroUI merkt die Plätze für jedes Layout von Blizzards Edit Mode einzeln und wechselt sie mit dem Layout. "
@@ -158,7 +158,7 @@ local function moveCards(s, f)
     -- The Edit Mode skin's switch.
     s.sub("Blizzards Edit Mode")
     local emStart = ns.Skin:IsEnabled("EditMode")
-    local em = s.check("Blizzards Edit Mode im BoroUI-Look", function() return ns.Skin:IsEnabled("EditMode") end,
+    local em = s.check("Blizzards Edit Mode mit BoroUI-Skin", function() return ns.Skin:IsEnabled("EditMode") end,
         function(v) ns.Skin:SetEnabled("EditMode", v) end)
     em.Refresh0 = em.Refresh
     function em:Refresh() self:Refresh0(ns.Skin:IsEnabled("EditMode") ~= emStart and L("nach /reload") or nil) end

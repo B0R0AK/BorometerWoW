@@ -763,7 +763,7 @@ function UI.EditModeButton(parent, width, onClick)
         self.hover = true
         paintButton(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText(L("Blizzards Bearbeitungsmodus"))
+        GameTooltip:SetText(L("Blizzards Edit Mode"))
         Theme:TipLine(GameTooltip, L("Blizzards Rahmen verschieben und einstellen"), true)
         GameTooltip:Show()
     end)

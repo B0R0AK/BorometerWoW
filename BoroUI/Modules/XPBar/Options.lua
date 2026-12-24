@@ -40,7 +40,7 @@ local function build()
     -- Balken: size and look.
     s.area("bar", "Balken")
     s.section("Größe")
-    s.action("Platz und Größe …", 190, "Öffnet den Verschiebemodus: Breite und Höhe stehen neben dem Balken",
+    s.action("Platz und Größe …", 190, "Öffnet den Bearbeitungsmodus: Breite und Höhe stehen neben dem Balken",
         function() ns.BlizzardPage.MoveOne("XPBar") end)
     s.row("Ausrichtung", UI.Choice(f, { { "horizontal", "Waagerecht" }, { "vertical", "Senkrecht" } },
         getter("orientation"), setter("orientation"), apply))

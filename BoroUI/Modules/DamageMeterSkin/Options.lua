@@ -173,7 +173,7 @@ local function build()
     local s, f = Head.Sheet({
         page = "meter", areas = areas,
         get = function() return Options.area end, set = function(k) Options.area = k end,
-        switch = { label = "Damage Meter im BoroUI-Design",
+        switch = { label = "Damage Meter mit BoroUI-Skin",
             get = function() return ns.Config:IsModuleEnabled("DamageMeterSkin") end,
             set = function(v) ns.Config:SetModuleEnabled("DamageMeterSkin", v) end,
             hint = details and "Details ist geladen: BoroUI setzt nur das Aussehen über den Skin. Ein- und Ausschalten wirkt nach /reload."

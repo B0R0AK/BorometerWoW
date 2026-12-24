@@ -29,14 +29,16 @@ local function lookArea(s, f)
         cfgGet("skinLook", "qualityStroke"), cfgSet("skinLook", "qualityStroke"))
     s.note("Gilt in Taschen, Bank, Händler, Post und Beute.")
 
-    -- Windows with values of their own do not follow this card until they are cleared.
+    -- Only old profiles hold values per window; such a window does not follow this card until they are cleared.
     local function per() return ns.Config:Get("skinLook").per end
-    s.needs(function() return next(per()) ~= nil end)
-    s.action("Eigene Werte löschen", 170, "Fenster mit eigener Deckkraft, eigenem Rand oder Titel folgen wieder dieser Karte",
-        function()
-            wipe(per())
-            applyLook()
-        end)
+    if next(per()) then
+        s.needs(function() return next(per()) ~= nil end)
+        s.action("Eigene Werte löschen", 170, "Fenster mit eigener Deckkraft, eigenem Rand oder Titel folgen wieder dieser Karte",
+            function()
+                wipe(per())
+                applyLook()
+            end)
+    end
 
     s.section("Quest- und Gesprächsfenster", "Questtext, Gespräche mit NPCs, Bücher und Briefe")
     s.check("Dunkel mit heller Schrift (statt Pergament)", cfgGet("skinLook", "questDark"), cfgSet("skinLook", "questDark"),
@@ -301,10 +303,10 @@ function P.Build()
     local s, f = Head.Sheet({
         page = "windows", areas = P.AREAS,
         get = function() return P.area end, set = function(k) P.area = k end,
-        switch = { label = "Fenster im BoroUI-Look",
+        switch = { label = "Fenster mit BoroUI-Skin",
             get = function() return ns.Config:IsModuleEnabled("Skins") end,
             set = function(v) ns.Config:SetModuleEnabled("Skins", v) end,
-            hint = "Alle Skins auf einmal: Blizzards Fenster und die unterstützter Addons in BoroUIs Aussehen. Ein- und Ausschalten wirkt nach /reload." },
+            hint = "Alle Skins auf einmal: Blizzards Fenster und die unterstützter Addons. Ein- und Ausschalten wirkt nach /reload." },
         tiles = {
             { "open", "Charakterfenster öffnen", "Das Aussehen gleich an einem Fenster ansehen",
                 function()

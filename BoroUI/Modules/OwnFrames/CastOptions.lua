@@ -68,7 +68,7 @@ function CL.BuildBarCard(s, f, key, opts)
     s.action("Zauberleiste gestalten", 190, "Höhe, Symbol, Name, Restzeit, Funke und Latenz im Zauberleisten-Designer",
         function() if ns.CastDesigner then ns.CastDesigner.Open(k()) end end)
     s.note("Im Fenster (Lichtkante): der Lebensbalken selbst ist die Leiste. Ein heller Schleier mit Lichtkante läuft darüber, grau, wenn der Zauber nicht unterbrechbar ist; Symbol, Zauber und Restzeit stehen unten links. Höhe und Plätze aus dem Designer gelten hier nicht.")
-    s.note("Eigenständig: die Leiste bekommt einen eigenen Platz im Verschiebemodus (Rechtsklick: Breite, Höhe, Platz). Umstellen wirkt sofort, im Kampf erst danach.")
+    s.note("Eigenständig: die Leiste bekommt einen eigenen Platz im Bearbeitungsmodus (Rechtsklick: Breite, Höhe, Platz). Umstellen wirkt sofort, im Kampf erst danach.")
 end
 
 function CL.BuildSharedOptions(s, f)

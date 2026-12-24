@@ -53,7 +53,7 @@ function Options.Build()
     s, f = Head.Sheet({
         page = "unitframes", areas = Options.AREAS,
         get = function() return Options.area end, set = function(k) Options.area = k end,
-        switch = { label = "Blizzards Einheitenfenster im BoroUI-Look",
+        switch = { label = "Blizzards Einheitenfenster mit BoroUI-Skin",
             get = function() return ns.Config:IsModuleEnabled("UnitFrames") end,
             set = function(v) ns.Config:SetModuleEnabled("UnitFrames", v) end,
             hint = own and "Gilt nur ohne BoroUIs eigene Einheitenfenster – die sind gerade an, Blizzards Fenster also aus."

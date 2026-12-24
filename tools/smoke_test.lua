@@ -4812,15 +4812,22 @@ test("Fenster und Skins: head with the skins' switch and a tile, look of all win
         assert(seen[t], "card " .. t)
     end
     -- A window with values of its own keeps them until "Clear own values" makes it follow the others.
+    -- The button exists only for a profile that has such values.
     local o = ns.Config:Get("skinLook")
     local filled = {}
     ns.Skin.RegisterWindow("WindowsPageTest", CreateFrame("Frame"),
         { SetFill = function(_, _, a) filled[#filled + 1] = a end, SetRing = function() end })
-    local clear
-    for _, it in ipairs(f.items) do if it.obj.label and it.obj.label.text == "Clear own values" then clear = it.obj end end
-    f:Refresh()
-    assert(clear and clear.hintText and clear.disabled, "nothing to clear: greyed out")
+    local function clearButton(page)
+        for _, it in ipairs(page.items) do if it.obj.label and it.obj.label.text == "Clear own values" then return it.obj end end
+    end
+    local page = {}  -- the pages built here must not replace the open one
+    for k, v in pairs(P) do page[k] = v end
+    assert(next(o.per) == nil and not clearButton(P.Build()), "nothing to clear: no button")
     o.per.WindowsPageTest = { alpha = 0.5 }
+    f = P.Build()
+    f.SetArea("look")
+    local clear = clearButton(f)
+    assert(clear and clear.hintText, "own values: the button with its hint")
     ns.Skin.ApplyAllLooks()
     assert(filled[#filled] == 0.5, "the window's own opacity still counts")
     f:Refresh()
@@ -4833,6 +4840,7 @@ test("Fenster und Skins: head with the skins' switch and a tile, look of all win
     press(all.Opacity, "–")
     assert(math.abs(o.alpha - (a0 - 0.05)) < 1e-6, "opacity of all windows")
     o.alpha = a0
+    for k in pairs(P) do P[k] = page[k] end
     BorometerSettings:Hide()
 end)
 
@@ -4900,7 +4908,7 @@ test("Fenster und Skins: skin lists by group with filter, all on/off after a que
     row.forget.scripts.OnClick(row.forget)
     assert(custom.SomeAddonFrame == nil and not row:IsShown(), "forgotten")
     -- The Edit Mode skin is switched on the tools page.
-    assert(hitOn("move", "Blizzard's Edit Mode in BoroUI's look"), "Edit Mode skin on the page Verschieben")
+    assert(hitOn("move", "Blizzard's Edit Mode with the BoroUI skin"), "Edit Mode skin on the page Verschieben")
     BorometerSettings:Hide()
 end)
 
@@ -9917,7 +9925,7 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     on("Färbung durch Debuffs", "ownframes")
     -- The tools page: cards of an area stacked 12 apart, the first open, the others just their head.
     local open = ns.Config:Get("settingsopen").open
-    for _, k in ipairs({ "move/Verschiebemodus", "move/Layout-Vorlagen",
+    for _, k in ipairs({ "move/Bearbeitungsmodus", "move/Layout-Vorlagen",
         "move/Blizzard-Fenster ziehen" }) do open[k] = nil end
     St:Open("tools", "move")
     local f = St.Page("move")
@@ -13518,7 +13526,7 @@ test("mover layouts: the switch on the tools page and in the bars; export and co
     ns.Mover:SetUnlocked(false)
     ns.Settings:Open("tools")
     local found
-    for _, k in ipairs({ "Plätze je Layout", "Verschiebemodus" }) do found = (found or 0) + (ns.LocaleEN[k] and 1 or 0) end
+    for _, k in ipairs({ "Plätze je Layout", "Bearbeitungsmodus" }) do found = (found or 0) + (ns.LocaleEN[k] and 1 or 0) end
     assert(found == 2, "texts of the page are translated")
     if BorometerSettings then BorometerSettings:Hide() end
     done()
@@ -15615,6 +15623,147 @@ test("character page: durability in one choice; a stored threshold stays until a
     o.durability, o.durabilityLow = state, low
 end)
 
+-- Clean-up of the settings (24.12.2026) ------------------------------------------------------------
+test("character page: rows without effect are dimmed: rebuilt, former layout, skin off", function()
+    local o = ns.Config:Get("character")
+    local keep = { o.stage, o.rebuilt, o.names }
+    local f = ns.CharacterOptions.Page()
+    local function off(label)
+        local obj = checkOf(f, "character", label) or rowOf(f, "character", label)
+        assert(obj, "row " .. label)
+        return obj.disabled == true
+    end
+    local NAMES, ENCH, TABS = "Name und Stufe neben dem Ausrüstungsplatz", "Verzauberung neben dem Platz nennen", "Reiter des Fensters"
+    local SETS, LEVEL = "Leiste der Ausrüstungssets unter den Waffen", "Gegenstandsstufe auf der Ausrüstung"
+    local STAGE, TALENTS = "Design „Bühne“", "Talentfenster neu aufgebaut"
+    o.stage, o.rebuilt, o.names = false, true, true
+    f:Refresh()
+    assert(off(NAMES) and off(ENCH) and off(TABS) and not off(SETS) and not off(LEVEL) and not off(STAGE), "rebuilt")
+    o.rebuilt = false
+    f:Refresh()
+    assert(not off(NAMES) and not off(ENCH) and not off(TABS) and not off(SETS), "former layout: all work")
+    o.names = false
+    f:Refresh()
+    assert(not off(NAMES) and off(ENCH), "without names no enchantments")
+    o.stage, o.names = true, true
+    f:Refresh()
+    assert(off(NAMES) and off(ENCH) and not off(TABS), "stage: names dimmed, the tabs stay")
+    -- The skin off: its rows rest, those of the inspect and talent window do not.
+    o.stage = false
+    local INSPECT = "Betrachten-Fenster: Qualitätsrand, Stufe je Platz und Durchschnitt"
+    ns.Skin:SetEnabled("CharacterFrame", false)
+    f:Refresh()
+    for _, l in ipairs({ NAMES, ENCH, TABS, SETS, LEVEL, STAGE }) do assert(off(l), "skin off: " .. l) end
+    assert(not off("Charakterfenster mit BoroUI-Skin") and not off(INSPECT) and not off(TALENTS), "the others stay")
+    ns.Skin:SetEnabled("CharacterFrame", true)
+    ns.Skin:SetEnabled("Talents", false)
+    f:Refresh()
+    assert(off(TALENTS) and not off(LEVEL), "talent skin off")
+    ns.Skin:SetEnabled("Talents", true)
+    o.stage, o.rebuilt, o.names = unpack(keep, 1, 3)
+    f:Refresh()
+end)
+
+test("character page: Retail's window has one half: only the switches that work there", function()
+    local win = rawget(_G, "CharacterFrame")
+    CharacterFrame = CreateFrame("Frame")
+    CharacterFrame.LeftPaneHost = nil
+    local f = ns.CharacterOptions.Page()
+    CharacterFrame = win
+    for _, l in ipairs({ "Charakterfenster neu aufgebaut", "Name und Stufe neben dem Ausrüstungsplatz",
+        "Leiste der Ausrüstungssets unter den Waffen", "Talentfenster neu aufgebaut" }) do
+        assert(not checkOf(f, "character", l), "not in Retail: " .. l)
+    end
+    assert(checkOf(f, "character", "Design „Bühne“") and rowOf(f, "character", "Haltbarkeit"), "these work")
+end)
+
+test("page Module: loot, micro menu, character and talent window, one state with skin and page", function()
+    local MP, St = ns.ModulesPage, ns.Settings
+    St:Open("modules")
+    local rows = {}
+    for _, box in ipairs(MP.lists) do for _, row in ipairs(box.rows) do rows[row.module[1]] = row end end
+    for name, page in pairs({ LootFrame = "comfort", MicroMenu = "actionbars", CharacterFrame = "character", Talents = "character" }) do
+        local row = rows[name]
+        assert(row, name .. " listed")
+        row.check.scripts.OnClick(row.check)
+        assert(not ns.Skin:IsEnabled(name), name .. " off")
+        row.check.scripts.OnClick(row.check)
+        assert(ns.Skin:IsEnabled(name) and MP.FeatureOn(name), name .. " on again")
+        row.open.scripts.OnClick(row.open)
+        assert(St.Page(page):IsShown(), name .. " opens " .. page)
+        assert(ns.SkinLabels.skins[name].page == page, name .. ": the skin list links there")
+        St:Open("modules")
+    end
+    assert(MP.Switch(nil, "NoSuchThing", "x") == nil, "no switch for an unknown name")
+    BorometerSettings:Hide()
+end)
+
+test("micro menu: its switch stands on its card; off dims the rows of BoroUI's buttons", function()
+    ns.Settings:Open("actionbars", "micro")
+    local f = ns.Settings.Page("actionbars")
+    local switch = checkOf(f, "micro", "BoroUIs eigenes Mikromenü")
+    local style = rowOf(f, "micro", "Stil")
+    f:Refresh()
+    assert(switch and style and not style.disabled, "on")
+    switch.scripts.OnClick(switch)
+    f:Refresh()
+    assert(not ns.Skin:IsEnabled("MicroMenu") and style.disabled and not switch.disabled, "off: dimmed")
+    switch.scripts.OnClick(switch)
+    f:Refresh()
+    assert(ns.Skin:IsEnabled("MicroMenu") and not style.disabled, "on again")
+    BorometerSettings:Hide()
+end)
+
+test("one card for loot: window, place at the mouse, roll frames on the values they always had", function()
+    ns.Settings:Open("comfort")
+    local f, L = ns.Settings.Page("comfort"), ns.L
+    local found = {}
+    for _, it in ipairs(f.items) do
+        if it.sec and it.sec.title == L("Beute") and it.obj.label then found[it.obj.label.text or ""] = it.obj end
+    end
+    for name, label in pairs({ LootFrame = "BoroUIs eigenes Beutefenster", LootRoll = "Würfelrahmen mit BoroUI-Skin" }) do
+        local c = found[L(label)]
+        assert(c, label)
+        c.scripts.OnClick(c)
+        assert(not ns.Skin:IsEnabled(name), name .. " off")
+        c.scripts.OnClick(c)
+        assert(ns.Skin:IsEnabled(name), name .. " on")
+    end
+    local mouse = found[L("Beutefenster an der Maus öffnen")]
+    local was = ns.LootMouse.Get()
+    mouse.scripts.OnClick(mouse)
+    assert(ns.LootMouse.Get() ~= was, "Blizzard's own setting")
+    mouse.scripts.OnClick(mouse)
+    assert(ns.LootMouse.Get() == was, "and back")
+    assert(found[L("Platz und Größe …")], "the way to the place")
+    BorometerSettings:Hide()
+end)
+
+test("search: words from explanations, other names for the same thing, the overview's tiles", function()
+    local St = ns.Settings
+    local function pages(q)
+        local out, all = {}, select(2, St:Search(q))
+        for _, e in ipairs((St:Search(q))) do out[e.key] = true end
+        return out, all
+    end
+    assert(pages("Loot").comfort, "Loot")
+    for _, q in ipairs({ "Itemlevel", "ilvl", "item level", "Gegenstandsstufe", "Wertespalte", "Haltbarkeit" }) do
+        assert(pages(q).character, q)
+    end
+    -- "dimmed only while": a word that stands only in a note.
+    assert(pages("enchantment also").character, "a word from an explanation")
+    for q, page in pairs({ ["Mikromenü"] = "actionbars", Zauberleiste = "castbars", Schrift = "look", Bearbeitungsmodus = "move",
+        DPS = "meter", Einheitenfenster = "ownframes", Talente = "character", Taschen = "actionbars", Raidframes = "groupframes" }) do
+        assert(pages(q)[page], q .. " finds " .. page)
+    end
+    for _, q in ipairs({ "Bags", "Castbar", "Unitframes", "Buffs", "Minimap", "Tooltip", "Edit Mode", "Verschieben",
+        "Font", "Skalierung", "Import", "Profil", "XP" }) do
+        local _, n = pages(q)
+        assert(n > 0, q .. " finds something")
+    end
+    assert(hitOn("overview", "Preview"), "the overview's tile")
+end)
+
 test("Buffs und Debuffs: one card sets all three windows; opening the page changes nothing", function()
     local St, P, PA = ns.Settings, ns.AurasPage, ns.PlayerAurasModule
     local kinds, keep = { "buffs", "debuffs", "highlight" }, {}
@@ -15880,7 +16029,7 @@ test("gate per area: the free areas stay under the card, the rest waits for the 
     end
     -- The skin of Blizzard's tracker has its switch here, first row of the area.
     local QP = ns.QuestTrackerPage
-    assert(QP.skinCheck and QP.skinCheck.label.text == ns.L("Blizzards Tracker im BoroUI-Look"), "skin switch")
+    assert(QP.skinCheck and QP.skinCheck.label.text == ns.L("Blizzards Tracker mit BoroUI-Skin"), "skin switch")
     local first
     for _, it in ipairs(f.items) do if it.sec and it.sec.area == "blizzard" and it.obj.SetEnabled then first = first or it.obj end end
     assert(first == QP.skinCheck, "the first row of the area")
@@ -21538,7 +21687,7 @@ test("tooltips: comparison and clicked-link tooltips in the same plate; scale; t
     assert(group and ns.L(group.label or group.header or group[1] or "") ~= nil)
     local where = {}
     for _, e in ipairs(St.BuildIndex()) do if not e.isPage then where[e.text] = where[e.text] or e.key end end
-    for _, german in ipairs({ "Größe der Tooltips", "Tooltips im BoroUI-Look", "Tooltip-Platz setzen" }) do
+    for _, german in ipairs({ "Größe der Tooltips", "Tooltips mit BoroUI-Skin", "Tooltip-Platz setzen" }) do
         assert(where[ns.L(german)] == "tooltips", german .. " found on " .. tostring(where[ns.L(german)]))
     end
     assert(hitOn("tooltips", ns.L("Im Kampf ausblenden")), "hiding in combat on the page")
@@ -28643,7 +28792,7 @@ test("vehicle leave: BoroUI's own button with Blizzard's condition and click; Bl
     assert(skin and skin.addon == nil and ns.Skin:IsEnabled("VehicleLeave") and not V.on and V.Parts() == nil,
         "a switch of its own; without the client's vehicle functions nothing is built")
     local label, group = ns.SkinLabels:Get("VehicleLeave")
-    assert(label == "Fahrzeug verlassen" and group == "Charakter" and ns.StartProfile.data.skins.enabled.VehicleLeave == true,
+    assert(label == "Fahrzeug verlassen" and group == "Leisten" and ns.StartProfile.data.skins.enabled.VehicleLeave == true,
         "listed, on in the start profile")
     assert(M.PageOf(V.ID) == "actionbars" and ns.MoverGroups.Of(V.ID) == "bars", "in the move mode with the action bars")
     -- Blizzard's button: child of MainActionBar, hidden, normal/pushed/highlight texture, protected.
@@ -28822,11 +28971,11 @@ test("Paket C: sidebar groups and pages, Komfort, /boro <page> [area], help in o
     local cf = St.Page("comfort")
     local heads = {}
     for _, sec in ipairs(cf.sections) do if sec.head then heads[sec.head.searchText] = true end end
-    for _, t in ipairs({ "Händler", "Lehrer, Beute und Gespräch" }) do assert(heads[ns.L(t)], "Komfort holds " .. t) end
+    for _, t in ipairs({ "Händler", "Beute", "Lehrer und Gespräch" }) do assert(heads[ns.L(t)], "Komfort holds " .. t) end
     for _, t in ipairs({ "Lehrer", "Beute", "Gespräch" }) do
         local hit
         for _, e in ipairs(St.BuildIndex()) do if e.key == "comfort" and e.text == ns.L(t) then hit = e end end
-        assert(hit, "a sub-head for " .. t)
+        assert(hit, "a head for " .. t)
     end
     assert(not cf.switch and #cf.tiles == 0 and St.GateReason(St.PageEntry("comfort")) == nil, "no gate, no head")
     -- Every page key that is no command of its own opens its page, an area only if the page has it.

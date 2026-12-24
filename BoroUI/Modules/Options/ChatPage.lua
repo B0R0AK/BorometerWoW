@@ -43,9 +43,9 @@ function P.Build()
     s, f = Head.Sheet({
         page = "chat", areas = P.AREAS,
         get = function() return P.area end, set = function(k) P.area = k end,
-        switch = { label = "Chat im BoroUI-Look", get = skinOn,
+        switch = { label = "Chat mit BoroUI-Skin", get = skinOn,
             set = function(v) ns.Config:Get("skins").enabled.Chat = v and true or false end,
-            hint = "Blizzards Chatfenster, Reiter und Eingabe in BoroUIs Aussehen. Ein- und Ausschalten wirkt nach /reload." },
+            hint = "Blizzards Chatfenster, Reiter und Eingabe mit BoroUI-Skin. Ein- und Ausschalten wirkt nach /reload." },
         tiles = {
             ns.BlizzardPage.MoveTile("Chat verschieben", "Den Chat an seinen Platz ziehen; die Größe bleibt Blizzards Griff unten rechts",
                 "Holder_chat", "chat", "Geht nur, wenn BoroUI den Chat platziert (Seite „Verschieben“)"),
