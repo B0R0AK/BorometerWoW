@@ -502,15 +502,12 @@ local CONTENT_W = W - RAIL - GAP - PAD * 2 - 14
 
 -- Pages in groups; the keys are what slash commands and movers open. toggle: the page's line in the
 -- sidebar has a switch, for the page's module (true) or for one skin (its name).
--- screen: the group's pages have parts on the screen (a filter of the overview's plan).
 PAGES = {
     { header = "Start", icon = "screen" },
-    { "overview", "Übersicht", "Dein Bildschirm mit allen Teilen an ihrem Platz, und was auf dich wartet",
+    { "overview", "Übersicht", "Alle Teile von BoroUI mit Stand und Schalter, und was auf dich wartet",
         function() return ns.OverviewPage and ns.OverviewPage.Build() end },
     { "profiles", "Profile", "Profil je Charakter, wechseln, kopieren, Basisprofile, Import und Export",
         function() return ns.ProfilesPage and ns.ProfilesPage.Build() end },
-    { "modules", "Module", "Jeden Teil von BoroUI ein- und ausschalten",
-        function() return ns.ToolsPage and ns.ToolsPage.BuildModules() end },
     { header = "Aussehen", icon = "look" },
     -- moved: areas that became pages of their own; old links still find them.
     { "look", "Schrift und Farben", "Schrift, Kontur, Akzentfarbe, Flächen und Ränder",
@@ -519,7 +516,7 @@ PAGES = {
         function() return ns.WindowsPage and ns.WindowsPage.Build() end, module = "Skins", toggle = true, addons = {} },
     { "character", "Charakter und Talente", "Charakterfenster, Betrachten-Fenster und Talentfenster",
         function() return ns.CharacterOptions and ns.CharacterOptions.Page() end, module = "Skins", addons = {} },
-    { header = "Fenster und Leisten", icon = "bars", screen = true },
+    { header = "Fenster und Leisten", icon = "bars" },
     -- moved: areas that became pages of their own; old links still find them.
     { "ownframes", "Einheitenfenster", "BoroUIs Einheitenfenster: Spieler, Ziel, Fokus, Begleiter, Boss",
         function() return ns.OwnFramesPage and ns.OwnFramesPage.Build() end,
@@ -561,7 +558,7 @@ PAGES = {
         function() return ns.UnitFrameOptions and ns.UnitFrameOptions.Build() end,
         module = "UnitFrames", headSwitch = true, under = "ownframes", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" },
         areaOf = function(id) return ns.UnitFrameOptions and ns.UnitFrameOptions.AreaOf(id) end },
-    { header = "Karte und Quests", icon = "compass", screen = true },
+    { header = "Karte und Quests", icon = "compass" },
     { "minimap", "Minimap", "Form und Größe, Kopfleiste, Knöpfe, Infofelder, Zoom, Verhalten",
         function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end,
         module = "Minimap", toggle = true, addons = { "SexyMap", "BasicMinimap", "ElvUI" },
@@ -575,7 +572,7 @@ PAGES = {
         function() return ns.QuestTrackerPage and ns.QuestTrackerPage.Build() end,
         module = "QuestTracker", toggle = true, addons = { "Questie", "!KalielsTracker", "KalielsTracker" },
         areaOf = function(id) return ns.QuestTrackerPage and ns.QuestTrackerPage.AreaOf(id) end },
-    { header = "Chat und Hilfen", icon = "window", screen = true },
+    { header = "Chat und Hilfen", icon = "window" },
     { "chat", "Chat", "Fläche, Schrift, Teile ein- und ausblenden, Eingabe",
         function() return ns.ChatPage and ns.ChatPage.Build() end, module = "Skins", toggle = "Chat", addons = {},
         areaOf = function(id) return ns.ChatPage and ns.ChatPage.AreaOf(id) end },
@@ -595,7 +592,7 @@ PAGES = {
     { "move", "Verschieben", "Rahmen verschieben, Layout-Vorlagen, Blizzards Teile platzieren, Fenster ziehen",
         function() return ns.ToolsPage and ns.ToolsPage.BuildMove() end },
     { "tools", "Befehle und Diagnose", "Zauber-IDs, Befehle, Diagnose",
-        function() return ns.ToolsPage and ns.ToolsPage.Build() end, moved = { move = { "move" }, modules = { "modules" } } },
+        function() return ns.ToolsPage and ns.ToolsPage.Build() end, moved = { move = { "move" }, modules = { "overview" } } },
 }
 -- The group of each page.
 local GROUPS = {}
@@ -603,7 +600,7 @@ do
     local group
     for _, p in ipairs(PAGES) do
         if p.header then
-            group = { name = p.header, icon = p.icon, screen = p.screen, pages = {} }
+            group = { name = p.header, icon = p.icon, pages = {} }
             GROUPS[#GROUPS + 1] = group
         else
             p.group = group.name
@@ -617,6 +614,7 @@ Settings.PAGE_W = CONTENT_W  -- width of a page; UI.Foldify makes its cards this
 
 -- Old page keys that became an area of another page.
 local ALIASES = {
+    modules = { "overview" },           -- the list of modules became the overview's tiles
     skins = { "windows", "blizzard" },  -- the skin switches
     blizzard = { "actionbars", "micro" },  -- hidden Blizzard parts
     holders = { "actionbars", "micro" },   -- the page "Blizzard-Rahmen" was shared out (05.12.2026)
@@ -784,7 +782,7 @@ local function refreshNav()
         end
     end
     -- Hot while a switch waits for the reload.
-    if reloadButton then reloadButton:SetHot(Settings.TogglePending()) end
+    if reloadButton then reloadButton:SetHot(Settings.TogglePending() or ns.ModulesPage.Pending()) end
 end
 
 Settings.RefreshNav = refreshNav  -- the overview has the same switches
@@ -909,7 +907,7 @@ end
 
 -- Words that mean the same to a player, German and English. A search for one also finds the others.
 local SAME = {
-    { "loot", "beute", "plündern" }, { "itemlevel", "item level", "ilvl", "gegenstandsstufe" },
+    { "modules", "module", "übersicht", "overview" }, { "loot", "beute", "plündern" }, { "itemlevel", "item level", "ilvl", "gegenstandsstufe" },
     { "bags", "bag", "taschen", "inventory", "inventar" },
     { "castbar", "cast bar", "zauberleiste" }, { "unitframes", "unit frames", "einheitenfenster" },
     { "raidframes", "raid frames", "raidfenster" }, { "partyframes", "party frames", "group frames", "gruppenfenster" },
@@ -1009,10 +1007,15 @@ local function lightUp(obj)
         flash.anim = ag
     end
     flash:ClearAllPoints()
-    flash:SetPoint("TOPLEFT", body, "TOPLEFT", -6, 0)
-    flash:SetPoint("RIGHT", body, "RIGHT", 4, 0)
-    flash:SetPoint("TOP", obj, "TOP", 0, 5)
-    flash:SetPoint("BOTTOM", obj, "BOTTOM", 0, -5)
+    if obj.isTile then  -- not the whole line: other tiles stand beside it
+        flash:SetPoint("TOPLEFT", obj, "TOPLEFT", -4, 4)
+        flash:SetPoint("BOTTOMRIGHT", obj, "BOTTOMRIGHT", 4, -4)
+    else
+        flash:SetPoint("TOPLEFT", body, "TOPLEFT", -6, 0)
+        flash:SetPoint("RIGHT", body, "RIGHT", 4, 0)
+        flash:SetPoint("TOP", obj, "TOP", 0, 5)
+        flash:SetPoint("BOTTOM", obj, "BOTTOM", 0, -5)
+    end
     flash:SetFrameLevel(body:GetFrameLevel() + 1)
     flash:SetAlpha(1)
     flash:Show()

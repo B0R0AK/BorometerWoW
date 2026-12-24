@@ -31,7 +31,7 @@ function P.Build()
     s, f = Head.Sheet({
         page = "questtracker", areas = P.AREAS,
         get = function() return P.area end, set = function(k) P.area = k end,
-        -- One state with the switch on the page "Module" (ModulesPage.FEATURES).
+        -- One state with the switch on the overview (ModulesPage.FEATURES).
         switch = { label = "BoroUI-Quest-Tracker (statt Blizzards)",
             get = function() return ns.ModulesPage.FeatureOn("QuestTracker") end,
             set = function(v) ns.ModulesPage.SetFeature("QuestTracker", v) end,
