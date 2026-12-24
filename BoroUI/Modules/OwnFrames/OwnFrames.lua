@@ -198,17 +198,16 @@ end
 
 M._healthColor = healthColor  -- tests, DesignerStage.lua
 
-local POWER = { MANA = { 0.27, 0.50, 0.92 }, RAGE = { 0.80, 0.27, 0.22 }, ENERGY = { 0.90, 0.78, 0.35 },
-    FOCUS = { 0.85, 0.52, 0.25 }, RUNIC_POWER = { 0.30, 0.72, 0.88 } }
+local powerCache = {}  -- Blizzard's colour of the other power types, kept once per type
 local function powerColor(unit)
     local _, token = UnitPowerType(unit)
     if plain(token) then
-        if POWER[token] then return POWER[token] end
-        -- Other power types: Blizzard's colour, kept once per type.
+        local own = Theme.power[token] or powerCache[token]
+        if own then return own end
         local c = PowerBarColor and PowerBarColor[token]
         if c and c.r then
             local t = { c.r, c.g, c.b }
-            POWER[token] = t
+            powerCache[token] = t
             return t
         end
     end

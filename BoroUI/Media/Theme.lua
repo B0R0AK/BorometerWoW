@@ -46,6 +46,12 @@ Theme.series = {
 }
 Theme.seriesRest = hex("bcb6b1")
 
+-- Power bars by power type, in quieter tones than Blizzard's; other types keep Blizzard's colour.
+Theme.power = {
+    MANA = { 0.27, 0.50, 0.92 }, RAGE = { 0.80, 0.27, 0.22 }, ENERGY = { 0.90, 0.78, 0.35 },
+    FOCUS = { 0.85, 0.52, 0.25 }, RUNIC_POWER = { 0.30, 0.72, 0.88 },
+}
+
 -- Vertical gradients as { top, bottom } (CSS linear-gradient(180deg, top, bottom)).
 Theme.grad = {
     -- Lifted with the surfaces: bronze plates, lighter on top.

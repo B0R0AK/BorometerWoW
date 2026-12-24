@@ -118,11 +118,8 @@ local function reactionColor(unit)
     return C.pos
 end
 
--- Power colours: the common ones in quieter tones, the rest Blizzard's.
-local POWER = {
-    MANA = { 0.27, 0.50, 0.92 }, RAGE = { 0.80, 0.27, 0.22 }, ENERGY = { 0.90, 0.78, 0.35 },
-    FOCUS = { 0.85, 0.52, 0.25 }, RUNIC_POWER = { 0.30, 0.72, 0.88 },
-}
+-- Power colours: the common ones in the theme's quieter tones, the rest Blizzard's.
+local POWER = Theme.power
 local function powerColor(unit)
     local _, token = UnitPowerType(unit)
     if token == nil or ns.IsSecret(token) then return Theme.seriesRest end

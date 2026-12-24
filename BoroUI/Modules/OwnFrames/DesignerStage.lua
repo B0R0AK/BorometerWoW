@@ -165,7 +165,7 @@ local function paintFrame(f)
 end
 
 -- Added bars ----------------------------------------------------------------------------------------
-local MANA = { 0.27, 0.50, 0.92 }
+local MANA = Theme.power.MANA
 local function paintBar(f, key)
     local b, e = f.sampleBars[key], G.entry(key)
     if not (e and G.shown(key)) then
