@@ -13,7 +13,7 @@ local L = ns.L
 local M = {}
 ns.MicroMenu = M
 
-ns.Config:Register("micromenu", { style = "bar", fade = false })
+ns.Config:Register("micromenu", { style = "bar", fade = false, portrait = false, blizzard = false })
 local function cfg() return ns.Config:Get("micromenu") end
 
 local menu, box, bar, strip, poll, queued, away  -- menu, box: Blizzard's MicroMenu and its container
@@ -22,6 +22,17 @@ local buttons = {}  -- own buttons in Blizzard's order; .source is Blizzard's bu
 local function usable(f)
     return isWidget(f) and not (type(f.IsForbidden) == "function" and f:IsForbidden())
 end
+
+-- BoroUI's own signs (tools/gen-micro-icons.py) by the name of Blizzard's button, in Forever and Retail.
+local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\micro-%s.tga"
+local SIGNS = {
+    CharacterMicroButton = "character", ProfessionMicroButton = "professions", SpellbookMicroButton = "spellbook",
+    TalentMicroButton = "talents", PlayerSpellsMicroButton = "talents", AchievementMicroButton = "achievements",
+    LegacyMicroButton = "legacy", QuestLogMicroButton = "quest", HousingMicroButton = "housing",
+    GuildMicroButton = "guild", LFDMicroButton = "groupfinder", CollectionsMicroButton = "collections",
+    EJMicroButton = "adventures", HelpMicroButton = "help", StoreMicroButton = "shop", MainMenuMicroButton = "gamemenu",
+}
+function M.Sign(name) return MEDIA:format(SIGNS[name or ""] or "unknown") end
 
 -- Blizzard's sign without its state ending: "UI-HUD-MicroMenu-Guild" from "...-Guild-Up".
 local function atlasBase(b)
@@ -32,20 +43,32 @@ end
 
 -- Every state is read from Blizzard's button: pressed (its window is open), disabled, dot, glow.
 local function paint(o)
-    local b, style = o.source, cfg().style
+    local b, style, blizzard = o.source, cfg().style, cfg().blizzard
     local pushed, off = b:GetButtonState() == "PUSHED", not b:IsEnabled()
-    local base = atlasBase(b)
-    if base then
-        o.icon:SetAtlas(base .. (off and "-Disabled" or pushed and "-Down" or o.over and "-Mouseover" or "-Up"))
-        -- Gold only at the open window, and under the mouse in the bar style.
-        Skin.Tint(o.icon, off and C.dimmer or (pushed or o.over and style == "bar") and C.gold
-            or o.over and C.inkHi or C.inkSoft, true)
-    else
-        o.icon:SetDesaturated(off)
+    -- Gold only at the open window.
+    local ink = off and C.dimmer or pushed and C.gold or o.over and C.inkHi or C.inkSoft
+    local face = o.face and (cfg().portrait or blizzard) and true or false
+    local atlas = blizzard and not face and atlasBase(b)
+    if atlas then
+        atlas = atlas .. (off and "-Disabled" or pushed and "-Down" or o.over and "-Mouseover" or "-Up")
+        -- A picture this client does not have would leave a hole in the bar: then BoroUI's sign stays.
+        if C_Texture and not C_Texture.GetAtlasInfo(atlas) then atlas = nil end
+    end
+    o.icon:SetShown(not face and not atlas)
+    Skin.Tint(o.icon, ink)
+    o.icon:SetAlpha(off and 0.7 or 1)
+    o.art:SetShown(atlas and true or false)
+    if atlas then
+        o.art:SetAtlas(atlas)
+        Skin.Tint(o.art, ink, true)
+    end
+    if o.face then
+        o.face:SetShown(face)
+        o.face:SetDesaturated(off)
     end
     o.tile:SetShown(style == "buttons")
     o.field:SetShown(style == "bar")
-    o.mark:SetShown(style == "bar" and pushed)
+    o.mark:SetShown(pushed and not off)
     local dot = b.NotificationOverlay
     o.dot:SetShown(isWidget(dot) and dot:IsShown() and true or false)
     local glow = type(b.IsPulsing) == "function" and b:IsPulsing() and true or false
@@ -56,10 +79,10 @@ local function paint(o)
     end
 end
 
--- The character button shows the player's face instead of a sign.
+-- The player's face for the character button, seen only with one of the two options.
 local function portraits()
     for _, o in ipairs(buttons) do
-        if o.face then SetPortraitTexture(o.icon, "player") end
+        if o.face then SetPortraitTexture(o.face, "player") end
     end
 end
 
@@ -154,41 +177,50 @@ local function makeButton(b, i)
     -- The game shows the HIGHLIGHT layer only while the mouse is on the button.
     o.field = Theme:Plate(o, { layer = "HIGHLIGHT", radius = R.control, fill = C.text, alpha = 0.1, ring = false, inset = 3 })
     o.icon = o:CreateTexture(nil, "ARTWORK")
-    o.face = not atlasBase(b) and isWidget(b.Portrait)
-    if o.face then
-        o.icon:SetPoint("TOPLEFT", 7, -7)
-        o.icon:SetPoint("BOTTOMRIGHT", -7, 7)
-        o.icon:SetTexCoord(0.2, 0.8, 0.0666, 0.9)
+    o.icon:SetTexture(M.Sign(b:GetName()))
+    o.icon:SetSize(22, 22)
+    o.icon:SetPoint("CENTER", 0, 1)
+    o.art = o:CreateTexture(nil, "ARTWORK")  -- Blizzard's picture (option)
+    o.art:SetAllPoints(o)
+    if isWidget(b.Portrait) then
+        o.face = o:CreateTexture(nil, "ARTWORK")
+        o.face:SetPoint("TOPLEFT", 7, -7)
+        o.face:SetPoint("BOTTOMRIGHT", -7, 7)
+        o.face:SetTexCoord(0.2, 0.8, 0.0666, 0.9)
         local mask = o:CreateMaskTexture()
         mask:SetAtlas("UI-HUD-MicroMenu-Portrait-Mask")
         mask:SetSize(35, 65)
         mask:SetPoint("CENTER")
-        o.icon:AddMaskTexture(mask)
-    else
-        o.icon:SetAllPoints(o)
+        o.face:AddMaskTexture(mask)
     end
     -- The gold line at the open window.
     o.mark = o:CreateTexture(nil, "OVERLAY")
     o.mark:SetTexture(Theme.bar)
     Skin.Tint(o.mark, C.gold)
-    o.mark:SetPoint("BOTTOMLEFT", 8, 2)
-    o.mark:SetPoint("BOTTOMRIGHT", -8, 2)
+    o.mark:SetPoint("BOTTOMLEFT", 8, 3)
+    o.mark:SetPoint("BOTTOMRIGHT", -8, 3)
     o.mark:SetHeight(2)
-    -- Blizzard's own dot (something new) and glow (a hint points at the button).
+    -- An ember dot: there is something new behind the button.
     o.dot = o:CreateTexture(nil, "OVERLAY")
-    o.dot:SetAtlas("UI-HUD-MicroMenu-Communities-Icon-Notification")
-    o.dot:SetSize(21, 21)
-    o.dot:SetPoint("TOP", 0, 6)
-    o.glow = o:CreateTexture(nil, "OVERLAY")
-    o.glow:SetAtlas("UI-HUD-MicroMenu-Highlightalert")
-    o.glow:SetAllPoints(o)
+    o.dot:SetTexture(MEDIA:format("dot"))
+    Skin.Tint(o.dot, C.amber)
+    o.dot:SetSize(7, 7)
+    o.dot:SetPoint("CENTER", o.icon, "TOPRIGHT", 0, 0)
+    -- A calm light behind the sign while Blizzard points at the button (new talent points, for example).
+    o.glow = o:CreateTexture(nil, "BORDER")
+    o.glow:SetTexture(MEDIA:format("glow"))
+    o.glow:SetBlendMode("ADD")
+    Skin.Tint(o.glow, C.amber)
+    o.glow:SetSize(38, 38)
+    o.glow:SetPoint("CENTER", o.icon)
     o.glow:Hide()
     o.pulse = o.glow:CreateAnimationGroup()
     o.pulse:SetLooping("BOUNCE")
     local fade = o.pulse:CreateAnimation("Alpha")
-    fade:SetFromAlpha(1)
-    fade:SetToAlpha(0.2)
-    fade:SetDuration(1)
+    fade:SetFromAlpha(0.9)
+    fade:SetToAlpha(0.25)
+    fade:SetDuration(1.6)
+    fade:SetSmoothing("IN_OUT")
     o:HookScript("OnEnter", enter)
     o:HookScript("OnLeave", leave)
     o:HookScript("PostClick", queue)

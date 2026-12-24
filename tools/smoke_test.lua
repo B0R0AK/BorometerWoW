@@ -25800,7 +25800,7 @@ test("own micro menu: secure buttons over Blizzard's invisible ones, states read
     local skin = ns.Skin._byName("MicroMenu")
     assert(skin and skin.addon == "Blizzard_MicroMenu" and ns.Skin:IsEnabled("MicroMenu"), "the skin's switch stays the switch")
     local names = { "MicroMenu", "MicroMenuContainer", "MainMenuMicroButton", "UpdateMicroButtons", "SetPortraitTexture",
-        "FEATURE_BECOMES_AVAILABLE_AT_LEVEL", "GameTooltip" }
+        "FEATURE_BECOMES_AVAILABLE_AT_LEVEL", "GameTooltip", "C_Texture" }
     local old = {}
     for _, n in ipairs(names) do old[n] = rawget(_G, n) end
     MicroMenu, MicroMenuContainer = nil, nil
@@ -25808,13 +25808,14 @@ test("own micro menu: secure buttons over Blizzard's invisible ones, states read
     assert(not MM.Bar() and rawget(_G, "BoroUIMicroMenu") == nil, "without Blizzard's menu nothing happens")
 
     local callbacks, faces = {}, 0
-    local function microButton(index, atlas, left, extra)
+    local function microButton(index, name, atlas, left, extra)
         local keys = { layoutIndex = index, tooltipText = "Knopf " .. index, NotificationOverlay = bz("Frame"),
             Background = bzTex(), PushedBackground = bzTex(), FlashBorder = bzTex() }
         for k, v in pairs(extra or {}) do keys[k] = v end
         local b = bzButton("Button", keys, atlas and { "Normal", "Pushed", "Disabled", "Highlight" } or nil)
         local w = bzW(b)
         if atlas then bzW(b:GetNormalTexture()).atlas = "UI-HUD-MicroMenu-" .. atlas .. "-Up" end
+        w.name = name
         w.left, w.bottom, w.w, w.h, w.state = left, 50, 32, 40, "NORMAL"
         function w:GetButtonState() return self.state end
         function w:IsPulsing() return self.pulsing == true end
@@ -25823,12 +25824,12 @@ test("own micro menu: secure buttons over Blizzard's invisible ones, states read
         return b
     end
     -- What this client put into its menu, in any order: character, talents, a hidden shop, the game menu.
-    local char = microButton(1, nil, 1000, { Portrait = bzTex() })
-    local talents = microButton(2, "SpecTalents", 1027, { minLevel = 10 })
-    local store = microButton(3, "Shop", 1054)
+    local char = microButton(1, "CharacterMicroButton", nil, 1000, { Portrait = bzTex() })
+    local talents = microButton(2, "TalentMicroButton", "SpecTalents", 1027, { minLevel = 10 })
+    local store = microButton(3, "StoreMicroButton", "Shop", 1054)
     bzW(store).shown = false
-    local main = microButton(4, "GameMenu", 1054)
-    local forbidden = microButton(5, "Help", 1081)
+    local main = microButton(4, "MainMenuMicroButton", "GameMenu", 1054)
+    local forbidden = microButton(5, "HelpMicroButton", "Help", 1081)
     bzW(forbidden).IsForbidden = function() return true end
     local other = bz("Frame")  -- a child that is no micro button (no layoutIndex)
     local container = bz("Frame")
@@ -25845,8 +25846,9 @@ test("own micro menu: secure buttons over Blizzard's invisible ones, states read
         AddLine = function(_, text) tip.lines[#tip.lines + 1] = text end,
         Hide = function() tip.owner = nil end }, { __index = old.GameTooltip })
     local cfg = ns.Config:Get("micromenu")
-    local was = { cfg.style, cfg.fade }
-    cfg.style, cfg.fade = "bar", false
+    local was = { cfg.style, cfg.fade, cfg.portrait, cfg.blizzard }
+    cfg.style, cfg.fade, cfg.portrait, cfg.blizzard = "bar", false, false, false
+    C_Texture = { GetAtlasInfo = function(atlas) return not atlas:find("Missing") and {} or nil end }
     assert(mw.alpha == nil, "off (the skin never ran): Blizzard's menu is as it was")
 
     skin.fn()
@@ -25873,9 +25875,14 @@ test("own micro menu: secure buttons over Blizzard's invisible ones, states read
     assert(own[2].points[1][2] == bar and own[2].points[1][4] == 27 and own[2].points[1][5] == 0 and own[2].w == 32 and own[2].h == 40,
         "each button on its Blizzard button")
     assert(own[4].points[1][4] == 54 and own[4].shown and not own[3].shown, "a button Blizzard hides is hidden")
-    -- Look at rest: Blizzard's sign in soft ink, the face on the character button.
-    assert(own[2].icon.atlas == "UI-HUD-MicroMenu-SpecTalents-Up" and own[2].icon.vcolor[1] == T.color.inkSoft[1], "rest: soft ink")
-    assert(own[1].face and own[1].icon.portrait == "player" and faces == 1 and own[1].icon.atlas == nil, "the player's face")
+    -- Look at rest: BoroUI's own sign for each button in soft ink, also on the character button.
+    local function sign(o) return o.icon.shown ~= false and o.icon.texture:match("Media\\micro%-(%a+)%.tga$") end
+    local function ink(t, key) local c = T.color[key] return t.vcolor[1] == c[1] and t.vcolor[2] == c[2] and t.vcolor[3] == c[3] end
+    assert(sign(own[1]) == "character" and sign(own[2]) == "talents" and sign(own[3]) == "shop" and sign(own[4]) == "gamemenu",
+        "the sign goes by the name of Blizzard's button")
+    assert(own[2].icon.w == 22 and own[2].icon.h == 22 and own[2].icon.atlas == nil and not own[2].art.shown, "one size, nothing of Blizzard's")
+    assert(ink(own[2].icon, "inkSoft") and ink(own[1].icon, "inkSoft"), "rest: soft ink")
+    assert(own[1].face.portrait == "player" and faces == 1 and not own[1].face.shown and not own[2].face, "the player's face waits for its option")
     assert(not own[2].mark.shown and not own[2].dot.shown and not own[2].glow.shown, "no line, dot or glow at rest")
     assert(own[2].field.fill.layer == "HIGHLIGHT" and own[2].field.fill.shown ~= false and not own[2].tile.fill.shown and strip.fill.shown ~= false,
         "bar style: soft field under the mouse, no tiles, the common bar")
@@ -25884,34 +25891,35 @@ test("own micro menu: secure buttons over Blizzard's invisible ones, states read
     UpdateMicroButtons()
     S.runTimers(true)
     local gold = T.color.gold
-    assert(own[2].icon.atlas == "UI-HUD-MicroMenu-SpecTalents-Down" and own[2].icon.vcolor[1] == gold[1] and own[2].icon.vcolor[3] == gold[3],
-        "open window: gold sign")
+    assert(sign(own[2]) == "talents" and ink(own[2].icon, "gold"), "open window: gold sign")
     assert(own[2].mark.shown and own[2].mark.vcolor[1] == gold[1] and own[2].mark.h == 2 and not own[4].mark.shown, "and the gold line, only there")
     bzW(talents).state = "NORMAL"
     -- Disabled, with Blizzard's reason in the tooltip.
     bzW(talents).enabled = false
     callbacks[8].fn(callbacks[8].owner)
     S.runTimers(true)
-    assert(own[2].icon.atlas == "UI-HUD-MicroMenu-SpecTalents-Disabled" and own[2].icon.vcolor[1] == T.color.dimmer[1] and not own[2].mark.shown,
-        "disabled: ash")
+    assert(ink(own[2].icon, "dimmer") and own[2].icon.alpha == 0.7 and not own[2].mark.shown, "disabled: ash, dimmed")
     S.fireHooks(own[2], "OnEnter")
     assert(tip.owner == own[2] and tip.lines[1] == "Knopf 2" and tip.lines[2] == "Ab Stufe 10", "tooltip: Blizzard's name and why it is locked")
-    assert(own[2].icon.atlas:find("Disabled"), "a disabled button does not light up")
+    assert(ink(own[2].icon, "dimmer"), "a disabled button does not light up")
     S.fireHooks(own[2], "OnLeave")
     assert(tip.owner == nil, "tooltip gone")
     bzW(talents).enabled = true
-    -- Under the mouse: gold in the bar style; the game menu's tooltip names latency and frame rate.
+    -- Under the mouse: brighter, no gold (gold is the open window); the game menu's tooltip names latency and frame rate.
     S.fireHooks(own[4], "OnEnter")
-    assert(own[4].icon.atlas == "UI-HUD-MicroMenu-GameMenu-Mouseover" and own[4].icon.vcolor[1] == gold[1], "under the mouse")
+    assert(ink(own[4].icon, "inkHi") and not own[4].mark.shown, "under the mouse")
     assert(tip.lines[1] == "Knopf 4" and tip.lines[2]:find("21 / 37") and tip.lines[3]:find("61"), "latency and frames per second")
     S.fireHooks(own[4], "OnLeave")
-    assert(own[4].icon.atlas == "UI-HUD-MicroMenu-GameMenu-Up" and #tip.lines == 3, "at rest again")
+    assert(ink(own[4].icon, "inkSoft") and own[2].icon.alpha == 0.7 and #tip.lines == 3, "at rest again")
     -- Dot and glow are Blizzard's states.
     bzW(talents.NotificationOverlay).shown = true
     bzW(talents).pulsing = true
     S.fireHooks(own[2], "PostClick")
     S.runTimers(true)
     assert(own[2].dot.shown and own[2].glow.shown and own[2].pulse.playing, "dot and glow follow Blizzard's button")
+    assert(own[2].dot.texture:find("micro%-dot%.tga$") and ink(own[2].dot, "amber") and own[2].dot.points[1][2] == own[2].icon
+        and own[2].dot.points[1][3] == "TOPRIGHT", "an ember dot at the sign's upper right corner")
+    assert(own[2].glow.texture:find("micro%-glow%.tga$") and ink(own[2].glow, "amber") and own[2].glow.layer == "BORDER", "an ember light behind the sign")
     bzW(talents.NotificationOverlay).shown, bzW(talents).pulsing = false, false
     UpdateMicroButtons()
     S.runTimers(true)
@@ -25921,14 +25929,47 @@ test("own micro menu: secure buttons over Blizzard's invisible ones, states read
     ns.Skin.ApplyMicroMenu()
     assert(own[2].tile.fill.shown and strip.fill.shown and not own[2].field.fill.shown, "tiles in the bar")
     S.fireHooks(own[4], "OnEnter")
-    assert(own[4].icon.vcolor[1] == T.color.inkHi[1] and own[4].icon.vcolor[3] == T.color.inkHi[3], "tiles: bright under the mouse, no gold")
+    assert(ink(own[4].icon, "inkHi") and sign(own[4]) == "gamemenu", "tiles: the same signs, bright under the mouse, no gold")
     S.fireHooks(own[4], "OnLeave")
     cfg.style = "icons"
     ns.Skin.ApplyMicroMenu()
     assert(not own[2].tile.fill.shown and not strip.fill.shown, "icons: neither")
+    assert(sign(own[2]) == "talents", "icons: the same signs")
     cfg.style = "bar"
     ns.Skin.ApplyMicroMenu()
     assert(not own[2].tile.fill.shown and strip.fill.shown, "one bar")
+    -- Option: the player's face on the character button.
+    cfg.portrait = true
+    ns.Skin.ApplyMicroMenu()
+    assert(own[1].face.shown and not sign(own[1]) and sign(own[2]) == "talents", "the face, only on the character button")
+    cfg.portrait = false
+    -- Option: Blizzard's pictures, in every state; one the client does not have keeps BoroUI's sign.
+    cfg.blizzard = true
+    ns.Skin.ApplyMicroMenu()
+    assert(own[2].art.shown and own[2].art.atlas == "UI-HUD-MicroMenu-SpecTalents-Up" and ink(own[2].art, "inkSoft") and not sign(own[2]),
+        "Blizzard's picture")
+    assert(own[1].face.shown and not sign(own[1]) and not own[1].art.shown, "Blizzard's character button is the face")
+    S.fireHooks(own[2], "OnEnter")
+    assert(own[2].art.atlas == "UI-HUD-MicroMenu-SpecTalents-Mouseover", "under the mouse")
+    S.fireHooks(own[2], "OnLeave")
+    bzW(talents).state = "PUSHED"
+    ns.Skin.ApplyMicroMenu()
+    assert(own[2].art.atlas == "UI-HUD-MicroMenu-SpecTalents-Down" and ink(own[2].art, "gold") and own[2].mark.shown, "open window")
+    bzW(talents).state, bzW(talents).enabled = "NORMAL", false
+    ns.Skin.ApplyMicroMenu()
+    assert(own[2].art.atlas == "UI-HUD-MicroMenu-SpecTalents-Disabled" and ink(own[2].art, "dimmer"), "disabled")
+    bzW(talents).state = "PUSHED"
+    ns.Skin.ApplyMicroMenu()
+    assert(not own[2].mark.shown, "no gold line on a disabled button")
+    bzW(talents).state, bzW(talents).enabled = "NORMAL", true
+    local picture = bzW(talents:GetNormalTexture())
+    picture.atlas = "UI-HUD-MicroMenu-Missing-Up"
+    ns.Skin.ApplyMicroMenu()
+    assert(not own[2].art.shown and sign(own[2]) == "talents", "no such picture: no hole in the bar")
+    picture.atlas = "UI-HUD-MicroMenu-SpecTalents-Up"
+    cfg.blizzard = false
+    ns.Skin.ApplyMicroMenu()
+    assert(sign(own[1]) == "character" and not own[1].face.shown and sign(own[2]) == "talents" and not own[2].art.shown, "own signs again")
     -- Combat: the look follows at once, place and visibility wait for the end of combat.
     S.inCombat = true
     local pending = ns.Combat:Pending()
@@ -25971,14 +26012,37 @@ test("own micro menu: secure buttons over Blizzard's invisible ones, states read
     cfg.fade = false
     ns.Skin.ApplyMicroMenu()
     assert(bar.alpha == 1, "fading off: always shown")
-    cfg.style, cfg.fade = was[1], was[2]
+    cfg.style, cfg.fade, cfg.portrait, cfg.blizzard = was[1], was[2], was[3], was[4]
     S.runTimers(true)
     for _, n in ipairs(names) do _G[n] = old[n] end
     bzClean("own micro menu")
 end)
 
+test("own micro menu: a sign for every button Blizzard has, and one for the rest", function()
+    local sign = ns.MicroMenu.Sign
+    local seen = {}
+    for name, want in pairs({ CharacterMicroButton = "character", ProfessionMicroButton = "professions",
+        SpellbookMicroButton = "spellbook", TalentMicroButton = "talents", PlayerSpellsMicroButton = "talents",
+        AchievementMicroButton = "achievements", LegacyMicroButton = "legacy", QuestLogMicroButton = "quest",
+        HousingMicroButton = "housing", GuildMicroButton = "guild", LFDMicroButton = "groupfinder",
+        CollectionsMicroButton = "collections", EJMicroButton = "adventures", HelpMicroButton = "help",
+        StoreMicroButton = "shop", MainMenuMicroButton = "gamemenu", [""] = "unknown", NewMicroButton = "unknown" }) do
+        assert(sign(name) == "Interface\\AddOns\\BoroUI\\Media\\micro-" .. want .. ".tga", name .. ": " .. want)
+        seen[#seen + 1] = want
+    end
+    assert(#seen == 18 and sign(nil) == sign(""), "a button without a name gets the neutral sign")
+    if io and io.open then
+        for _, want in ipairs(seen) do
+            local file = io.open("BoroUI/Media/micro-" .. want .. ".tga", "rb")
+            assert(file and #file:read("*a") == 18 + 64 * 64 * 4, want .. ": the picture is there, 64 by 64")
+            file:close()
+        end
+    end
+end)
+
 test("own micro menu: a new profile gets the one bar, a saved style stays", function()
     local d = ns.Config:Defaults("micromenu")
+    assert(d.portrait == false and d.blizzard == false, "BoroUI's signs are the standard")
     local fresh, saved = {}, { style = "buttons" }
     ns.Config._fill(fresh, d)
     ns.Config._fill(saved, d)
