@@ -1565,3 +1565,15 @@ Belegt im Forever-Quelltext: `QuestFrame`, `QuestInfo` und `QuestFrameTemplates.
 4. „Annehmen“ ist bis zum Ende des Textes gesperrt und dann gold; die Linie unter „Questziele“ kommt mit dem Kopf (Sofort-Questtext aus und an).
 5. Fortschritt: „3/5“ passt in das Symbol; stimmt nach dem Einsammeln.
 6. Annehmen und Abgeben im Kampf, ohne Taint-Meldung. Questlog und Popup sehen mit denselben Kästen stimmig aus.
+
+## Gruppensuche in Forever (`Skins/GroupFinder.lua`, 24.12.2026): belegt und im Spiel prüfen
+Belegt im Forever-Quelltext (`Blizzard_GroupFinder_VanillaStyle`, lädt für `classic` und `camelot`, Camelot nimmt die `Mainline/`-Dateien, `LFGVANILLA_SETTING_MODERN_STYLE = true`): Die Seitenreiter `ListingTab`, `BrowsingTab`, `WhoListingTab` sind schlichte Frames (`LargeSideTabButtonTemplate`), im XML einmal verankert; Lua ruft nur `SetChecked` (zeigt `SelectedTexture`). Die Suche führt Kategorie und Aktivität als zwei Dropdowns, die Kategorieknöpfe gibt es nur auf der Seite „Anbieten“. `LFGBrowseSearchEntry_Update` setzt bei jeder Füllung Atlas, Alpha, Entsättigung und Textfarben neu.
+
+### Offen / im Spiel prüfen
+1. Pillen im Titelband: anklickbar (Ebene über den Seiten), Wortbreiten passen, Goldrand folgt der offenen Seite. Annahme: Blizzard legt die Reiter nie neu.
+2. Das Auge (`LFGParentFramePortrait`) ist unsichtbar, nimmt aber weiter Klicks in der Ecke.
+3. Rollenzeichen: `SetTexture` nach Blizzards `SetAtlas` behält Größe und Ausschnitt; `GetAtlas` liefert den gesetzten Namen; nach `LFG_LIST_SEARCH_RESULT_UPDATED` blitzt Blizzards Bild höchstens einen Frame auf.
+4. Ausgewählte Zeile: Goldrand kommt mit dem Klick und geht beim Wechsel; aus der Liste genommene Gruppen bleiben grau.
+5. „Anbieten“: Platten sitzen hinter Rollen und Kategorieliste, Häkchen der Rollen und Aktivitäten sichtbar (Blizzard ruft `SetCheckedTexture` neu), Notizfeld lesbar und tippbar.
+6. Eintragen, Austragen, Einladen, Flüstern, Rollenabfrage: auch im Kampf ohne Taint-Meldung.
+7. Klassischer Stil (`LFGVANILLA_SETTING_MODERN_STYLE = false`, untere Reiter) ist ungeprüft.

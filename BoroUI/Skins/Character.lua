@@ -130,7 +130,8 @@ function CS.Window(win, name)
             Skin.Font(title, "section", C.text)
         end
     end
-    local close = win.CloseButton
+    -- Windows without the template's close button carry one under their own name.
+    local close = isWidget(win.CloseButton) and win.CloseButton or (name and rawget(_G, name .. "CloseButton"))
     if free(close) and once(close) then
         Parts.Close(close)
         local point, rel, relPoint, x, y = close:GetPoint(1)
