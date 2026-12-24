@@ -68,8 +68,8 @@ local function write(unit)
 end
 
 local active = false
--- The number belongs to the head band; without a band the switch of the page decides.
-local function wanted(tooltip) return Tips.On("healthText") or band(tooltip) ~= nil end
+-- Only with the page's switch on: in the head band, or under the tooltip without one.
+local function wanted() return Tips.On("healthText") end
 Tips.Handle("Unit", function(tooltip, data)
     active = false
     if not Tips.Game(tooltip) or not wanted(tooltip) then return hide() end

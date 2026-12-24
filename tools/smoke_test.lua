@@ -22511,7 +22511,10 @@ test("tooltip contents: with the head band the health number sits in it, gold; t
         TS.Style(tip)
         S.tipBuild(tip, wolf())
         local H, box = ns.TipsHealth, TS.Band(tip)
-        assert(box and H.holder:IsShown(), "unit tooltip with a band: the number shows without the switch")
+        assert(box and not (H.holder and H.holder:IsShown()), "unit tooltip with a band, switch off: no number")
+        info.healthText = true
+        S.tipBuild(tip, wolf())
+        assert(H.holder:IsShown(), "switch on: the number shows")
         local pt = H.holder.points
         assert(#pt == 1 and pt[1][1] == "RIGHT" and pt[1][2] == box and pt[1][3] == "RIGHT" and pt[1][4] < 0, "right in the band")
         assert(H.label.font[1] == Theme.display and sameRGB(H.label.tc, C.gold[1], C.gold[2], C.gold[3]), "Anton, gold")
@@ -22544,7 +22547,8 @@ test("tooltip contents: with the head band the health number sits in it, gold; t
         S.tipBuild(tip, unitData("Player-1-A", { { type = LT.UnitName, leftText = "Anna", unitToken = "target" },
             { type = LT.None, leftText = "Stufe 80" } }))
         assert(TS.Colored(tip) and sameRGB(tip:Color(1), C.text[1], C.text[2], C.text[3]), "player name light with the band")
-        -- One line: no band, and the switch decides again.
+        -- Switch off again: no number, with or without a band.
+        info.healthText = false
         S.tipBuild(tip, wolf({ { type = LT.UnitName, leftText = "Wolf" } }))
         assert(TS.Band(tip) == nil and not H.holder:IsShown() and not ns.Tips.Watching(), "no band, switch off: no number")
         -- Band off: the old behaviour.
@@ -22561,6 +22565,7 @@ test("tooltip contents: with the head band the health number sits in it, gold; t
         rawset(tip, "TextLeft1", nil)
     end)
     UnitHealthPercent, info.target, S.stringWidth = oldPct, oldTarget, oldWidth
+    info.healthText = false
 end)
 
 test("tooltip contents: mount of a mounted player from plain auras, throttled; secret auras: no line", function()
@@ -22686,7 +22691,7 @@ end)
 tipCase.labels = { "Spielernamen in Klassenfarbe", "Ziel der Einheit zeigen", "Gegenstände immer vergleichen (ohne Umschalt)",
     "IDs in Tooltips zeigen (Auren, Zauber, Gegenstände, NPCs)",
     "Titel im Namen zeigen", "Realm im Namen", "Eigene Gilde hervorheben", "Gildenrang zeigen", "Fraktions- und PvP-Zeile",
-    "Anzahl in Taschen und Bank zeigen", "Quelle einer Aura zeigen („Von: Name“)", "Leben in Prozent unter dem Tooltip",
+    "Anzahl in Taschen und Bank zeigen", "Quelle einer Aura zeigen („Von: Name“)", "Leben in Prozent am Tooltip",
     "Reittier aufgesessener Spieler zeigen", "Zeigen, wer aus der Gruppe die Einheit im Ziel hat" }
 test("tooltip contents: settings on the page Tooltips, found by the search", function()
     local St = ns.Settings

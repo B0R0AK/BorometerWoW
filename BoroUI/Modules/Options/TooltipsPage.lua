@@ -130,7 +130,7 @@ function P.Build()
         { "off", "Aus" } }, cfgGet("bar"), cfgSet("bar"), apply))
     s.note("BoroUI ändert nur Aussehen und Platz. Wert und Farbe setzt das Spiel selbst; im Kampf ist der Wert für "
         .. "Addons geheim.")
-    s.check("Leben in Prozent unter dem Tooltip", infoGet("healthText"), infoSet("healthText"), tips)
+    s.check("Leben in Prozent am Tooltip", infoGet("healthText"), infoSet("healthText"), tips)
     s.note("Die Zahl rechnet das Spiel selbst aus und BoroUI zeigt sie nur an; sie folgt der Einheit viermal je "
         .. "Sekunde. Mit Kopfband steht sie immer rechts im Band; dieser Schalter gilt ohne Kopfband und setzt sie "
         .. "unter die rechte Ecke des Tooltips. Dort steht sie auch, wenn das Spiel die Breite des Namens nicht freigibt.")
