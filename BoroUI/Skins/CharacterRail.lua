@@ -15,6 +15,16 @@ local CLOSE = 38      -- room of the close button right of the pills
 local TITLE_PAD = 30  -- left edge of the title plus the gap to the first pill
 
 local rails = setmetatable({}, { __mode = "k" })  -- holder -> "head" | "bottom" while its tabs are words
+local levels = setmetatable({}, { __mode = "k" })  -- holder -> its own frame level
+local LIFT = 200  -- frame levels above the window: over every page that fills it
+
+-- Inside the window the tabs must lie above its pages, or those take the clicks.
+local function lift(holder, win, up)
+    if type(holder.GetFrameLevel) ~= "function" then return end
+    levels[holder] = levels[holder] or holder:GetFrameLevel()
+    local base = up and type(win.GetFrameLevel) == "function" and win:GetFrameLevel()
+    holder:SetFrameLevel(type(base) == "number" and base + LIFT or levels[holder])
+end
 
 local function plain(v, fallback) return IsPlain(v) and type(v) == "number" and v or fallback end
 
@@ -47,6 +57,7 @@ local function words(holder, win, mode)
         if TITLE_PAD + name + total + CLOSE > plain(win:GetWidth(), 631) then return false end
     end
     rails[holder] = mode
+    lift(holder, win, pill)
     holder:ClearAllPoints()
     if pill then
         holder:SetPoint("TOPLEFT", win, "TOPRIGHT", -(total + CLOSE), -3)
@@ -77,6 +88,7 @@ end
 -- Back to Blizzard's places at the side.
 local function side(holder, win)
     rails[holder] = nil
+    lift(holder, win, false)
     holder:ClearAllPoints()
     holder:SetPoint("TOPLEFT", win, "TOPRIGHT", 0, -30)
     local prev

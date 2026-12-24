@@ -19108,6 +19108,8 @@ test("character window rebuilt: the tabs are pills in the head and stay Blizzard
             CS.Paint()
             local hp = bzW(holder).points[1]
             assert(CS.RailMode(holder) == "head" and hp[1] == "TOPLEFT" and hp[2] == win and hp[3] == "TOPRIGHT", "in the title band")
+            -- Report of the owner (24.12.2026): the pills in the head took no clicks.
+            assert(bzW(holder):GetFrameLevel() >= bzW(win):GetFrameLevel() + 200, "the pills lie above the window's pages")
             assert(hp[4] == -(6 * (50 + 16 + 3) + 38) and hp[5] == -3, "right-aligned, left of the close button")
             local t1, t2 = CS.TabState(fx.tabs[1]), CS.TabState(fx.tabs[2])
             assert(bzW(fx.tabs[2]).h == 20 and bzW(fx.tabs[2]).w == 66 and bzW(fx.tabs[2]).points[1][1] == "LEFT", "pills side by side")
