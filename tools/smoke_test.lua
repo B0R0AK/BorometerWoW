@@ -5932,12 +5932,16 @@ test("minimap: head band holds zone, clock, calendar; tray collects LibDBIcon bu
     assert(pinged == 1 and pingedRight == 0, "left click reaches Blizzard (ping), right click does not")
 end)
 
-test("edit mode: Borometer frames unlock with Blizzard's Edit Mode, lock on exit", function()
+test("edit mode: Blizzard's Edit Mode does not open BoroUI's handles; BoroUI's button stands beside it", function()
     assert(EventRegistry.cb["EditMode.Enter"], "listens to EditMode.Enter")
     EventRegistry:Trigger("EditMode.Enter")
-    assert(ns.Mover:IsUnlocked(), "movers open in Edit Mode")
+    assert(not ns.Mover:IsUnlocked(), "BoroUI's handles stay away in Blizzard's Edit Mode")
+    assert(not (BorometerEditBar and BorometerEditBar.shown), "and so does BoroUI's bar")
+    local side = ns.EditBar.Side()
+    assert(side and side.shown and side.button.label.text == ns.L("BoroUI bearbeiten"), "BoroUI's button shows")
     EventRegistry:Trigger("EditMode.Exit")
-    assert(not ns.Mover:IsUnlocked())
+    S.runTimers(true)
+    assert(not side.shown and not ns.Mover:IsUnlocked(), "gone with Edit Mode; not asked for: BoroUI's mode stays shut")
 end)
 
 test("menu: /bm and the addon compartment open it; end caps fade", function()
@@ -6272,9 +6276,9 @@ test("meter windows: window 2 linked below window 1 follows, drag puts it back; 
     o.link = {}
     assert(type(SlashCmdList.BOROMETERRELOAD) == "function" and SLASH_BOROMETERRELOAD1 == "/rl")
     ns.Mover:SetUnlocked(true)
-    assert(BorometerMoveBar and BorometerMoveBar:IsShown(), "move bar shows")
-    BorometerMoveBar:Hide()
-    assert(not ns.Mover:IsUnlocked(), "closing the bar locks again")
+    assert(BorometerEditBar and BorometerEditBar:IsShown(), "edit bar shows")
+    BorometerEditBar.save.scripts.OnClick(BorometerEditBar.save)
+    assert(not ns.Mover:IsUnlocked() and not BorometerEditBar:IsShown(), "Speichern leaves the edit mode")
 end)
 
 test("dmskin: row designer places icon, bar, name and value; off hands back to Blizzard", function()
@@ -11988,7 +11992,7 @@ test("holder frames exist by name before their addon loads (Edit Mode may anchor
     assert(_G.BorometerHolder_meter, "meter holder exists")
 end)
 
-test("edit mode companions: quick settings beside an element, Blizzard's grid and snap, revert", function()
+test("edit mode companions: quick settings beside an element, BoroUI's own grid and snap, revert", function()
     local Mover = ns.Mover
     Mover:SetUnlocked(true)
     local o = Mover._overlay("QuestTracker")
@@ -12001,7 +12005,7 @@ test("edit mode companions: quick settings beside an element, Blizzard's grid an
     local urows = ns.QuickSettings.RowsFor("Unit_player")
     assert(#urows == 5 and urows[5].kind == "button", "unit frame rows, the cast bar designer last")
     assert(#ns.QuickSettings.RowsFor("Unit_tot") == 4, "no cast bar at the target of target")
-    -- Blizzard's Edit Mode: its grid spacing and snap switch decide.
+    -- Grid and snapping are BoroUI's own switches, whatever Blizzard's Edit Mode says.
     EditModeManagerFrame = EditModeManagerFrame or CreateFrame("Frame")
     local e = EditModeManagerFrame
     local act, snap = e.IsEditModeActive, e.IsSnapEnabled
@@ -12009,10 +12013,14 @@ test("edit mode companions: quick settings beside an element, Blizzard's grid an
     e.IsSnapEnabled = function() return false end
     e.Grid = CreateFrame("Frame")
     e.Grid.gridSpacing = 40
-    assert(Mover.GridStep() == 40, "Blizzard's grid spacing")
-    assert(Mover.SnapOn() == false, "Blizzard's snap switch")
-    e.Grid:Hide()
-    assert(Mover.GridStep() == nil, "no grid while Blizzard's is hidden")
+    local mo = ns.Config:Get("moverOptions")
+    local grid, snapWas = mo.grid, mo.snap
+    mo.grid, mo.snap = true, true
+    assert(Mover.GridStep() == (mo.gridSize or 16), "BoroUI's grid spacing, not Blizzard's")
+    assert(Mover.SnapOn() == true, "BoroUI's snap switch, not Blizzard's")
+    mo.grid = false
+    assert(Mover.GridStep() == nil, "no grid while BoroUI's is off")
+    mo.grid, mo.snap = grid, snapWas
     -- Revert: back to the places at the start.
     local movers = ns.Config:Get("movers")
     local before = movers.QuestTracker
@@ -12758,7 +12766,7 @@ test("raid preview alone: full tiers in every arrangement, whatever Blizzard's h
     S.inRaid = inRaid
 end)
 
-test("raid preview in the move mode: samples at the tier's handle while alone, gone on leaving and in combat", function()
+test("raid preview in the edit mode: samples at the tier's handle while alone, gone on leaving and while combat pauses it", function()
     local OF = ns.OwnFramesModule
     local R, Mover = OF.Raid, ns.Mover
     local seen = 0
@@ -12792,10 +12800,14 @@ test("raid preview in the move mode: samples at the tier's handle while alone, g
     ns.BlizzardPage.MoveOne("Unit_raid30")
     assert(not BorometerSettings.shown and not OF.IsPreview(), "menu and its preview closed")
     assert(R.IsPreview() and R.Active() == "raid30" and raidSamples() == 30, "samples of the tier to place: " .. raidSamples())
-    -- Combat ends the move mode and with it the samples.
+    -- Combat pauses the edit mode and with it the samples; afterwards both are back.
     S.fire("PLAYER_REGEN_DISABLED")
-    assert(not Mover:IsUnlocked() and not R.IsPreview() and raidSamples() == 0 and R.Active() == "raid20", "combat ends it")
+    assert(Mover:IsUnlocked() and Mover:IsPaused() and not R.IsPreview() and raidSamples() == 0, "combat pauses it: no samples")
     S.fire("PLAYER_REGEN_ENABLED")
+    S.runTimers(true)
+    assert(not Mover:IsPaused() and R.IsPreview() and R.Active() == "raid30" and raidSamples() == 30, "after combat: the samples of the tier are back: " .. raidSamples())
+    Mover:SetUnlocked(false)
+    assert(not R.IsPreview() and raidSamples() == 0 and R.Active() == "raid20", "gone with the edit mode")
     -- One place for all tiers: the shared handle.
     local c = ns.Config:Get("ownframes").raid
     c.samePlace = true
@@ -13393,8 +13405,9 @@ test("mover layouts: the switch on the tools page and in the bars; export and co
     BorometerDB.profileKeys[ns.charKey] = keyBefore
     -- The bars and the page show the same switch.
     ns.Mover:SetUnlocked(true)
-    local c = BorometerMoveBar.perLayout
-    assert(c, "switch in the move bar")
+    if not (ns.EditBar.More() and ns.EditBar.More().shown) then ns.EditBar.ToggleMore() end
+    local c = ns.EditBar.More().perLayout
+    assert(c, "switch behind the edit bar's \"…\"")
     c:GetScript("OnClick")(c)
     assert(ML.Mode() == "profile" and x() == 10, "the bar's switch changes the mode")
     c:GetScript("OnClick")(c)
@@ -13457,8 +13470,12 @@ test("move mode: a left click selects and opens the quick settings, a drag does 
     keys:GetScript("OnKeyDown")(keys, "ESCAPE")
     assert(propagated == false and Mover.SelectedOverlay() == nil and not Q.IsOpen(), "Escape drops selection and window")
     assert(o2.tagLabel.tc[1] ~= C.lite[1])
+    -- Escape without a selection leaves the edit mode; a place was changed, so it asks first.
     keys:GetScript("OnKeyDown")(keys, "ESCAPE")
-    assert(propagated == true, "Escape without a selection reaches the game")
+    local ask = ns.EditBar.AskFrame()
+    assert(propagated == false and ask and ask.shown and Mover:IsUnlocked(), "Escape without a selection asks before leaving")
+    keys:GetScript("OnKeyDown")(keys, "ESCAPE")
+    assert(not ask.shown and Mover:IsUnlocked(), "Escape again: go on editing")
     keys:GetScript("OnKeyDown")(keys, "LEFT")
     assert(propagated == true, "arrows without a selection too")
     -- H puts the handle under the mouse away; Shift+H brings all back.
@@ -13686,7 +13703,8 @@ test("move mode: handles snap to the edges and centres of Blizzard's visible fra
     S.fire("PLAYER_REGEN_DISABLED")
     S.inCombat = false
     S.fire("PLAYER_REGEN_ENABLED")
-    assert(not Mover:IsUnlocked() and not Snap.IsDragging() and g:GetScript("OnUpdate") == nil, "combat ends the drag's work")
+    assert(Mover:IsUnlocked() and not Mover:IsPaused() and not Snap.IsDragging() and g:GetScript("OnUpdate") == nil,
+        "combat ends the drag's work; the edit mode goes on after it")
     assert(S.editMode.calls == calls, "snapping never asks for the layouts")
 
     -- Without Edit Mode's list the well-known frames are found by name; the grid still counts.
@@ -13924,97 +13942,480 @@ test("edit mode skin: paints again on its own signals, without a hook", function
     end)
 end)
 
-test("edit mode panel: docks under Blizzard's window in Edit Mode and lets go afterwards", function()
-    local Dock = ns.EditDock
-    -- Without Blizzard's window (a client without it): at the top of the screen, as the old bar.
-    local stand = rawget(_G, "EditModeManagerFrame")  -- other tests leave a plain stand-in
-    EditModeManagerFrame = nil
-    EventRegistry:Trigger("EditMode.Enter")
-    local dock = Dock.Frame()
-    assert(dock and dock.shown and not dock.docked, "panel shows")
-    assert(dock.points[1][1] == "TOP" and dock.points[1][2] == UIParent, "loose at the top")
-    EventRegistry:Trigger("EditMode.Exit")
-    assert(not dock.shown)
-    EditModeManagerFrame = stand
-    withEditMode(function(fx)
-        local m = fx.manager
-        bzW(m).shown = true
-        EventRegistry:Trigger("EditMode.Enter")
-        assert(dock.shown and dock.docked, "docked in Edit Mode")
-        local a, b = dock.points[1], dock.points[2]
-        assert(#dock.points == 2 and a[1] == "TOPLEFT" and a[2] == m and a[3] == "BOTTOMLEFT"
-            and b[1] == "TOPRIGHT" and b[2] == m and b[3] == "BOTTOMRIGHT",
-            "both top corners on the window's bottom corners: same width, moves and grows with it")
-        assert(a[5] == b[5] and a[5] <= 0, "directly under the window")
-        assert(dock.scripts.OnUpdate == nil, "follows through anchors, not by polling")
-        assert(dock.strata == "DIALOG" and dock.parent == UIParent, "a frame of BoroUI beside the window")
-        assert(ns.Mover:IsUnlocked() and not (BorometerMoveBar and BorometerMoveBar.shown), "the move bar stays away in Edit Mode")
-        assert(dock.perLayout and dock.open and dock.reset, "places per layout, settings, reset")
-        bzClean("after docking")
-        EventRegistry:Trigger("EditMode.Exit")
-        assert(not dock.shown and not dock.docked and #dock.points == 0, "no anchor to Blizzard's window stays behind")
-        assert(not ns.Mover:IsUnlocked())
-        bzW(m).shown = false
+-- BoroUI's own edit mode: bar, session, pause (Core/MoverSession.lua, Options/EditBar.lua) ------
+-- Runs fn in a clean visit-less state on a 1920 x 1080 screen and puts every place back afterwards.
+local function editVisit(fn)
+    local Mover = ns.Mover
+    if Mover:IsUnlocked() then Mover:SetUnlocked(false) end
+    local movers = ns.Config:Get("movers")
+    local keep = ns.Copy(movers)
+    local uw, uh, uc = UIParent.w, UIParent.h, UIParent.GetCenter
+    UIParent.w, UIParent.h = 1920, 1080
+    function UIParent:GetCenter() return 960, 540 end
+    local touched = {}
+    -- As a drag or a typed place does: the handle stands at x, y from the screen's middle and is saved.
+    local function move(id, x, y)
+        local o = Mover._overlay(id)
+        touched[o] = true
+        function o:GetCenter() return 960 + x, 540 + y end
+        Mover.Select(o)
+        assert(Mover.MoveSelectedTo(x, y), "moved " .. id)
+        Mover.Select(nil)
+    end
+    local ok, err = pcall(fn, Mover, ns.MoverSession, movers, move)
+    S.inCombat = false
+    if Mover:IsUnlocked() then Mover:SetUnlocked(false) end
+    for o in pairs(touched) do o.GetCenter = nil end
+    wipe(movers)
+    for k, v in pairs(keep) do movers[k] = v end
+    ns.Config:Get("moverOptions").bar = nil
+    UIParent.w, UIParent.h, UIParent.GetCenter = uw, uh, uc
+    Mover:Reapply()
+    ns.QuickSettings.Close()
+    if not ok then error(err, 0) end
+end
+local function tap(b) b.scripts.OnClick(b, "LeftButton") end
+
+test("edit bar: /boro unlock and the menu open BoroUI's own edit mode with its bar; one hot button, the rest behind \"…\"", function()
+    editVisit(function(Mover)
+        SlashCmdList.BOROMETER("unlock")
+        local bar = BorometerEditBar
+        assert(Mover:IsUnlocked() and bar and bar:IsShown() and bar == ns.EditBar.Frame(), "/boro unlock shows the bar")
+        assert(bar.parent == UIParent and bar.strata == "DIALOG", "BoroUI's own frame")
+        assert(bar:GetFrameLevel() > Mover._overlay("XPBar"):GetFrameLevel(), "above the handles")
+        assert(bar.scripts.OnUpdate == nil, "no OnUpdate")
+        -- From the left: title, a pill per group, grid and snapping; right: count, "…", discard, save.
+        for _, g in ipairs(ns.MoverGroups.LIST) do
+            local pill = bar.groups[g.key]
+            assert(pill and pill.fs.text == ns.L(g.label) and pill.active == true, "pill of the group " .. g.key)
+        end
+        assert(#bar.flow == #ns.MoverGroups.LIST + 2 and bar.grid and bar.snap, "then grid and snapping")
+        assert(bar.save.hot == true and bar.discard.hot == false and bar.moreButton.hot == false, "only Speichern is the hot button")
+        assert(bar.save.label.text == ns.L("Speichern") and bar.discard.label.text == ns.L("Verwerfen"))
+        assert(bar.word.text == ns.L("Keine Änderungen") and bar.num.text == "", "nothing changed yet")
+        -- Start place: top middle, 60 below the edge. One line on a wide screen.
+        local at = bar.points[1]
+        assert(#bar.points == 1 and at[1] == "TOP" and at[2] == UIParent and at[3] == "TOP" and at[4] == 0 and at[5] == -60,
+            "start place below the top edge")
+        assert(bar.rows == 1 and bar.h == 44, "one line")
+        -- Behind "…": what the old panel under Blizzard's window offered.
+        assert(ns.EditBar.More() == nil or not ns.EditBar.More():IsShown(), "folded at first")
+        tap(bar.moreButton)
+        local more = ns.EditBar.More()
+        assert(more:IsShown() and more.parent == bar, "\"…\" folds out")
+        assert(more.perLayout and more.step and more.x and more.y and more.all and more.none and more.reset and more.open
+            and more.meter and more.blizzard and more.blizzardNow, "places per layout, grid size, typed place, all, none, reset, settings, meter, Edit Mode")
+        assert(more.perLayout.label.text == ns.L("Plätze je Layout"))
+        tap(bar.moreButton)
+        assert(not more:IsShown(), "and in again")
+        -- The menu's button leads into the same mode and never toggles.
+        Mover:SetUnlocked(false)
+        assert(not bar:IsShown(), "gone with the edit mode")
+        ns.Hub:ToggleMovers()
+        assert(Mover:IsUnlocked() and bar:IsShown(), "the menu opens the same mode")
+        ns.Hub:ToggleMovers()
+        assert(Mover:IsUnlocked() and bar:IsShown(), "and never closes it")
+        -- A narrow screen: the switches wrap, nothing leaves the bar.
+        Mover:SetUnlocked(false)
+        UIParent.w = 800
+        Mover:SetUnlocked(true)
+        assert(bar.w == 760 and bar.rows > 1 and bar.h == 44 + (bar.rows - 1) * 30, "wraps on a narrow screen: " .. tostring(bar.rows))
+        for i, item in ipairs(bar.flow) do
+            local x = item.points[1][4]
+            assert(item.points[1][2] == bar and x >= 0 and x + item.w <= bar.w, "item " .. i .. " inside the bar")
+        end
     end)
-    -- "Rahmen verschieben" without Edit Mode: the bar as before, no panel.
-    ns.Hub:ToggleMovers()
-    assert(BorometerMoveBar.shown and not dock.shown, "plain move mode keeps its bar")
-    ns.Mover:SetUnlocked(false)
 end)
 
-test("edit mode panel: group switches hide handles for real and the profile remembers", function()
-    local Mover, G = ns.Mover, ns.MoverGroups
-    assert(G.Of("Unit_player") == "unit" and G.Of("Unit_classpower") == "unit" and G.Of("CastBar_target") == "cast"
-        and G.Of("ActionBar3") == "bars" and G.Of("PlayerAuras_buffs") == "auras" and G.Of("Minimap") == "map"
-        and G.Of("QuestTracker") == "map" and G.Of("Holder_chat") == "holders" and G.Of("XPBar") == "other"
-        and G.Of("RaidControl") == "other", "groups by mover id")
-    local hidden = ns.Config:Get("moverOptions").hidden
-    assert(type(hidden) == "table" and next(hidden) == nil, "all groups show by default")
-    EventRegistry:Trigger("EditMode.Enter")
-    local dock = ns.EditDock.Frame()
-    local unit, xp = Mover._overlay("Unit_player"), Mover._overlay("XPBar")
-    assert(unit and unit.shown and xp and xp.shown, "handles show")
-    local frame = unit.entry.frame
-    local frameShown, framePoints = frame.shown, frame.points
-    Mover.Select(unit)
-    dock.group_unit.scripts.OnClick(dock.group_unit)
-    assert(not unit.shown and xp.shown, "unit frame handles are gone, the rest stays")
-    assert(Mover.SelectedOverlay() == nil, "a hidden handle is not the selection")
-    assert(frame.shown == frameShown and frame.points == framePoints, "the element itself is untouched")
-    -- Config:Get returns the section of the profile in use.
-    assert(hidden.unit == true and ns.Config:Get("moverOptions").hidden == hidden, "kept in the profile")
-    assert(dock.group_unit.checked == false and dock.group_other.checked == true, "the boxes show it")
-    -- No snap target: MoverSnap only looks at shown handles.
-    for id, o in pairs(Mover.Overlays()) do
-        if G.Of(id) == "unit" then assert(not o:IsShown(), id .. " still shows") end
-    end
-    -- Remembered over the next visit.
-    EventRegistry:Trigger("EditMode.Exit")
-    EventRegistry:Trigger("EditMode.Enter")
-    assert(not unit.shown and xp.shown and dock.group_unit.checked == false, "remembered")
-    -- Outside Edit Mode the switches are not on screen: every handle shows.
-    EventRegistry:Trigger("EditMode.Exit")
-    Mover:SetUnlocked(true)
-    assert(unit.shown, "plain move mode shows every handle")
-    Mover:SetUnlocked(false)
-    -- None and All.
-    EventRegistry:Trigger("EditMode.Enter")
-    dock.none.scripts.OnClick(dock.none)
-    for id, o in pairs(Mover.Overlays()) do assert(not o:IsShown(), id .. " shows after 'Keine'") end
-    assert(dock.group_other.checked == false)
-    dock.all.scripts.OnClick(dock.all)
-    assert(unit.shown and xp.shown and next(hidden) == nil and dock.group_unit.checked == true, "'Alle' brings them back")
-    -- Reset asks once more.
-    local movers = ns.Config:Get("movers")
-    local before = movers.XPBar
-    movers.XPBar = { "CENTER", "CENTER", 12, 34, 2 }
-    dock.reset.scripts.OnClick(dock.reset)
-    assert(movers.XPBar and dock.reset.armed, "first click only asks")
-    dock.reset.scripts.OnClick(dock.reset)
-    assert(movers.XPBar == nil and not dock.reset.armed, "second click resets")
-    movers.XPBar = before
-    EventRegistry:Trigger("EditMode.Exit")
-    ns.Mover:Reapply()
+test("edit bar: dragged by its title, the place is remembered; a double click puts it back to the start", function()
+    editVisit(function(Mover)
+        Mover:SetUnlocked(true)
+        local bar = BorometerEditBar
+        local grip = bar.grip
+        assert(bar.movable == true and grip.parent == bar, "the title is the grip")
+        grip.scripts.OnDragStart(grip)
+        assert(bar.moving == true, "drag moves the bar")
+        function bar:GetCenter() return 400, 778 end
+        bar.bottom = 800 - bar.h
+        grip.scripts.OnDragStop(grip)
+        local at = ns.Config:Get("moverOptions").bar
+        local y = 800 - UIParent:GetHeight()
+        assert(bar.moving == false and at and at[1] == 400 - 960 and at[2] == y, "place kept in the profile")
+        local p = bar.points[1]
+        assert(#bar.points == 1 and p[1] == "TOP" and p[2] == UIParent and p[4] == -560 and p[5] == y, "anchored at the kept place")
+        Mover:SetUnlocked(false)
+        Mover:SetUnlocked(true)
+        p = bar.points[1]
+        assert(p[4] == -560 and p[5] == y, "remembered over the next visit")
+        grip.scripts.OnDoubleClick(grip)
+        p = bar.points[1]
+        assert(ns.Config:Get("moverOptions").bar == nil and p[1] == "TOP" and p[4] == 0 and p[5] == -60, "double click: start place again")
+        bar.GetCenter, bar.bottom = nil, nil
+    end)
+end)
+
+test("edit bar: group pills hide handles for real and the profile remembers; all, none and reset behind \"…\"", function()
+    editVisit(function(Mover)
+        local G = ns.MoverGroups
+        assert(G.Of("Unit_player") == "unit" and G.Of("Unit_classpower") == "unit" and G.Of("CastBar_target") == "cast"
+            and G.Of("ActionBar3") == "bars" and G.Of("PlayerAuras_buffs") == "auras" and G.Of("Minimap") == "map"
+            and G.Of("QuestTracker") == "map" and G.Of("Holder_chat") == "holders" and G.Of("XPBar") == "other"
+            and G.Of("RaidControl") == "other", "groups by mover id")
+        local hidden = ns.Config:Get("moverOptions").hidden
+        assert(type(hidden) == "table" and next(hidden) == nil, "all groups show by default")
+        Mover:SetUnlocked(true)
+        local bar = BorometerEditBar
+        local unit, xp = Mover._overlay("Unit_player"), Mover._overlay("XPBar")
+        assert(unit and unit.shown and xp and xp.shown, "handles show")
+        local frame = unit.entry.frame
+        local frameShown, framePoints = frame.shown, frame.points
+        Mover.Select(unit)
+        tap(bar.groups.unit)
+        assert(not unit.shown and xp.shown, "unit frame handles are gone, the rest stays")
+        assert(Mover.SelectedOverlay() == nil, "a hidden handle is not the selection")
+        assert(frame.shown == frameShown and frame.points == framePoints, "the element itself is untouched")
+        assert(hidden.unit == true and ns.Config:Get("moverOptions").hidden == hidden, "kept in the profile")
+        assert(bar.groups.unit.active == false and bar.groups.other.active == true, "the pills show it")
+        for id, o in pairs(Mover.Overlays()) do
+            if G.Of(id) == "unit" then assert(not o:IsShown(), id .. " still shows") end
+        end
+        -- Remembered over the next visit of BoroUI's own mode.
+        Mover:SetUnlocked(false)
+        Mover:SetUnlocked(true)
+        assert(not unit.shown and xp.shown and bar.groups.unit.active == false, "remembered")
+        -- None and All.
+        if not (ns.EditBar.More() and ns.EditBar.More():IsShown()) then tap(bar.moreButton) end
+        local more = ns.EditBar.More()
+        tap(more.none)
+        for id, o in pairs(Mover.Overlays()) do assert(not o:IsShown(), id .. " shows after 'Keine'") end
+        assert(bar.groups.other.active == false)
+        tap(more.all)
+        assert(unit.shown and xp.shown and next(hidden) == nil and bar.groups.unit.active == true, "'Alle' brings them back")
+        -- Reset asks once more.
+        local movers = ns.Config:Get("movers")
+        movers.XPBar = { "CENTER", "CENTER", 12, 34, 2 }
+        tap(more.reset)
+        assert(movers.XPBar and more.reset.armed, "first click only asks")
+        tap(more.reset)
+        assert(movers.XPBar == nil and not more.reset.armed, "second click resets")
+    end)
+end)
+
+test("edit session: the bar counts changed places; Speichern keeps them, Verwerfen puts every place back", function()
+    editVisit(function(Mover, Session, movers, move)
+        movers.XPBar = { "CENTER", "CENTER", 5, 6, 2 }
+        movers.QuestTracker = nil
+        assert(Session.Count() == 0 and Mover.Snapshot() == nil, "no visit: nothing to count")
+        Mover:SetUnlocked(true)
+        local bar = BorometerEditBar
+        assert(Mover.Snapshot().XPBar[3] == 5 and Mover.Snapshot() ~= movers, "the places at the start are copied")
+        move("XPBar", 100, 50)
+        assert(movers.XPBar[3] == 100 and movers.XPBar[4] == 50, "a change is in the saved places at once (it survives a reload)")
+        assert(Session.Count() == 1 and bar.num.text == "1" and bar.word.text == ns.L("Änderung"), "one change")
+        assert(bar.num.tc[1] == ns.Theme.color.gold[1] and bar.word.tc[1] ~= ns.Theme.color.gold[1], "only the number is gold")
+        move("QuestTracker", -200, 0)
+        assert(Session.Count() == 2 and bar.num.text == "2" and bar.word.text == ns.L("Änderungen"), "two changes")
+        move("XPBar", 5, 6)
+        assert(Session.Count() == 1 and bar.num.text == "1", "moved back to its start: no change")
+        -- Verwerfen: every place as at the start, and out.
+        move("XPBar", 300, 300)
+        tap(bar.discard)
+        assert(not Mover:IsUnlocked() and not bar:IsShown(), "Verwerfen leaves")
+        assert(movers.XPBar[3] == 5 and movers.XPBar[4] == 6 and movers.QuestTracker == nil, "every place as at the start")
+        assert(Mover.Snapshot() == nil and Session.Count() == 0, "the visit is over")
+        -- Speichern: kept, and out.
+        Mover:SetUnlocked(true)
+        move("XPBar", 40, 0)
+        tap(bar.save)
+        assert(not Mover:IsUnlocked() and movers.XPBar[3] == 40, "Speichern keeps and leaves")
+        -- A size changed in the quick settings is no change of place: the start is converted along.
+        Mover:SetUnlocked(true)
+        local xpFrame = Mover._overlay("XPBar").entry.frame
+        local scale = xpFrame:GetScale()
+        Mover:SetScaleKeepingCenter(xpFrame, "XPBar", scale * 2)
+        assert(movers.XPBar[3] == 20 and Mover.Snapshot().XPBar[3] == 20 and Session.Count() == 0, "a new size is no changed place")
+        Mover:SetScaleKeepingCenter(xpFrame, "XPBar", scale)
+        assert(movers.XPBar[3] == 40 and Session.Count() == 0)
+        Mover:SetUnlocked(false)
+        -- "Plätze zurücksetzen" is part of the visit: it counts and can be discarded.
+        Mover:SetUnlocked(true)
+        Mover:ResetAll()
+        ns.EditBar.Refresh()
+        assert(movers.XPBar == nil and Session.Count() >= 1 and bar.num.text ~= "", "a reset counts")
+        Session.Discard()
+        assert(not Mover:IsUnlocked() and movers.XPBar[3] == 40, "and Verwerfen takes it back")
+        -- The visit began in the settings window: Speichern goes back there.
+        ns.Settings:Open("general")
+        ns.Hub:ToggleMovers()
+        assert(not BorometerSettings:IsShown() and Mover:IsUnlocked())
+        tap(bar.save)
+        assert(BorometerSettings:IsShown(), "back in the settings")
+        BorometerSettings:Hide()
+        -- Session.Save and Discard outside a visit do nothing.
+        Session.Save()
+        Session.Discard()
+        assert(movers.XPBar[3] == 40)
+    end)
+end)
+
+test("edit session: leaving with changed places asks: save, discard or go on; without changes it just leaves", function()
+    editVisit(function(Mover, Session, movers, move)
+        local function esc()
+            local keys = Mover._keys()
+            keys:GetScript("OnKeyDown")(keys, "ESCAPE")
+        end
+        local function asking() return ns.EditBar.AskFrame() and ns.EditBar.AskFrame():IsShown() end
+        movers.XPBar = { "CENTER", "CENTER", 5, 6, 2 }
+        -- Nothing changed: Escape and /boro unlock leave at once.
+        Mover:SetUnlocked(true)
+        esc()
+        assert(not Mover:IsUnlocked() and not asking(), "Escape leaves")
+        SlashCmdList.BOROMETER("unlock")
+        assert(Mover:IsUnlocked())
+        SlashCmdList.BOROMETER("unlock")
+        assert(not Mover:IsUnlocked() and not asking(), "/boro unlock leaves")
+        -- A place changed: Escape drops the selection first, the next one asks.
+        Mover:SetUnlocked(true)
+        move("XPBar", 100, 50)
+        Mover.Select(Mover._overlay("XPBar"))
+        esc()
+        assert(Mover:IsUnlocked() and Mover.SelectedOverlay() == nil and not asking(), "first Escape: only the selection")
+        esc()
+        local ask = ns.EditBar.AskFrame()
+        assert(asking() and Mover:IsUnlocked(), "second Escape asks")
+        assert(ask.parent == UIParent and ask.strata == "FULLSCREEN_DIALOG", "BoroUI's own dialog")
+        assert(ask.save:IsShown() and ask.discard:IsShown() and ask.stay:IsShown(), "three answers")
+        assert(not ask.saveBlizzard:IsShown() and not ask.discardBlizzard:IsShown())
+        assert(ask.save.hot == true and ask.discard.hot == false and ask.stay.hot == false, "Speichern is the hot one")
+        assert(ask.text.text == ns.L("%d Platz wurde geändert. Speichern oder verwerfen?"):format(1), "says how many")
+        -- Weiter bearbeiten.
+        tap(ask.stay)
+        assert(not asking() and Mover:IsUnlocked() and movers.XPBar[3] == 100, "go on: nothing happens")
+        -- /boro unlock asks the same; Verwerfen.
+        SlashCmdList.BOROMETER("unlock")
+        assert(asking() and Mover:IsUnlocked(), "/boro unlock asks too")
+        tap(ask.discard)
+        assert(not asking() and not Mover:IsUnlocked() and movers.XPBar[3] == 5 and movers.XPBar[4] == 6, "discard: back to the start")
+        -- Speichern.
+        Mover:SetUnlocked(true)
+        move("XPBar", 100, 50)
+        move("QuestTracker", 10, 10)
+        esc()
+        assert(asking() and ask.text.text == ns.L("%d Plätze wurden geändert. Speichern oder verwerfen?"):format(2))
+        tap(ask.save)
+        assert(not asking() and not Mover:IsUnlocked() and movers.XPBar[3] == 100 and movers.QuestTracker[3] == 10, "save: kept")
+        -- Session.Leave(fn): fn runs after leaving, not when the player goes on.
+        local ran = 0
+        local function after() ran = ran + 1 end
+        Mover:SetUnlocked(true)
+        move("XPBar", 7, 7)
+        Session.Leave(after)
+        assert(asking() and ran == 0, "asks first")
+        tap(ask.stay)
+        Session.Save()
+        assert(ran == 0, "go on: what was to follow is forgotten")
+        Mover:SetUnlocked(true)
+        move("XPBar", 8, 8)
+        Session.Leave(after)
+        tap(ask.save)
+        assert(ran == 1 and not Mover:IsUnlocked(), "after the answer")
+        Mover:SetUnlocked(true)
+        Session.Leave(after)
+        assert(ran == 2 and not Mover:IsUnlocked() and not asking(), "without changes: at once")
+        Session.Leave(after)
+        assert(ran == 2, "no visit: nothing")
+        -- "BoroUI-Einstellungen öffnen" behind "…" leaves the same way and then opens the window.
+        Mover:SetUnlocked(true)
+        local bar = BorometerEditBar
+        if not (ns.EditBar.More() and ns.EditBar.More():IsShown()) then tap(bar.moreButton) end
+        if BorometerSettings then BorometerSettings:Hide() end
+        move("XPBar", 9, 9)
+        tap(ns.EditBar.More().open)
+        assert(asking() and not BorometerSettings:IsShown(), "asks before the settings open")
+        tap(ask.save)
+        assert(BorometerSettings:IsShown() and not Mover:IsUnlocked(), "then the settings")
+        BorometerSettings:Hide()
+        -- The mode closed some other way takes the question along.
+        Mover:SetUnlocked(true)
+        move("XPBar", 11, 11)
+        esc()
+        assert(asking())
+        Mover:SetUnlocked(false)
+        assert(not asking(), "no question without the edit mode")
+    end)
+end)
+
+test("edit session: combat pauses it: handles, bar, hints and keys go, changes, selection and groups stay; afterwards it goes on", function()
+    editVisit(function(Mover, Session, movers, move)
+        local Q, G, Look, Snap = ns.QuickSettings, ns.MoverGroups, ns.MoverLook, ns.MoverSnap
+        movers.XPBar = { "CENTER", "CENTER", 5, 6, 2 }
+        Mover:SetUnlocked(true)
+        local bar = BorometerEditBar
+        local keys = Mover._keys()
+        local keyboard
+        function keys:EnableKeyboard(v) keyboard = v end
+        G.SetShown("cast", false)
+        move("XPBar", 100, 50)
+        local o, x = Mover._overlay("QuestTracker"), Mover._overlay("XPBar")
+        o:GetScript("OnMouseDown")(o, "LeftButton")
+        o:GetScript("OnMouseUp")(o, "LeftButton")
+        assert(Mover.SelectedOverlay() == o and Q.IsOpen(), "selected, quick settings open")
+        -- A drag is under way when the fight begins.
+        x:GetScript("OnMouseDown")(x, "LeftButton")
+        x:GetScript("OnDragStart")(x)
+        Mover.Select(o)
+        assert(x.dragging and Snap.IsDragging())
+        S.fire("PLAYER_REGEN_DISABLED")
+        S.inCombat = true
+        assert(Mover:IsUnlocked() and Mover:IsPaused(), "paused, not ended")
+        assert(not x.dragging and not Snap.IsDragging(), "the drag is ended cleanly")
+        for id, h in pairs(Mover.Overlays()) do assert(not h:IsShown(), "handle away: " .. id) end
+        assert(not bar:IsShown() and not Look.Hints():IsShown() and not Q.IsOpen(), "bar, hints and quick settings away")
+        assert(keyboard == false and not keys:IsShown(), "the keyboard is free")
+        local line = ns.EditBar.PauseLine()
+        assert(line and line:IsShown() and line.protected ~= true and line.parent == UIParent, "a plain line says so")
+        local count = Session.Count()
+        assert(count >= 1 and Mover.SelectedOverlay() == o and movers.XPBar[3] ~= 5, "changes and selection are kept")
+        -- A click into the world during the fight does not drop the selection.
+        local oldFoci = GetMouseFoci
+        GetMouseFoci = function() return {} end
+        S.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+        GetMouseFoci = oldFoci
+        assert(Mover.SelectedOverlay() == o, "a click in combat changes nothing")
+        -- /boro unlock in combat: the question waits, nothing is lost.
+        SlashCmdList.BOROMETER("unlock")
+        assert(Mover:IsUnlocked() and Mover:IsPaused() and Session.Count() == count, "no way out with changes in combat")
+        -- After the fight: everything is back as it was.
+        S.inCombat = false
+        S.fire("PLAYER_REGEN_ENABLED")
+        S.runTimers(true)
+        assert(Mover:IsUnlocked() and not Mover:IsPaused(), "goes on")
+        assert(bar:IsShown() and Look.Hints():IsShown() and not line:IsShown() and keyboard == true and keys:IsShown(), "bar, hints and keys are back")
+        assert(o:IsShown() and x:IsShown() and Mover.SelectedOverlay() == o and o.look.state == "selected", "handles and selection are back")
+        assert(Q.IsOpen() and Q.Current() == o, "and the quick settings that were open")
+        assert(Session.Count() == count and bar.num.text == tostring(count), "the changes still count")
+        for id, h in pairs(Mover.Overlays()) do
+            if G.Of(id) == "cast" then assert(not h:IsShown(), "group still off: " .. id) end
+        end
+        assert(bar.groups.cast.active == false)
+        G.SetShown("cast", true)
+        -- Verwerfen after the pause still knows the start.
+        Session.Discard()
+        assert(movers.XPBar[3] == 5 and movers.XPBar[4] == 6, "discard goes back to the start of the visit")
+        -- Leaving during the pause ends the pause too.
+        Mover:SetUnlocked(true)
+        S.fire("PLAYER_REGEN_DISABLED")
+        assert(Mover:IsPaused() and line:IsShown())
+        Mover:SetUnlocked(false)
+        assert(not Mover:IsPaused() and not line:IsShown() and not bar:IsShown(), "left in the pause: nothing stays")
+        S.fire("PLAYER_REGEN_ENABLED")
+        assert(not Mover:IsUnlocked(), "and nothing comes back")
+        Mover.SetPaused(true)
+        assert(not Mover:IsPaused(), "no pause without the edit mode")
+        keys.EnableKeyboard = nil
+    end)
+end)
+
+test("edit mode apart: BoroUI's button hangs on Blizzard's window untouched; asked for, BoroUI's mode opens once Edit Mode closed", function()
+    editVisit(function(Mover, Session, movers, move)
+        withEditMode(function(fx)
+            local m = fx.manager
+            bzW(m).shown = true
+            EventRegistry:Trigger("EditMode.Enter")
+            local side = ns.EditBar.Side()
+            assert(side:IsShown() and side.parent == UIParent and side.strata == "DIALOG", "a frame of BoroUI beside the window")
+            local a = side.points[1]
+            assert(#side.points == 1 and a[1] == "TOPLEFT" and a[2] == m and a[3] == "BOTTOMLEFT" and a[5] <= 0, "anchored under the window")
+            assert(side.scripts.OnUpdate == nil, "follows through its anchor, not by polling")
+            assert(not Mover:IsUnlocked(), "Blizzard's Edit Mode does not open BoroUI's handles")
+            for id, o in pairs(Mover.Overlays() or {}) do assert(not o:IsShown(), "no handle: " .. id) end
+            bzClean("with BoroUI's button")
+            -- The click closes nothing itself (closing Edit Mode from addon code would taint it): it waits.
+            tap(side.button)
+            assert(side.armed and side.button.label.text == ns.L("Abbrechen") and bzW(m).shown == true and not Mover:IsUnlocked(),
+                "a click only waits for Edit Mode to close")
+            assert(side.hint.text == ns.L("Schließe jetzt den Edit Mode (Esc): BoroUIs Bearbeitung öffnet danach."))
+            tap(side.button)
+            assert(not side.armed and side.button.label.text == ns.L("BoroUI bearbeiten"), "a second click takes it back")
+            tap(side.button)
+            bzClean("after the clicks")
+            bzW(m).shown = false
+            EventRegistry:Trigger("EditMode.Exit")
+            assert(not side:IsShown() and #side.points == 0, "no anchor to Blizzard's window stays behind")
+            assert(not Mover:IsUnlocked(), "not inside Blizzard's closing")
+            S.runTimers(true)
+            assert(Mover:IsUnlocked() and BorometerEditBar:IsShown(), "one frame later BoroUI's edit mode is open")
+            -- Blizzard's Edit Mode opened some other way while BoroUI's visit runs: the visit ends, its changes stay.
+            movers.XPBar = nil
+            move("XPBar", 100, 50)
+            EventRegistry:Trigger("EditMode.Enter")
+            assert(not Mover:IsUnlocked() and not BorometerEditBar:IsShown() and movers.XPBar[3] == 100, "the visit ends, the change stays")
+            assert(not side.armed, "the button starts unarmed")
+            EventRegistry:Trigger("EditMode.Exit")
+            S.runTimers(true)
+            assert(not Mover:IsUnlocked(), "not asked for: BoroUI's mode stays shut")
+            bzClean("at the end")
+        end)
+        -- Without Blizzard's window (a client without it): at the top of the screen.
+        local stand = rawget(_G, "EditModeManagerFrame")
+        EditModeManagerFrame = nil
+        EventRegistry:Trigger("EditMode.Enter")
+        local side = ns.EditBar.Side()
+        assert(side:IsShown() and side.points[1][1] == "TOP" and side.points[1][2] == UIParent, "loose at the top")
+        EventRegistry:Trigger("EditMode.Exit")
+        EditModeManagerFrame = stand
+    end)
+end)
+
+test("edit mode apart: the way from BoroUI's bar into Blizzard's Edit Mode runs /editmode and asks when places changed", function()
+    editVisit(function(Mover, Session, movers, move)
+        movers.XPBar = { "CENTER", "CENTER", 5, 6, 2 }
+        Mover:SetUnlocked(true)
+        local bar = BorometerEditBar
+        if not (ns.EditBar.More() and ns.EditBar.More():IsShown()) then tap(bar.moreButton) end
+        local more = ns.EditBar.More()
+        local now = more.blizzardNow
+        assert(now:GetAttribute("type") == "macro" and now:GetAttribute("macrotext"):find("editmode"), "a secure button runs /editmode")
+        assert(now.label.text == ns.L("Blizzards Edit Mode öffnen") and more.blizzard.label.text == now.label.text)
+        ns.EditBar.Refresh()
+        assert(now:IsShown() and not more.blizzard:IsShown(), "nothing changed: straight into Edit Mode")
+        -- The click: PreClick, Blizzard's own /editmode (here: its signal), PostClick.
+        local function click(b)
+            S.fireHooks(b, "PreClick")
+            EventRegistry:Trigger("EditMode.Enter")
+            S.fireHooks(b, "PostClick")
+            EventRegistry:Trigger("EditMode.Exit")
+        end
+        click(now)
+        assert(not Mover:IsUnlocked() and ns.EditBar.pending == nil, "BoroUI's mode is left")
+        -- With changed places the plain button asks first.
+        Mover:SetUnlocked(true)
+        move("XPBar", 100, 50)
+        assert(more.blizzard:IsShown() and not now:IsShown(), "changes: the asking button stands there")
+        tap(more.blizzard)
+        local ask = ns.EditBar.AskFrame()
+        assert(ask:IsShown() and ask.saveBlizzard:IsShown() and ask.discardBlizzard:IsShown() and ask.stay:IsShown()
+            and not ask.save:IsShown() and not ask.discard:IsShown(), "three answers; save and discard open Edit Mode themselves")
+        assert(ask.discardBlizzard:GetAttribute("macrotext"):find("editmode") and ask.discardBlizzard.label.text == ns.L("Verwerfen")
+            and ask.saveBlizzard.label.text == ns.L("Speichern"))
+        tap(ask.stay)
+        assert(not ask:IsShown() and Mover:IsUnlocked() and movers.XPBar[3] == 100, "go on")
+        tap(more.blizzard)
+        click(ask.discardBlizzard)
+        assert(not Mover:IsUnlocked() and not ask:IsShown() and movers.XPBar[3] == 5 and movers.XPBar[4] == 6, "Verwerfen on the way")
+        Mover:SetUnlocked(true)
+        move("XPBar", 100, 50)
+        tap(more.blizzard)
+        click(ask.saveBlizzard)
+        assert(not Mover:IsUnlocked() and movers.XPBar[3] == 100, "Speichern on the way")
+        -- Edit Mode could not open (Blizzard refused): nothing is lost, nothing stays noted.
+        Mover:SetUnlocked(true)
+        move("XPBar", 30, 30)
+        tap(more.blizzard)
+        S.fireHooks(ask.discardBlizzard, "PreClick")
+        S.fireHooks(ask.discardBlizzard, "PostClick")
+        assert(ns.EditBar.pending == nil and Mover:IsUnlocked() and movers.XPBar[3] == 30, "refused: still editing")
+    end)
 end)
 
 test("move mode: no handle for elements that hang on another one, are switched off or not in use", function()
@@ -27593,13 +27994,14 @@ test("Paket C: move mode card on Werkzeuge shares the move bar's state; renamed 
     T.snap.scripts.OnClick(T.snap)
     assert(mo.snap == not snap, "Einrasten writes moverOptions.snap")
     ns.Mover:SetUnlocked(true)
-    assert(BorometerMoveBar.snap.checked == mo.snap, "the move bar shows the page's value")
-    BorometerMoveBar.grid.scripts.OnClick(BorometerMoveBar.grid)
+    assert(BorometerEditBar.snap.checked == mo.snap, "the edit bar shows the page's value")
+    BorometerEditBar.grid.scripts.OnClick(BorometerEditBar.grid)
+    if not ns.EditBar.More() then ns.EditBar.ToggleMore() end
     ns.Mover:SetUnlocked(false)
     St:Open("tools", "move")
     assert(T.grid.checked == mo.grid and mo.grid == not grid, "the page shows the bar's value")
     mo.snap, mo.grid = snap, grid
-    assert(T.perLayout.label.text == ns.L("Plätze je Layout") and BorometerMoveBar.perLayout.label.text == T.perLayout.label.text,
+    assert(T.perLayout.label.text == ns.L("Plätze je Layout") and ns.EditBar.More().perLayout.label.text == T.perLayout.label.text,
         "one name for places per layout")
     -- Cards named for what they hold.
     St:Open("minimap", "zoom")
@@ -29644,14 +30046,85 @@ do
         end)
     end)
 
+    test("edit mode: with the mouse on a handle the others step back to 40 %, the selected one stays full", function()
+        screen(function(a, b, c)
+            local Mover = ns.Mover
+            click(b)
+            ns.QuickSettings.Close()
+            assert(a:GetAlpha() == 1 and b:GetAlpha() == 1 and c:GetAlpha() == 1, "all full at rest")
+            a:GetScript("OnEnter")(a)
+            assert(Mover.Hovered() == a and a:GetAlpha() == 1, "the one under the mouse is full")
+            assert(b:GetAlpha() == 1, "so is the selected one")
+            assert(c:GetAlpha() == 0.4, "the others step back: line and name at 40 %")
+            assert(a.scripts.OnUpdate == nil and c.scripts.OnUpdate == nil, "no OnUpdate")
+            a:GetScript("OnLeave")(a)
+            assert(Mover.Hovered() == nil and c:GetAlpha() == 1, "back when the mouse leaves")
+            c:GetScript("OnEnter")(c)
+            assert(a:GetAlpha() == 0.4 and b:GetAlpha() == 1 and c:GetAlpha() == 1)
+            -- The selection moves on: the new one is full, the old one steps back.
+            Mover.Select(a)
+            assert(a:GetAlpha() == 1 and b:GetAlpha() == 0.4, "follows the selection")
+            -- Leaving the edit mode with the mouse still on a handle leaves none dim.
+            Mover:SetUnlocked(false)
+            assert(a:GetAlpha() == 1 and b:GetAlpha() == 1 and c:GetAlpha() == 1, "none stays dim")
+            Mover:SetUnlocked(true)
+        end)
+    end)
+
+    test("edit mode: the wheel walks through the handles under the mouse with the count of clicking; alone it does nothing", function()
+        screen(function(a, b, c)
+            local Mover, Q = ns.Mover, ns.QuickSettings
+            solid(a, 100, 100, 100, 20)
+            solid(b, 50, 50, 200, 100)
+            solid(c, 0, 0, 400, 300)
+            Mover.RefreshHandles()
+            assert(a.wheel == true and a:GetScript("OnMouseWheel"), "handles take the wheel")
+            local function wheel(o, delta) o:GetScript("OnMouseWheel")(o, delta) end
+            local function is(o, text)
+                return Mover.SelectedOverlay() == o and o.count.shown and o.count.text.text == text
+            end
+            S.cursor = { 150, 110 }
+            wheel(a, -1)
+            assert(is(a, "1 / 3"), "nothing selected: the top one, 1 / 3")
+            assert(not Q.IsOpen(), "the wheel opens no quick settings")
+            wheel(a, -1)
+            assert(is(b, "2 / 3") and not a.count.shown, "wheel down: the one behind")
+            assert(b:GetFrameLevel() > a:GetFrameLevel(), "the selection comes to the front")
+            wheel(b, -1)
+            assert(is(c, "3 / 3"), "and the last")
+            wheel(c, -1)
+            assert(is(a, "1 / 3"), "round again")
+            wheel(a, 1)
+            assert(is(c, "3 / 3"), "wheel up walks back")
+            wheel(c, 1)
+            assert(is(b, "2 / 3"))
+            -- Same order as clicking through: a click on the spot goes on from the wheel's place.
+            click(b)
+            assert(is(c, "3 / 3"), "a click continues where the wheel stopped")
+            Q.Close()
+            -- Only one handle under the mouse: the wheel does nothing.
+            Mover.Select(nil)
+            S.cursor = { 390, 290 }
+            wheel(c, -1)
+            assert(Mover.SelectedOverlay() == nil and ns.MoverLook.Wheel(c, -1) == nil, "alone: nothing")
+            -- Choosing an element (pick mode) moves and selects nothing.
+            S.cursor = { 150, 110 }
+            Mover.picking = true
+            wheel(a, -1)
+            Mover.picking = nil
+            assert(Mover.SelectedOverlay() == nil, "nothing while picking")
+        end)
+    end)
+
     test("move mode: the key hints stand once at the edge, the tooltip of a handle only names it", function()
         local Look = ns.MoverLook
         assert(not (Look.Hints() and Look.Hints().shown), "no hints outside the move mode")
         screen(function(a)
             local hints = Look.Hints()
-            assert(hints and hints.shown and #hints.lines == 4, "four lines of keys")
+            assert(hints and hints.shown and #hints.lines == 5, "five lines of keys")
             assert(hints.lines[1].text == ns.L("Ziehen: verschieben (Umschalt: ohne Einrasten)")
-                and hints.lines[4].text == ns.L("H: diesen Griff ausblenden, Umschalt+H: alle wieder zeigen"), "the texts the tooltips had")
+                and hints.lines[4].text == ns.L("Mausrad: durch übereinanderliegende Griffe blättern")
+                and hints.lines[5].text == ns.L("H: diesen Griff ausblenden, Umschalt+H: alle wieder zeigen"), "the texts the tooltips had, and the wheel")
             assert(hints.points[1][1] == "BOTTOMLEFT" and hints.points[1][2] == UIParent and hints._mouse == nil, "in a screen corner, taking no mouse")
             local title, lines = nil, 0
             local setText, addLine = GameTooltip.SetText, GameTooltip.AddLine
@@ -29670,16 +30143,15 @@ do
             assert(hints.shown)
         end)
         assert(not Look.Hints().shown, "gone with the move mode")
-        -- In Edit Mode they hang under BoroUI's panel.
-        local stand = rawget(_G, "EditModeManagerFrame")
-        EditModeManagerFrame = nil
+        -- Blizzard's Edit Mode: BoroUI's handles stay away, and so do the hints.
         EventRegistry:Trigger("EditMode.Enter")
-        local hints, dock = Look.Hints(), ns.EditDock.Frame()
-        assert(hints.shown and hints.points[1][1] == "BOTTOMLEFT" and hints.points[1][2] == UIParent and dock, "in the corner with the panel open too")
-        assert(dock:GetFrameLevel() > ns.Mover._overlay("XPBar"):GetFrameLevel(), "the panel stays above the handles")
+        assert(not Look.Hints().shown, "no hints in Blizzard's Edit Mode")
         EventRegistry:Trigger("EditMode.Exit")
-        assert(not hints.shown)
-        EditModeManagerFrame = stand
+        ns.Mover:SetUnlocked(true)
+        local hints = Look.Hints()
+        assert(hints.shown and hints.points[1][1] == "BOTTOMLEFT" and hints.points[1][2] == UIParent, "in the corner with the bar open")
+        assert(BorometerEditBar:GetFrameLevel() > ns.Mover._overlay("XPBar"):GetFrameLevel(), "the bar stays above the handles")
+        ns.Mover:SetUnlocked(false)
     end)
 end
 
@@ -30563,7 +31035,7 @@ test("pick mode: a click on a handle opens its page and area, nothing moves, Esc
         Settings.pick:GetScript("OnClick")(Settings.pick)
         assert(Mover.picking and Mover:IsUnlocked() and BorometerPickBar:IsShown(), "pick mode is on")
         assert(not BorometerSettings:IsShown(), "the menu is gone")
-        assert(not (BorometerMoveBar and BorometerMoveBar:IsShown()), "without the bar of the move mode")
+        assert(not (BorometerEditBar and BorometerEditBar:IsShown()), "without the bar of the edit mode")
     end
     local function ended()
         assert(not Mover.picking and not Mover:IsUnlocked() and not BorometerPickBar:IsShown(), "pick mode is off")
@@ -30641,21 +31113,18 @@ test("pick mode: a click on a handle opens its page and area, nothing moves, Esc
     Hub:EndPick()
     ended()
     Mover:SetUnlocked(true)
-    assert(BorometerMoveBar:IsShown() and not BorometerPickBar:IsShown(), "the move mode has its own bar")
+    assert(BorometerEditBar:IsShown() and not BorometerPickBar:IsShown(), "the edit mode has its own bar")
     click(o)
     assert(Mover.SelectedOverlay() == o and ns.QuickSettings.IsOpen(), "a click selects again")
     Mover:SetUnlocked(false)
 
-    -- Edit Mode: groups hidden there can be picked too, and its handles stay afterwards.
-    EventRegistry:Trigger("EditMode.Enter")
+    -- Groups switched off in the edit bar can be picked too.
     Mover.Hides = function() return true end
     Settings:Open("chat")
     pick()
     assert(o:IsShown(), "every element can be picked")
     Mover.Hides = hides
     click(o)
-    assert(not Mover.picking and Mover:IsUnlocked() and o:IsShown(), "Edit Mode keeps its handles")
-    EventRegistry:Trigger("EditMode.Exit")
     ended()
 
     -- Combat: ends it, and it does not start.

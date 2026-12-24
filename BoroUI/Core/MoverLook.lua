@@ -167,6 +167,38 @@ function Look.Pick(o)
     counted, countAt, countOf = list[at], at, n
     return counted
 end
+-- The wheel over handle o: the next (wheel down) or the one before of the handles under the
+-- mouse, in the order of clicking through. nil when only one lies there.
+function Look.Wheel(o, delta)
+    local scale = UIParent:GetEffectiveScale() or 1
+    local x, y = GetCursorPosition()
+    clickX, clickY, clicked = (x or 0) / scale, (y or 0) / scale, o
+    local n = collect(underClick)
+    if n < 2 then return nil end
+    local sel, at = Mover.SelectedOverlay(), nil
+    for i = 1, n do if list[i] == sel then at = i end end
+    if not at then at = 1
+    elseif delta and delta > 0 then at = (at - 2) % n + 1
+    else at = at % n + 1 end
+    -- A click on the same spot goes on from here.
+    lastX, lastY = clickX, clickY
+    counted, countAt, countOf = list[at], at, n
+    return counted
+end
+
+-- While the mouse is over a handle the others step back; the selected one stays full.
+local DIM = 0.4
+function Look.Dim()
+    local over, sel = Mover.Hovered(), Mover.SelectedOverlay()
+    for _, o in pairs(Mover.Overlays() or {}) do
+        local alpha = (over and o ~= over and o ~= sel) and DIM or 1
+        if o.dimmed ~= alpha then
+            o.dimmed = alpha
+            o:SetAlpha(alpha)
+        end
+    end
+end
+
 -- A drag is no click: the next click starts anew.
 function Look.Forget() lastX, lastY, counted = nil, nil, nil end
 
@@ -239,18 +271,18 @@ function Look.Follow()
     m:Show()
 end
 
--- The keys of the move mode, said once: under the Edit Mode panel, else at the bottom of the screen.
+-- The keys of the edit mode, said once in a corner of the screen.
 local HINTS = {
     "Ziehen: verschieben (Umschalt: ohne Einrasten)",
     "Klick: auswählen, Einstellungen daneben",
-    "Pfeiltasten: 1 Pixel (Umschalt: 10), Esc: Auswahl aufheben",
+    "Pfeiltasten: 1 Pixel (Umschalt: 10), Esc: Auswahl aufheben, dann beenden",
+    "Mausrad: durch übereinanderliegende Griffe blättern",
     "H: diesen Griff ausblenden, Umschalt+H: alle wieder zeigen",
 }
 local hints, hintsAt
 local function placeHints()
-    local on = Mover:IsUnlocked() and not Mover.picking
-    local dock = on and ns.EditDock and ns.EditDock.Frame()
-    local at = not on and "off" or ((dock and dock:IsShown()) and "dock" or "bottom")
+    local on = Mover:IsUnlocked() and not Mover:IsPaused() and not Mover.picking
+    local at = on and "bottom" or "off"
     if at == hintsAt then return end
     hintsAt = at
     if at == "off" then
@@ -281,6 +313,7 @@ end
 
 Mover.Watch(function()
     order()
+    Look.Dim()
     placeHints()
     Look.Follow()
 end)

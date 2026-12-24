@@ -22,7 +22,7 @@ P.COMMANDS = {
     { "/rl", "Oberfläche neu laden (wie /reload)" },
     { "/boro <Seite> [Bereich]", "Eine Seite gleich öffnen, z. B. /boro chat input; /boro help nennt alle Seiten" },
     { "/boro frames · xp · skins", "Einheitenfenster, Erfahrungsbalken, Skins" },
-    { "/boro unlock", "Rahmen verschieben an und aus" },
+    { "/boro unlock", "BoroUIs Bearbeitungsmodus an und aus: Rahmen verschieben" },
     { "/boro pick", "Ein Element im Spiel anklicken und seine Einstellungen öffnen" },
     { "/boro scale <0.3–1|auto|off>", "Skalierung; auto pixelgenau, off Blizzards Regler" },
     { "/boro module <Name> on|off", "Ein Modul schalten; /boro modules listet sie" },
@@ -105,9 +105,9 @@ local function moveCards(s, f)
     local UI = ns.UI
     -- One area: the cards keep the fold state they had on the page "Werkzeuge".
     s.area("move", "Verschieben")
-    -- The move bar's and the Edit Mode panel's switches, same state (Hub.lua, EditDock.lua).
+    -- The edit bar's switches, same state (EditBar.lua).
     local function mo() return ns.Config:Get("moverOptions") end
-    s.section("Verschiebemodus", "Dieselben Schalter wie in der Leiste des Verschiebemodus und unter Blizzards Edit Mode")
+    s.section("Verschiebemodus", "Dieselben Schalter wie in der Leiste von BoroUIs Bearbeitungsmodus")
     P.perLayout = s.check("Plätze je Layout", function() return ns.MoverLayouts.Mode() == "layout" end,
         function(v) ns.MoverLayouts:SetMode(v and "layout" or "profile") end)
     s.note("BoroUI merkt die Plätze für jedes Layout von Blizzards Edit Mode einzeln und wechselt sie mit dem Layout. "
@@ -162,8 +162,8 @@ local function moveCards(s, f)
         function(v) ns.Skin:SetEnabled("EditMode", v) end)
     em.Refresh0 = em.Refresh
     function em:Refresh() self:Refresh0(ns.Skin:IsEnabled("EditMode") ~= emStart and L("nach /reload") or nil) end
-    s.note("Unter Blizzards Leiste steht im Edit Mode BoroUIs Feld: Griffe je Gruppe ein- und ausblenden, "
-        .. "Plätze je Layout, Plätze zurücksetzen.")
+    s.note("Blizzards Edit Mode zeigt nur Blizzards Rahmen. BoroUIs Rahmen haben eine eigene Bearbeitung mit Leiste, "
+        .. "Speichern und Verwerfen; der Knopf „BoroUI bearbeiten“ unter Blizzards Fenster führt dorthin.")
 
     -- Dragging Blizzard's windows.
     s.section("Blizzard-Fenster ziehen", "Charakter, Taschen, Weltkarte und andere Fenster mit der Maus verschieben")
@@ -208,9 +208,9 @@ function P.BuildMove()
     local s, f = Head.Sheet({
         page = "move",
         tiles = {
-            { "move", "Rahmen verschieben", "BoroUIs Rahmen mit der Maus an ihren Platz ziehen",
+            { "move", "Rahmen verschieben", "BoroUIs Bearbeitungsmodus: Rahmen an ihren Platz ziehen, dann speichern oder verwerfen",
                 function() if ns.Hub then ns.Hub:ToggleMovers() end end },
-            { "editmode", "Edit Mode öffnen", "Blizzards Rahmen anordnen; BoroUIs Griffe sind dort auch",
+            { "editmode", "Edit Mode öffnen", "Blizzards Rahmen anordnen; BoroUIs Rahmen haben ihre eigene Bearbeitung",
                 function() Head.CloseSettings() end, macro = _G.SLASH_EDITMODE1 or "/editmode" },
         },
     })

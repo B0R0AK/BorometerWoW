@@ -33,7 +33,7 @@ local function build()
             set = function(v) ns.Config:SetModuleEnabled("XPBar", v) end,
             hint = "Ein Balken für Erfahrung, Ruf und Ehre; Blizzards Balken ist dann aus. Ein- und Ausschalten wirkt nach /reload." },
         tiles = {
-            ns.BlizzardPage.MoveTile("Balken verschieben", "Den Balken an seinen Platz ziehen; im Edit Mode geht es ebenso", "XPBar"),
+            ns.BlizzardPage.MoveTile("Balken verschieben", "Den Balken in BoroUIs Bearbeitungsmodus an seinen Platz ziehen", "XPBar"),
         },
     })
 

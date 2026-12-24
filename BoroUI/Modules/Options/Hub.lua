@@ -1,8 +1,9 @@
 local _, ns = ...
 local L = ns.L
 
--- Entry points: /boro, addon compartment, move mode, Edit Mode. Edit Mode is followed through
--- EventRegistry only; nothing is registered into Edit Mode itself (taint).
+-- Entry points: /boro, addon compartment, BoroUI's edit mode, Blizzard's Edit Mode. Edit Mode is
+-- followed through EventRegistry only; nothing is registered into Edit Mode itself ("taint":
+-- the game marks what addon code touches and later blocks protected actions).
 local Hub = {}
 ns.Hub = Hub
 local Theme = ns.Theme
@@ -65,12 +66,12 @@ function Hub:ApplyHidden()
     end)
 end
 
--- Opens the move mode (never toggles).
+-- Opens BoroUI's edit mode (never toggles). The bar: EditBar.lua.
 function Hub:ToggleMovers()
     Hub.returnToSettings = BorometerSettings ~= nil and BorometerSettings:IsShown()
     if BorometerSettings then BorometerSettings:Hide() end
-    if ns.Mover:IsUnlocked() then ns.Mover:SetUnlocked(false) end
-    ns.Mover:SetUnlocked(true)
+    if ns.Mover.picking then ns.Mover:SetUnlocked(false) end
+    if not ns.Mover:IsUnlocked() then ns.Mover:SetUnlocked(true) end
 end
 
 -- Opens the settings window.
@@ -104,127 +105,6 @@ local function layoutCheck(parent)
 end
 Hub.LayoutCheck = layoutCheck
 
--- Bar of the move mode: says what to do and is the way out.
-local moveBar
-local inEditMode = false
-local function buildMoveBar()
-    local UI = ns.UI
-    moveBar = CreateFrame("Frame", "BorometerMoveBar", UIParent)
-    moveBar:SetFrameStrata("DIALOG")
-    moveBar:SetFrameLevel(300)  -- above the handles of the move mode
-    moveBar:SetPoint("TOP", 0, -12)
-    moveBar:EnableMouse(true)
-    Theme:Plate(moveBar, { radius = Theme.radius.surface, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
-    local word = Theme:Display(moveBar, "wordmark", C.dim)
-    word:SetPoint("LEFT", 14, 0)
-    word:SetText("BoroUI")
-    local hint = Theme:Text(moveBar, nil, C.text, "label")
-    hint:SetPoint("LEFT", word, "RIGHT", 12, 0)
-    hint:SetText(L("Ziehen verschiebt, Klick öffnet die Einstellungen"))
-    local done = UI.Button(moveBar, "Fertig", 80, function()
-        ns.Mover:SetUnlocked(false)
-        if Hub.returnToSettings then
-            Hub.returnToSettings = false
-            ns.Settings:Open()
-        end
-    end)
-    done:SetHot(true)
-    done:SetPoint("RIGHT", -12, 0)
-    -- Reset asks with a second click.
-    local reset
-    reset = UI.Button(moveBar, "Zurücksetzen", 110, function()
-        if reset.confirm.Click() then return end
-        reset.confirm.Arm(L("Wirklich zurücksetzen?"), function() ns.Mover:ResetAll() end)
-    end)
-    reset.confirm = ns.DesignKit.Confirm(reset, "Zurücksetzen")
-    reset:SetPoint("RIGHT", done, "LEFT", -6, 0)
-    local back = UI.Button(moveBar, "‹ Menü", 80, function()
-        Hub.returnToSettings = false
-        ns.Mover:SetUnlocked(false)
-        Hub:Show()
-    end)
-    back:SetPoint("RIGHT", reset, "LEFT", -6, 0)
-    -- Snapping.
-    local snap = UI.Check(moveBar, 120, "Einrasten",
-        function() return ns.Config:Get("moverOptions").snap end,
-        function(v) ns.Config:Get("moverOptions").snap = v end,
-        function() moveBar.snap:Refresh() end)
-    snap:SetPoint("RIGHT", back, "LEFT", -10, 0)
-    -- Blizzard's Edit Mode from here.
-    local edit = ns.UI.EditModeButton(moveBar, 100, function() ns.Mover:SetUnlocked(false) end)
-    edit:SetPoint("RIGHT", snap, "LEFT", -8, 0)
-    moveBar.snap = snap
-    snap:Refresh()
-    local perLayout = layoutCheck(moveBar)
-    perLayout:SetPoint("RIGHT", edit, "LEFT", -8, 0)
-    moveBar.perLayout = perLayout
-
-    -- Designer line: X, Y and size of the selected element, grid.
-    local design = CreateFrame("Frame", nil, moveBar)
-    design:SetPoint("TOP", moveBar, "BOTTOM", 0, -6)
-    design:SetSize(620, 36)
-    Theme:Plate(design, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong })
-    local which = Theme:Text(design, nil, C.dim, "label")
-    which:SetPoint("LEFT", 12, 0)
-    which:SetWidth(150)
-    which:SetJustifyH("LEFT")
-    which:SetWordWrap(false)
-    local xl = Theme:Text(design, nil, C.dim, "label")
-    xl:SetPoint("LEFT", which, "RIGHT", 6, 0)
-    xl:SetText("X")
-    local xi = UI.Input(design, 64)
-    xi:SetPoint("LEFT", xl, "RIGHT", 6, 0)
-    local yl = Theme:Text(design, nil, C.dim, "label")
-    yl:SetPoint("LEFT", xi, "RIGHT", 10, 0)
-    yl:SetText("Y")
-    local yi = UI.Input(design, 64)
-    yi:SetPoint("LEFT", yl, "RIGHT", 6, 0)
-    local size = Theme:Text(design, nil, C.dimmer, "hint")
-    size:SetPoint("LEFT", yi, "RIGHT", 10, 0)
-    local function commit()
-        local x, y = tonumber(xi:GetText()), tonumber(yi:GetText())
-        if x and y then ns.Mover.MoveSelectedTo(x, y) end
-        xi:ClearFocus()
-        yi:ClearFocus()
-    end
-    xi:SetScript("OnEnterPressed", commit)
-    yi:SetScript("OnEnterPressed", commit)
-    local gridCheck = UI.Check(design, 90, "Raster",
-        function() return ns.Config:Get("moverOptions").grid end,
-        function(v) ns.Config:Get("moverOptions").grid = v end,
-        function() moveBar.grid:Refresh() ns.Mover.UpdateGrid() end)
-    gridCheck:SetPoint("RIGHT", design, "RIGHT", -136, 0)
-    local step = UI.Stepper(design, function() return ns.Config:Get("moverOptions").gridSize or 16 end,
-        function(v) ns.Config:Get("moverOptions").gridSize = v end, 4, 64, 4,
-        function(v) return ("%d\194\160px"):format(v) end, function() ns.Mover.UpdateGrid() end)
-    step:SetPoint("RIGHT", design, "RIGHT", -10, 0)
-    moveBar.grid, moveBar.step = gridCheck, step
-    gridCheck:Refresh()
-    step:Refresh()
-    ns.Mover.onChange = function()
-        local label, x, y, w, h = ns.Mover.Selected()
-        if not label then
-            which:SetText(L("Element anklicken"))
-            if not xi:HasFocus() then xi:SetText("") end
-            if not yi:HasFocus() then yi:SetText("") end
-            size:SetText("")
-            return
-        end
-        which:SetText(label)
-        if not xi:HasFocus() then xi:SetText(tostring(x)) end
-        if not yi:HasFocus() then yi:SetText(tostring(y)) end
-        size:SetText(("%d × %d"):format(w, h))
-    end
-    ns.Mover.onChange()
-    moveBar:SetSize(14 + 80 + 12 + 260 + 150 + 8 + 100 + 8 + 120 + 10 + 80 + 6 + 110 + 6 + 80 + 12, 44)
-    -- Hidden before the OnHide script exists, or the first build switched the move mode off.
-    moveBar:Hide()
-    moveBar:SetScript("OnHide", function()
-        if ns.Mover:IsUnlocked() and not inEditMode then ns.Mover:SetUnlocked(false) end
-    end)
-    if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "BorometerMoveBar") end
-end
-
 -- "Im Spiel anklicken …": the handles show, a click on one opens the element's settings.
 local pickBar
 local reopen  -- the settings window was open before
@@ -257,7 +137,6 @@ end
 -- id: the element clicked; nil: cancelled, the settings come back as they were.
 function Hub:EndPick(id)
     ns.Mover:SetUnlocked(false)
-    if inEditMode then ns.Mover:SetUnlocked(true) end  -- Edit Mode keeps its handles
     if id then
         local key = ns.QuickSettings.PageOf(id)
         ns.Settings:Open(key or "move", key and ns.Settings.AreaOf(key, id))
@@ -272,39 +151,27 @@ function Hub.PickTitle(entry)
     return L(p[2]) .. " › " .. L(entry.label)
 end
 
-hooksecurefunc(ns.Mover, "SetUnlocked", function(_, state)
+hooksecurefunc(ns.Mover, "SetUnlocked", function()
     local picking = ns.Mover.picking
     if picking and not pickBar then buildPickBar() end
     if pickBar then pickBar:SetShown(picking and true or false) end
-    if picking or inEditMode then return end
-    if state then
-        if not moveBar then buildMoveBar() end
-        -- The page "Werkzeuge" sets the same values.
-        moveBar.perLayout:Refresh()
-        moveBar.snap:Refresh()
-        moveBar.grid:Refresh()
-        moveBar.step:Refresh()
-        moveBar:Show()
-    elseif moveBar then
-        moveBar:Hide()
-    end
 end)
 
+-- Blizzard's Edit Mode is its own thing: BoroUI's handles do not show in it. A running visit of
+-- BoroUI's edit mode ends (its changes stay, or go when the player chose "Verwerfen" on the
+-- way here); BoroUI's button shows beside Blizzard's window.
 local function onEnterEditMode()
-    if ns.Mover.picking then ns.Mover:SetUnlocked(false) end
-    inEditMode = true
-    if moveBar then moveBar:Hide() end
-    -- Group switches count from here on.
-    ns.MoverGroups.SetFilter(true)
-    ns.EditDock:Show()
-    ns.Mover:SetUnlocked(true)
+    local M = ns.Mover
+    if M.picking then
+        M:SetUnlocked(false)
+    elseif M:IsUnlocked() then
+        if ns.EditBar.pending == "discard" then ns.MoverSession.Discard() else ns.MoverSession.Save() end
+    end
+    ns.EditBar.ShowSide()
 end
 
 local function onExitEditMode()
-    inEditMode = false
-    ns.EditDock:Hide()
-    if ns.Mover:IsUnlocked() then ns.Mover:SetUnlocked(false) end
-    ns.MoverGroups.SetFilter(false)
+    ns.EditBar.HideSide()
 end
 
 -- BoroUI's button in the game menu: our own frame, never from Blizzard's button pool (taint).

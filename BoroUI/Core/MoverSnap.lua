@@ -128,7 +128,7 @@ function Snap.Shift(o)
         prepare(o)
         prepared = nil  -- only a drag keeps them (Begin)
     end
-    -- With the grid on (BoroUI's, or Blizzard's in Edit Mode), its lines are snap targets too.
+    -- With the grid on, its lines are snap targets too.
     local step = Mover.GridStep()
     local sw, sh = UIParent:GetWidth() or 0, UIParent:GetHeight() or 0
     local dx, lineX = best(l, r, (l + r) / 2, xs, nx, step, sw / 2)
@@ -220,7 +220,7 @@ function Snap.Guides() return guides end  -- tests
 local grid
 function Mover.UpdateGrid()
     local opt = ns.Config:Get("moverOptions")
-    local show = Mover:IsUnlocked() and not Mover.picking and opt.grid and not Mover.EditMode()  -- Blizzard draws its own in Edit Mode
+    local show = Mover:IsUnlocked() and not Mover:IsPaused() and not Mover.picking and opt.grid
     if not show then if grid then grid:Hide() end return end
     local step = math.max(4, opt.gridSize or 16)
     if not grid then
