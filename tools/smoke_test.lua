@@ -15532,8 +15532,8 @@ end)
 
 test("character page: the look \"Bühne\" dims the switches it replaces", function()
     local o = ns.Config:Get("character")
-    local was = o.stage
-    o.stage = false
+    local was, rebuilt = o.stage, o.rebuilt
+    o.stage, o.rebuilt = false, false
     local f = ns.CharacterOptions.Page()
     f:Refresh()
     local ring = checkOf(f, "character", "Rand der Ausrüstung in Qualitätsfarbe")
@@ -15543,7 +15543,11 @@ test("character page: the look \"Bühne\" dims the switches it replaces", functi
     o.stage = true
     f:Refresh()
     assert(ring.disabled and names.disabled and not level.disabled, "Bühne: ring and names dimmed, the level stays")
-    o.stage = was
+    -- The rebuilt layout keeps the quality ring and has no names beside the slots, with or without "Bühne".
+    o.rebuilt = true
+    f:Refresh()
+    assert(not ring.disabled and names.disabled and not level.disabled, "rebuilt: the ring works, names dimmed")
+    o.stage, o.rebuilt = was, rebuilt
 end)
 
 test("character page: durability in one choice; a stored threshold stays until a click", function()
@@ -18399,7 +18403,10 @@ local function near(a, b) return type(a) == "number" and math.abs(a - b) < 1e-6 
 do
     local o = ns.Config:Get("character")
     assert(o.names == true and o.tabs == "bottom", "defaults: labels beside the slots, tabs below")
-    o.names, o.tabs = false, "side"
+    assert(o.rebuilt == true, "default: the rebuilt layout")
+    -- They also test the plain skin, which the switch "rebuilt" still leads back to; the rebuilt
+    -- layout has tests of its own further down.
+    o.names, o.tabs, o.rebuilt = false, "side", false
 end
 
 test("character window (Forever): card, title, rail, slots, model and stats; nothing written into Blizzard's tables", function()
@@ -18854,6 +18861,286 @@ test("character tab: name, level and enchant beside the slot, repair cost in the
     end)
 end)
 
+-- The rebuilt character tab (Skins/CharacterBuild.lua, CharacterStats.lua, CharacterRail.lua; 24.12.2026).
+-- The tests above run with the switch off (the plain skin); these switch it on and off again.
+local function withRebuilt(fn)
+    withCharacter(function(fx)
+        local o = ns.Config:Get("character")
+        local durWas = S.info.dur
+        S.gearReset()
+        o.rebuilt = true
+        local ok, err = pcall(fn, fx, o)
+        o.rebuilt = false
+        S.inCombat = false
+        S.fire("PLAYER_REGEN_ENABLED")
+        ns.CharacterBuild.Place()
+        ns.CharacterSkin.Paint()
+        S.info.dur = durWas
+        S.gearReset()
+        if not ok then error(err, 0) end
+    end)
+end
+
+test("character window rebuilt: the slots move once out of combat, in combat only after the fight; off puts them back", function()
+    withRebuilt(function(fx, o)
+        local CS, B = ns.CharacterSkin, ns.CharacterBuild
+        local left = fx.window.LeftPaneHost
+        local head, hands = bzW(fx.slots.Head), bzW(fx.slots.Hands)
+        -- Blizzard's anchors (PaperDollFrame.xml), and the slots protected like in the client.
+        head.points = { { "TOPLEFT", left, "TOPLEFT", 24, -60 } }
+        hands.points = { { "TOPRIGHT", left, "TOPRIGHT", -20, -60 } }
+        S.protect(head)
+        S.protect(hands)
+        local ok, err = pcall(function()
+            S.inCombat = true
+            B.Place()
+            CS.Open()  -- the window opens in combat: no blocked call, the slots stay
+            S.runTimers(true)
+            assert(head.points[1][4] == 24 and hands.points[1][4] == -20 and ns.Combat:Pending() >= 1, "waits for the end of combat")
+            S.inCombat = false
+            S.fire("PLAYER_REGEN_ENABLED")
+            assert(head.points[1][1] == "TOPLEFT" and head.points[1][2] == left and head.points[1][4] == 14 and head.points[1][5] == -60,
+                "the left column at BoroUI's place")
+            assert(hands.points[1][1] == "TOPRIGHT" and hands.points[1][2] == left and hands.points[1][4] == -14, "the right column")
+            assert(#head.points == 1 and B.placed == true, "one anchor, as Blizzard set one")
+            -- Not with every paint: the anchors are left alone, also in combat.
+            local same = head.points
+            CS.Paint()
+            S.inCombat = true
+            CS.Paint()
+            S.inCombat = false
+            assert(head.points == same and ns.Combat:Pending() == 0, "placed once")
+            assert(head.name == "CharacterHeadSlot" and head.parent == nil and head.shown ~= false, "name, parent and visibility stay Blizzard's")
+            -- Switched off in combat: back to Blizzard's anchors after the fight.
+            o.rebuilt = false
+            S.inCombat = true
+            B.Place()
+            CS.Paint()
+            assert(head.points[1][4] == 14, "not in combat")
+            S.inCombat = false
+            S.fire("PLAYER_REGEN_ENABLED")
+            assert(head.points[1][4] == 24 and head.points[1][5] == -60 and hands.points[1][4] == -20, "Blizzard's anchors again")
+            bzClean("rebuilt slots")
+        end)
+        -- The fixture is shared: the slots are plain again for the other tests.
+        for _, w in ipairs({ head, hands }) do
+            w.protected = nil
+            for _, m in ipairs({ "SetAttribute", "SetSize", "SetWidth", "SetHeight", "SetPoint", "ClearAllPoints", "Show", "Hide",
+                "SetShown", "SetScale", "SetParent" }) do w[m] = nil end
+        end
+        if not ok then error(err, 0) end
+    end)
+end)
+
+test("character window rebuilt: level and durability beside each slot, the average over the figure, secrets are not computed with", function()
+    withRebuilt(function(fx, o)
+        local CS, SL, B, X = ns.CharacterSkin, ns.CharacterSlots, ns.CharacterBuild, ns.CharacterExtras
+        local Cc = ns.Theme.color
+        local g = S.gear
+        g.ids.player = { [1] = 11, [5] = 12, [10] = 13, [16] = 14 }
+        g.levels = { [1] = 66, [5] = 62, [10] = 61, [16] = 70 }
+        g.quality.player = { [1] = 4 }
+        S.info.dur = { [1] = { 80, 100 }, [5] = { 40, 100 }, [10] = { 10, 100 }, [16] = { 40, 100 } }
+        local stageWas = o.stage
+        o.stage = true
+        CS.Paint()
+        o.stage = stageWas
+        local head, chest, hands = B.Mark(fx.slots.Head), B.Mark(fx.slots.Chest), B.Mark(fx.slots.Hands)
+        assert(head.level.text == "66" and head.level.tc[1] == Cc.gold[1] and head.level.font[1] == ns.Theme.display, "the level, a gold number")
+        assert(head.level.points[1][1] == "TOPLEFT" and head.level.points[1][2] == fx.slots.Head and head.level.points[1][3] == "TOPRIGHT",
+            "left column: beside the slot, towards the figure")
+        assert(hands.level.points[1][1] == "TOPRIGHT" and hands.level.points[1][3] == "TOPLEFT" and hands.level.text == "61", "right column mirrored")
+        assert(head.track.shown and near(head.fill.w, 26 * 0.8) and head.fill.vcolor[1] == Cc.dim[1], "80 %: a quiet stroke")
+        assert(near(chest.fill.w, 26 * 0.4) and chest.fill.vcolor[1] == Cc.amber[1], "under the threshold of the page: amber")
+        assert(near(hands.fill.w, 2.6) and hands.fill.vcolor[1] == Cc.neg[1], "about to break: red")
+        -- The slot itself: ring in the quality colour (also with the look "Bühne"), nothing on the icon.
+        local dh = SL.Deco(fx.slots.Head)
+        assert(ns.Skin.slotPlates[fx.slots.Head].ring[1].vcolor[1] == 0.64, "quality ring")
+        assert(dh.level.text == "" and (not dh.track or dh.track.shown == false) and (not dh.bar or dh.bar.shown == false),
+            "level and durability left the icon")
+        local dm = SL.Deco(fx.slots.MainHand)
+        -- (An earlier test left its own item location for slot 16 in the skin's cache: the number itself is not asked here.)
+        assert(dm.level.tc[1] == Cc.gold[1] and dm.state == "show" and dm.track.shown, "weapons keep level and durability on the slot")
+        assert(not ns.CharacterInfo.active, "no name labels: the tooltip carries the name")
+        -- The average: Blizzard's value with one decimal, in the strip above the model.
+        local avg = B.average
+        assert(avg.shown and avg.number.text == "60.4" and avg.number.tc[1] == Cc.gold[1] and avg.label.text == "ITEM LEVEL", tostring(avg.number.text))
+        assert(avg.points[1][2] == fx.strip and avg.scripts.OnEnter == X.LevelTip, "over the figure, with the tooltip of the former head")
+        assert(X.head == nil or X.head.shown == false, "the former head fields give way")
+        assert(bzW(fx.levelText).points[1][1] == "LEFT" and bzW(fx.levelText).points[1][2] == fx.strip, "level and class left in the strip")
+        -- The switches of the page still work.
+        o.itemLevel, o.durability, o.average = false, "off", false
+        CS.Paint()
+        assert(head.level.text == "" and head.track.shown == false and head.fill.shown == false and not avg.shown, "all three off")
+        o.itemLevel, o.durability, o.average = true, "low", true
+        -- Secret values (data the client hides from addons): shown as nothing, never computed with.
+        S.info.dur[1] = { S.secret("dur"), 100 }
+        g.levels[1] = S.secret("level")
+        g.avg = { S.secret("avg"), S.secret("avg") }
+        CS.Paint()
+        assert(head.level.text == "" and head.track.shown == false and not avg.shown, "secret level, durability and average: nothing, no error")
+        assert(hands.level.text == "61" and hands.track.shown, "the other slots are untouched by it")
+        bzClean("rebuilt marks")
+        assert(fx.layoutRegions == 0, "no region of BoroUI in a layout frame")
+    end)
+end)
+
+test("character window rebuilt: the stats column is filled by Blizzard's own functions, refilled by events, and gives way to secrets", function()
+    withRebuilt(function(fx, o)
+        local CS, ST, X = ns.CharacterSkin, ns.CharacterStats, ns.CharacterExtras
+        local Cc = ns.Theme.color
+        local keep = { rawget(_G, "PAPERDOLL_STATINFO"), rawget(_G, "PAPERDOLL_STATCATEGORIES"), rawget(_G, "STAT_CATEGORY_RESISTANCE"),
+            rawget(_G, "PaperDollStatTooltip") }
+        local stamina, fills, tipped, entered, health = 312, 0, nil, nil, nil
+        -- Blizzard's tables and update functions (PaperDollFrame.lua): they write label, value and tooltip into the row.
+        PAPERDOLL_STATINFO = {
+            HEALTH = { updateFunc = function(f, unit)
+                fills = fills + 1
+                f.Label:SetText("Health:")
+                f.Value:SetText(health or "4,180")
+                f.tooltip = "Health 4,180 " .. unit
+                return health or 4180
+            end },
+            POWER = { updateFunc = function(f) f:Hide() return 0 end },
+            STAMINA = { updateFunc = function(f)
+                local v = stamina + 0  -- arithmetic: fails on a secret, like Blizzard's own code run by an addon
+                f.Label:SetText("Stamina:")
+                f.Value:SetText("|cff20ff20" .. v .. "|r")
+                return v
+            end },
+            SPELLPOWER = { updateFunc = function(f)
+                f.Label:SetText("Spell power:")
+                f.Value:SetText("204")
+                f.onEnterFunc = function(self) entered = self end
+                return 204
+            end },
+            OFFHAND_DAMAGE = { updateFunc = function(f) f.Label:SetText("Off hand:") f.Value:SetText("0") return 0 end },
+            BLOCK = { updateFunc = function(f) f.Label:SetText("Block:") f.Value:SetText("5") return 5 end },
+            FIRE_RESIST = { updateFunc = function(f) f.Label:SetText("Fire:") f.Value:SetText("15") return 15 end },
+        }
+        PAPERDOLL_STATCATEGORIES = {
+            { categoryName = "General", unit = "player", stats = { { stat = "HEALTH" }, { stat = "POWER" } } },
+            { categoryName = "Attributes", unit = "player", stats = { { stat = "STAMINA" }, { stat = "SPELLPOWER", hideAt = 0 } } },
+            { categoryName = "Weapons", unit = "player", stats = { { stat = "OFFHAND_DAMAGE", hideAt = 0 },
+                { stat = "BLOCK", showFunc = function() return false end }, { stat = "UNKNOWN" } } },
+            { categoryName = "Pet", unit = "pet", stats = { { stat = "HEALTH" } } },
+        }
+        STAT_CATEGORY_RESISTANCE = "Resistances"
+        PaperDollStatTooltip = function(self) tipped = self.tooltip end
+        S.info.dur = { [1] = { 80, 100 } }
+        local ok, err = pcall(function()
+            CS.Paint()
+            local holder, rows, heads = bzW(fx.stats), ST.Rows()
+            assert(ST.frame.parent == fx.stats and ST.frame.shown and holder.alpha == 0, "BoroUI's card over Blizzard's list, which is invisible, not destroyed")
+            assert(ST.count == 5 and ST.heads == 4, "rows " .. tostring(ST.count) .. ", heads " .. tostring(ST.heads))
+            assert(heads[1].text.text == "GENERAL" and heads[2].text.text == "ATTRIBUTES" and heads[3].text.text == "RESISTANCES"
+                and heads[4].text.text == "GEAR" and heads[1].line.shown ~= false, "sections with a head and a line; an empty one and the pet's are left out")
+            assert(rows[1].Label.text == "Health" and rows[1].Label.tc[1] == Cc.inkSoft[1], "label quiet, without Blizzard's colon")
+            assert(rows[1].Value.text == "4,180" and rows[1].Value.tc[1] == Cc.gold[1] and rows[1].Value.font[1] == ns.Theme.display, "number gold")
+            assert(rows[2].Label.text == "Stamina" and rows[2].Value.text == "312", "colour codes go: the number is gold")
+            assert(rows[3].Label.text == "Spell power" and rows[4].Label.text == "Fire", "hidden stats skipped, resistances follow")
+            assert(rows[5].Label.text == "Durability" and rows[5].Value.text == "80\194\160%", "BoroUI's own section: durability of the gear")
+            assert(rows[2].points[1][5] < rows[1].points[1][5] and (rows[6] == nil or rows[6].shown == false), "one under the other")
+            -- Tooltips as Blizzard's rows have them.
+            rows[1].scripts.OnEnter(rows[1])
+            assert(tipped == "Health 4,180 player", "Blizzard's stat tooltip with the row's texts")
+            rows[3].scripts.OnEnter(rows[3])
+            assert(entered == rows[3], "a stat with its own tooltip function")
+            -- Events: several in one frame refill once, a frame later; only for the player.
+            assert(ST.frame.events.UNIT_STATS and ST.frame.unitEvents.UNIT_STATS[1] == "player" and ST.frame.events.COMBAT_RATING_UPDATE)
+            assert(ST.frame.scripts.OnUpdate == nil, "no OnUpdate")
+            stamina = 340
+            local n = fills
+            S.fire("UNIT_STATS", "player")
+            S.fire("COMBAT_RATING_UPDATE")
+            S.fire("UNIT_MAXHEALTH", "player")
+            assert(rows[2].Value.text == "312" and fills == n, "not inside the event")
+            S.runTimers(true)
+            assert(rows[2].Value.text == "340" and fills == n + 1, "one refill for the burst")
+            -- The wheel scrolls the column when it is longer than its view.
+            ST.scroll.h = 40
+            ST.scroll.scripts.OnMouseWheel(ST.scroll, -1)
+            assert(ST.Offset() > 0, "scrolled down")
+            ST.scroll.scripts.OnMouseWheel(ST.scroll, 1)
+            ST.scroll.scripts.OnMouseWheel(ST.scroll, 1)
+            assert(ST.Offset() == 0, "and not above the top")
+            ST.scroll.h = nil
+            -- A secret that needs no arithmetic goes to the widget as it is.
+            health = S.secret("health")
+            CS.Paint()
+            assert(rawequal(rows[1].Value.text, health) and ST.frame.shown and not ST.blocked, "handed on unchanged")
+            health = nil
+            -- A secret Blizzard's function computes with: the client refuses addon code, Blizzard's list shows.
+            stamina = S.secret("stamina")
+            S.fire("UNIT_STATS", "player")
+            S.runTimers(true)
+            assert(ST.blocked and ST.frame.shown == false and holder.alpha == 1, "Blizzard's own list instead of the column")
+            stamina = 341
+            S.fire("PLAYER_REGEN_ENABLED")
+            S.runTimers(true)
+            assert(not ST.blocked and ST.frame.shown and holder.alpha == 0 and rows[2].Value.text == "341", "and back")
+            -- Hidden with the window or the pane: nothing listens.
+            ST.frame.scripts.OnHide(ST.frame)
+            assert(next(ST.frame.events) == nil, "hidden: no events")
+            CS.Paint()
+            assert(ST.frame.events.UNIT_STATS, "shown again")
+            bzClean("stats column")
+            assert(fx.layoutRegions == 0)
+            -- Switched off: Blizzard's list in the skin of before, the former head fields.
+            o.rebuilt = false
+            CS.Paint()
+            assert(ST.frame.shown == false and holder.alpha == 1 and next(ST.frame.events) == nil, "the plain skin")
+            assert(X.head and X.head.shown ~= false and ns.CharacterBuild.deck.shown == false, "head fields back, marks gone")
+        end)
+        PAPERDOLL_STATINFO, PAPERDOLL_STATCATEGORIES, STAT_CATEGORY_RESISTANCE, PaperDollStatTooltip = keep[1], keep[2], keep[3], keep[4]
+        if not ok then error(err, 0) end
+    end)
+end)
+
+test("character window rebuilt: the tabs are pills in the head and stay Blizzard's buttons; too wide, they go under the window", function()
+    withRebuilt(function(fx, o)
+        local CS = ns.CharacterSkin
+        local Cc = ns.Theme.color
+        local win, holder = fx.window, fx.window.ModeTabs
+        local widthWas = S.stringWidth
+        local ok, err = pcall(function()
+            S.stringWidth = function() return 50 end
+            CS.Paint()
+            local hp = bzW(holder).points[1]
+            assert(CS.RailMode(holder) == "head" and hp[1] == "TOPLEFT" and hp[2] == win and hp[3] == "TOPRIGHT", "in the title band")
+            assert(hp[4] == -(6 * (50 + 16 + 3) + 38) and hp[5] == -3, "right-aligned, left of the close button")
+            local t1, t2 = CS.TabState(fx.tabs[1]), CS.TabState(fx.tabs[2])
+            assert(bzW(fx.tabs[2]).h == 20 and bzW(fx.tabs[2]).w == 66 and bzW(fx.tabs[2]).points[1][1] == "LEFT", "pills side by side")
+            assert(t1.label.tc[1] == Cc.gold[1] and t1.base.ring[1].vcolor[1] == Cc.gold[1] and t1.base.ring[1].shown ~= false,
+                "gold marks the chosen pill")
+            assert(t2.label.tc[1] == Cc.dim[1] and t2.base.ring[1].vcolor[1] ~= Cc.gold[1] and not t1.mark.shown, "the others quiet, no line")
+            -- A click is Blizzard's: its button shows its frame; BoroUI's probe reports it and the gold follows.
+            bzW(fx.tabs[1].SelectedTexture).shown, bzW(fx.tabs[3].SelectedTexture).shown = false, true
+            local probe = CS.ProbeOf(fx.globals.SkillsFrame)
+            probe.scripts.OnShow(probe)
+            S.runTimers(true)
+            local t3 = CS.TabState(fx.tabs[3])
+            assert(t3.label.tc[1] == Cc.gold[1] and t3.base.ring[1].vcolor[1] == Cc.gold[1] and t1.label.tc[1] == Cc.dim[1]
+                and t1.base.ring[1].vcolor[1] ~= Cc.gold[1], "the choice follows Blizzard's tab")
+            bzW(fx.tabs[1].SelectedTexture).shown, bzW(fx.tabs[3].SelectedTexture).shown = true, false
+            bzClean("pills")  -- no script, hook or field on Blizzard's tab buttons
+            -- A long name or the folded window: the row of words under the window.
+            bzW(win).w = 398
+            CS.Paint()
+            assert(CS.RailMode(holder) == "bottom" and bzW(holder).points[1][3] == "BOTTOMLEFT" and bzW(fx.tabs[2]).h == 26, "under the window")
+            assert(t1.base.ring[1].vcolor[1] ~= Cc.gold[1] and t1.mark.shown and t1.label.tc[1] == Cc.text[1], "the choice as a line there")
+            bzW(win).w = nil
+            -- Switched off: the setting of the page decides again.
+            o.rebuilt, o.tabs = false, "side"
+            CS.Paint()
+            assert(CS.RailMode(holder) == nil and bzW(holder).points[1][3] == "TOPRIGHT" and t2.label.shown == false, "Blizzard's place at the side")
+        end)
+        S.stringWidth = widthWas
+        bzW(win).w = nil
+        if not ok then error(err, 0) end
+    end)
+end)
+
 test("Charakterfenster: the page names every switch, the search finds them", function()
     local St = ns.Settings
     St:Open("character")
@@ -18861,7 +19148,7 @@ test("Charakterfenster: the page names every switch, the search finds them", fun
     assert(f.tiles.open and St.navs.character, "a page of its own with the tile that opens the window")
     local rows = cardRows(f, "Character window")
     assert(rows["Durability"] and rows["Tabs of the window"], "rows of the card")
-    for _, text in ipairs({ "Equipment border in quality colour", "Item level on equipment",
+    for _, text in ipairs({ "Character window rebuilt", "Equipment border in quality colour", "Item level on equipment",
         "Durability", "Item level, durability and repair cost in the head of the character tab",
         "Name and level beside the equipment slot", "Tabs of the window",
         "Bar of the equipment sets below the weapons", "Inspect window: quality border, level on each slot and the average" }) do

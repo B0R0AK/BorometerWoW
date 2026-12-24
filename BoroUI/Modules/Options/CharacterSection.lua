@@ -35,19 +35,26 @@ end
 function O.Build(s, f)
     local UI, Skin = ns.UI, ns.Skin
     local function apply()
+        if ns.CharacterBuild then ns.CharacterBuild.Place() end
         if Skin.ApplyCharacter then Skin.ApplyCharacter() end
         if ns.CharacterSlots then ns.CharacterSlots.Refresh() end
         if ns.InspectSkin and ns.InspectSkin.open then ns.InspectSkin.Paint() end
         s.refresh()
     end
     s.section("Charakterfenster", "Ausrüstungsplätze, Kopf des Charakter-Reiters und das Betrachten-Fenster")
+    s.check("Charakterfenster neu aufgebaut", get("rebuilt"), set("rebuilt"), apply)
+    s.note("WoW Forever: Stufe und Haltbarkeit stehen neben jedem Platz, die durchschnittliche Gegenstandsstufe über "
+        .. "der Figur, rechts eine eigene Wertespalte, die Reiter als Pillen im Kopf. Aus: der bisherige Skin mit den "
+        .. "Schaltern darunter. Im Kampf umgeschaltet, rücken die Plätze erst nach dem Kampf an ihren Ort.")
     s.check("Design „Bühne“", get("stage"), set("stage"), apply)
     s.note("Die Figur ist die Hauptsache: Plätze ohne farbigen Rand, die Qualität als Strich unter dem Symbol, die "
         .. "Stufe auf dem Symbol, der Name beim Überfahren. Werte als dunkle Kacheln, die Attribute mit einem Balken "
         .. "zum Vergleich. Aus: der bisherige Aufbau mit den Schaltern darunter.")
     -- The look "Bühne" replaces the ring and the names: their switches are dimmed while it is on.
-    local function classic() return not get("stage")() end
-    s.enable(s.check("Rand der Ausrüstung in Qualitätsfarbe", get("qualityRing"), set("qualityRing"), apply), classic)
+    -- The rebuilt layout keeps the ring and has no room for names beside the slots.
+    local function classic() return not get("stage")() and not get("rebuilt")() end
+    local function ringed() return get("rebuilt")() or not get("stage")() end
+    s.enable(s.check("Rand der Ausrüstung in Qualitätsfarbe", get("qualityRing"), set("qualityRing"), apply), ringed)
     s.check("Gegenstandsstufe auf der Ausrüstung", get("itemLevel"), set("itemLevel"), apply)
     s.row("Haltbarkeit", UI.Choice(f, O.DURABILITY, get("durability"), O.SetDurability, apply))
     s.note("Eine feine Spur am Fuß des Platzes zeigt, wie viel Haltbarkeit bleibt. „Unter 50 %“ zeigt sie erst, "

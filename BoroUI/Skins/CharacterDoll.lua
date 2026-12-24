@@ -308,4 +308,5 @@ CS.painters[#CS.painters + 1] = function(win)
     end
     pane(doll.TitleManagerPane, titleRow)
     if ns.CharacterExtras then ns.CharacterExtras.Paint(win, doll) end
+    if ns.CharacterBuild then ns.CharacterBuild.Paint(win, doll) end
 end

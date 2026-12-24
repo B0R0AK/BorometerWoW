@@ -573,6 +573,34 @@ Annahmen, offen / im Spiel prüfen:
 - [ ] Mit Gamepad-Oberfläche (falls genutzt): Charakterfenster öffnen und durch die Plätze steuern, kein Fehler, kein „Aktion blockiert“ (siehe Annahme zu `SmartNavigation`).
 - [ ] Retail (falls gespielt): Fenster wie bisher mit Reitern am Fuß, kein Fehler.
 
+## Charakterfenster neu aufgebaut (24.12.2026): belegt und im Spiel prüfen
+
+**Belegt im Forever-Quelltext (`.refs/wow-ui-forever`, `Blizzard_UIPanels_Game/Camelot`)**
+- Größe: `CHARACTER_FRAME_WIDTH = 631`, `…_COLLAPSED_WIDTH = 398`, Höhe 484 (`CharacterFrameConstants.lua`); `UpdateSize` und `SetUIPanelAttribute("width", Breite + 82)` laufen bei jedem `RefreshDisplay`/`RefreshRightPane`. `LeftPaneHost` 398 breit ab y −20, `RightPaneHost` 233. BoroUI fasst nichts davon an.
+- Plätze: `CharacterHeadSlot` hängt mit `TOPLEFT` 24/−60 an `CharacterFrameLeftPaneHost`, `CharacterHandsSlot` mit `TOPRIGHT` −20/−60; alle weiteren Seitenplätze hängen mit 6 px Abstand am Vorgänger (`PaperDollFrame.xml`). `CharacterMainHandSlot` wird einmal im `OnLoad` gesetzt (−60 oder −40, 30 über dem Fuß). Nach dem Laden setzt Blizzards Lua keinen Anker der Plätze mehr.
+- Werte: `CharacterStatsPaneScrollBoxMixin:UpdateStats` geht über `PAPERDOLL_STATCATEGORIES` (`PaperDollFrameConstants.lua`: Allgemein, Attribute, Waffen, Modifikatoren, Verteidigung; je `unit`, `showFunc`, `hideAt`) und ruft `PAPERDOLL_STATINFO[name].updateFunc(statFrame, unit, id)`; danach die Widerstände Arkan, Feuer, Frost, Natur, Schatten. Die Funktionen (`PaperDollFrame_SetStat`, `_SetHealth`, `_SetSpellPower` …) schreiben über `PaperDollFrame_SetLabelAndText` in `statFrame.Label`/`.Value`, setzen `tooltip`, `tooltip2`, teils `onEnterFunc`, rufen `statFrame:Show()`/`:Hide()` und setzen kein Skript. `CharacterStatFrameMixin:OnEnter` ruft `onEnterFunc` oder `PaperDollStatTooltip`.
+- Ereignisse der Werte: `PaperDollFrame_OnLoad`/`_OnEvent` (Liste in ARCHITEKTUR); Blizzard bündelt über ein `OnUpdate`, BoroUI über einen Timer.
+- Reiter: `CharacterFrameMixin:OnModeTabClicked` → `ToggleCharacter(frameName, true)` → `ShowSubFrame` (zeigt und verbirgt `PaperDollFrame` mit den geschützten Plätzen); `UpdateTabLayout` stapelt die Reiter neu. Darum bleiben es Blizzards Knöpfe und jedes Malen stellt sie wieder hin.
+
+**Offen / im Spiel prüfen** (Annahmen)
+- Anker geschützter Plätze außerhalb des Kampfes aus Addon-Code zu setzen, hinterlässt keinen Taint, der Klick, Ziehen, Flyout oder Sockeln im Kampf blockiert (so machen es andere Oberflächen seit Jahren; im Forever-Client nicht geprüft).
+- `PAPERDOLL_STATINFO[…].updateFunc` mit einem eigenen Rahmen aus Addon-Code aufzurufen, taintet Blizzards Liste nicht (die Funktionen lesen nur Globale und schreiben in den übergebenen Rahmen) und gelingt außerhalb eingeschränkter Lagen für alle Werte der Forever-Tabelle.
+- Wann die Werte des eigenen Charakters geheim sind (`SecretWhenUnitStatsRestricted`), sagt der Quelltext nicht. Dann muss Blizzards Liste statt der Spalte erscheinen.
+- `SetIgnoreParentAlpha` hält die Karte sichtbar, während Blizzards Liste Alpha 0 hat; die unsichtbaren Zeilen darunter bekommen keine Maus (BoroUIs Karte liegt mit Maus darüber).
+- Blizzards Flyout-Pfeil und die Sockelanzeige eines Platzes liegen 5 bis 7 px neben dem Platz, also dort, wo jetzt Zahl und Strich stehen.
+
+**Im Spiel prüfen (Forever)**
+- [ ] `/console taintLog 1`, dann: Fenster außerhalb des Kampfes öffnen, Ausrüstung per Klick und Ziehen wechseln, Flyout (Alt), Schmuck benutzen; dasselbe **im Kampf**, auch als erstes Öffnen nach `/reload` im Kampf. Kein „Aktion blockiert“, kein Eintrag zu BoroUI im Taint-Log.
+- [ ] Im Kampf einloggen bzw. `/reload`: die Plätze stehen bis zum Kampfende an Blizzards Ort (Zahl und Strich hängen trotzdem daran), danach rücken sie.
+- [ ] Plätze: beide Spalten 14 px vom Rand, Zahl und Strich zur Figur hin, nichts überdeckt Figur oder Waffen; Strich rot unter 20 %, Bernstein unter der Schwelle; Flyout-Pfeil und Zahl kommen sich nicht ins Gehege.
+- [ ] Durchschnitt: große Goldzahl mit Unterzeile im Streifen über der Figur, überdeckt weder „Stufe 60 Priester“ links noch den Pfeil zum Einklappen rechts; passt die Unterzeile in den 36 px hohen Streifen?
+- [ ] Wertespalte: Abschnitte und Werte wie in Blizzards Liste (Schalter aus zum Vergleich), Zahlen gold, Tooltips je Zeile wie bei Blizzard; Buff nehmen/ablegen, Ausrüstung wechseln: Werte folgen sofort; Mausrad rollt, die Marke rechts zeigt den Stand.
+- [ ] Sets, Titel, Begleiter in der Seitenleiste und Hälfte einklappen: die Spalte verschwindet, Blizzards Felder erscheinen; zurück auf Werte: die Spalte ist wieder da.
+- [ ] Mit `/console addonCombatRestrictionsForced 1` (und den übrigen Schaltern): entweder die Spalte mit Werten oder Blizzards Liste, nie ein leeres Feld, kein Fehler.
+- [ ] Pillen: im Titelband rechts, decken sich mit der Klickfläche, Gold folgt bei Klick und Taste; langer Name mit Rang oder eingeklappte Hälfte: die Reiter stehen als Wortreihe unter dem Fenster.
+- [ ] Schalter „Charakterfenster neu aufgebaut“ aus und wieder an (auch im Kampf): alter Skin bzw. neuer Aufbau ohne `/reload`, die Plätze nach dem Kampf.
+- [ ] Andere Addons am Charakterfenster (Gegenstandsstufe, Verzauberungen): hängen weiter an den Plätzen.
+
 ## Cooldown Manager und Swingtimer (02.12.2026): belegt und im Spiel prüfen
 
 **Belegt im Forever-Quelltext (`.refs/wow-ui-forever`)**

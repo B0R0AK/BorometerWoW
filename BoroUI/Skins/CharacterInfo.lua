@@ -16,6 +16,7 @@ ns.CharacterInfo = I
 
 local LEFT = { Head = 1, Neck = 2, Shoulder = 3, Back = 15, Chest = 5, Shirt = 4, Tabard = 19, Wrist = 9 }
 local RIGHT = { Hands = 10, Waist = 6, Legs = 7, Feet = 8, Finger0 = 11, Finger1 = 12, Trinket0 = 13, Trinket1 = 14 }
+I.LEFT, I.RIGHT = LEFT, RIGHT
 I.SIDE = {}  -- slot id -> true for the slots that carry a label
 for _, id in pairs(LEFT) do I.SIDE[id] = true end
 for _, id in pairs(RIGHT) do I.SIDE[id] = true end
@@ -120,7 +121,8 @@ end
 
 function I.Paint(doll)
     local o = SL.Config()
-    I.active = o.names ~= false and not o.stage   -- in the look "Bühne" the name comes with the tooltip
+    -- In the look "Bühne" and in the rebuilt layout the name comes with the tooltip.
+    I.active = o.names ~= false and not o.stage and not SL.Rebuilt()
     if not I.active then
         if frame then frame:Hide() end
         return

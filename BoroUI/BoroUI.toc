@@ -101,10 +101,13 @@ Skins\WorldMap.lua
 Skins\WorldMapQuestLog.lua
 Skins\CharacterSlots.lua
 Skins\Character.lua
+Skins\CharacterRail.lua
 Skins\CharacterLists.lua
 Skins\CharacterDoll.lua
 Skins\CharacterExtras.lua
 Skins\CharacterInfo.lua
+Skins\CharacterStats.lua
+Skins\CharacterBuild.lua
 Skins\Inspect.lua
 Skins\Panels.lua
 Skins\QueueStatus.lua
