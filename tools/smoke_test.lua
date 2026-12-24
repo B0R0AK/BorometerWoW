@@ -24183,6 +24183,122 @@ test("gossip skin: card, rows with Blizzard's symbol and a hover wash, Goodbye a
     look.questDark = dark
 end)
 
+test("quest dialog: every page dark with light text, heads over a hairline, reward boxes, the choice in gold, one hot button; again after a page change; no hook", function()
+    local QD, QL, T = ns.QuestDialogSkin, ns.QuestLogSkin, ns.Theme
+    local C = T.color
+    local skin = ns.Skin._byName("QuestFrame")
+    assert(skin and skin.addon == "Blizzard_UIPanels_Game" and ns.Skin:IsEnabled("QuestFrame"), "under its old switch")
+    local fx = S.foreverQuest(npcMk)
+    local t = fx.texts
+    local look = ns.Config:Get("skinLook")
+    local dark, itemCount = look.questDark, C_Item.GetItemCount
+    fx.globals.GetActiveTitle = function(i) return "Quest " .. i, i == 1 end
+    fx.globals.GetQuestItemInfo = function(kind, i)
+        assert(kind == "required")
+        return "Pelt", 1, i == 1 and 5 or 1, i == 1 and 2 or 1, true, 100 + i
+    end
+    fx.globals.ITEM_QUALITY_COLORS = { [2] = { r = 0.12, g = 1, b = 0 } }
+    C_Item.GetItemCount = function(id) return id == 101 and 3 or 8 end
+    local function inkOf(fs) return bzW(fs).tc[1] end
+    local function hot(name)
+        local b = fx.buttons[name]
+        local n = b:GetNormalTexture()
+        return n and bzW(n).texture ~= nil
+    end
+    local ok, err = pcall(withGlobals, fx.globals, function()
+        -- On Blizzard's parchment its own dark inks stay.
+        look.questDark = false
+        fx.page("Detail")
+        skin.fn()
+        assert(bzW(fx.bg.Detail).alpha ~= 0 and inkOf(t.QuestInfoTitleHeader) == 0.1, "parchment and its inks stay")
+        look.questDark = true
+        QD.Paint()
+        assertCard(fx, "quest dialog")
+        assert(bzW(fx.portrait).alpha == 0, "the portrait gone, as in the gossip window")
+        for name, bg in pairs(fx.bg) do assert(bzW(bg).alpha == 0, name .. ": parchment gone") end
+        for name, s in pairs(fx.scroll) do assert(bzW(s.ScrollBar.Backplate).alpha == 0, name .. ": scroll bar") end
+        -- One hot button per page, the other one quiet.
+        for _, name in ipairs({ "Accept", "Complete", "CompleteQuest" }) do assert(hot(name), name .. " is the hot button") end
+        for _, name in ipairs({ "Decline", "Goodbye", "GreetingGoodbye" }) do
+            assert(not hot(name) and bzW(fx.buttons[name].Left).alpha == 0, name .. " is quiet")
+        end
+        -- Detail.
+        assert(inkOf(t.QuestInfoTitleHeader) == C.text[1] and inkOf(t.QuestInfoDescriptionText) == C.text[1]
+            and inkOf(t.QuestInfoObjectivesText) == C.text[1], "light text")
+        assert(inkOf(t.QuestInfoObjectivesHeader) == C.dimmer[1] and inkOf(fx.rewards.Header) == C.dimmer[1], "heads in ash")
+        assert(QD.LineOf(t.QuestInfoObjectivesHeader).shown and QD.LineOf(fx.rewards.Header).shown, "heads over a hairline")
+        -- Until the quest text is written out Blizzard keeps the head invisible: so is its line.
+        bzW(t.QuestInfoObjectivesHeader).alpha = 0
+        npcShow(fx.win, true)
+        assert(QD.LineOf(t.QuestInfoObjectivesHeader).shown == false and bzW(t.QuestInfoObjectivesHeader).alpha == 0, "line waits")
+        bzW(t.QuestInfoObjectivesHeader).alpha = 1
+        S.runTimers(true)
+        S.runTimers(true)
+        assert(QD.LineOf(t.QuestInfoObjectivesHeader).shown, "line follows by itself")
+        -- Turning in: the event paints the new page one frame later.
+        bzW(fx.item.IconBorder).shown, bzW(fx.item.IconBorder).quality = true, { 0, 0.44, 0.87 }
+        fx.page("Reward")
+        S.fire("QUEST_COMPLETE")
+        assert(inkOf(t.QuestInfoTitleHeader) == 0.1, "not inside the event")
+        S.runTimers(true)
+        assert(inkOf(t.QuestInfoTitleHeader) == C.text[1] and inkOf(t.QuestInfoRewardText) == C.text[1], "reward page")
+        for _, b in ipairs({ fx.item, fx.common, fx.spell }) do
+            assert(bzW(b.NameFrame).alpha == 0 and ns.Skin.slotPlates[b], "reward box with an item slot")
+        end
+        assert(bzW(fx.item.IconBorder).points[1][2] == fx.item.Icon, "the quality stroke stands under the symbol")
+        assert(bzW(fx.spellArt).alpha == 0 and bzW(fx.spell.Icon).alpha ~= 0, "the spell's frame gone, its symbol not")
+        assert(bzW(fx.item.Name).tc[3] == 0.87 and inkOf(fx.common.Name) == 1, "names in their quality colour")
+        assert(inkOf(fx.xp.ValueText) == C.gold[1] and inkOf(fx.choose) == C.inkSoft[1], "the amount in gold, the line soft")
+        -- The choice: Blizzard moves and shows its glow, ours rides on it.
+        local pick = QL.ChoiceOf(fx.glow)
+        assert(bzW(fx.glowArt).alpha == 0 and pick.owner.parent == fx.glow, "our frame in Blizzard's glow")
+        assert(pick.ring[1].vcolor[1] == C.gold[1] and pick.ring[1].shown ~= false, "gold edge")
+        assert(pick.owner.points[1][4] == 8 and pick.owner.points[1][5] == -7, "exactly over the button")
+        -- The button's next item is a common one: no colour left over.
+        bzW(fx.item.IconBorder).shown = false
+        S.fire("GET_ITEM_INFO_RECEIVED")
+        S.runTimers(true)
+        assert(inkOf(fx.item.Name) == C.text[1], "plain ink back")
+        -- Progress.
+        fx.page("Progress")
+        S.fire("QUEST_PROGRESS")
+        S.runTimers(true)
+        assert(inkOf(t.QuestProgressTitleText) == C.text[1] and inkOf(t.QuestProgressText) == C.text[1], "progress page")
+        assert(inkOf(t.QuestProgressRequiredMoneyText) == C.inkSoft[1], "the money line is dark in Blizzard's code")
+        assert(inkOf(t.QuestProgressRequiredItemsText) == C.dimmer[1] and QD.LineOf(t.QuestProgressRequiredItemsText).shown, "head")
+        assert(bzW(fx.need[1].Count).text == "3/5" and inkOf(fx.need[1].Count) == C.gold[1], "have and need in gold")
+        assert(bzW(fx.need[2].Count).text == "1/1" and bzW(fx.need[2].Count).shown, "never more than needed")
+        assert(inkOf(fx.need[1].Name) == 0.12 and inkOf(fx.need[2].Name) == C.text[1], "quality of the names")
+        assert(bzW(fx.need[3].Count).text == "5", "hidden buttons are left alone")
+        -- The list of an NPC with several quests.
+        bzW(t.AvailableQuestsText).shown = false
+        fx.page("Greeting")
+        S.fire("QUEST_GREETING")
+        S.runTimers(true)
+        assert(inkOf(t.GreetingText) == C.text[1] and inkOf(t.CurrentQuestsText) == C.dimmer[1], "greeting page")
+        assert(QD.LineOf(t.CurrentQuestsText).shown and not QD.LineOf(t.AvailableQuestsText).shown, "no line without its head")
+        for i, ink in ipairs({ C.text, C.dim, C.text }) do
+            local b = fx.rows[i]
+            assert(ns.GossipSkin.RowKnown(b) and bzW(b:GetHighlightTexture()).texture == T.bar, "row as in the gossip window")
+            assert(inkOf(b:GetFontString()) == ink[1], "row " .. i .. ": done or new bright, unfinished in smoke")
+        end
+        -- And back to the first page.
+        fx.page("Detail")
+        S.fire("QUEST_DETAIL")
+        S.runTimers(true)
+        assert(inkOf(t.QuestInfoTitleHeader) == C.text[1] and inkOf(t.QuestInfoObjectivesHeader) == C.dimmer[1], "right again")
+        npcShow(fx.win, false)
+        assertSilent(function(count)
+            local paint = QD.Paint
+            QD.Paint = count
+            return function() QD.Paint = paint end
+        end, "quest dialog")
+        bzClean("quest dialog")
+    end)
+    look.questDark, C_Item.GetItemCount = dark, itemCount
+    if not ok then error(err, 0) end
+end)
+
 -- Since 24.12.2026 Forever's talent tab is rebuilt by default (Skins/TalentBuild.lua, tested below);
 -- this test holds the plain skin, which the switch "Talentfenster neu aufgebaut" gives back.
 test("talent skin (Camelot), rebuilt layout switched off: card, tree heads, bars; the dual spec switch keeps check mark and lock; nodes untouched; nothing written, no hook", function()

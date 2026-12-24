@@ -1556,3 +1556,12 @@ Annahmen: (1) Ein FontString in der Ebene `HIGHLIGHT` eines Buttons wird wie ein
 4. Bedienteile: Schließen in Edit Mode, Karte, Charakter und einem Fenster des allgemeinen Skins: „×“ wird unter der Maus heller, nirgends Gold; Knöpfe im Edit Mode und im Spielmenü mit sichtbarem hellem Hover; Suchfeld der Talente mit goldenem Ring, solange der Cursor darin steht (er folgt dem nächsten Klick, nicht der Taste Escape).
 5. Abschnittsköpfe beim Lehrer und in den Berufen: Haarlinie unter dem Kopf in Wortbreite; Baganators Kategoriekopf mit Haarlinie unter dem Band.
 6. Balken: Ruf und Fertigkeiten (Spur), Talentkarten (Spur im selben Ton), Lehrer und Legacy (Bahn).
+
+## Questdialog (24.12.2026): im Spiel prüfen
+Belegt im Forever-Quelltext: `QuestFrame`, `QuestInfo` und `QuestFrameTemplates.xml` kommen aus `Mainline/` (Camelot gehört zur Familie). `QuestFrameProgressItems_Update` und `QuestInfo_ShowRequiredMoney` setzen „Benötigtes Geld“ immer dunkel. `QuestInfoItem_OnClick` versetzt `QuestInfoItemHighlight` um -8/7 zum Knopf (147 × 41).
+1. Alle vier Seiten nacheinander beim selben NPC: Grund dunkel, Text hell, kein kurzes Aufblitzen in Blizzards Farben.
+2. Belohnungen: Symbolplatz, Strich in Qualitätsfarbe unter dem Symbol, Name lesbar; Zauber-, Titel- und Ruf-Kasten passen in der Breite.
+3. Belohnung wählen: Goldrand sitzt genau auf dem Kasten und wandert mit; Auswahl und Abschließen funktionieren.
+4. „Annehmen“ ist bis zum Ende des Textes gesperrt und dann gold; die Linie unter „Questziele“ kommt mit dem Kopf (Sofort-Questtext aus und an).
+5. Fortschritt: „3/5“ passt in das Symbol; stimmt nach dem Einsammeln.
+6. Annehmen und Abgeben im Kampf, ohne Taint-Meldung. Questlog und Popup sehen mit denselben Kästen stimmig aus.

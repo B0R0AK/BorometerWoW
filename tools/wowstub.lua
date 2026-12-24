@@ -2900,6 +2900,102 @@ function S.foreverGossip(mk)
     return fx
 end
 
+-- The quest dialog (Mainline/QuestFrame.xml, QuestInfo.xml): four pages in one window, the shared quest
+-- text and the large reward block. `fx.page(name)` does what Blizzard's OnShow does: it shows one page
+-- and sets its light text colours (with the dark quest text) again.
+function S.foreverQuest(mk)
+    local k = npcKit(mk)
+    local fx = { globals = k.globals, panels = {}, bg = {}, scroll = {}, buttons = {} }
+    local g, text = k.g, k.text
+    local function children(f, list)
+        local w = mk.w(f)
+        function w:GetNumChildren() return #list end
+        function w:GetChildren() return unpack(list) end
+    end
+    local function reward(large, border)
+        local b = mk.button("Button", { Icon = mk.tex(), NameFrame = mk.tex(), Name = text("Reward", 1, 1, 1), Count = text("", 1, 1, 1),
+            IconBorder = border and mk.tex() or nil })
+        mk.w(b).h = large or 41
+        if border then
+            local e = mk.w(b.IconBorder)
+            e.shown = false
+            function e:GetVertexColor() return unpack(self.quality or { 1, 1, 1 }) end
+        end
+        return b
+    end
+    local all = {}
+    for name, keys in pairs({ Detail = { "Detail", "Accept", "Decline" }, Progress = { "Progress", "Complete", "Goodbye" },
+        Reward = { "Reward", "CompleteQuest" }, Greeting = { "Greeting", nil, "GreetingGoodbye" } }) do
+        local bg, seal = mk.tex(), mk.tex()
+        mk.w(bg).atlas = "QuestBG-Parchment"
+        local scroll = g("Quest" .. name .. "ScrollFrame", mk.frame("ScrollFrame", { ScrollBar = k.scrollBar() }))
+        g("Quest" .. name .. "ScrollChildFrame", mk.frame("Frame"))
+        local panel = g("QuestFrame" .. name .. "Panel", mk.frame("Frame", { Bg = bg, SealMaterialBG = seal }))
+        mk.art(panel, { bg, seal })
+        mk.w(panel).shown = false
+        local list = { scroll }
+        for i = 2, 3 do
+            if keys[i] then
+                fx.buttons[keys[i]] = g("QuestFrame" .. keys[i] .. "Button", k.panelButton(keys[i]))
+                list[#list + 1] = fx.buttons[keys[i]]
+            end
+        end
+        fx.panels[name], fx.bg[name], fx.scroll[name] = panel, bg, scroll
+        if name == "Greeting" then fx.greetingList = list end
+        children(panel, list)
+        all[#all + 1] = panel
+    end
+    fx.portrait = g("QuestFramePortrait", mk.tex())
+    fx.win, fx.art = k.window({}, { fx.portrait })
+    fx.title, fx.close = fx.win.TitleContainer.TitleText, fx.win.CloseButton
+    children(fx.win, all)
+    g("QuestFrame", fx.win)
+    -- The shared quest text.
+    fx.texts = {}
+    for _, name in ipairs({ "QuestInfoTitleHeader", "QuestInfoDescriptionHeader", "QuestInfoObjectivesHeader",
+        "QuestInfoDescriptionText", "QuestInfoObjectivesText", "QuestInfoRewardText", "QuestProgressTitleText", "QuestProgressText",
+        "QuestProgressRequiredItemsText", "QuestProgressRequiredMoneyText", "GreetingText", "CurrentQuestsText",
+        "AvailableQuestsText" }) do fx.texts[name] = g(name, text(name)) end
+    -- The rewards.
+    fx.item, fx.common = reward(41, true), reward(41, true)
+    fx.spell = reward(56)
+    fx.spellArt = mk.tex()
+    mk.art(fx.spell, { fx.spell.Icon, fx.spell.NameFrame, fx.spellArt })
+    fx.xp = mk.frame("Frame", { ReceiveText = text("Experience:"), ValueText = text("1,250") })
+    fx.choose, fx.glowArt = text("You can choose one:"), mk.tex()
+    fx.glow = mk.art(mk.frame("Frame"), { fx.glowArt })
+    mk.w(fx.glow).shown = false
+    fx.rewards = g("QuestInfoRewardsFrame", mk.frame("Frame", { RewardButtons = { fx.item, fx.common }, XPFrame = fx.xp,
+        Header = text("Rewards"), ItemHighlight = fx.glow, activeRewardElements = { fx.choose, fx.item, fx.common, fx.spell, fx.xp } }))
+    -- Items to hand in.
+    fx.need = {}
+    for i = 1, 6 do
+        local b = g("QuestProgressItem" .. i, mk.button("Button", { Icon = mk.tex(), NameFrame = mk.tex(), Name = text("Pelt", 1, 1, 1),
+            Count = text("5", 1, 1, 1), IconBorder = mk.tex(), objectType = "item" }))
+        mk.w(b).h, mk.w(b).shown, mk.w(b.IconBorder).shown = 41, i <= 2, false
+        mk.w(b).GetID = function() return i end
+        fx.need[i] = b
+    end
+    -- The rows of the list: two running quests (the first can be handed in), one new.
+    fx.rows = {}
+    for i, active in ipairs({ 1, 1, 0 }) do
+        local fs = text("Quest " .. i)
+        local b = mk.button("Button", { Icon = mk.tex(), isActive = active }, { "Highlight" })
+        local w = mk.w(b)
+        function w:GetFontString() return fs end
+        function w:GetID() return active == 1 and i or 1 end
+        fx.rows[i] = b
+        fx.greetingList[#fx.greetingList + 1] = b
+    end
+    function fx.page(name)
+        for key, panel in pairs(fx.panels) do mk.w(panel).shown = key == name end
+        for _, fs in pairs(fx.texts) do mk.w(fs).tc = { 0.1, 0.2, 0.3, 1 } end
+        mk.w(fx.rewards.Header).tc = { 0.1, 0.2, 0.3, 1 }
+        for _, b in ipairs(fx.rows) do mk.w(b:GetFontString()).tc = { 0.1, 0.2, 0.3, 1 } end
+    end
+    return fx
+end
+
 -- C_Traits as the talent window reads it, from plain test data:
 -- d.groups = { { id, name, spent } }, d.free, d.staged = { nodeID, ... },
 -- d.nodes = { { id, group, rank, max, x, y, entry, name, spell } } (one entry and one definition per node).

@@ -429,12 +429,14 @@ end
 -- Plates are kept by button so skins can colour the ring later.
 Skin.slotPlates = setmetatable({}, { __mode = "k" })
 
-function Skin.ItemSlot(button)
+-- `square`: the symbol, when the button is wider than it (a reward with its name beside the symbol).
+function Skin.ItemSlot(button, square)
     if not Skin.Once(button) then return end
     local name = button:GetName()
     if type(name) == "string" then Skin.Hide(_G[name .. "Frame"]) end
     if isWidget(button.BorderFrame) then button.BorderFrame:SetAlpha(0) end
-    Skin.Hide(button:GetNormalTexture())
+    if type(button.GetNormalTexture) == "function" then Skin.Hide(button:GetNormalTexture()) end
+    local place = square or button
     local icon = isWidget(button.icon) and button.icon or button.Icon
     if isWidget(icon) then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
     -- Blizzard's quality frame becomes the stroke: it keeps colouring, showing and hiding it;
@@ -442,12 +444,14 @@ function Skin.ItemSlot(button)
     local border = button.IconBorder
     if Skin.QualityAsStroke() and isWidget(border) and type(border.ClearAllPoints) == "function" then
         border:ClearAllPoints()
-        border:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 2, 1)
-        border:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 1)
+        border:SetPoint("BOTTOMLEFT", place, "BOTTOMLEFT", 2, 1)
+        border:SetPoint("BOTTOMRIGHT", place, "BOTTOMRIGHT", -2, 1)
         border:SetHeight(3)
         border:SetTexCoord(0.3, 0.7, 0.95, 0.98)
     end
-    local plate = Theme:Plate(button, { fill = C.pitch, ring = C.hairStrong, inset = -1, keepRing = true })
+    -- With `square` the button has a box of its own; the slot lies above it.
+    local plate = Theme:Plate(button, { anchor = place, base = square and 4, fill = C.pitch, ring = C.hairStrong,
+        inset = -1, keepRing = true })
     Skin.slotPlates[button] = plate
     return plate
 end

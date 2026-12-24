@@ -125,6 +125,7 @@ Skins\Alerts.lua
 Skins\Trainer.lua
 Skins\LootRoll.lua
 Skins\Gossip.lua
+Skins\QuestDialog.lua
 Skins\Talents.lua
 Skins\TalentData.lua
 Skins\TalentBuild.lua

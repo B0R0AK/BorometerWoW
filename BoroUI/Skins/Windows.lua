@@ -13,8 +13,7 @@ local WINDOWS = {
     { "SocialUIFrame", "Blizzard_SocialUI", { hide = { "TopFade", "BottomFade" } } },
     { "PVEFrame", "Blizzard_GroupFinder" },
     { "LFGParentFrame", "Blizzard_GroupFinder_VanillaStyle" },
-    -- Merchant, mail and gossip have their own skins.
-    { "QuestFrame", UIPANELS },
+    -- Merchant, mail, gossip and the quest dialog have their own skins.
     -- Quest log popup, trade and bank have their own skins.
     { "DressUpFrame", UIPANELS },
     { "ItemTextFrame", UIPANELS },
@@ -44,16 +43,14 @@ local WINDOWS = {
     { "RaidParentFrame", "Blizzard_RaidFrame" },
 }
 
-local QUEST_WINDOWS = { QuestFrame = true, ItemTextFrame = true }
-
 for _, entry in ipairs(WINDOWS) do
     local name, addon, opts = entry[1], entry[2], entry[3]
     Skin:Register(name, addon, function()
         local frame = _G[name]
         if not Skin.IsWidget(frame) then return end
         Skin.Window(frame, opts)
-        -- Quest, gossip and book windows: with the dark quest text their backgrounds go, on every show.
-        if QUEST_WINDOWS[name] and Skin.HideQuestBackgrounds then
+        -- The book window: with the dark quest text their backgrounds go, on every show.
+        if name == "ItemTextFrame" and Skin.HideQuestBackgrounds then
             Skin.HideQuestBackgrounds(frame)
             frame:HookScript("OnShow", function(self) Skin.HideQuestBackgrounds(self) end)
         end
