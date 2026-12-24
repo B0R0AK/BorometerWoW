@@ -24746,8 +24746,8 @@ test("loot roll skin: card under Blizzard's timer, quality ring, timer as a fine
             local b = f.LootButtonContainer[key]
             assert(p.boxes[key] and p.boxes[key].owner == b, key .. ": a quiet box")
             -- Blizzard fades a locked button itself, so the sign keeps its ink there.
-            -- Greed is amber and Pass red at rest; the check runs with the plain ink put back.
-            local ink = ({ GreedButton = T.color.amber, PassButton = T.color.neg })[key]
+            -- Need is green, Greed amber and Pass red at rest; the check runs with the plain ink put back.
+            local ink = ({ NeedButton = T.color.pos, GreedButton = T.color.amber, PassButton = T.color.neg })[key]
             local normal = bzW(b:GetNormalTexture())
             if ink then
                 assert(normal.vcolor[1] == ink[1] and normal.vcolor[3] == ink[3], key .. ": its own colour")
