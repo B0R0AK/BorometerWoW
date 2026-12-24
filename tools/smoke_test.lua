@@ -10624,7 +10624,7 @@ test("unit frames: groove, dark edge and shadow in every design, the raid only w
     local e = r.body
     assert(e.rim.shown and e.rim.vcolor[1] == pitch[1] and e.rim.h == g.body + 4 and e.rim.masks[e.rimMask] and e.back.h == g.body + 2, "a dark edge around the light one, in the bar's shape")
     assert(f.health.shade[3].masks[e.masks[2]], "the groove is cut round")
-    assert(r.shadow.shown and r.shadow.vcolor[4] > 0 and r.barShadow.shown, "shadow under ring and bars")
+    assert(r.shadow.vcolor[4] == 0 and r.barShadow.shown, "shadow under the bars, none under the ring")
     assert(r.barShadow.points[1][4] > 0 and r.barShadow.points[1][4] < g.portrait and tr.barShadow.points[1][4] < 0, "it begins under the ring, mirrored on the target")
     assert(not BorometerUnit_party1.roundParts.barShadow and not raid.roundParts, "no bar shadow in the group, the raid stays flat")
     -- Threat still colours ring and edge; the dark edge stays.
@@ -10635,7 +10635,7 @@ test("unit frames: groove, dark edge and shadow in every design, the raid only w
     assert(e.rim.vcolor[1] == pitch[1], "the dark edge keeps its colour")
     S.threat = 0
     OF.UpdateThreat(f)
-    assert(r.shadow.vcolor[1] == 0 and r.shadow.vcolor[4] > 0, "the shadow is back")
+    assert(r.shadow.vcolor[1] == 0 and r.shadow.vcolor[4] == 0, "the glow is gone, no shadow left")
     c.threatRound, S.threat = was, nil
     -- The switch.
     c.shadow = false

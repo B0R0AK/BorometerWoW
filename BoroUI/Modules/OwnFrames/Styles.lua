@@ -197,8 +197,8 @@ function OF.CutHealth(f)
     if e then maskBar(f, f.health, e, e.on, e.near) end
 end
 
--- Strength of the shadow under the ring; none with the switch off, then it only glows on threat.
-local function ringShade() return ns.Config:Get("ownframes").shadow ~= false and 0.45 or 0 end
+-- The ring casts no shadow; the texture only glows on threat.
+local function ringShade() return 0 end
 local function applyRound(f, o, g, on)
     local r = f.roundParts
     if on then
