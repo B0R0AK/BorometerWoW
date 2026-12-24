@@ -144,14 +144,7 @@ end
 local function slider(g)
     if not isWidget(g) then return end
     if isWidget(g.Slider) then Skin.Slider(g.Slider) end
-    for _, key in ipairs({ "Back", "Forward" }) do
-        local b = g[key]
-        if isWidget(b) and Skin.Once(b) then
-            for _, r in ipairs({ b:GetRegions() }) do
-                if isWidget(r) and r:IsObjectType("Texture") then Skin.Tint(r, C.dim, true) end
-            end
-        end
-    end
+    Skin.Steppers(g.Back, g.Forward)
     ink(g.RightText, "label", C.inkHi)
     for _, key in ipairs({ "LeftText", "TopText", "MinText", "MaxText" }) do ink(g[key], "label", C.dim) end
 end

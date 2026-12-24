@@ -110,7 +110,7 @@ local function panel(p)
     end
     symbolTab(p.PurchaseTab)
     if isWidget(p.Header) then Parts.Ink(p.Header.Text, "headline", C.text) end
-    CS.Glyph(p.AutoSortButton)
+    if usable(p.AutoSortButton) then Skin.SignButton(p.AutoSortButton, "sort", 24) end
     -- The money row of the account bank; the money line itself is Blizzard's.
     local money = p.MoneyFrame
     if usable(money) then

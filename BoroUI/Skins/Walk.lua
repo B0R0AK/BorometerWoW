@@ -52,8 +52,7 @@ local function control(f, parent, ctx)
     if isWidget(f.Arrow) and isWidget(f.Background) then Parts.Dropdown(f) return true end
     if isWidget(f.Slider) and isWidget(f.Back) and isWidget(f.Forward) then
         Skin.Slider(f.Slider)
-        CS.Glyph(f.Back)
-        CS.Glyph(f.Forward)
+        Skin.Steppers(f.Back, f.Forward)
         return true
     end
     if isWidget(f.MaximizeButton) and isWidget(f.MinimizeButton) then

@@ -245,22 +245,6 @@ def sign_hammer():
     return soften(im, 0.02)
 
 
-def sign_left():
-    """Page back: a chevron pointing left. Mirrored in the game for "forward"."""
-    im, d = canvas()
-    line(d, 0.60, 0.22, 0.34, 0.5, 0.11)
-    line(d, 0.34, 0.5, 0.60, 0.78, 0.11)
-    return im
-
-
-def sign_down():
-    """Opens a menu: a chevron pointing down."""
-    im, d = canvas()
-    line(d, 0.22, 0.38, 0.5, 0.64, 0.11)
-    line(d, 0.5, 0.64, 0.78, 0.38, 0.11)
-    return im
-
-
 def sign_max():
     """Make the window larger: an arrow up and to the right, out of a corner."""
     im, d = canvas()
@@ -312,9 +296,9 @@ def sheet(path):
 if __name__ == "__main__":
     for name, fn in SHAPES.items():
         save("map-" + name + ".tga", fn())
-    for name, fn in {"left": sign_left, "down": sign_down, "max": sign_max, "min": sign_min, "eye": sign_eye,
+    for name, fn in {"max": sign_max, "min": sign_min, "eye": sign_eye,
                      "mail": sign_mail, "hammer": sign_hammer}.items():
-        save("sign-" + name + ".tga", fn())  # small signs on buttons (Skin.SignButton)
+        save("sign-" + name + ".tga", fn())  # further signs: tools/gen-ui-icons.py
     save64("disc.tga", round_tile(False))
     save64("disc-ring.tga", round_tile(True))
     save64("search-arc.tga", search_arc())  # Skins/QueueStatus.lua

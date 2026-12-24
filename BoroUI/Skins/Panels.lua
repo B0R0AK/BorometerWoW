@@ -139,8 +139,9 @@ function PS.Tabs(list, metrics, shape)
     for _, tab in ipairs(list) do PS.Tab(tab, metrics, shape) end
 end
 
--- A square symbol button: slot art goes, the symbol stays on a dark box.
-function PS.IconButton(b)
+-- A square symbol button: slot art goes, the symbol stays on a dark box. With `sign` BoroUI's own
+-- sign takes the symbol's place.
+function PS.IconButton(b, sign)
     if not CS.Free(b) or not PS.Once(b) then return end
     local keep = {}
     if CS.IsTexture(b.Icon) then keep[b.Icon] = true end
@@ -151,6 +152,7 @@ function PS.IconButton(b)
     if CS.IsTexture(pushed) then pushed:SetAlpha(0) end
     if CS.IsTexture(h) then Parts.Wash(h, 0) end
     Theme:Plate(b, { radius = R.control, fill = C.pitch, ring = C.hairStrong, inset = -1, keepRing = true })
+    if sign and Skin.SignStates(b, sign, 24) then Skin.Hide(b.Icon) end
 end
 
 -- The rows of a ScrollBox: `each(row)` for those that exist and those filled later.

@@ -238,10 +238,7 @@ function P.ScrollBar(sb)
         P.thumbLine = P.thumbLine or setmetatable({}, { __mode = "k" })
         P.thumbLine[sb] = line
     end
-    for _, key in ipairs({ "Back", "Forward" }) do
-        local arrow = sb[key]
-        if isWidget(arrow) then Skin.Tint(arrow.Texture, C.dim, true) end
-    end
+    Skin.ScrollArrows(sb)
 end
 
 -- Blizzard's fade of the chat, hooked once per function: windows wake and sleep with it.

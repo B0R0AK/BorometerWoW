@@ -30,16 +30,24 @@ OF.ICONS = ICONS
 
 local ROLE_ATLAS = { TANK = "roleicon-tiny-tank", HEALER = "roleicon-tiny-healer", DAMAGER = "roleicon-tiny-dps" }
 
--- Styles per symbol: an atlas, a file with coords, or a letter. Unknown atlas: first style.
+-- BoroUI's own signs (tools/gen-ui-icons.py): white with a dark edge, tinted with a colour of the theme.
+local C = ns.Theme.color
+local SIGN = "Interface\\AddOns\\BoroUI\\Media\\unit-%s.tga"
+local function sign(name, tint) return { file = SIGN:format(name), tint = tint or C.text } end
+local ROLE_SIGN = { TANK = sign("tank", C.info), HEALER = sign("healer", C.pos), DAMAGER = sign("damager", C.neg) }
+local READY_SIGN = { ready = sign("ready", C.pos), notready = sign("notready", C.neg), waiting = sign("waiting") }
+
+-- The first style is the default: BoroUI's signs. Styles per symbol: an atlas, a file with coords, or a letter. Unknown atlas: first style.
 local ROLE_LFG = { TANK = "UI-LFG-RoleIcon-Tank", HEALER = "UI-LFG-RoleIcon-Healer", DAMAGER = "UI-LFG-RoleIcon-DPS" }
 local ROLE_LETTER = { TANK = "T", HEALER = "H", DAMAGER = "D" }
 local STATE_FILE = "Interface\\CharacterFrame\\UI-StateIcon"
 OF.ICON_STYLES = {
-    role = { { "tiny", "Rund" }, { "lfg", "Groß" }, { "letter", "Buchstabe" } },
-    leader = { { "hud", "Krone" }, { "classic", "Klassisch" }, { "letter", "Buchstabe" } },
-    combat = { { "hud", "Schwerter" }, { "classic", "Klassisch" }, { "ember", "Glutpunkt" } },
-    resting = { { "hud", "Modern" }, { "classic", "Klassisch" }, { "letter", "Buchstabe" } },
-    ready = { { "mark", "Mit Schatten" }, { "raid", "Klein" }, { "letter", "Zeichen" } },
+    role = { { "boro", "BoroUI" }, { "tiny", "Rund" }, { "lfg", "Groß" }, { "letter", "Buchstabe" } },
+    leader = { { "boro", "BoroUI" }, { "hud", "Krone" }, { "classic", "Klassisch" }, { "letter", "Buchstabe" } },
+    combat = { { "boro", "BoroUI" }, { "hud", "Schwerter" }, { "classic", "Klassisch" }, { "ember", "Glutpunkt" } },
+    resting = { { "boro", "BoroUI" }, { "hud", "Modern" }, { "classic", "Klassisch" }, { "letter", "Buchstabe" } },
+    ready = { { "boro", "BoroUI" }, { "mark", "Mit Schatten" }, { "raid", "Klein" }, { "letter", "Zeichen" } },
+    assist = { { "boro", "BoroUI" }, { "classic", "Klassisch" } },
     pvp = { { "hud", "Wappen" }, { "circle", "Rund" } },
 }
 local function styleOf(f, key)
@@ -142,7 +150,11 @@ OF.IconWanted = wanted
 
 -- The look of a symbol by style; value = the deciding game state.
 local function buildLook(key, style, value)
-    if key == "role" then
+    if style == "boro" then
+        if key == "role" then return ROLE_SIGN[value]
+        elseif key == "ready" then return READY_SIGN[value] or READY_SIGN.waiting end
+        return sign(key, key == "combat" and C.neg)
+    elseif key == "role" then
         if style == "lfg" then return { atlas = ROLE_LFG[value] }
         elseif style == "letter" then return { letter = ROLE_LETTER[value] } end
         return { atlas = ROLE_ATLAS[value] }
@@ -153,15 +165,13 @@ local function buildLook(key, style, value)
     elseif key == "combat" then
         if style == "classic" then return { file = STATE_FILE, coords = { 0.5, 1, 0, 0.49 } }
         elseif style == "ember" then
-            local c = ns.Theme.color.neg
-            return { file = ns.Theme.ring, tint = c }
+            return { file = ns.Theme.ring, tint = C.neg }
         end
         return { atlas = "UI-HUD-UnitFrame-Player-CombatIcon" }
     elseif key == "ready" then
         -- Ready check marks are atlases.
         local marks = { ready = "UI-LFG-ReadyMark", notready = "UI-LFG-DeclineMark", waiting = "UI-LFG-PendingMark" }
         if style == "letter" then
-            local C = ns.Theme.color
             local letters = { ready = { "✓", C.pos }, notready = { "✗", C.neg }, waiting = { "?", C.dim } }
             local l = letters[value] or letters.waiting
             return { letter = l[1], color = l[2] }

@@ -25,10 +25,8 @@ local ELEMENTS = {
     { key = "power", label = "Kraft-Text", sample = "100" },
 }
 -- Symbols (Icons.lua).
-local ICON_SAMPLE = { role = "roleicon-tiny-healer", leader = "UI-HUD-UnitFrame-Player-Group-LeaderIcon",
-    raidtarget = "raid", ready = "ready", combat = "UI-HUD-UnitFrame-Player-CombatIcon",
-    resting = "UI-HUD-UnitFrame-Player-Rest-Flipbook", pvp = "UI-HUD-UnitFrame-Player-PVP-HordeIcon",
-    assist = "Interface\\GroupFrame\\UI-Group-AssistantIcon", otherparty = "groupfinder-eye-single" }
+local ICON_SAMPLE = { raidtarget = "raid", pvp = "UI-HUD-UnitFrame-Player-PVP-HordeIcon", otherparty = "groupfinder-eye-single" }
+local SIGN_VALUE = { role = "HEALER", ready = "ready" }
 for _, ic in ipairs(OF.ICONS or {}) do
     ELEMENTS[#ELEMENTS + 1] = { key = ic.key, label = ic.label, icon = ic }
 end
@@ -435,13 +433,12 @@ local function box(el)
         if a == "raid" then
             b.tex:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
             if SetRaidTargetIconTexture then SetRaidTargetIconTexture(b.tex, 8) end
-        elseif a == "ready" then
-            b.tex:SetAtlas("UI-LFG-ReadyMark")
-        elseif a and a:find("\\", 1, true) then
-            b.tex:SetTexture(a)
-        else
+        elseif a then
             b.tex:SetAtlas(a)
-            if el.key == "resting" then b.tex:SetTexCoord(0, 0.1666, 0, 0.1666) end
+        else
+            local look = OF.IconLook(el.key, "boro", SIGN_VALUE[el.key])
+            b.tex:SetTexture(look.file)
+            b.tex:SetVertexColor(look.tint[1], look.tint[2], look.tint[3], 1)
         end
     end
     b:SetScript("OnMouseDown", function(self, button)

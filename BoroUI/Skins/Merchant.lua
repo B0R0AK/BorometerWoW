@@ -14,8 +14,8 @@ local MS = {}
 ns.MerchantSkin = MS
 
 local boxes = setmetatable({}, { __mode = "k" })  -- item frame -> plate
-local ICON_BUTTONS = { "MerchantRepairAllButton", "MerchantRepairItemButton", "MerchantGuildBankRepairButton",
-    "MerchantSellAllJunkButton" }
+local ICON_BUTTONS = { MerchantRepairAllButton = "repairall", MerchantRepairItemButton = "repair",
+    MerchantGuildBankRepairButton = "repairguild", MerchantSellAllJunkButton = "junk" }
 local QUIET = { "MerchantMoneyInset", "MerchantMoneyBg", "MerchantExtraCurrencyInset", "MerchantExtraCurrencyBg" }
 
 local regionScratch = {}   -- reused list for GetRegions (no table per paint)
@@ -71,7 +71,7 @@ function MS.Paint()
     PS.Tab(global("MerchantFrameTab1"))
     PS.Tab(global("MerchantFrameTab2"))
     Parts.Dropdown(win.FilterDropdown)
-    for _, name in ipairs(ICON_BUTTONS) do PS.IconButton(global(name)) end
+    for name, sign in pairs(ICON_BUTTONS) do PS.IconButton(global(name), sign) end
     for _, name in ipairs(QUIET) do PS.Quiet(global(name)) end
     pageButton(global("MerchantPrevPageButton"), "left")
     pageButton(global("MerchantNextPageButton"), "right")

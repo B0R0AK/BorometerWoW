@@ -14,7 +14,7 @@ ns.LootRollSkin = RS
 RS.COUNT = 4
 
 local frames = setmetatable({}, { __mode = "k" })  -- roll frame -> { card, slot, boxes }
-local BUTTONS = { "NeedButton", "GreedButton", "TransmogButton", "PassButton" }
+local BUTTONS = { NeedButton = "need", GreedButton = "greed", TransmogButton = "transmog", PassButton = "pass" }
 
 local function build(f)
     local p = {}
@@ -41,10 +41,15 @@ local function build(f)
     end
     p.boxes = {}
     local box = f.LootButtonContainer
-    for _, key in ipairs(BUTTONS) do
+    for key, sign in pairs(BUTTONS) do
         local b = isWidget(box) and box[key]
         if isWidget(b) then
             p.boxes[key] = Theme:Plate(b, { radius = R.control, fill = C.well, ring = C.hair, inset = -2 })
+            if Skin.SignStates(b, sign, 22) then
+                -- Blizzard fades a locked button as a whole: no second darkening.
+                Skin.Tint(b:GetDisabledTexture(), C.inkSoft)
+                Skin.Veil(b:GetHighlightTexture(), 0)
+            end
         end
     end
     return p

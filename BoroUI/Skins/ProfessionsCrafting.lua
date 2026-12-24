@@ -182,8 +182,7 @@ local function page(p, card)
     local amount = p.CreateMultipleInputBox
     if usable(amount) then
         Parts.EditBox(amount)
-        CS.Glyph(amount.IncrementButton)
-        CS.Glyph(amount.DecrementButton)
+        Skin.Steppers(amount.DecrementButton, amount.IncrementButton)
     end
     CS.Glyph(p.LinkButton)
     for _, b in ipairs(type(p.InventorySlots) == "table" and p.InventorySlots or {}) do

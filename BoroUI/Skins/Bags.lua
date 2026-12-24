@@ -66,12 +66,7 @@ Skin:Register("Bags", "Blizzard_UIPanels_Game", function()
     styleBag(ContainerFrameCombinedBags)
     -- Search field and the sort button (shared by all bags).
     if Skin.IsWidget(BagItemSearchBox) then Skin.EditBox(BagItemSearchBox) end
-    local sort = BagItemAutoSortButton
-    if Skin.IsWidget(sort) and Skin.Once(sort) then
-        local plate = Theme:Plate(sort, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, inset = 2 })
-        sort:HookScript("OnEnter", function() plate:SetRing(C.ctlEdgeHi) end)
-        sort:HookScript("OnLeave", function() plate:SetRing(C.ctlEdge) end)
-    end
+    Skin.SignButton(BagItemAutoSortButton, "sort", 24)
 end)
 
 Skin.BagForTest = styleBag  -- tests

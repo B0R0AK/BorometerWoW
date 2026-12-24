@@ -190,26 +190,13 @@ function Skin.Slider(slider)
     end
 end
 
--- Stepper arrows beside a slider: dim glyphs, bright under the pointer (the hover rule).
-function Skin.Steppers(...)
-    for i = 1, select("#", ...) do
-        local b = select(i, ...)
+-- Stepper arrows beside a slider or a dropdown: Blizzard's art goes, BoroUI's arrows come.
+function Skin.Steppers(back, forward)
+    for i = 1, 2 do
+        local b = i == 1 and back or i == 2 and forward
         if isWidget(b) and Skin.Once(b) then
-            for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture" }) do
-                local t = type(b[get]) == "function" and b[get](b)
-                if isTexture(t) then Skin.Tint(t, C.dim, true) end
-            end
-            for _, r in ipairs({ b:GetRegions() }) do
-                if isTexture(r) then Skin.Tint(r, C.dim, true) end
-            end
-            local h = type(b.GetHighlightTexture) == "function" and b:GetHighlightTexture()
-            if isTexture(h) then h:SetAlpha(0) end
-            b:HookScript("OnEnter", function(self)
-                for _, r in ipairs({ self:GetRegions() }) do if isTexture(r) then Skin.Tint(r, C.inkHi, true) end end
-            end)
-            b:HookScript("OnLeave", function(self)
-                for _, r in ipairs({ self:GetRegions() }) do if isTexture(r) then Skin.Tint(r, C.dim, true) end end
-            end)
+            for _, r in ipairs({ b:GetRegions() }) do if isTexture(r) then r:SetAlpha(0) end end
+            Skin.Arrow(b, i == 1 and "left" or "right", 12)
         end
     end
 end

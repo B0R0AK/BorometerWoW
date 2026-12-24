@@ -130,13 +130,60 @@ function Skin.CloseButton(button)
     end
 end
 
--- A small button with one smooth sign on BoroUI's plate: "left", "right", "down", "max", "min".
--- The sign replaces Blizzard's state pictures, so the game still swaps normal, pressed and disabled itself.
+-- BoroUI's own signs (tools/gen-ui-icons.py) on Blizzard's buttons. A sign is set as the button's own
+-- pictures, so the game itself swaps normal, pressed and disabled: no script, nothing to read.
 local SIGN_PATH = "Interface\\AddOns\\BoroUI\\Media\\sign-"
 local SIGN_INKS = { GetNormalTexture = "inkSoft", GetPushedTexture = "lite", GetDisabledTexture = "dimmer" }
 local SIGN_SET = { GetNormalTexture = "SetNormalTexture", GetPushedTexture = "SetPushedTexture",
     GetDisabledTexture = "SetDisabledTexture" }
+-- Two arrows are the mirrored pictures of the others: file and the piece of it to show.
+local MIRRORED = { right = { "left", 1, 0, 0, 1 }, up = { "down", 0, 1, 1, 0 } }
 local signPlates = setmetatable({}, { __mode = "k" })
+
+function Skin.SignFile(sign) return SIGN_PATH .. sign .. ".tga" end
+
+local function signPicture(button, tex, sign, size, right, color)
+    if not isWidget(tex) then return end
+    local m = MIRRORED[sign]
+    if m then tex:SetTexCoord(m[2], m[3], m[4], m[5]) else tex:SetTexCoord(0, 1, 0, 1) end
+    tex:SetVertexColor(color[1], color[2], color[3], 1)
+    tex:SetAlpha(1)
+    tex:ClearAllPoints()
+    tex:SetPoint("CENTER", button, right and "RIGHT" or "CENTER", right or 0, 0)
+    tex:SetSize(size, size)
+end
+
+-- The sign in all states, `size` large, in the middle or with `right` measured from the right edge.
+function Skin.SignStates(button, sign, size, right)
+    if not isWidget(button) or type(button.SetNormalTexture) ~= "function" then return false end
+    local file = Skin.SignFile(MIRRORED[sign] and MIRRORED[sign][1] or sign)
+    for get, ink in pairs(SIGN_INKS) do
+        button[SIGN_SET[get]](button, file)
+        signPicture(button, button[get](button), sign, size, right, C[ink])
+    end
+    return true
+end
+
+-- A bare arrow: "left", "right", "up", "down"; brighter under the pointer. The caller hides Blizzard's.
+function Skin.Arrow(button, sign, size, right)
+    if not Skin.SignStates(button, sign, size, right) then return false end
+    button:SetHighlightTexture(Skin.SignFile(MIRRORED[sign] and MIRRORED[sign][1] or sign))
+    local lit = button:GetHighlightTexture()
+    signPicture(button, lit, sign, size, right, C.inkHi)
+    if isWidget(lit) then lit:SetBlendMode("BLEND") end
+    return true
+end
+
+-- The two arrow buttons of a scroll bar. Blizzard swaps the picture in its field Texture: it stays, invisible.
+function Skin.ScrollArrows(bar)
+    for key, sign in pairs({ Back = bar.isHorizontal and "left" or "up", Forward = bar.isHorizontal and "right" or "down" }) do
+        local b = bar[key]
+        if isWidget(b) and isWidget(b.Texture) and Skin.Arrow(b, sign, 12) then
+            Skin.Hide(b.Texture)
+            Skin.Hide(b.Overlay)
+        end
+    end
+end
 
 -- The plate behind the sign. No "hook" (own code after Blizzard's) is set on the button: some of
 -- these sit in windows that cast spells, where addon code must stay out.
@@ -160,23 +207,11 @@ local function signHover(tex, button, box)
     tex:SetSize(box - 2, box - 2)
 end
 
+-- A small button with one sign on BoroUI's plate.
 function Skin.SignButton(button, sign, box)
     if not isWidget(button) or type(button.SetNormalTexture) ~= "function" or not Skin.Once(button) then return end
     box = box or 22
-    local file = SIGN_PATH .. (sign == "right" and "left" or sign) .. ".tga"
-    for get, ink in pairs(SIGN_INKS) do
-        button[SIGN_SET[get]](button, file)
-        local tex = button[get](button)
-        if isWidget(tex) then
-            local c = C[ink]
-            tex:SetVertexColor(c[1], c[2], c[3], 1)
-            -- "right" is the left chevron mirrored.
-            if sign == "right" then tex:SetTexCoord(1, 0, 0, 1) else tex:SetTexCoord(0, 1, 0, 1) end
-            tex:ClearAllPoints()
-            tex:SetPoint("CENTER", button, "CENTER", 0, 0)
-            tex:SetSize(box - 6, box - 6)
-        end
-    end
+    Skin.SignStates(button, sign, box - 6)
     local glow = button:GetHighlightTexture()
     if isWidget(glow) then signHover(glow, button, box) end
     signPlate(button, box)
@@ -192,7 +227,7 @@ function Skin.SignDropdown(button, box)
     signPlate(button, box)
     signHover(button:CreateTexture(nil, "HIGHLIGHT"), button, box)
     local tex = button:CreateTexture(nil, "OVERLAY")
-    tex:SetTexture(SIGN_PATH .. "down.tga")
+    tex:SetTexture(Skin.SignFile("down"))
     tex:SetSize(box - 6, box - 6)
     tex:SetPoint("CENTER", button, "CENTER", 0, 0)
     tex:SetVertexColor(C.inkSoft[1], C.inkSoft[2], C.inkSoft[3], 1)
@@ -321,10 +356,7 @@ function Skin.ScrollBar(bar, bare)
             thumb:HookScript("OnLeave", function() plate:SetFill(C.thumb) end)
         end
     end
-    for _, key in ipairs({ "Back", "Forward" }) do
-        local arrow = bar[key]
-        if isWidget(arrow) then Skin.Tint(arrow.Texture, C.dim, true) end
-    end
+    Skin.ScrollArrows(bar)
 end
 
 -- Inset as a field: border off, comb with a hairline. Plates are kept by inset so a skin can move the fill.
@@ -426,7 +458,12 @@ function Skin.Dropdown(dd, bare)
     if not Skin.Once(dd) then return end
     if isWidget(dd.Background) then dd.Background:SetAlpha(0) end
     Theme:Plate(dd, { radius = Theme.radius.control, fill = C.well, ring = C.hairStrong, keepRing = true })
-    if isWidget(dd.Arrow) then Skin.Tint(dd.Arrow, C.dim, true) end
+    -- Blizzard's common dropdown knows its arrow by this method; other addons' arrows keep their picture.
+    if isWidget(dd.Arrow) and type(dd.GetArrowAtlas) == "function" and Skin.Arrow(dd, "down", 12, -13) then
+        Skin.Hide(dd.Arrow)
+    else
+        Skin.Tint(dd.Arrow, C.dim, true)
+    end
     if not bare and isWidget(dd.Text) then
         Skin.Font(dd.Text, "label", C.inkSoft)
         -- WowStyle2 sets the text gold on every state; it is put back to soft ink.

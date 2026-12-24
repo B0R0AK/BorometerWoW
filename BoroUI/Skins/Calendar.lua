@@ -38,17 +38,8 @@ local function day(b)
 end
 
 local function arrows()
-    for _, name in ipairs({ "CalendarPrevMonthButton", "CalendarNextMonthButton" }) do
-        local b = _G[name]
-        if isWidget(b) then
-            for _, t in ipairs({ b:GetNormalTexture(), b:GetPushedTexture(), b:GetDisabledTexture() }) do
-                if isWidget(t) then Skin.Tint(t, C.dim, true) end
-            end
-            Skin.Hide(b:GetHighlightTexture())
-            b:HookScript("OnEnter", function(self) Skin.Tint(self:GetNormalTexture(), C.inkHi, true) end)
-            b:HookScript("OnLeave", function(self) Skin.Tint(self:GetNormalTexture(), C.dim, true) end)
-        end
-    end
+    Skin.SignButton(CalendarPrevMonthButton, "left", 22)
+    Skin.SignButton(CalendarNextMonthButton, "right", 22)
 end
 
 local SIDE = { "CalendarViewHolidayFrame", "CalendarViewRaidFrame", "CalendarViewEventFrame", "CalendarCreateEventFrame",

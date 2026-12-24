@@ -1983,6 +1983,17 @@ test("skins: a window addon loaded in combat is skinned after combat", function(
     assert(ran)
 end)
 
+-- Get and set of a button's state pictures, like the client's.
+local function stateTextures(b)
+    for _, name in ipairs({ "Normal", "Pushed", "Disabled", "Highlight" }) do
+        local tex
+        b["Get" .. name .. "Texture"] = function() return tex end
+        b["Set" .. name .. "Texture"] = function(_, file)
+            tex = tex or S.newWidget()
+            tex:SetTexture(file)
+        end
+    end
+end
 test("bags: item buttons styled on every UpdateItems", function()
     local bag = CreateFrame("Frame", "ContainerFrame1")
     bag.NineSlice = w()
@@ -1990,8 +2001,16 @@ test("bags: item buttons styled on every UpdateItems", function()
     function bag:EnumerateValidItems() return ipairs(items) end
     function bag:UpdateItems() end
     S.loaded.Blizzard_UIPanels_Game = true
+    local sort, oldSort = CreateFrame("Button"), rawget(_G, "BagItemAutoSortButton")
+    stateTextures(sort)
+    sort:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
+    BagItemAutoSortButton = sort
     -- Bags registered for Blizzard_UIPanels_Game, which the stub reports loaded now.
     S.fire("ADDON_LOADED", "Blizzard_UIPanels_Game")
+    BagItemAutoSortButton = oldSort
+    assert(sort:GetNormalTexture().texture:find("sign-sort.tga", 1, true) and sort:GetPushedTexture().texture:find("sign-sort.tga", 1, true)
+        and sort:GetNormalTexture().vcolor[1] == ns.Theme.color.inkSoft[1], "BoroUI's sort sign")
+    assert(ns.Skin.SignPlate(sort) and #sort.hooks == 0, "on a plate, no script hook")
     local item = w(); item.icon = w()
     function item.icon:SetTexCoord(...) self.coords = { ... } end
     items[1] = item
@@ -22613,6 +22632,17 @@ local function npcShow(win, shown)
     bzW(win).shown = shown
     probe.scripts[shown and "OnShow" or "OnHide"](probe)
 end
+-- BoroUI's sign as the button's own pictures: the game swaps them with the state.
+local function assertSign(b, file, coords, disabled)
+    local C = ns.Theme.color
+    for get, ink in pairs({ GetNormalTexture = C.inkSoft, GetPushedTexture = C.lite, GetDisabledTexture = disabled or C.dimmer }) do
+        local t = b[get](b)
+        if bzBack[t] then t = bzW(t) end
+        assert(t.texture:find("sign-" .. file .. ".tga", 1, true), file .. ": " .. get .. " is " .. tostring(t.texture))
+        assert(t.vcolor[1] == ink[1] and t.vcolor[3] == ink[3] and t.alpha == 1, file .. ": ink of " .. get)
+        if coords then for i, v in ipairs(coords) do assert(t.texCoord[i] == v, file .. ": turned") end end
+    end
+end
 -- The card of the shared window look: plate, title band, Anton title left, quiet close.
 local function assertCard(fx, where)
     local T = ns.Theme
@@ -22671,10 +22701,12 @@ test("merchant skin: card, goods as equal boxes on the item frames, tabs, repair
             "inks as the buttons' own font objects: gold word on the chosen pill")
         assert(bzW(fx.tab2.MiddleHighlight).texture == T.bar and bzW(fx.tab2.MiddleHighlight).blend == "ADD" and bzW(fx.tab2.LeftHighlight).alpha == 0,
             "hover veil from Blizzard's highlight piece, light, not gold")
-        -- Repair buttons: slot art off, symbol stays, box, hover wash.
-        assert(bzW(fx.repairSlot).alpha == 0 and bzW(fx.repairAll.Icon).alpha == nil, "repair: slot art off, symbol stays")
-        assert(bzW(fx.repairAll:GetPushedTexture()).alpha == 0 and bzW(fx.repairAll:GetHighlightTexture()).texture == T.bar, "pushed art off, wash")
-        assert(bzW(fx.junk.Icon).alpha == nil, "Blizzard's junk button is skinned the same way")
+        -- Repair buttons: slot art off, BoroUI's sign, box, hover wash.
+        assert(bzW(fx.repairSlot).alpha == 0 and bzW(fx.repairAll:GetHighlightTexture()).texture == T.bar, "slot art off, wash")
+        for b, sign in pairs({ [fx.repairAll] = "repairall", [fx.repairItem] = "repair", [fx.repairGuild] = "repairguild", [fx.junk] = "junk" }) do
+            assertSign(b, sign)
+            assert(b.Icon and bzW(b.Icon).alpha == 0 and bzW(b.Icon).texture == nil, sign .. ": Blizzard's symbol is there, unseen and unchanged")
+        end
         -- Page arrows, page text, filter, money line.
         assert(bzW(fx.prevBg).alpha == 0 and bzW(fx.prev:GetNormalTexture()).vcolor[1] == T.color.inkSoft[1]
             and bzW(fx.prev:GetNormalTexture()).texture:find("sign-left.tga", 1, true) and ns.Skin.SignPlate(fx.prev),
@@ -23032,7 +23064,8 @@ test("bank skin: registered, the generic window skin is gone; card, item places 
         end
         -- Head: search, sort, the bag row.
         assert(bzW(fx.search.Left).alpha == 0 and bzW(fx.search).font[1] == T.body and bzW(fx.search.searchIcon).vcolor[1] == C.dim[1], "search box as a field")
-        assert(bzW(fx.sort:GetNormalTexture()).vcolor[1] == C.dim[1] and bzW(fx.sort:GetHighlightTexture()).texture == T.bar, "sort button in smoke")
+        assertSign(fx.sort, "sort")
+        assert(bzW(fx.sort:GetHighlightTexture()).texture == T.bar and ns.Skin.SignPlate(fx.sort), "sort button on BoroUI's plate")
         assert(bzW(fx.bagText).tc[1] == C.dim[1] and bzW(fx.bagCostLabel).tc[1] == C.dim[1], "labels of the bag row in smoke, no gold")
         local copy = PS.FontCopy("NumberFontNormalRight", "gold")
         assert(bzW(fx.bagCost.GoldButton).normalFont == copy, "price of the next bag slot: the number in gold")
@@ -24022,7 +24055,7 @@ test("own loot window: the handle in the move mode has the size of BoroUI's wind
     HolderFitTest, HolderFitPlain = nil, nil
 end)
 
-test("loot roll skin: card under Blizzard's timer, quality ring, timer as a fine trace, roll buttons keep their art and clicks; no hook", function()
+test("loot roll skin: card under Blizzard's timer, quality ring, timer as a fine trace, roll buttons with BoroUI's signs and Blizzard's clicks; no hook", function()
     local RS, T = ns.LootRollSkin, ns.Theme
     local skin = ns.Skin._byName("LootRoll")
     local label, group = ns.SkinLabels:Get("LootRoll")
@@ -24045,11 +24078,12 @@ test("loot roll skin: card under Blizzard's timer, quality ring, timer as a fine
         local timer = bzW(f.Timer)
         assert(timer.barTexture == T.bar and timer.color[1] == T.color.amber[1] and timer.h == 3, "timer: a fine amber trace")
         assert(timer.value == nil and timer.min == nil, "its values are Blizzard's")
-        for _, key in ipairs({ "NeedButton", "GreedButton", "TransmogButton", "PassButton" }) do
+        for key, sign in pairs({ NeedButton = "need", GreedButton = "greed", TransmogButton = "transmog", PassButton = "pass" }) do
             local b = f.LootButtonContainer[key]
             assert(p.boxes[key] and p.boxes[key].owner == b, key .. ": a quiet box")
-            assert(bzW(b:GetNormalTexture()).alpha == nil and bzW(b:GetNormalTexture()).vcolor == nil and bzW(b).alpha == nil,
-                key .. ": Blizzard's symbol and state untouched")
+            -- Blizzard fades a locked button itself, so the sign keeps its ink there.
+            assertSign(b, sign, nil, T.color.inkSoft)
+            assert(bzW(b).alpha == nil, key .. ": the button's own fading is Blizzard's")
         end
         assert(RS.State(f2) == nil, "the other frames wait for their roll")
         -- Blizzard reuses the frame for the next item (START_LOOT_ROLL), a frame later it is painted.
@@ -24660,7 +24694,8 @@ test("junk: Blizzard's own function and button are preferred; BoroUI's button on
             bzW(fx.junk).shown = true  -- Blizzard shows its own button then
             S.fire("MERCHANT_SHOW")
             assert(J.Button() == nil or not J.Button().shown, "Blizzard's button is there: no second one")
-            assert(bzW(fx.junk.Icon).alpha == nil and ns.MerchantSkin.IsOn(), "Blizzard's button carries the merchant skin")
+            assertSign(fx.junk, "junk")
+            assert(bzW(fx.junk.Icon).alpha == 0 and ns.MerchantSkin.IsOn(), "Blizzard's button carries the merchant skin")
             assert(J.Run(false) == true and api.sellAll == 1 and #api.used == 0 and not J.IsRunning(), "Blizzard's function, once")
             assert(api.said[1] == "Junk sold: 2 for 3\194\160s 50\194\160c", "sum from the bags before the sale")
         end)
@@ -24672,7 +24707,7 @@ test("junk: Blizzard's own function and button are preferred; BoroUI's button on
             assert(b and b.shown and b.parent == fx.win and b.w == 36, "BoroUI's button in the merchant window")
             local pt = b.points[#b.points]
             assert(pt[1] == "BOTTOMRIGHT" and pt[4] == -148 and pt[5] == 33, "no repair: Blizzard's place for a merchant without repair")
-            assert(b.icon.atlas == "SpellIcon-256x256-SellJunk" and b.icon.desaturated ~= true, "the client's junk symbol")
+            assert(b.icon.texture:find("sign-junk.tga", 1, true) and b.icon.vcolor[1] == ns.Theme.color.inkSoft[1], "BoroUI's junk sign")
             api.repair = true
             S.fire("MERCHANT_UPDATE")
             S.runTimers(true)
@@ -25805,7 +25840,8 @@ test("professions crafting skin: a switch of its own, painter of the window; lis
         assert(c.create:GetNormalTexture() ~= nil and bzW(c.create:GetDisabledTexture()).alpha == 0 and bzW(c.create.Left).alpha == 0,
             "Create: the one hot button, gold only while enabled")
         assert(c.createAll:GetNormalTexture() == nil and bzW(c.createAll.Left).alpha == 0, "Create All quiet")
-        assert(bzW(c.amount.Left).alpha == 0 and bzW(c.amount.IncrementButton:GetNormalTexture()).vcolor[1] == T.color.dim[1], "amount box and steppers")
+        assert(bzW(c.amount.Left).alpha == 0 and bzW(c.amount.IncrementButton:GetNormalTexture()).vcolor[1] == T.color.inkSoft[1], "amount box and steppers")
+        assertSign(c.amount.IncrementButton, "left", { 1, 0, 0, 1 })
         assert(bzW(c.help.I).vcolor[1] == T.color.inkSoft[1] and bzW(c.help).points == nil and bzW(c.help).scale == nil, "help in BoroUI's inks, where it is")
         -- The overview shown instead: the wells go with their panels.
         bzW(c.list).shown, bzW(c.form).shown = false, false
@@ -26394,7 +26430,8 @@ test("platynator, coolinator, chattynator: settings windows as BoroUI windows by
         assert(PS.TabState(tab1).chosen and not PS.TabState(tab2).chosen, "top tabs")
         assert(bzW(button.Left).alpha == 0 and bzW(check:GetCheckedTexture()).vcolor[1] == T.color.gold[1], "button and check")
         assert(bzW(dropdown.Background).alpha == 0 and bzW(slider.Slider.Left).alpha == 0, "dropdown and slider")
-        assert(bzW(slider.Back:GetNormalTexture()).vcolor[1] == T.color.dim[1], "stepper in smoke")
+        assertSign(slider.Back, "left", { 0, 1, 0, 1 })
+        assertSign(slider.Forward, "left", { 1, 0, 0, 1 })
         assert(bzW(inset.Bg).alpha == 0 and bzW(inset.NineSlice).alpha == 0, "inset art invisible")
         -- Open: a later tab is built on its first show and painted after the click.
         local late = k.panelButton("Import")
@@ -30268,12 +30305,14 @@ test("friends list: flat rows, online names in class colour, offline dim; a secr
     LOCALIZED_CLASS_NAMES_MALE = { MAGE = "Magier" }
     RAID_CLASS_COLORS = { MAGE = { r = 0.25, g = 0.78, b = 0.92 } }
     local rowsOf = { { connected = true, className = "Magier" }, { connected = false, className = "Magier" },
-        { connected = true, className = S.secret("Magier") } }
+        { connected = true, className = S.secret("Magier") }, { connected = true, className = "Magier", afk = true },
+        { connected = true, className = "Magier", dnd = true }, { connected = true, className = "Magier", afk = S.secret(true) } }
     C_FriendList = { GetFriendInfoByIndex = function(i) return rowsOf[i] end }
     local function row(id)
         local b = CreateFrame("Button")
         b.buttonType, b.id = 3, id
-        b.background, b.name, b.info = w(), b:CreateFontString(), b:CreateFontString()
+        b.background, b.name, b.info, b.status = w(), b:CreateFontString(), b:CreateFontString(), w()
+        b.status:SetTexture("Interface\\FriendsFrame\\StatusIcon-Online")
         b.name:SetTextColor(0.51, 0.77, 1)  -- what Blizzard set
         FL.Row(b)
         return b
@@ -30283,6 +30322,27 @@ test("friends list: flat rows, online names in class colour, offline dim; a secr
     assert(on.name.tc[1] == 0.25 and on.name.tc[3] == 0.92, "online: class colour")
     assert(off.name.tc[1] == C.dim[1], "offline: dim")
     assert(hidden.name.tc[1] == C.text[1], "secret class: plain text ink")
+    -- The status sign lies over Blizzard's picture, which stays, unseen.
+    local function sign(b, file, ink)
+        local s = FL.SignOf(b)
+        assert(s.shown and s.texture:find("sign-" .. file .. ".tga", 1, true) and s.vcolor[1] == ink[1], file)
+        assert(b.status.alpha == 0 and b.status.texture:find("StatusIcon-Online", 1, true), file .. ": Blizzard's picture unseen, unchanged")
+    end
+    sign(on, "online", C.pos)
+    sign(off, "offline", C.dimmer)
+    sign(row(4), "away", C.amber)
+    sign(row(5), "busy", C.neg)
+    local secret = row(6)
+    assert(not FL.SignOf(secret).shown and secret.status.alpha == 1, "secret answer: Blizzard's picture")
+    -- Battle.net: the account's own state or the game's.
+    C_BattleNet = { GetFriendAccountInfo = function(i) return { isAFK = false, isDND = false,
+        gameAccountInfo = { isOnline = i < 3, className = "Magier", isGameAFK = i == 1, isGameBusy = i == 2 } } end }
+    on.buttonType = 2
+    for i, want in ipairs({ { "away", C.amber }, { "busy", C.neg }, { "offline", C.dimmer } }) do
+        on.id = i
+        FL.Row(on)
+        sign(on, want[1], want[2])
+    end
     C_FriendList, C_BattleNet = oldF, oldB
     FRIENDS_BUTTON_TYPE_WOW, FRIENDS_BUTTON_TYPE_BNET, LOCALIZED_CLASS_NAMES_MALE = nil, nil, nil
 end)
@@ -31442,6 +31502,35 @@ test("unit frames: AFK, DND and unconscious in the health text, behind their own
     S.unitExists = before
 end)
 
+test("unit frames: BoroUI's signs by default, in the theme's colours; Blizzard's pictures stay a choice", function()
+    local OF, C = ns.OwnFramesModule, ns.Theme.color
+    for _, w in ipairs({ { "role", "TANK", "tank", C.info }, { "role", "HEALER", "healer", C.pos }, { "role", "DAMAGER", "damager", C.neg },
+        { "leader", nil, "leader", C.text }, { "assist", nil, "assist", C.text }, { "combat", nil, "combat", C.neg },
+        { "resting", nil, "resting", C.text }, { "ready", "ready", "ready", C.pos }, { "ready", "notready", "notready", C.neg },
+        { "ready", "waiting", "waiting", C.text } }) do
+        assert(OF.ICON_STYLES[w[1]][1][1] == "boro", w[1] .. ": BoroUI's sign is the default")
+        local look = OF.IconLook(w[1], "boro", w[2])
+        assert(look.file:find("unit-" .. w[3] .. ".tga", 1, true) and look.tint == w[4], w[3])
+    end
+    assert(OF.IconLook("role", "boro", "NONE") == nil, "no role, no sign")
+    local f, o = OF.GetFrame("player"), OF.FrameConfig("player")
+    local before, elements, combat = S.unitExists, o.elements, UnitAffectingCombat
+    S.unitExists = { player = true }
+    o.elements = { combat = { show = true } }
+    UnitAffectingCombat = function() return true end
+    OF.UpdateIcons(f)
+    local t = f.icons.combat
+    assert(t.shown and t.texture:find("unit-combat.tga", 1, true) and t.vcolor[1] == C.neg[1], "in combat")
+    o.elements.combat.style = "hud"
+    OF.UpdateIcons(f)
+    assert(t.atlas == "UI-HUD-UnitFrame-Player-CombatIcon" and t.vcolor[1] == 1, "Blizzard's swords, untinted")
+    UnitAffectingCombat = function() return S.secret(true) end
+    OF.UpdateIcons(f)
+    assert(not t.shown, "a secret answer hides the sign")
+    UnitAffectingCombat, S.unitExists, o.elements = combat, before, elements
+    OF.UpdateIcons(f)
+end)
+
 test("unit frames: PvP, assistant and other group symbols, off until switched on", function()
     local OF = ns.OwnFramesModule
     local f = OF.GetFrame("party1")
@@ -31464,7 +31553,7 @@ test("unit frames: PvP, assistant and other group symbols, off until switched on
         "faction and other group events for the frame's unit")
     OF.UpdateIcons(f)
     assert(f.icons.pvp.shown and f.icons.pvp.atlas == "UI-HUD-UnitFrame-Player-PVP-HordeIcon", "PvP: faction crest")
-    assert(f.icons.assist.shown and f.icons.assist.texture:find("AssistantIcon"), "assistant")
+    assert(f.icons.assist.shown and f.icons.assist.texture:find("unit-assist.tga", 1, true), "assistant")
     assert(f.icons.otherparty.shown and f.icons.otherparty.atlas == "groupfinder-eye-single", "in another group")
     S.ffa = true
     OF.UpdateIcons(f)
@@ -34457,15 +34546,31 @@ test("controls: buttons, edit boxes, dropdowns and scroll bars look the same fro
         -- Dropdowns.
         local d1, d2 = CreateFrame("Button"), CreateFrame("Button")
         d1.Arrow, d2.Arrow = S.newWidget(), S.newWidget()
+        d1.GetArrowAtlas, d2.GetArrowAtlas = false, false  -- the stand-in answers every method
         Skin.Dropdown(d1)
         Parts.Dropdown(d2)
         same(d1, d2, "dropdown")
-        assert(d1.Arrow.vcolor[1] == C.dim[1] and d2.Arrow.vcolor[1] == C.dim[1], "arrow in smoke")
+        assert(d1.Arrow.vcolor[1] == C.dim[1] and d2.Arrow.vcolor[1] == C.dim[1], "an unknown arrow: in smoke")
+        -- Blizzard's common dropdown: BoroUI's arrow, Blizzard's is there but unseen.
+        local d3 = CreateFrame("Button")
+        d3.Arrow = S.newWidget()
+        function d3:GetArrowAtlas() return "common-dropdown-a-button" end
+        stateTextures(d3)
+        Skin.Dropdown(d3)
+        assertSign(d3, "down", { 0, 1, 0, 1 })
+        assert(d3.Arrow.alpha == 0 and d3.Arrow.texture == nil and #d3.hooks == 0, "Blizzard's arrow unseen; no script hook")
+        local lit = d3:GetHighlightTexture()
+        assert(lit.vcolor[1] == C.inkHi[1] and lit.blend == "BLEND" and lit.points[#lit.points][3] == "RIGHT", "brighter under the pointer, at the right edge")
         -- Scroll bars: same track and thumb; the bare one gets no hook.
         local function bar()
             local s = CreateFrame("Frame")
             s.Track = CreateFrame("Frame")
             s.Track.Thumb = CreateFrame("Frame")
+            for _, key in ipairs({ "Back", "Forward" }) do
+                s[key] = CreateFrame("Button")
+                s[key].Texture, s[key].Overlay = S.newWidget(), S.newWidget()
+                stateTextures(s[key])
+            end
             return s
         end
         local s1, s2 = bar(), bar()
@@ -34474,6 +34579,16 @@ test("controls: buttons, edit boxes, dropdowns and scroll bars look the same fro
         same(s1.Track, s2.Track, "scroll track")
         same(s1.Track.Thumb, s2.Track.Thumb, "scroll thumb")
         assert(#s2.Track.Thumb.hooks == 0, "bare scroll bar: no script hook")
+        for _, s in ipairs({ s1, s2 }) do
+            assertSign(s.Back, "down", { 0, 1, 1, 0 })
+            assertSign(s.Forward, "down", { 0, 1, 0, 1 })
+            assert(s.Back.Texture.alpha == 0 and s.Back.Overlay.alpha == 0 and #s.Back.hooks == 0, "Blizzard's arrow unseen, no hook")
+        end
+        local flat = bar()
+        flat.isHorizontal = true
+        Skin.ScrollBar(flat, true)
+        assertSign(flat.Back, "left", { 0, 1, 0, 1 })
+        assertSign(flat.Forward, "left", { 1, 0, 0, 1 })
     end)
     Theme.Plate = plate
     if not ok then error(err, 0) end

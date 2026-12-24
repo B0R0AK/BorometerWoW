@@ -145,8 +145,9 @@ local function build(win)
     b:SetSize(36, 36)
     b.plate = Theme:Plate(b, { radius = R.control, fill = C.pitch, ring = C.hairStrong, inset = -1, keepRing = true })
     b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetAllPoints(b)
-    b.icon:SetAtlas("SpellIcon-256x256-SellJunk")
+    b.icon:SetPoint("CENTER")
+    b.icon:SetSize(24, 24)
+    b.icon:SetTexture(ns.Skin.SignFile("junk"))
     b.wash = Theme:Plate(b, { radius = R.control, fill = C.pickWash, ring = false, base = 1 })
     b.wash:SetShown(false)
     b:SetScript("OnEnter", function(self) self.wash:SetShown(true) tooltip(self) end)
@@ -177,7 +178,7 @@ function J.Place()
     else
         button:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -148, 33)
     end
-    button.icon:SetDesaturated(not J.Any())
+    ns.Skin.Tint(button.icon, J.Any() and C.inkSoft or C.dimmer)
     button:Show()
 end
 function J.Button() return button end  -- tests

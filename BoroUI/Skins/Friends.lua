@@ -24,15 +24,26 @@ local function classColor(className)
     return colors and tokens[className] and colors[tokens[className]]
 end
 
--- Is this friend online, and which class do they play? Asked from the game, like Blizzard's row does.
+-- The state as the name of its sign; nil when one of the answers is a secret value.
+local function stateOf(online, away, gameAway, busy, gameBusy)
+    if ns.IsSecret(online) or ns.IsSecret(away) or ns.IsSecret(gameAway) or ns.IsSecret(busy) or ns.IsSecret(gameBusy) then
+        return nil
+    end
+    return not online and "offline" or (away or gameAway) and "away" or (busy or gameBusy) and "busy" or "online"
+end
+
+-- Is this friend online, which class do they play, and which sign fits? Asked from the game, like Blizzard's row does.
 local function friend(button)
     if button.buttonType == rawget(_G, "FRIENDS_BUTTON_TYPE_WOW") then
         local info = C_FriendList.GetFriendInfoByIndex(button.id)
-        if info then return info.connected, info.className end
+        if info then return info.connected, info.className, stateOf(info.connected, info.afk, nil, info.dnd) end
     elseif button.buttonType == rawget(_G, "FRIENDS_BUTTON_TYPE_BNET") then
         local account = C_BattleNet.GetFriendAccountInfo(button.id)
         local game = account and account.gameAccountInfo
-        if game then return game.isOnline, game.className end
+        if game then
+            return game.isOnline, game.className,
+                stateOf(game.isOnline, account.isAFK, game.isGameAFK, account.isDND, game.isGameBusy)
+        end
     end
 end
 
@@ -45,6 +56,26 @@ local function face(fs, file)
 end
 
 local done = setmetatable({}, { __mode = "k" })  -- rows dressed once (weak keys: no leak)
+
+-- The status sign: BoroUI's picture over Blizzard's, which stays in the row, invisible.
+local STATUS_INK = { online = C.pos, away = C.amber, busy = C.neg, offline = C.dimmer }
+local signs = setmetatable({}, { __mode = "k" })  -- row -> BoroUI's texture
+local function status(button, state)
+    if not isWidget(button.status) then return end
+    button.status:SetAlpha(state and 0 or 1)
+    local sign = signs[button]
+    if not sign then
+        sign = button:CreateTexture(nil, "ARTWORK")
+        sign:SetSize(14, 14)
+        sign:SetPoint("CENTER", button.status, "CENTER", 0, 0)
+        signs[button] = sign
+    end
+    sign:SetShown(state ~= nil)
+    if not state then return end
+    sign:SetTexture(Skin.SignFile(state))
+    Skin.Tint(sign, STATUS_INK[state])
+end
+function FL.SignOf(button) return signs[button] end  -- tests
 
 -- Runs after Blizzard filled a row; Blizzard sets colours on every fill, so ours are set again each time.
 function FL.Row(button)
@@ -62,7 +93,8 @@ function FL.Row(button)
             Skin.Tint(pass.DisabledTexture, C.dimmer, true)
         end
     end
-    local online, className = friend(button)
+    local online, className, state = friend(button)
+    status(button, state)
     local ink = C.dim
     if ns.IsPlain(online) and online then
         local cc = classColor(className)
