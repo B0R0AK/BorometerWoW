@@ -3720,3 +3720,6 @@ T["Alle Skins auf einmal: Blizzards Fenster und die unterstützter Addons. Ein- 
 T["Ein und aus auf der Seite „Charakter und Talente“"] = "On and off on the page “Character and talents”"
 T["Ein und aus auf der Seite „Aktionsleisten“"] = "On and off on the page “Action bars”"
 T["Ein und aus auf der Seite „Händler und Automatik“"] = "On and off on the page “Vendors and automation”"
+T["Anbieten"] = "List"
+T["Wer"] = "Who"
+T["Suchen"] = "Browse"

@@ -54,6 +54,7 @@ local function face(fs, file)
     if type(size) ~= "number" or size <= 0 then size = Theme.fs.sm end
     fs:SetFont(file, size, Theme:Flags(""))
 end
+FL.Face = face
 
 local done = setmetatable({}, { __mode = "k" })  -- rows dressed once (weak keys: no leak)
 

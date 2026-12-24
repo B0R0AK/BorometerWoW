@@ -24482,6 +24482,272 @@ test("quest dialog: every page dark with light text, heads over a hairline, rewa
     if not ok then error(err, 0) end
 end)
 
+-- Forever's group finder (Skins/GroupFinder.lua, GroupFinderListing.lua, 24.12.2026): until then it only
+-- had the generic window skin, which left the three pages (portrait windows of their own) in stone.
+local gfFx
+local function gfSign(tex, file, ink, where)
+    local w = bzW(tex)
+    assert(w.texture and w.texture:find("unit-" .. file .. ".tga", 1, true), where .. ": BoroUI's sign, got " .. tostring(w.texture))
+    assert(w.vcolor[1] == ink[1] and w.vcolor[3] == ink[3], where .. ": in the role's colour")
+end
+test("group finder (Forever): one card with one band, the pages without stone, frame and portrait, the tabs as pills in the head; no hook", function()
+    local GF, T, CS = ns.GroupFinderSkin, ns.Theme, ns.CharacterSkin
+    local C = T.color
+    local skin = ns.Skin._byName("LFGParentFrame")
+    assert(skin and skin.addon == "Blizzard_GroupFinder_VanillaStyle" and ns.Skin:IsEnabled("LFGParentFrame"), "under its old switch")
+    local source = io.open("BoroUI/Skins/Windows.lua"):read("*a")
+    assert(not source:find('{ "LFGParentFrame"', 1, true), "the generic window skin (with hooks) no longer lists it")
+    assert(not GF.IsOn(), "without Blizzard's window the skin stays out")
+    gfFx = S.foreverGroupFinder(npcMk)
+    local fx = gfFx
+    fx.role = S.secret("role", "string")
+    fx.globals.UnitGroupRolesAssigned = function() return fx.role end
+    withGlobals(fx.globals, function(callbacks)
+        fx.callbacks = callbacks
+        fx.open(2)
+        skin.fn()
+        assert(GF.IsOn(), "skin runs")
+        -- One card, one band: on the window. The pages carry none.
+        local o = CS.Card(fx.win)
+        assert(o and o.frame.parent == fx.win and o.plate and o.band and o.head, "card with a head band on the window")
+        for name, p in pairs(fx.pages) do
+            assert(CS.Card(p.frame) == nil, name .. ": no second card or band")
+            for _, f in ipairs(p.frames) do assert(bzW(f).alpha == 0, name .. ": frame art and portrait invisible") end
+            for key, tex in pairs(p.art) do assert(bzW(tex).alpha == 0, name .. ": stone " .. tostring(key) .. " invisible") end
+            if p.insetBg then assert(bzW(p.insetBg).alpha == 0, name .. ": inset art invisible") end
+            local title = bzW(p.title)
+            local at = title.points[#title.points]
+            assert(title.font[1] == T.display and title.tc[1] == C.text[1], name .. ": title in Anton, text ink")
+            assert(at[1] == "LEFT" and at[2] == p.frame and at[4] == 14 and at[5] == -13, name .. ": title left in the band")
+        end
+        assert(bzW(fx.eye).alpha == 0, "the eye in the corner invisible")
+        assert(bzW(fx.close:GetNormalTexture()).alpha == 0 and ns.Skin.CloseGlyphOf(fx.close), "the close button under its own name: quiet sign")
+        -- Tabs: Blizzard's side tabs, in the band as pills with a word.
+        local words = { "Anbieten", "Suchen", "Wer" }
+        for i, tab in ipairs(fx.tabs) do
+            local p, w = GF.PillOf(tab), bzW(tab)
+            assert(p and p.pill.owner == tab and p.word.parent == bzW(tab), "tab " .. i .. ": pill and word on Blizzard's tab")
+            assert(p.word.text == ns.L(words[i]) and ns.LocaleEN[words[i]], "tab " .. i .. ": its word, translated")
+            for _, key in ipairs({ "Background", "Icon", "SelectedTexture" }) do
+                assert(bzW(tab[key]).alpha == 0, "tab " .. i .. ": " .. key .. " invisible")
+            end
+            assert(bzW(tab.HighlightTexture).texture == T.bar and bzW(tab.HighlightTexture).blend == "ADD", "hover veil, not gold")
+            assert(w._frameLevel == 15 and w.h == 20, "above the pages, which take the mouse")
+            local chosen = i == 2
+            assert(p.chosen == chosen and p.pill.ring[1].vcolor[1] == (chosen and C.gold or C.hair)[1], "gold ring on the open page's pill only")
+            assert(p.word.tc[1] == (chosen and C.gold or C.dim)[1], "gold word on the open page's pill only")
+        end
+        local last, mid = bzW(fx.tabs[3]).points, bzW(fx.tabs[2]).points
+        assert(#last == 1 and last[1][1] == "RIGHT" and last[1][2] == fx.win and last[1][3] == "TOPRIGHT" and last[1][5] == -13,
+            "the last pill stands in the band, before the close sign")
+        assert(#mid == 1 and mid[1][2] == fx.tabs[3] and mid[1][3] == "LEFT", "the others left of it")
+        -- Another page: Blizzard checks its tab; the click paints one frame later.
+        local paints, paint = 0, GF.Paint
+        GF.Paint = function() paints = paints + 1 paint() end
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(paints == 0, "closed: nothing listens")
+        npcShow(fx.win, true)
+        S.runTimers(true)
+        fx.open(1)
+        S.fire("GLOBAL_MOUSE_UP")
+        S.fire("LFG_LIST_SEARCH_RESULT_UPDATED")
+        S.fire("LFG_LIST_SEARCH_RESULT_UPDATED")
+        S.runTimers(true)
+        assert(paints == 3, "show, a frame later, and one paint for click and events together")
+        assert(GF.PillOf(fx.tabs[1]).chosen and not GF.PillOf(fx.tabs[2]).chosen, "the pill follows Blizzard's tab")
+        assert(#bzW(fx.tabs[3]).points == 1, "placed once")
+        npcShow(fx.win, false)
+        GF.Paint = paint
+        bzClean("group finder shell")
+    end)
+end)
+
+test("group finder: filters on a plate, groups as rows with plates, numbers gold, BoroUI's role signs, the chosen row gold, also after reuse; a secret value is not looked at", function()
+    local GF, T, PS = ns.GroupFinderSkin, ns.Theme, ns.PanelSkin
+    local C = T.color
+    local fx = gfFx
+    withGlobals(fx.globals, function()
+        fx.open(2)
+        npcShow(fx.win, true)
+        S.runTimers(true)
+        -- The filter strip: BoroUI's own plate under Blizzard's dropdowns, which stay where they are.
+        local filters = GF.Own(fx.browse).filters
+        assert(filters.parent == fx.browse and filters.plate and filters._frameLevel == 6, "own plate in the page, under its controls")
+        assert(filters.points[1][2] == fx.browse and filters.points[1][5] == -30 and filters.label.text == T.Upper(ns.L("Filter")), "under the band, with its word")
+        for _, dd in ipairs({ fx.category, fx.activity }) do
+            assert(bzW(dd.Background).alpha == 0 and bzW(dd).points == nil, "dropdown in BoroUI's look, not moved")
+        end
+        assert(bzW(fx.refresh:GetNormalTexture()).alpha == 0 and bzW(fx.refresh.Icon).alpha == nil, "refresh: box art gone, symbol stays")
+        assert(bzW(fx.browse.ScrollBar.Backplate).alpha == 0, "scroll bar")
+        -- One hot button, the other quiet.
+        assert(bzW(fx.invite:GetNormalTexture()).texture ~= nil and bzW(fx.invite.Left).alpha == 0, "invite is the hot button")
+        assert(fx.message:GetNormalTexture() == nil and bzW(fx.message.Left).alpha == 0, "whisper is quiet")
+        -- Rows.
+        local head, nested, row = fx.browseRows[1], fx.browseRows[2], fx.browseRows[3]
+        assert(bzW(head.ResultBG).alpha == 0 and bzW(head.CategoryLabel).font[1] == T.display and PS.HeadLine(head.CategoryLabel),
+            "a head over a hairline")
+        assert(GF.PlateOf(head) == nil, "heads carry no plate")
+        for _, r in ipairs({ nested, row }) do
+            local d = r.DataDisplay
+            local p = GF.PlateOf(r)
+            assert(p and p.owner == r and p.ring[1].vcolor[1] == C.hair[1], "row plate with a hairline")
+            assert(bzW(r.ResultBG).alpha == 0 and bzW(r.Selected).alpha == 0, "Blizzard's stripe and yellow bar invisible")
+            assert(bzW(r.Highlight).texture == T.bar, "hover wash from Blizzard's own highlight")
+            assert(bzW(r.Name).font[1] == T.bodyBold and bzW(r.Name).tc[1] == 0.78, "name in BoroUI's face, Blizzard's class colour")
+            assert(bzW(r.ActivityName).font[1] == T.body and bzW(r.ActivityName).tc[1] == 0.5, "activity keeps Blizzard's colour")
+            assert(bzW(d.Comment).font[1] == T.body and bzW(d.Comment).tc[1] == 0.8, "note stays muted")
+            assert(bzW(r.Level).tc[1] == C.gold[1] and bzW(d.PlayerCount.Count).tc[1] == C.gold[1], "level and size in gold")
+            for key, sign in pairs({ Tank = { "tank", C.info }, Healer = { "healer", C.pos }, Damager = { "damager", C.neg } }) do
+                gfSign(d.RoleCount[key .. "Icon"], sign[1], sign[2], key)
+                assert(bzW(d.RoleCount[key .. "Icon"]).alpha == nil, "alpha stays Blizzard's (it dims delisted groups)")
+                assert(bzW(d.RoleCount[key .. "Count"]).tc[1] == C.gold[1], "role count in gold")
+            end
+            assert(bzW(d.Enumerate.Icons[1]).texture == nil, "an empty place stays Blizzard's")
+            assert(bzW(r).points == nil and bzW(r).h == nil, "row size and place untouched")
+        end
+        assert(bzW(nested.PlaystyleLabel).font[1] == T.body and bzW(nested.PlaystyleLabel).tc[2] == 1, "play style keeps its green")
+        -- The chosen row: Blizzard shows its selection texture, the click paints.
+        bzW(row.Selected).shown = true
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(GF.PlateOf(row).ring[1].vcolor[1] == C.gold[1] and GF.PlateOf(nested).ring[1].vcolor[1] == C.hair[1], "gold ring on the chosen row only")
+        -- Reuse: the same row now shows a delisted group with roles and a class listed one by one.
+        local d, cb = row.DataDisplay, fx.callbacks[fx.browseBox]
+        assert(#cb == 1, "one callback at the ScrollBox")
+        bzW(row.Selected).shown = false
+        bzBack[row].store.isDelisted = true
+        bzW(row.Level).tc = { 0.3, 0.3, 0.3, 1 }
+        bzW(d.Enumerate.Icons[5]).atlas = "groupfinder-icon-role-large-tank"
+        bzW(d.Enumerate.Icons[4]).atlas = "groupfinder-icon-class-mage"
+        bzW(d.Solo.Roles[1]).atlas = "groupfinder-icon-role-micro-heal"
+        cb[1](nil, row)
+        assert(GF.PlateOf(row).ring[1].vcolor[1] == C.hair[1], "no gold left over")
+        assert(bzW(row.Level).tc[1] == 0.3, "a delisted group keeps Blizzard's grey")
+        gfSign(d.Enumerate.Icons[5], "tank", C.info, "listed role")
+        gfSign(d.Solo.Roles[1], "healer", C.pos, "a player's role")
+        assert(bzW(d.Enumerate.Icons[4]).texture == nil and bzW(d.Enumerate.Icons[4]).vcolor == nil, "a class picture stays Blizzard's")
+        -- And again: the texture that showed a role now shows a class.
+        bzW(d.Enumerate.Icons[5]).atlas = "groupfinder-icon-class-priest"
+        cb[1](nil, row)
+        assert(GF.SignOf(d.Enumerate.Icons[5]) == nil and bzW(d.Enumerate.Icons[5]).vcolor[2] == 1, "the role colour goes with the role")
+        -- Secret values: nothing is compared, the row stays as Blizzard filled it.
+        local hidden = fx.entry()
+        bzBack[hidden].store.isDelisted = S.secret("delisted", "boolean")
+        bzW(hidden.DataDisplay.Enumerate.Icons[1]).atlas = S.secret("atlas", "string")
+        fx.browseRows[#fx.browseRows + 1] = hidden
+        cb[1](nil, hidden)
+        assert(GF.PlateOf(hidden) and bzW(hidden.Level).tc[1] == 0.5 and bzW(hidden.DataDisplay.RoleCount.TankCount).tc[1] == 1,
+            "secret state: no gold, no error")
+        assert(bzW(hidden.DataDisplay.Enumerate.Icons[1]).texture == nil, "secret atlas: the picture is left alone")
+        -- Who: the same strip and rows.
+        fx.open(3)
+        S.fire("WHO_LIST_UPDATE")
+        S.runTimers(true)
+        assert(GF.Own(fx.who).filters.label == nil and ns.Skin.EditPlate(fx.whoEdit), "filter strip, search box as a well")
+        assert(bzW(fx.who.WhoFrameTotals).tc[1] == C.dim[1], "the count in smoke, not gold")
+        local w1, w2 = fx.whoRows[1], fx.whoRows[2]
+        for _, r in ipairs(fx.whoRows) do
+            assert(GF.PlateOf(r).owner == r and bzW(r.Background).alpha == 0 and bzW(r.Selected).alpha == 0, "who row on a plate")
+            assert(bzW(r.Name).font[1] == T.bodyBold and bzW(r.Name).tc[1] == C.text[1], "name bright, not gold")
+            assert(bzW(r.Level).tc[1] == C.gold[1] and bzW(r.Class).tc[1] == 0.25, "level gold, class colour Blizzard's")
+            assert(bzW(r:GetHighlightTexture()).texture == T.bar and bzW(r.InviteButton:GetNormalTexture()).alpha == 0, "hover wash, invite as a box")
+        end
+        bzW(w2.Selected).shown = true
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(GF.PlateOf(w2).ring[1].vcolor[1] == C.gold[1] and GF.PlateOf(w1).ring[1].vcolor[1] == C.hair[1], "chosen player gold")
+        -- A page out of sight is not painted again.
+        bzW(nested.Selected).shown = true
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(GF.PlateOf(nested).ring[1].vcolor[1] == C.hair[1], "browse is hidden: its rows wait")
+        fx.open(2)
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(GF.PlateOf(nested).ring[1].vcolor[1] == C.gold[1], "and follow when it shows")
+        bzW(nested.Selected).shown = false
+        npcShow(fx.win, false)
+        bzClean("group finder rows")
+    end)
+end)
+
+test("group finder, list yourself: roles with BoroUI's signs on a plate, kinds as a quiet list, activities, note field, one hot button; the note's edit box untouched", function()
+    local GF, T = ns.GroupFinderSkin, ns.Theme
+    local C = T.color
+    local fx = gfFx
+    withGlobals(fx.globals, function()
+        fx.open(1)
+        npcShow(fx.win, true)
+        S.runTimers(true)
+        local o = GF.ListingPlates(fx.listing)
+        assert(o.roles.parent == fx.listing and o.roles.points[1][2] == fx.rolesSection and o.roles.label.text == T.Upper(ns.L("Rolle")),
+            "roles on BoroUI's plate")
+        assert(o.list.parent == fx.listing and o.list.plate, "the list on a dark plate of its own")
+        assert(bzW(fx.rolesArt).alpha == 0 and bzW(fx.divider).alpha == 0, "Blizzard's role background and divider invisible")
+        for key, sign in pairs({ Tank = { "tank", C.info }, Healer = { "healer", C.pos }, DPS = { "damager", C.neg } }) do
+            local b = fx.solo[key]
+            gfSign(b:GetNormalTexture(), sign[1], sign[2], key)
+            assert(bzW(b.Background).alpha == 0 and bzW(b.CheckButton:GetNormalTexture()).alpha == 0, key .. ": round background off, BoroUI's check box")
+            assert(bzW(b.cover).alpha == nil and bzW(b).points == nil, key .. ": Blizzard's warning mark and place stay")
+        end
+        -- In a group: the player's role there. A secret role is not looked up.
+        assert(bzW(fx.groupRole:GetNormalTexture()).texture == nil, "secret role: Blizzard's picture stays")
+        fx.role = "HEALER"
+        S.fire("PLAYER_ROLES_ASSIGNED")
+        S.runTimers(true)
+        gfSign(fx.groupRole:GetNormalTexture(), "healer", C.pos, "group role")
+        assert(bzW(fx.poll.Left).alpha == 0 and bzW(fx.roleDropdown.Background).alpha == 0, "role poll and role dropdown")
+        local leader = bzW(fx.friendly:GetNormalTexture())
+        assert(leader.texture:find("unit-leader.tga", 1, true) and leader.vcolor[1] == C.inkSoft[1], "leader sign, not gold")
+        -- Kinds of groups: quiet rows; Blizzard adds buttons later.
+        fx.kinds[3] = fx.kind("PvP")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        for i, b in ipairs(fx.kinds) do
+            assert(bzW(b.Icon).alpha == 0 and bzW(b.Cover).alpha == 0 and bzW(b:GetPushedTexture()).alpha == 0, "kind " .. i .. ": picture and cover invisible")
+            assert(bzW(b.HighlightTexture).texture == T.bar and bzW(b).normalFont == T:FontObject("labelBold", "text"), "kind " .. i .. ": hover wash, word in text ink")
+            assert(bzW(b).points == nil, "kind " .. i .. ": where Blizzard put it")
+        end
+        -- Activities.
+        for i, r in ipairs(fx.activityRows) do
+            assert(bzW(r.CheckButton:GetNormalTexture()).alpha == 0, "activity " .. i .. ": BoroUI's check box")
+            assert(bzW(r.Level).tc[1] == C.gold[1] and bzW(r.Level).font[1] == T.body, "activity " .. i .. ": level range in gold")
+            assert(bzW(r.NameButton.Name).font[1] == T.body and bzW(r.NameButton.Name).tc[2] == 0.82, "its name keeps Blizzard's colour")
+        end
+        -- Blizzard sets the row's font again with every fill.
+        local again = fx.activityRows[1]
+        bzW(again.NameButton.Name).font, bzW(again.Level).tc = nil, { 0.5, 0.5, 0.5, 1 }
+        fx.callbacks[fx.activityBox][1](nil, again)
+        assert(bzW(again.NameButton.Name).font[1] == T.body and bzW(again.Level).tc[1] == C.gold[1], "right again after reuse")
+        for _, tex in ipairs(fx.lines) do assert(bzW(tex).alpha == 0, "Blizzard's scroll lines invisible") end
+        for _, tex in ipairs(fx.noteArt) do assert(bzW(tex).alpha == 0, "the note's border art invisible") end
+        local box = bzW(fx.noteBox)
+        assert(box.font == nil and box.tc == nil and box.points == nil and box.alpha == nil, "the note's edit box itself is never touched")
+        assert(bzW(fx.activities.VoiceChatLabel).tc[1] == C.dim[1] and bzW(fx.activities.PlayStyleDropdown.Background).alpha == 0, "label and dropdowns")
+        assert(bzW(fx.post:GetNormalTexture()).texture ~= nil and fx.back:GetNormalTexture() == nil and bzW(fx.back.Left).alpha == 0,
+            "listing is the hot button, back is quiet")
+        npcShow(fx.win, false)
+        assertSilent(function(count)
+            local paint = GF.Paint
+            GF.Paint = count
+            return function() GF.Paint = paint end
+        end, "group finder")
+        bzClean("group finder listing")
+    end)
+end)
+
+test("group finder: Retail's PVEFrame stays with the generic window skin", function()
+    local skin = ns.Skin._byName("PVEFrame")
+    assert(skin and skin.addon == "Blizzard_GroupFinder", "still registered by Skins/Windows.lua")
+    local source = io.open("BoroUI/Skins/Windows.lua"):read("*a")
+    assert(source:find('{ "PVEFrame", "Blizzard_GroupFinder" }', 1, true), "in the list of the generic skin")
+    for _, file in ipairs({ "GroupFinder.lua", "GroupFinderListing.lua" }) do
+        local own = io.open("BoroUI/Skins/" .. file):read("*a")
+        assert(not own:find('"PVEFrame"', 1, true) and not own:find("LFGListFrame", 1, true), file .. " does not reach for Retail's frames")
+    end
+end)
+
 -- Since 24.12.2026 Forever's talent tab is rebuilt by default (Skins/TalentBuild.lua, tested below);
 -- this test holds the plain skin, which the switch "Talentfenster neu aufgebaut" gives back.
 test("talent skin (Camelot), rebuilt layout switched off: card, tree heads, bars; the dual spec switch keeps check mark and lock; nodes untouched; nothing written, no hook", function()

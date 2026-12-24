@@ -12,7 +12,7 @@ local WINDOWS = {
     -- Retail's newer friends window (Blizzard_SocialUI does not load on Forever).
     { "SocialUIFrame", "Blizzard_SocialUI", { hide = { "TopFade", "BottomFade" } } },
     { "PVEFrame", "Blizzard_GroupFinder" },
-    { "LFGParentFrame", "Blizzard_GroupFinder_VanillaStyle" },
+    -- Forever's group finder (LFGParentFrame) has its own skin without hooks: Skins/GroupFinder.lua.
     -- Merchant, mail, gossip and the quest dialog have their own skins.
     -- Quest log popup, trade and bank have their own skins.
     { "DressUpFrame", UIPANELS },

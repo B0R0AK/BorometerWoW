@@ -2996,6 +2996,167 @@ function S.foreverQuest(mk)
     return fx
 end
 
+-- Forever's group finder (Blizzard_GroupFinder_VanillaStyle, Mainline files): LFGParentFrame with three
+-- icon tabs at its side, the eye in the corner and three pages, each a portrait window of its own.
+-- `fx.entry(kind)` and `fx.whoRow()` build rows as Blizzard's ScrollBox hands them out.
+function S.foreverGroupFinder(mk)
+    local k = npcKit(mk)
+    local fx = { globals = k.globals, kit = k, pages = {}, tabs = {}, rows = {} }
+    local g, text = k.g, k.text
+    local function check() return mk.button("CheckButton", nil, { "Normal", "Pushed", "Highlight", "Checked" }) end
+    local function square()
+        local b = mk.button("Button", { Icon = mk.tex() }, { "Normal", "Pushed", "Highlight" })
+        return mk.art(b, { b.Icon, b:GetNormalTexture(), b:GetPushedTexture(), b:GetHighlightTexture() })
+    end
+    local function atlas(name)
+        local t = mk.tex()
+        mk.w(t).atlas = name
+        return t
+    end
+    -- PortraitFrameTemplateNoCloseButton plus the page's own stone and lines.
+    local function page(name, keys, stones)
+        local art = { rock = mk.tex(), streaks = mk.tex() }
+        local all = { art.rock, art.streaks }
+        for i = 1, stones do
+            art[i] = mk.tex()
+            all[#all + 1] = art[i]
+        end
+        keys.NineSlice, keys.PortraitContainer = mk.frame("Frame"), mk.frame("Frame")
+        keys.TitleContainer = mk.frame("Frame", { TitleText = text("Group Finder", 1, 0.82, 0) })
+        local p = g(name, mk.art(mk.frame("Frame", keys), all))
+        mk.w(p).shown, mk.w(p)._frameLevel = false, 6
+        fx.pages[name] = { frame = p, art = art, frames = { keys.NineSlice, keys.PortraitContainer },
+            title = keys.TitleContainer.TitleText }
+        return p
+    end
+    local function inset()
+        local bg, border = mk.tex(), mk.tex()
+        return mk.art(mk.frame("Frame", { CustomBG = bg, Border = border }), { bg, border }), bg
+    end
+
+    -- Browse: two dropdowns, refresh, options, the result list, two buttons.
+    function fx.entry(kind)
+        local count = mk.frame("Frame", { TankIcon = atlas("groupfinder-icon-role-large-tank"), TankCount = text("1", 1, 1, 1),
+            HealerIcon = atlas("groupfinder-icon-role-large-heal"), HealerCount = text("0", 1, 1, 1),
+            DamagerIcon = atlas("groupfinder-icon-role-large-dps"), DamagerCount = text("2", 1, 1, 1) })
+        local icons, solo = {}, {}
+        for i = 1, 5 do icons[i] = atlas("groupfinder-icon-emptyslot") end
+        for i = 1, 3 do solo[i] = mk.tex() end
+        local display = mk.frame("Frame", { Comment = text("Full run", 0.8, 0.8, 0.8), RoleCount = count,
+            Enumerate = mk.frame("Frame", { Icons = icons }), Solo = mk.frame("Frame", { Roles = solo, RolesText = text("Roles:") }),
+            PlayerCount = mk.frame("Frame", { Icon = mk.tex(), Count = text("7", 1, 1, 1) }), DelistButton = square() })
+        local row = mk.button("Button", { ResultBG = mk.tex(), Selected = mk.tex(), Highlight = mk.tex(), PartyIcon = mk.tex(),
+            Name = text("Aldric", 0.78, 0.61, 0.43), Level = text("Lvl 60", 0.5, 0.5, 0.5), ClassIcon = mk.tex(),
+            ActivityName = text("Scholomance", 0.5, 0.5, 0.5), DataDisplay = display, isDelisted = false, resultID = 1,
+            PlaystyleLabel = kind == "nested" and text("Casual", 0, 1, 0) or nil })
+        mk.w(row.Selected).shown, mk.w(row.Highlight).shown = false, false
+        return row
+    end
+    function fx.heading()
+        local row = mk.button("Button", { ResultBG = mk.tex(), Highlight = mk.tex(), CategoryLabel = text("Groups", 1, 0.82, 0),
+            ExpandIcon = mk.tex(), CollapseIcon = mk.tex() })
+        return row
+    end
+    fx.browseRows = { fx.heading(), fx.entry("nested"), fx.entry() }
+    fx.browseBox = k.scrollBox(fx.browseRows)
+    fx.invite, fx.message = k.panelButton("Invite"), k.panelButton("Whisper")
+    fx.refresh, fx.options = square(), mk.button("Button", { Icon = mk.tex() })
+    fx.category, fx.activity = k.dropdown(), k.dropdown()
+    local browseInset, browseInsetBg = inset()
+    fx.browse = page("LFGBrowseFrame", { Inset = browseInset, CategoryDropdown = fx.category, ActivityDropdown = fx.activity,
+        RefreshButton = fx.refresh, OptionsButton = fx.options, ScrollBox = fx.browseBox, ScrollBar = k.scrollBar(),
+        SearchingSpinner = mk.frame("Frame", { Label = text("Searching", 1, 0.82, 0) }),
+        NoResultsFound = text("No results", 0.5, 0.5, 0.5), SendMessageButton = fx.message, GroupInviteButton = fx.invite }, 4)
+    fx.pages.LFGBrowseFrame.insetBg = browseInsetBg
+
+    -- Who: a search box, a filter, the list of players.
+    function fx.whoRow()
+        local row = mk.button("Button", { Background = mk.tex(), Selected = mk.tex(), Name = text("Mirelle", 1, 0.82, 0),
+            Level = text("Level 60", 1, 1, 1), Race = text("Human", 1, 1, 1), Class = text("Mage", 0.25, 0.78, 0.92),
+            Variable = text("Elwynn", 0.5, 0.5, 0.5), GuildName = text("Guild", 0.5, 0.5, 0.5), InviteButton = square() },
+            { "Highlight" })
+        mk.w(row.Selected).shown = false
+        return row
+    end
+    fx.whoRows = { fx.whoRow(), fx.whoRow() }
+    fx.whoBox = k.scrollBox(fx.whoRows)
+    fx.whoEdit = mk.frame("EditBox", { Left = mk.tex(), Middle = mk.tex(), Right = mk.tex() })
+    fx.who = page("LFGWhoListFrame", { EditBox = fx.whoEdit, WhoSearch = square(), FilterDropdown = k.dropdown(),
+        ScrollBox = fx.whoBox, ScrollBar = k.scrollBar(), WhoFrameTotals = text("2 players", 1, 0.82, 0) }, 5)
+
+    -- List yourself: roles, the kinds of groups, the activities with the note, two buttons.
+    local function role(name)
+        local bg = mk.tex()
+        local b = mk.button("Button", { Background = bg, cover = mk.tex(), CheckButton = check() }, { "Normal", "Highlight" })
+        mk.w(b:GetNormalTexture()).atlas = name
+        return b
+    end
+    fx.solo = { Tank = role("UI-LFG-RoleIcon-Tank"), Healer = role("UI-LFG-RoleIcon-Healer"), DPS = role("UI-LFG-RoleIcon-DPS") }
+    fx.groupRole = mk.button("Button", { Background = mk.tex(), cover = mk.tex() }, { "Normal" })
+    fx.poll, fx.roleDropdown = k.panelButton("Role Poll"), k.dropdown()
+    fx.friendly = mk.button("Button", { CheckButton = check() }, { "Normal" })
+    function fx.kind(label)
+        local fs = text(label, 1, 0.82, 0)
+        local b = mk.button("Button", { Icon = atlas("groupfinder-button-dungeons"), Cover = mk.tex(), HighlightTexture = mk.tex(),
+            Label = fs, categoryID = 2 }, { "Pushed" })
+        local w = mk.w(b)
+        function w:SetNormalFontObject(o) self.normalFont = o end
+        function w:SetHighlightFontObject(o) self.highlightFont = o end
+        function w:SetDisabledFontObject(o) self.disabledFont = o end
+        return b
+    end
+    fx.kinds = { fx.kind("Dungeons"), fx.kind("Raids") }
+    function fx.activityRow()
+        local fold = mk.button("Button", nil, { "Normal", "Highlight" })
+        return mk.frame("Frame", { Level = text("58-60", 1, 0.82, 0), ExpandOrCollapseButton = fold, CheckButton = check(),
+            NameButton = mk.button("Button", { Name = text("Scholomance", 1, 0.82, 0) }), InstanceLockWarningIcon = mk.frame("Frame") })
+    end
+    fx.activityRows = { fx.activityRow(), fx.activityRow() }
+    fx.activityBox = k.scrollBox(fx.activityRows)
+    fx.noteArt = { mk.tex(), mk.tex() }
+    fx.noteBox = mk.frame("EditBox")
+    fx.note = mk.art(mk.frame("ScrollFrame", { EditBox = fx.noteBox }), fx.noteArt)
+    fx.lines = { mk.tex(), mk.tex() }
+    fx.activities = mk.art(mk.frame("Frame", { BarTop = fx.lines[1], BarMiddle = fx.lines[2], PlayStyleDropdown = k.dropdown(),
+        VoiceChatDropdown = k.dropdown(), VoiceChatLabel = text("Voice", 1, 0.82, 0),
+        LevelRangesCheckbox = mk.frame("Frame", { Text = text("All levels", 1, 0.82, 0), Checkbox = check() }),
+        ScrollBox = fx.activityBox, ScrollBar = k.scrollBar(), Comment = fx.note }), fx.lines)
+    fx.rolesArt = mk.tex()
+    fx.rolesSection = mk.art(mk.frame("Frame"), { fx.rolesArt })
+    fx.categoryView = mk.frame("Frame", { CategoryButtons = fx.kinds })
+    fx.post, fx.back = k.panelButton("List Myself"), k.panelButton("Back")
+    local listInset, listInsetBg = inset()
+    fx.divider = mk.frame("Frame")
+    fx.listing = page("LFGListingFrame", { Inset = listInset, RolesSection = fx.rolesSection, DividerFrame = fx.divider,
+        SoloRoleButtons = mk.frame("Frame", fx.solo), CategoryView = fx.categoryView, ActivityView = fx.activities,
+        GroupRoleButtons = mk.frame("Frame", { RoleIcon = fx.groupRole, RolePollButton = fx.poll, RoleDropdown = fx.roleDropdown }),
+        NewPlayerFriendlyButton = fx.friendly, PostButton = fx.post, BackButton = fx.back,
+        LockedView = mk.frame("Frame", { ErrorText = text("Only the leader", 1, 0.82, 0), ActivityText = text("Listed for", 1, 0.82, 0) }) }, 0)
+    fx.pages.LFGListingFrame.insetBg = listInsetBg
+
+    -- The window: no art of its own, a close button under its name, the eye, three side tabs.
+    for i, key in ipairs({ "ListingTab", "BrowsingTab", "WhoListingTab" }) do
+        local t = mk.frame("Frame", { Background = mk.tex(), Icon = mk.tex(), SelectedTexture = mk.tex(), TabGlow = mk.tex(),
+            HighlightTexture = mk.tex() })
+        mk.w(t.SelectedTexture).shown = i == 1
+        mk.w(t).points = { { "TOPLEFT", nil, "TOPRIGHT", 0, -60 * i } }
+        fx.tabs[i], fx[key] = t, t
+    end
+    fx.close = g("LFGParentFrameCloseButton", mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" }))
+    mk.w(fx.close).points = { { "TOPRIGHT", nil, "TOPRIGHT", 1, 0 } }
+    fx.eye = g("LFGParentFramePortrait", mk.button("Button"))
+    fx.win = g("LFGParentFrame", mk.frame("Frame", { ListingTab = fx.tabs[1], BrowsingTab = fx.tabs[2], WhoListingTab = fx.tabs[3] }))
+    mk.w(fx.win).shown, mk.w(fx.win)._frameLevel = false, 5
+    -- Blizzard's LFGParentFrame_SetActiveTab: one page shows, its tab is checked.
+    function fx.open(i)
+        for n, name in ipairs({ "LFGListingFrame", "LFGBrowseFrame", "LFGWhoListFrame" }) do
+            mk.w(fx.pages[name].frame).shown = n == i
+            mk.w(fx.tabs[n].SelectedTexture).shown = n == i
+        end
+    end
+    return fx
+end
+
 -- C_Traits as the talent window reads it, from plain test data:
 -- d.groups = { { id, name, spent } }, d.free, d.staged = { nodeID, ... },
 -- d.nodes = { { id, group, rank, max, x, y, entry, name, spell } } (one entry and one definition per node).
