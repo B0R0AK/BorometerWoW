@@ -24604,6 +24604,9 @@ test("group finder: filters on a plate, groups as rows with plates, numbers gold
                 assert(bzW(d.RoleCount[key .. "Count"]).tc[1] == C.gold[1], "role count in gold")
             end
             assert(bzW(d.Enumerate.Icons[1]).texture == nil, "an empty place stays Blizzard's")
+            local sprout = bzW(r.NewPlayerFriendlyIcon)
+            assert(sprout.texture:find("role-newcomer.tga", 1, true) and sprout.vcolor[1] == C.inkSoft[1] and sprout.w == 20 and #sprout.points == 1,
+                "friendly to new players: BoroUI's sprout in Blizzard's picture of a fixed size")
             assert(bzW(r).points == nil and bzW(r).h == nil, "row size and place untouched")
         end
         assert(bzW(nested.PlaystyleLabel).font[1] == T.body and bzW(nested.PlaystyleLabel).tc[2] == 1, "play style keeps its green")
@@ -24672,43 +24675,119 @@ test("group finder: filters on a plate, groups as rows with plates, numbers gold
     end)
 end)
 
-test("group finder, list yourself: roles with BoroUI's signs on a plate, kinds as a quiet list, activities, note field, one hot button; the note's edit box untouched", function()
+-- The first build of this page went wrong in the game (24.12.2026): the small bar signs with their dark rim
+-- were set into Blizzard's role pictures and filled the 64 px buttons, the grey disc lay over the shield, and
+-- the kind buttons shrank to their words because the skin re-anchored the hover picture they size by.
+test("group finder, list yourself: one plate with a hairline, roles as BoroUI's own signs of a fixed size over their check boxes, kinds as rows of full width, the buttons below the plate; the note's edit box untouched", function()
     local GF, T = ns.GroupFinderSkin, ns.Theme
     local C = T.color
     local fx = gfFx
+    local function role(b, file, ink, alpha, where)
+        local sign = GF.RoleSignOf(b)
+        assert(sign and sign.parent == bzW(b) and sign.w == 30 and sign.h == 30, where .. ": BoroUI's own texture, 30 px whatever the button's size")
+        assert(sign.shown and sign.texture:find("role-" .. file .. ".tga", 1, true), where .. ": the large sign without a rim, got " .. tostring(sign.texture))
+        assert(sign.vcolor[1] == ink[1] and sign.vcolor[3] == ink[3] and sign.alpha == alpha, where .. ": ink and strength")
+        assert(bzW(b:GetNormalTexture()).alpha == 0 and bzW(b:GetNormalTexture()).texture == nil, where .. ": Blizzard's picture invisible, not overwritten")
+        assert(bzW(b).points == nil and bzW(b).w ~= 30, where .. ": Blizzard's button stays as it is")
+        return sign
+    end
     withGlobals(fx.globals, function()
+        bzW(fx.solo.Healer.CheckButton).checked = true
+        bzW(fx.solo.Tank.cover).shown = true  -- a class that cannot tank
         fx.open(1)
         npcShow(fx.win, true)
         S.runTimers(true)
+        -- One plate from the band down to the buttons, the roles above a hairline.
         local o = GF.ListingPlates(fx.listing)
-        assert(o.roles.parent == fx.listing and o.roles.points[1][2] == fx.rolesSection and o.roles.label.text == T.Upper(ns.L("Rolle")),
-            "roles on BoroUI's plate")
-        assert(o.list.parent == fx.listing and o.list.plate, "the list on a dark plate of its own")
+        local card = o.card
+        assert(card.parent == fx.listing and card.plate and o.list == nil, "one dark plate, no second one for the list")
+        assert(card.points[1][2] == fx.listing and card.points[1][5] == -30 and card.points[2][1] == "BOTTOMRIGHT", "from under the band")
+        assert(o.roles.parent == card and o.roles.h == 94 and o.roles.label.text == T.Upper(ns.L("Rolle")), "the roles' part with its word")
+        assert(o.roles.line.points[1][2] == o.roles and o.roles.line.points[1][3] == "BOTTOMLEFT" and o.roles.line.vcolor[1] == C.hair[1],
+            "a hairline between roles and list")
         assert(bzW(fx.rolesArt).alpha == 0 and bzW(fx.divider).alpha == 0, "Blizzard's role background and divider invisible")
-        for key, sign in pairs({ Tank = { "tank", C.info }, Healer = { "healer", C.pos }, DPS = { "damager", C.neg } }) do
-            local b = fx.solo[key]
-            gfSign(b:GetNormalTexture(), sign[1], sign[2], key)
-            assert(bzW(b.Background).alpha == 0 and bzW(b.CheckButton:GetNormalTexture()).alpha == 0, key .. ": round background off, BoroUI's check box")
-            assert(bzW(b.cover).alpha == nil and bzW(b).points == nil, key .. ": Blizzard's warning mark and place stay")
+        -- The foot: both buttons stand clear below the plate, where Blizzard put them.
+        for _, b in ipairs({ fx.post, fx.back }) do
+            local w = bzW(b)
+            assert(#w.points == 1 and w.h == 28, "foot button not moved or sized")
+            assert(card.points[2][5] >= w.points[1][5] + w.h + 4, "the plate ends above the button")
         end
-        -- In a group: the player's role there. A secret role is not looked up.
-        assert(bzW(fx.groupRole:GetNormalTexture()).texture == nil, "secret role: Blizzard's picture stays")
+        -- Roles: ticked in the role's colour, not ticked dimmed, a role the class is not made for weaker.
+        local heal = role(fx.solo.Healer, "healer", C.pos, 1, "healer, ticked")
+        role(fx.solo.DPS, "damager", C.dimmer, 0.7, "damage, not ticked")
+        role(fx.solo.Tank, "tank", C.dimmer, 0.4, "tank, not ticked and not for this class")
+        for key, b in pairs(fx.solo) do
+            assert(bzW(b.Background).alpha == 0 and bzW(b.cover).alpha == 0, key .. ": round background and grey disc invisible")
+            local box = bzW(b.CheckButton)
+            assert(bzW(b.CheckButton:GetNormalTexture()).alpha == 0 and #box.points == 1 and box.points[1][4] == -5 and box.w == 24,
+                key .. ": BoroUI's check box, where Blizzard put it")
+            local at = GF.RoleSignOf(b).points
+            assert(#at == 1 and at[1][1] == "BOTTOM" and at[1][2] == b.CheckButton and at[1][3] == "TOP", key .. ": the sign stands over its box")
+        end
+        -- A click: Blizzard ticks the box, the mouse event paints.
+        bzW(fx.solo.DPS.CheckButton).checked = true
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        role(fx.solo.DPS, "damager", C.neg, 1, "damage, ticked now")
+        assert(GF.RoleSignOf(fx.solo.Healer) == heal, "the same texture, painted again")
+        -- A secret tick is not looked at.
+        bzW(fx.solo.DPS.CheckButton).checked = S.secret("tick", "boolean")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        role(fx.solo.DPS, "damager", C.dimmer, 0.7, "secret tick")
+        -- In a group: the player's role there. A secret role is not looked up: Blizzard's picture stays.
+        local group = GF.RoleSignOf(fx.groupRole)
+        assert(group.shown == false and bzW(fx.groupRole:GetNormalTexture()).alpha == 1 and bzW(fx.groupRole.Background).alpha == 0,
+            "secret role: no sign, Blizzard's picture shows, without its round background")
         fx.role = "HEALER"
         S.fire("PLAYER_ROLES_ASSIGNED")
         S.runTimers(true)
-        gfSign(fx.groupRole:GetNormalTexture(), "healer", C.pos, "group role")
+        role(fx.groupRole, "healer", C.pos, 1, "group role")
+        assert(group.points[1][1] == "CENTER" and group.points[1][2] == fx.groupRole, "no box there: the sign in the middle")
         assert(bzW(fx.poll.Left).alpha == 0 and bzW(fx.roleDropdown.Background).alpha == 0, "role poll and role dropdown")
-        local leader = bzW(fx.friendly:GetNormalTexture())
-        assert(leader.texture:find("unit-leader.tga", 1, true) and leader.vcolor[1] == C.inkSoft[1], "leader sign, not gold")
-        -- Kinds of groups: quiet rows; Blizzard adds buttons later.
+        -- "Friendly to new players": a sprout for Blizzard's crown with the newcomer badge.
+        role(fx.friendly, "newcomer", C.dimmer, 0.7, "new players, not ticked")
+        assert(bzW(fx.badge).alpha == 0 and bzW(fx.badge).points[1][1] == "TOPRIGHT", "Blizzard's coloured badge invisible, not moved")
+        bzW(fx.friendly.CheckButton).checked = true
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        role(fx.friendly, "newcomer", C.inkSoft, 1, "new players, ticked: bright, not gold")
+        bzW(fx.friendly.CheckButton).enabled = false  -- a group member who is not the leader
+        S.fire("GROUP_ROSTER_UPDATE")
+        S.runTimers(true)
+        role(fx.friendly, "newcomer", C.inkSoft, 0.4, "new players, locked")
+        bzW(fx.friendly.CheckButton).enabled = true
+        -- Kinds of groups: rows across the plate; Blizzard adds buttons later.
         fx.kinds[3] = fx.kind("PvP")
         S.fire("GLOBAL_MOUSE_UP")
         S.runTimers(true)
         for i, b in ipairs(fx.kinds) do
-            assert(bzW(b.Icon).alpha == 0 and bzW(b.Cover).alpha == 0 and bzW(b:GetPushedTexture()).alpha == 0, "kind " .. i .. ": picture and cover invisible")
-            assert(bzW(b.HighlightTexture).texture == T.bar and bzW(b).normalFont == T:FontObject("labelBold", "text"), "kind " .. i .. ": hover wash, word in text ink")
-            assert(bzW(b).points == nil, "kind " .. i .. ": where Blizzard put it")
+            for _, tex in ipairs({ b.Icon, b.Cover, b:GetPushedTexture(), b.HighlightTexture, b.Label }) do
+                assert(bzW(tex).alpha == 0, "kind " .. i .. ": Blizzard's picture, cover, pushed and hover picture and label invisible")
+            end
+            local w, h = fx.kindSize(b)
+            assert(w == fx.KIND_W and h == fx.KIND_H, "kind " .. i .. ": the hover picture keeps size and anchor, so the button keeps its size")
+            assert(bzW(b).points == nil and bzW(b).w == nil and bzW(b.Label).points[1][4] == 20, "kind " .. i .. ": button and label where Blizzard put them")
+            local r = GF.KindRow(b)
+            assert(r.ruler.parent == b and r.ruler.w == 458 - 28 and #r.ruler.points == 2 and r.ruler.points[1][2] == b,
+                "kind " .. i .. ": a row as wide as the plate, as high as the button")
+            assert(r.plate.fill.points[1][2] == r.ruler and r.plate.ring[1].vcolor[1] == C.hair[1], "kind " .. i .. ": row plate with a hairline")
+            assert(r.word.text == bzW(b.Label).text and r.word.tc[1] == C.text[1] and r.word.points[1][1] == "LEFT"
+                and r.word.points[1][2] == r.ruler and r.word.points[1][4] == 16, "kind " .. i .. ": its word at the row's left edge, in text ink")
+            assert(r.hover.layer == "HIGHLIGHT" and r.hover.texture == T.bar and r.hover.blend == "ADD" and r.hover.points[1][2] == r.ruler,
+                "kind " .. i .. ": a light veil across the row, shown by the game under the pointer; not gold")
         end
+        -- Blizzard fills the same button with another kind; a secret name is not shown.
+        local first = GF.KindRow(fx.kinds[1])
+        bzW(fx.kinds[1].Label).text = "Arenas"
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(GF.KindRow(fx.kinds[1]) == first and first.word.text == "Arenas", "the row follows the button's name")
+        bzW(fx.kinds[1].Label).text = S.secret("name", "string")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(first.word.text == "Arenas", "secret name: the word stays")
+        bzW(fx.kinds[1].Label).text = "Dungeons"
         -- Activities.
         for i, r in ipairs(fx.activityRows) do
             assert(bzW(r.CheckButton:GetNormalTexture()).alpha == 0, "activity " .. i .. ": BoroUI's check box")
@@ -24727,6 +24806,8 @@ test("group finder, list yourself: roles with BoroUI's signs on a plate, kinds a
         assert(bzW(fx.activities.VoiceChatLabel).tc[1] == C.dim[1] and bzW(fx.activities.PlayStyleDropdown.Background).alpha == 0, "label and dropdowns")
         assert(bzW(fx.post:GetNormalTexture()).texture ~= nil and fx.back:GetNormalTexture() == nil and bzW(fx.back.Left).alpha == 0,
             "listing is the hot button, back is quiet")
+        assert(bzW(fx.post:GetDisabledTexture()).alpha == 0 and bzW(fx.post.Left).alpha == 0,
+            "locked, the game shows the invisible disabled picture: the gold goes, the plain plate stays")
         npcShow(fx.win, false)
         assertSilent(function(count)
             local paint = GF.Paint
@@ -24735,6 +24816,23 @@ test("group finder, list yourself: roles with BoroUI's signs on a plate, kinds a
         end, "group finder")
         bzClean("group finder listing")
     end)
+end)
+
+test("group finder: the large role signs are files of 64 px without a rim", function()
+    for _, name in ipairs({ "tank", "healer", "damager", "newcomer" }) do
+        local file = assert(io.open("BoroUI/Media/role-" .. name .. ".tga", "rb"), name .. ": the picture is there")
+        local d = file:read("*a")
+        file:close()
+        assert(#d == 18 + 64 * 64 * 4 and d:byte(13) == 64 and d:byte(15) == 64, name .. ": 64 by 64, 32 bit")
+        local light, corner = 0, d:byte(18 + 4)
+        for i = 0, 64 * 64 - 1 do
+            if d:byte(18 + i * 4 + 4) > 0 then light = math.max(light, 255 - d:byte(18 + i * 4 + 1)) end
+        end
+        assert(light == 0 and corner == 0, name .. ": white wherever it shows (no dark rim), clear in the corner")
+    end
+    local gen = io.open("tools/gen-ui-icons.py"):read("*a")
+    assert(gen:find('ROLES = {"tank": tank, "healer": healer, "damager": damager, "newcomer": newcomer}', 1, true)
+        and gen:find('save("role-" + name + ".tga", *picture(fn, 64))', 1, true), "drawn by tools/gen-ui-icons.py")
 end)
 
 test("group finder: Retail's PVEFrame stays with the generic window skin", function()
