@@ -170,7 +170,9 @@ local function sideOf(fs)
     return (j == "RIGHT" or j == "CENTER") and j or "LEFT"
 end
 function K.HugText(b, fs)
-    local side, w, h = sideOf(fs), fs:GetStringWidth(), fs:GetStringHeight()
+    local side, w, h, room = sideOf(fs), fs:GetStringWidth(), fs:GetStringHeight(), fs:GetWidth()
+    -- A cut-off text ends where its field ends.
+    if w and ns.IsPlain(room) and room > 0 then w = math.min(w, room) end
     b:ClearAllPoints()
     b:SetPoint(side, fs, side, 0, 0)
     b:SetSize(math.max(8, w or 30), math.max(8, h or 12))

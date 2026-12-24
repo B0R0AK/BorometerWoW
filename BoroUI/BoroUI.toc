@@ -165,6 +165,8 @@ Modules\DamageMeterSkin\BlizzLayout.lua
 Modules\DamageMeterSkin\LayoutOptions.lua
 Modules\DamageMeterSkin\Options.lua
 Modules\DamageMeterSkin\RowDesign.lua
+Modules\DamageMeterSkin\RowStage.lua
+Modules\DamageMeterSkin\RowDesigner.lua
 Modules\DamageMeterSkin\Link.lua
 Modules\DamageMeterSkin\Visibility.lua
 

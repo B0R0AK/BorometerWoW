@@ -1432,3 +1432,11 @@ Nichts davon im Spiel geprüft.
 3. Kästen sitzen auf den Buchstaben von Name und Restzeit; beim Ziehen geht der Text mit und bleibt nach dem Loslassen stehen; ein Klick verschiebt nichts.
 4. Werkzeugleiste, Mausrad, dünne Ränder; das Schild ist nur in „Nicht unterbrechbar“ oder über die Liste wählbar.
 5. Kopf: Titel, Pillen, „Alle wie die des Spielers“ und die drei Knöpfe überlappen nicht (deutsch und englisch).
+
+## Zeilen-Designer des Meters als Werkbank (24.12.2026): im Spiel prüfen
+Nichts davon im Spiel geprüft. Blizzards Aufbau (Kopf, Zeilenabstände, eigene Anordnung einer Zeile) ist aus dem Forever-Quelltext nachgebaut.
+1. Fenster auf der Bühne neben dem echten Meter: Kopf, Knöpfe, Balken, Symbole, Schrift, eigene Zeile; auch mit „Eigenes Zeilenlayout“ aus.
+2. „Aufschlüsselung“: Karte und Zauberzeilen wie echt.
+3. Zahlen im Format des Clients (Edit Mode „Zahlen“: Minimal, Kompakt, Vollständig).
+4. Kästen sitzen auf den Buchstaben der ersten Zeile; Ziehen, Mausrad, Werkzeugleiste; lange Namen enden am Wert.
+5. Während eines Kampfes mit offenem Designer: keine Fehler, das echte Meter läuft weiter.

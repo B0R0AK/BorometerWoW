@@ -33203,4 +33203,187 @@ test("cast workbench: pills choose the bar, the fields fit the card", function()
 end)
 end
 
+-- The workbench of the meter rows (RowDesigner.lua, RowStage.lua on Options/DesignBench.lua).
+do
+local DMS, C = ns.DamageMeterSkin, ns.Theme.color
+local D, St = DMS.RowDesigner, DMS.RowStage
+local function click(b) b:GetScript("OnClick")(b, "LeftButton") end
+local function named(list, field, key) for _, b in ipairs(list) do if b[field] == key then return b end end end
+local function same(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+    for k, v in pairs(a) do if not same(v, b[k]) then return false end end
+    for k in pairs(b) do if a[k] == nil then return false end end
+    return true
+end
+-- Opens the designer with a known layout; the settings, class colours and API come back afterwards.
+local function bench(fn)
+    local m = ns.Config:Get("meter")
+    local keep, colors, api = ns.Copy(m), RAID_CLASS_COLORS, C_DamageMeter
+    m.row = { on = true, icon = { show = true, side = "left", size = 0 }, bar = { mode = "full", h = 4, gap = 2 },
+        name = { point = "LEFT", x = 4, y = 0, fromBar = true }, value = { point = "RIGHT", x = -4, y = 0 },
+        iconSet = "spec", nameMode = "full" }
+    m.spellRow, m.rank, m.colorMode, m.self, m.nameSize, m.valueSize = ns.Copy(m.row), true, "class", "edge", 12, 12
+    RAID_CLASS_COLORS = {}
+    for i, k in ipairs({ "MAGE", "WARRIOR", "ROGUE", "PRIEST", "HUNTER" }) do RAID_CLASS_COLORS[k] = colorT(i / 10, .5, .2) end
+    -- Nothing may be read from the damage meter.
+    C_DamageMeter = setmetatable({}, { __index = function(_, k) error("damage meter read: " .. tostring(k)) end })
+    local ok, err = pcall(function()
+        D.Open()
+        local _, _, _, _, setView = D._state()
+        setView("row")
+        fn(m, St.windows.row.rows, D.bench, setView)
+        setView("row")
+    end)
+    D.win:Hide()
+    RAID_CLASS_COLORS, C_DamageMeter = colors, api
+    wipe(m)
+    for k, v in pairs(keep) do m[k] = v end
+    DMS.ApplyAll()
+    assert(ok, err)
+end
+
+test("row workbench: the stage shows a small meter dressed by the real skin", function()
+    bench(function(m, rows, B)
+        local real, seen = dmWin.rows[1], ns.Copy(DMS.RealRow.row)
+        assert(#rows == 5 and DMS._deco[rows[1]] and DMS.WindowRegions(St.windows.row).title.text == ns.L("Schaden"), "rows and head by the skin")
+        local e = rows[1]
+        assert(e.StatusBar.Name.font[1] == real.StatusBar.Name.font[1] and e.StatusBar.Name.font[2] == 12, "font as on the meter")
+        local inks = {}
+        for i, row in ipairs(rows) do
+            inks[row.statusBarColor] = true
+            assert(row.shown ~= false and row.StatusBar.Name.text:find("^" .. i .. "%. %a") and row.StatusBar.Value.text:find("%d"), "name and number " .. i)
+        end
+        local n = 0
+        for _ in pairs(inks) do n = n + 1 end
+        assert(n >= 4, "different class colours: " .. n)
+        local own, gold = 0, C.gold
+        for _, row in ipairs(rows) do
+            if row.isLocalPlayer then
+                own = own + 1
+                assert(DMS._deco[row].edge.vcolor[1] == gold[1], "own row: gold edge")
+            end
+        end
+        assert(own == 1, "one own row")
+        -- The layout moves the parts as on the meter.
+        m.row.bar.mode, m.row.bar.h, m.row.icon.side = "bottom", 5, "right"
+        DMS.ApplyRows()
+        D.Refresh()
+        assert(e.StatusBar.h == 5 and e.Icon.points[1][1] == "RIGHT", "strip, symbol on the right")
+        assert(same(seen, DMS.RealRow.row), "the sample is not taken for a real row")
+        -- Switched off: Blizzard's arrangement.
+        m.row.on = false
+        DMS.ApplyRows()
+        D.Refresh()
+        assert(e.Icon.points[1][1] == "LEFT" and e.StatusBar.Value.points[1][2] == e.StatusBar, "Blizzard's own places")
+        assert(B.win.w == 1320 and B.win.h <= 768 - 20, "the window fits")
+    end)
+end)
+
+test("row workbench: states change only the sample", function()
+    bench(function(m, rows, B)
+        local before = ns.Copy(m)
+        local function state(k) return named(B.states, "state", k) end
+        assert(#B.states == 5 and state("full").active, "full at first")
+        local full = rows[5].StatusBar.value
+        click(state("close"))
+        assert(rows[5].StatusBar.value > full and rows[5].StatusBar.value / rows[1].StatusBar.value > .9, "close together")
+        click(state("long"))
+        assert(#rows[1].StatusBar.Name.text > 30, "long names")
+        click(state("big"))
+        assert(rows[1].StatusBar.value > 1e9, "large numbers")
+        click(state("one"))
+        assert(rows[1].shown and not rows[2].shown and rows[1].isLocalPlayer and state("one").active, "one row: the own one")
+        click(state("one"))
+        assert(rows[5].shown and state("full").active, "the same button again: full")
+        assert(same(before, m), "nothing stored")
+        click(state("long"))
+        D.win:Hide()
+        assert(St.state == "full", "forgotten after closing")
+    end)
+end)
+
+test("row workbench: tool bar and wheel change the row, one undo step a click or turn", function()
+    bench(function(m, rows, B)
+        local boxes = B.boxes
+        D.Pick("name")
+        assert(B.bar.shown and B.bar.more.label.text == "A+" and B.bar.align[1].active, "text: size, alignment")
+        assert(boxes.name.plate.ring[1].vcolor[1] == C.gold[1] and boxes.value.plate.ring[1].vcolor[4] == 0, "gold box, the others clear")
+        click(B.bar.more)
+        assert(m.nameSize == 13 and rows[1].StatusBar.Name.font[2] == 13 and dmWin.rows[1].StatusBar.Name.font[2] == 13, "larger, on the meter too")
+        D.Undo()
+        assert(m.nameSize == 12, "undone")
+        for _ = 1, 3 do boxes.name:GetScript("OnMouseWheel")(boxes.name, 1) end
+        assert(m.nameSize == 15 and boxes.name.wheel and not boxes.value.wheel, "a notch, a step")
+        D.Undo()
+        assert(m.nameSize == 12, "one undo for the turn")
+        D.Pick("value")
+        click(B.bar.align[1])
+        assert(m.row.value.point == "LEFT" and B.bar.align[1].active, "value left")
+        D.Undo()
+        D.Pick("icon")
+        assert(not B.bar.align[1].shown and B.bar.more.label.text == "+")
+        click(B.bar.more)
+        assert(m.row.icon.size == math.floor((St.Dims("row")) + .5) + 1, "from the automatic size")
+        click(B.bar.hide)
+        assert(m.row.icon.show == false and rows[1].Icon.alpha == 0 and D.Picked() == nil, "hidden")
+        D.Hover("icon", true)
+        assert(rows[1].Icon.alpha == 0.4, "faint under the pointer")
+        D.Hover("icon", false)
+        assert(rows[1].Icon.alpha == 0, "gone")
+        D.Undo() D.Undo()
+        assert(m.row.icon.show == true and m.row.icon.size == 0, "both back")
+        D.Pick("bar")
+        assert(not B.bar.shown, "a full bar has no tools")
+        m.row.bar.mode = "bottom"
+        D.Pick("bar")
+        click(B.bar.more)
+        assert(m.row.bar.h == 5 and not B.bar.hide.shown, "a strip: its height")
+        assert(B.rows[2].dot.shown == false and B.rows[3].dot.shown ~= false, "the bar is always there")
+    end)
+end)
+
+test("row workbench: drag moves name and value, a click writes nothing", function()
+    bench(function(m, rows, B)
+        local b, before = B.boxes.value, ns.Copy(m)
+        local function at(w, l, t, wd, h)
+            w.GetLeft, w.GetRight, w.GetTop, w.GetBottom = function() return l end, function() return l + wd end,
+                function() return t end, function() return t - h end
+        end
+        at(rows[1], 0, 100, 240, 24)
+        at(b, 200, 95, 36, 12)
+        b:GetScript("OnMouseDown")(b)
+        assert(b.moving and rows[1].StatusBar.Value.points[1][2] == b and rows[1].clips ~= true, "the text follows the box")
+        b:GetScript("OnMouseUp")(b)
+        assert(same(before, m) and rows[1].StatusBar.Value.points[1][2] == rows[1], "a click writes nothing")
+        b:GetScript("OnMouseDown")(b)
+        at(b, 102, 93, 36, 12)
+        b:GetScript("OnMouseUp")(b)
+        assert(m.row.value.point == "CENTER" and m.row.value.x == 0, "dropped in the middle: " .. m.row.value.point .. m.row.value.x)
+        D.Undo()
+        assert(m.row.value.point == "RIGHT", "undone")
+        for _, w in ipairs({ rows[1], b }) do w.GetLeft, w.GetRight, w.GetTop, w.GetBottom = nil, nil, nil, nil end
+    end)
+end)
+
+test("row workbench: pills choose meter or breakdown, the fields fit the card", function()
+    bench(function(m, _, B)
+        D.Pick("name")
+        click(named(B.pills, "key", "spellRow"))
+        local rows = St.windows.spellRow.rows
+        assert(D.View() == "spellRow" and D.Picked() == nil and St.windows.spellRow.shown and not St.windows.row.shown, "the breakdown")
+        assert(DMS.IsSpellRow(rows[1]) and not rows[1].StatusBar.Name.text:find("^1%."), "spell rows, without a place number")
+        D.Pick("name")
+        click(B.bar.more)
+        assert(m.bdNameSize and m.nameSize == 12 and rows[1].StatusBar.Name.font[2] == m.bdNameSize, "its own size")
+        for _, v in ipairs({ "row", "spellRow" }) do
+            click(named(B.pills, "key", v))
+            for _, key in ipairs({ "icon", "bar", "name", "value" }) do
+                D.Pick(key)
+                assert(B.flow.Layout() > -B.card.h, v .. " " .. key .. " fits the card")
+            end
+        end
+    end)
+end)
+end
+
 print(("OK %d tests"):format(passed))

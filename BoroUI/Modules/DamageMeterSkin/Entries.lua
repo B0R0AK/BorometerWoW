@@ -330,6 +330,9 @@ local function recolor(entry, color)
     paint(entry, color)
 end
 
+-- Paints a sample row of the designer.
+function DMS.PaintRow(entry) paint(entry, entry.statusBarColor) end
+
 -- Lane in the row colour after Blizzard re-set the track.
 function DMS.PaintLane(entry)
     if not deco[entry] then return end
