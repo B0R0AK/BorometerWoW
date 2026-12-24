@@ -26115,7 +26115,7 @@ test("own micro menu: secure buttons over Blizzard's invisible ones, states read
     assert(sign(own[1]) == "character" and sign(own[2]) == "talents" and sign(own[3]) == "shop" and sign(own[4]) == "gamemenu",
         "the sign goes by the name of Blizzard's button")
     assert(own[2].icon.w == 22 and own[2].icon.h == 22 and own[2].icon.atlas == nil and not own[2].art.shown, "one size, nothing of Blizzard's")
-    assert(ink(own[2].icon, "inkSoft") and ink(own[1].icon, "inkSoft"), "rest: soft ink")
+    assert(ink(own[2].icon, "dim") and ink(own[1].icon, "dim"), "rest: calm ink")
     assert(own[1].face.portrait == "player" and faces == 1 and not own[1].face.shown and not own[2].face, "the player's face waits for its option")
     assert(not own[2].mark.shown and not own[2].dot.shown and not own[2].glow.shown, "no line, dot or glow at rest")
     assert(own[2].field.fill.layer == "HIGHLIGHT" and own[2].field.fill.shown ~= false and not own[2].tile.fill.shown and strip.fill.shown ~= false,
@@ -26144,7 +26144,7 @@ test("own micro menu: secure buttons over Blizzard's invisible ones, states read
     assert(ink(own[4].icon, "inkHi") and not own[4].mark.shown, "under the mouse")
     assert(tip.lines[1] == "Knopf 4" and tip.lines[2]:find("21 / 37") and tip.lines[3]:find("61"), "latency and frames per second")
     S.fireHooks(own[4], "OnLeave")
-    assert(ink(own[4].icon, "inkSoft") and own[2].icon.alpha == 0.7 and #tip.lines == 3, "at rest again")
+    assert(ink(own[4].icon, "dim") and own[2].icon.alpha == 0.7 and #tip.lines == 3, "at rest again")
     -- Dot and glow are Blizzard's states.
     bzW(talents.NotificationOverlay).shown = true
     bzW(talents).pulsing = true

@@ -55,7 +55,8 @@ local function paint(o)
         if C_Texture and not C_Texture.GetAtlasInfo(atlas) then atlas = nil end
     end
     o.icon:SetShown(not face and not atlas)
-    Skin.Tint(o.icon, ink)
+    -- BoroUI's signs are full shapes: one step calmer at rest, so the gold one stands out.
+    Skin.Tint(o.icon, ink == C.inkSoft and C.dim or ink)
     o.icon:SetAlpha(off and 0.7 or 1)
     o.art:SetShown(atlas and true or false)
     if atlas then

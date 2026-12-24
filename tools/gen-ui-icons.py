@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Draws BoroUI's signs for buttons, arrows, friends and the own unit frames as TGA. All drawings are our own.
 
-Same family as the micro menu: grid, line width and pen come from tools/gen-micro-icons.py.
+Same family as the micro menu (full shapes, few gaps): grid and pen come from tools/gen-micro-icons.py.
 Signs on unit frames lie on coloured bars, so they carry a dark edge in the picture; the tint leaves it dark.
 Files are 32 px for small places and 64 px for buttons: the game only mixes four pixels when it shrinks a picture.
-With --sheet PATH it also writes a preview: every sign at 14, 18 and 32 px, light, gold and dimmed.
+With --sheet PATH it also writes a preview: every sign, also the micro menu's, at 14, 20 and 40 px, light,
+gold and dimmed, shrunk the way the game does it.
 """
 import importlib.util
-import math
 import pathlib
 import sys
 
@@ -17,50 +17,46 @@ from PIL import Image, ImageFilter
 spec = importlib.util.spec_from_file_location("micro", pathlib.Path(__file__).with_name("gen-micro-icons.py"))
 micro = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(micro)
-arc, curve, box = micro.arc, micro.curve, micro.box
-FINE = 1.9
-
-
-def fill(p, *points):
-    p.d.polygon([(x * p.k, y * p.k) for x, y in points], fill=255)
+arc, curve, box, mirror, turned = micro.arc, micro.curve, micro.box, micro.mirror, micro.turned
+BOLD = 4.2  # signs that are only a line
 
 
 # --- On the unit frames ---------------------------------------------------------------------------
 def tank(p):  # a shield
-    p.line(*([(12, 2.8), (20, 5.6)] + curve((20, 5.6), (20.4, 13.4), (17.4, 18.4), (12, 21.2))
-             + curve((12, 21.2), (6.6, 18.4), (3.6, 13.4), (4, 5.6))), close=True)
+    half = curve((12, 22), (6, 19), (2.8, 13.6), (3, 4.8)) + curve((3, 4.8), (6.6, 4.8), (9.6, 3.8), (12, 2))
+    p.shape(*half, *mirror(half))
 
 
-def healer(p):  # a full cross
-    p.line((12, 5.6), (12, 18.4), width=6.4)
-    p.line((5.6, 12), (18.4, 12), width=6.4)
+def healer(p):  # a cross
+    p.shape(*box(8.2, 2.4, 15.8, 21.6, 1.2))
+    p.shape(*box(2.4, 8.2, 21.6, 15.8, 1.2))
 
 
-def mirrored(points, flip):
-    return [(24 - x if flip else x, y) for x, y in points]
+def sword(p, blade, guard, hilt, thick):  # from the lower left to the upper right; `hilt`: where the guard begins
+    b, t = blade / 2, thick / 2
+    for points in ([(-b, hilt + 1), (-b, -9.6), (0, -14), (b, -9.6), (b, hilt + 1)],
+                   box(-guard, hilt, guard, hilt + thick, 1), box(-t, hilt + 1, t, 13.6, 1)):
+        p.shape(*turned(points, 12, 12, 45))
 
 
 def damager(p):  # one broad sword
-    fill(p, (21.4, 2.6), (20, 8.6), (11, 17.6), (6.4, 13), (15.4, 4))
-    p.line((3.9, 12.7), (11.3, 20.1))
-    p.line((7.2, 16.8), (3.3, 20.7))
+    sword(p, 5.8, 6.8, 2.8, 3.2)
 
 
 def combat(p):  # two crossed swords
-    for flip in (False, True):
-        p.line(*mirrored([(20.9, 3.1), (3.3, 20.7)], flip))
-        p.line(*mirrored([(3.2, 14.6), (9.4, 20.8)], flip))
+    sword(p, 3.5, 4, 5.8, 2.6)
+    p.im.paste(255, mask=p.im.transpose(Image.FLIP_LEFT_RIGHT))
 
 
-def assist(p):  # a chevron badge: two bars under each other
-    p.line((4, 11.4), (12, 4), (20, 11.4))
-    p.line((4, 19.6), (12, 12.2), (20, 19.6))
+def assist(p):  # two chevrons, a badge of rank
+    for y in (0, 9.6):
+        p.shape((12, 2.6 + y), (21.6, 9 + y), (21.6, 13 + y), (12, 7 + y), (2.4, 13 + y), (2.4, 9 + y))
 
 
 def crescent(p, r, x, y, cut):
     q = micro.Pen()
     q.dot(12, 12, r)
-    q.dot(x, y, cut, fill=0)
+    q.dot(x, y, cut, ink=0)
     p.im.paste(q.im)
 
 
@@ -69,88 +65,81 @@ def resting(p):  # a moon
 
 
 def ready(p):  # a tick
-    p.line((3.2, 12.8), (9.4, 19), (20.8, 5.4))
+    p.line((3.8, 13), (9.4, 18.6), (20.2, 5.8), width=BOLD)
 
 
 def notready(p):  # a cross
-    p.line((4.6, 4.6), (19.4, 19.4))
-    p.line((19.4, 4.6), (4.6, 19.4))
+    p.line((4.8, 4.8), (19.2, 19.2), width=BOLD)
+    p.line((19.2, 4.8), (4.8, 19.2), width=BOLD)
 
 
 def waiting(p):  # a question mark
-    p.line(*(arc(12, 7.8, 4.8, 180, 400) + curve((15.7, 10.9), (14.2, 12.6), (12, 12.8), (12, 15.4))))
-    p.dot(12, 20.2, 1.6)
+    p.line(*(arc(12, 7.6, 4.5, 185, 400) + curve((15.4, 10.5), (13.8, 12), (12, 12.4), (12, 14.6))), width=3.9)
+    p.dot(12, 20.2, 2.2)
 
 
 # --- Arrows (right and up are the same pictures, mirrored in the game) ------------------------------
 def left(p):
-    p.line((15.4, 4.6), (8, 12), (15.4, 19.4))
+    p.line((15.6, 4.4), (8, 12), (15.6, 19.6), width=3.8)
 
 
 def down(p):
-    p.line((4.6, 8.4), (12, 15.8), (19.4, 8.4))
+    p.line((4.4, 8.4), (12, 16), (19.6, 8.4), width=3.8)
 
 
 # --- Buttons --------------------------------------------------------------------------------------
 def sort(p):  # bars in steps
-    p.line((3.6, 5.4), (20.4, 5.4))
-    p.line((3.6, 12), (15, 12))
-    p.line((3.6, 18.6), (9.6, 18.6))
+    for y, right in ((4.8, 20), (12, 14.6), (19.2, 9.2)):
+        p.line((4, y), (right, y), width=4)
 
 
-def anvil(p, x=0, y=0):
-    pts = [(2.8, 10.6), (20.8, 10.6)] + curve((20.8, 10.6), (20.4, 13.6), (17.4, 14.6), (14.8, 14.8)) + [
-        (14.8, 17.2), (17.8, 20.8), (6.8, 20.8), (9.8, 17.2), (9.8, 15)] + curve((9.8, 15), (6.4, 15), (3.6, 13.6), (2.8, 10.6))
-    p.line(*[(a + x, b + y) for a, b in pts], close=True)
+
 
 
 def repair(p):  # one item: the hammer
     micro.professions(p)
 
 
-def repairall(p):  # everything: the anvil, a plus over it
-    anvil(p)
-    p.line((12, 1.9), (12, 7.3), width=FINE)
-    p.line((9.3, 4.6), (14.7, 4.6), width=FINE)
+def repairall(p):  # everything: the whole anvil, its horn on the left
+    p.shape(*([(7.6, 4.4), (22.6, 4.4), (22.6, 9)] + curve((22.6, 9), (18, 9.4), (15.8, 11), (15.8, 14.4))
+              + curve((15.8, 14.4), (15.8, 16), (17, 16.8), (19.4, 17)) + [(19.4, 20.8), (5, 20.8), (5, 17)]
+              + curve((5, 17), (7.4, 16.8), (8.6, 16), (8.6, 14.4)) + curve((8.6, 14.4), (8.6, 12), (2.4, 12), (1, 6)) + [(7.6, 6)]))
 
 
-def repairguild(p):  # the guild pays: the anvil under the guild's banner
-    anvil(p)
-    fill(p, (8.4, 0.8), (15.6, 0.8), (15.6, 7.4), (12, 4.9), (8.4, 7.4))
+def repairguild(p):  # the guild pays: its banner with a hammer
+    p.shape(*box(2, 1.4, 22, 4.4, 1.4))
+    p.shape((3.4, 3), (20.6, 3), (20.6, 22.6), (12, 19.4), (3.4, 22.6))
+    micro.hammer(p, 13.4, 9.8, 0.66, 0)
 
 
-def pouch(p):
-    p.line(*(curve((8.6, 7.6), (2.6, 11.6), (1.6, 20.8), (7.6, 20.8)) + [(16.4, 20.8)]
-             + curve((16.4, 20.8), (22.4, 20.8), (21.4, 11.6), (15.4, 7.6))), close=True)
-    p.line((8.6, 7.6), (7, 3.2), (10.4, 4.4), (12, 3), (13.6, 4.4), (17, 3.2), (15.4, 7.6))
-
-
-def junk(p):  # sell the junk: a pouch with a coin
-    pouch(p)
-    p.dot(12, 14.8, 2.4)
+def junk(p):  # sell the junk: a tied pouch with a coin
+    half = curve((12, 22.2), (4, 22.2), (1.8, 21), (1.8, 16.8)) + curve((1.8, 16.8), (1.8, 12.6), (5.4, 9.4), (8.8, 7.4)) \
+        + [(5.8, 1.8), (9.6, 3), (12, 1.8)]
+    p.shape(*half, *mirror(half))
+    p.dot(12, 14.8, 3, 0)
 
 
 def need(p):  # a die
-    p.line(*box(3.4, 3.4, 20.6, 20.6, 3), close=True)
-    for x, y in ((8.2, 8.2), (15.8, 8.2), (12, 12), (8.2, 15.8), (15.8, 15.8)):
-        p.dot(x, y, 1.45)
+    p.shape(*box(2.6, 2.6, 21.4, 21.4, 3.6))
+    for x, y in ((7.4, 7.4), (16.6, 7.4), (12, 12), (7.4, 16.6), (16.6, 16.6)):
+        p.dot(x, y, 2, 0)
 
 
 def greed(p):  # two coins, one behind the other
-    p.ring(15.4, 8.4, 5.5)
-    p.dot(8.9, 14.8, 8.3, fill=0)
-    p.ring(8.9, 14.8, 5.8)
-    p.line((8.9, 13.1), (8.9, 16.5))
+    p.dot(15.6, 8.4, 6.6)
+    p.dot(9, 14.8, 9.2, 0)
+    p.dot(9, 14.8, 7.4)
+    p.shape((9, 11), (12, 14.8), (9, 18.6), (6, 14.8), ink=0)
 
 
 def transmog(p):  # a shirt
-    p.line(*([(8.4, 3.4)] + curve((8.4, 3.4), (9.4, 7), (14.6, 7), (15.6, 3.4))
-             + [(21.4, 7), (19, 11.8), (16.8, 10.8), (16.8, 20.6), (7.2, 20.6), (7.2, 10.8), (5, 11.8), (2.6, 7)]), close=True)
+    half = [(12, 22), (6.2, 22), (6.2, 11.6), (3.8, 13), (1, 7.4), (7.8, 2.4)] + curve((7.8, 2.4), (8.6, 5), (10, 6.2), (12, 6.2))
+    p.shape(*half, *mirror(half))
 
 
 def passing(p):  # a circle with a slash
-    p.ring(12, 12, 9.2)
-    p.line((5.5, 5.5), (18.5, 18.5))
+    p.ring(12, 12, 8.5, width=3.2)
+    p.line((6.2, 6.2), (17.8, 17.8), width=3.2)
 
 
 # --- Friends ---------------------------------------------------------------------------------------
@@ -173,16 +162,19 @@ def offline(p):
 
 FRAME = {"tank": tank, "healer": healer, "damager": damager, "leader": micro.legacy, "assist": assist, "combat": combat,
          "resting": resting, "ready": ready, "notready": notready, "waiting": waiting}
-SMALL = {"left": left, "down": down, "online": online, "away": away, "busy": busy, "offline": offline}
+ARROWS = {"left": left, "down": down}
+STATUS = {"online": online, "away": away, "busy": busy, "offline": offline}
 LARGE = {"sort": sort, "repair": repair, "repairall": repairall, "repairguild": repairguild, "junk": junk,
          "need": need, "greed": greed, "transmog": transmog, "pass": passing}
 
 
-def picture(fn, size, edge=False):
+def picture(fn, size, edge=False, soft=True):
     """Light and alpha of a sign (0 to 255). With `edge` a dark rim lies around the lines."""
     p = micro.Pen()
     fn(p)
-    ink = np.asarray(p.im.resize((size, size), Image.BOX), float)
+    if soft:
+        p.soften()
+    ink = np.asarray(micro.small(p.im, size), float)
     if not edge:
         return np.full_like(ink, 255), ink
     wide = p.im.resize((96, 96), Image.BOX).filter(ImageFilter.MaxFilter(11)).filter(ImageFilter.GaussianBlur(1.6))
@@ -201,36 +193,49 @@ def save(name, light, alpha):
     (micro.out / name).write_bytes(header + bgra.tobytes())
 
 
-def shrunk(a, size):
-    return np.asarray(micro.shown(Image.fromarray(np.round(a).astype(np.uint8)), size), float) / 255
+def shown(a, size):
+    """The picture as the game shows it (0 to 1): each screen pixel mixes the four nearest pixels of the file."""
+    a = np.pad(a, 1)
+    c = (np.arange(size) + 0.5) * (len(a) - 2) / size + 0.5
+    i = c.astype(int)
+    f = c - i
+    rows = a[i] * (1 - f)[:, None] + a[i + 1] * f[:, None]
+    return (rows[:, i] * (1 - f) + rows[:, i + 1] * f) / 255
 
 
 def sheet(path):
-    """Unit frame signs on a health bar's colour, the others on the dark window."""
+    """Micro menu, then buttons on the dark window, then unit frame signs on a green and a yellow health bar."""
+    dark, green, yellow = (26, 18, 11), (58, 124, 66), (236, 208, 92)
+    buttons = [picture(fn, 64) for fn in LARGE.values()] + [picture(fn, 32) for fn in ARROWS.values()] \
+        + [picture(fn, 32, soft=False) for fn in STATUS.values()]
+    frames = [picture(fn, 32, True) for fn in FRAME.values()]
+    blocks = [[(pic, dark) for pic in [picture(fn, 64) for fn in micro.SHAPES.values()]], [(pic, dark) for pic in buttons],
+              [(pic, green) for pic in frames] + [(pic, yellow) for pic in frames]]
     inks = ((217, 205, 187), (224, 166, 74), (160, 141, 116))
-    signs = [(fn, 32, True) for fn in FRAME.values()] + [(fn, 32, False) for fn in SMALL.values()] \
-        + [(fn, 64, False) for fn in LARGE.values()]
-    cell, rows = 40, [(s, n) for s in (14, 18, 32) for n in range(3)]
-    im = np.zeros((cell * len(rows), cell * len(signs), 3))
-    im[:] = (26, 18, 11)
-    for col, (fn, size, edge) in enumerate(signs):
-        light, alpha = picture(fn, size, edge)
-        if edge:
-            im[:, col * cell:(col + 1) * cell] = (58, 104, 62)
-        for r, (s, n) in enumerate(rows):
-            a = shrunk(alpha, s)[..., None] * (0.7 if n == 2 else 1)
-            c = shrunk(light, s)[..., None] * np.array(inks[n])
-            y, x = r * cell + (cell - s) // 2, col * cell + (cell - s) // 2
-            im[y:y + s, x:x + s] = im[y:y + s, x:x + s] * (1 - a) + c * a
-    out = Image.fromarray(np.round(im).astype(np.uint8))
-    out.resize((out.width * 2, out.height * 2), Image.NEAREST).save(path)
+    wide, rows, y = 46, [(s, n) for s in (14, 20, 40) for n in range(3)], 0
+    im = np.zeros((1000, wide * 20, 3))
+    im[:] = dark
+    for block in blocks:
+        for s, n in rows:
+            high = s + 8
+            for col, ((light, alpha), ground) in enumerate(block):
+                im[y:y + high, col * wide:(col + 1) * wide] = ground
+                a = shown(alpha, s)[..., None] * (0.7 if n == 2 else 1)
+                c = shown(light, s)[..., None] * np.array(inks[n])
+                top, x = y + 4, col * wide + (wide - s) // 2
+                im[top:top + s, x:x + s] = im[top:top + s, x:x + s] * (1 - a) + c * a
+            y += high
+        y += 12
+    pic = Image.fromarray(np.round(im[:y]).astype(np.uint8))
+    pic.resize((pic.width * 2, pic.height * 2), Image.NEAREST).save(path)
 
 
 if __name__ == "__main__":
     for name, fn in FRAME.items():
         save("unit-" + name + ".tga", *picture(fn, 32, True))
-    for signs, size in ((SMALL, 32), (LARGE, 64)):
-        for name, fn in signs.items():
-            save("sign-" + name + ".tga", *picture(fn, size))
+    for name, fn in {**ARROWS, **STATUS}.items():
+        save("sign-" + name + ".tga", *picture(fn, 32, soft=name in ARROWS))
+    for name, fn in LARGE.items():
+        save("sign-" + name + ".tga", *picture(fn, 64))
     if "--sheet" in sys.argv:
         sheet(sys.argv[sys.argv.index("--sheet") + 1])
