@@ -371,16 +371,17 @@ end
 
 -- Edit boxes as a well with a hairline; the focus ring is gold.
 -- `bare`: no script hook; the ring then follows the focus on every call (the skin's own paint).
+-- `radius`: rounder corners than a control's.
 local editPlates = setmetatable({}, { __mode = "k" })
 local EDIT_ART = { "Left", "Middle", "Mid", "Right" }  -- Mid: chat input art (CommunitiesChatEditBoxTemplate)
-function Skin.EditBox(box, bare)
+function Skin.EditBox(box, bare, radius)
     if not isWidget(box) then return end
     local plate = editPlates[box]
     if not plate then
         if not Skin.Once(box) then return end
         for _, key in ipairs(EDIT_ART) do Skin.Hide(box[key]) end
         -- keepRing: the gold focus ring shows also with "rings off".
-        plate = Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, inset = -2, keepRing = true })
+        plate = Theme:Plate(box, { radius = radius or R.control, fill = C.wellDeep, ring = C.hairStrong, inset = -2, keepRing = true })
         editPlates[box] = plate
         if not bare then
             box:HookScript("OnEditFocusGained", function() plate:SetRing(C.gold) end)

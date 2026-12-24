@@ -15,7 +15,8 @@ ns.SkinLabels = {
         SpellBook = { "Zauberbuch", "Charakter", "Das Zauberbuch im Talentfenster" },
         InspectFrame = { "Inspizieren", "Charakter", "Ausrüstung anderer Spieler ansehen" },
         DressUpFrame = { "Anprobe", "Charakter", "Gegenstände anprobieren (Strg+Klick)" },
-        Bags = { "Taschen", "Charakter", "Rucksack und Taschen" },
+        Bags = { "Taschen", "Charakter",
+            "Rucksack und Taschen. Alle Taschen in einem Fenster: Blizzards kombinierte Tasche im Menü der Tasche wählen (Pfeil links neben der Suche)" },
         BankFrame = { "Bank", "Charakter", "Blizzards Bankfenster: Plätze, Taschenplätze, Seitenreiter, Kaufen" },
 
         GossipFrame = { "Gespräche (Gossip)", "Fenster", "Gespräche mit NPCs" },

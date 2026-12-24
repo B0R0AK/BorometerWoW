@@ -222,7 +222,7 @@ Quelle: Blizzards UI-Code im Spiegel `Gethe/wow-ui-source`, Branch `forever` (na
 | F11 | Tabs: unten (Freunde, Sammlungen), oben, seitlich (Charakter-Modi), TabSystem (Berufe, Bank): Auswahl gold, Text lesbar | Window |
 | F12 | Weltkarte: Titelleiste deckt keine Karte ab, Rahmen nur als Linie | Windows |
 | F13 | Tooltips: Hintergrund dunkel, Qualitätsfarbe der Item-Tooltips bleibt sichtbar? Kein Taint beim Gesundheitsbalken (`GameTooltipStatusBar`, secureMixin) | Tooltips |
-| F14 | Taschen: Slots nach Taschenwechsel und Sortieren, Qualitätsrahmen sichtbar, Taschen-Portrait anklickbar | Bags |
+| F14 | Taschen: Slots nach Taschenwechsel und Sortieren, Qualitätsrahmen sichtbar, Menü der Tasche am Pfeilknopf links neben der Suche (früher das Porträt) | Bags |
 | F15 | Fenster, das im Kampf zum ersten Mal geöffnet wird: bleibt unverändert bis Kampfende, dann geskinnt, kein `ADDON_ACTION_BLOCKED` | Skin-Registry |
 | F16 | `/bm skins`: Fenster lesbar, Schalter merken sich nach `/reload`, „nach /reload“-Hinweis stimmt, Hauptschalter aus = kein Skin | Skins |
 | F17 | Baganator (Theme „Blizzard“): Rahmen, Slots, Knöpfe, Suchfeld, Tabs, Scrollbalken; Transparenz-Regler in Baganator bringt Blizzards Rahmen nicht zurück; anderes Baganator-Theme = Hinweis im Chat, kein Skin | Baganator |
@@ -1557,6 +1557,7 @@ Annahmen: (1) Ein FontString in der Ebene `HIGHLIGHT` eines Buttons wird wie ein
 5. Abschnittsköpfe beim Lehrer und in den Berufen: Haarlinie unter dem Kopf in Wortbreite; Baganators Kategoriekopf mit Haarlinie unter dem Band.
 6. Balken: Ruf und Fertigkeiten (Spur), Talentkarten (Spur im selben Ton), Lehrer und Legacy (Bahn).
 
+<<<<<<< HEAD
 ## Questdialog (24.12.2026): im Spiel prüfen
 Belegt im Forever-Quelltext: `QuestFrame`, `QuestInfo` und `QuestFrameTemplates.xml` kommen aus `Mainline/` (Camelot gehört zur Familie). `QuestFrameProgressItems_Update` und `QuestInfo_ShowRequiredMoney` setzen „Benötigtes Geld“ immer dunkel. `QuestInfoItem_OnClick` versetzt `QuestInfoItemHighlight` um -8/7 zum Knopf (147 × 41).
 1. Alle vier Seiten nacheinander beim selben NPC: Grund dunkel, Text hell, kein kurzes Aufblitzen in Blizzards Farben.
@@ -1565,3 +1566,23 @@ Belegt im Forever-Quelltext: `QuestFrame`, `QuestInfo` und `QuestFrameTemplates.
 4. „Annehmen“ ist bis zum Ende des Textes gesperrt und dann gold; die Linie unter „Questziele“ kommt mit dem Kopf (Sofort-Questtext aus und an).
 5. Fortschritt: „3/5“ passt in das Symbol; stimmt nach dem Einsammeln.
 6. Annehmen und Abgeben im Kampf, ohne Taint-Meldung. Questlog und Popup sehen mit denselben Kästen stimmig aus.
+=======
+## Taschen: ein Aufbau (`Skins/Bags.lua`, 24.12.2026): belegt und im Spiel prüfen
+Belegt an `.refs/wow-ui-forever` (`Blizzard_UIPanels_Game.toc`, `Mainline/ContainerFrame.lua/.xml`, `Camelot/ContainerFrame.lua`):
+- Forever lädt für die Taschen den Mainline-Code (`[Family]\ContainerFrame.lua/.xml`), dazu eine kleine Camelot-Datei. Es gibt also `ContainerFrameCombinedBags`, `ContainerFrameSettingsManager`, `BagItemSearchBox`, `BagItemAutoSortButton` und die Geldzeile (`ContainerMoneyFrameTemplate`) wie in Retail. Umschalten: CVar `combinedBags`, im Menü des Porträtknopfs (`AddButtons_BagModeToggle`, Texte `BAG_COMMAND_CONVERT_TO_COMBINED/INDIVIDUAL`). BoroUI setzt die CVar nicht.
+- Camelot-Unterschied: `ShouldUseBagIconForEmptySlot` ist in der kombinierten Tasche wahr; leere Plätze zeigen das graue Taschenbild (`EmptyBagIcon`). BoroUI blendet es aus.
+- Suchfeld und Sortierknopf setzt `ContainerFrameMixin:UpdateSearchBox` bei jedem `Update` neu (`SetParent`, `ClearAllPoints`, `SetPoint`; kombiniert `TOPLEFT 62/-37`, Breite 330, Rucksack `42/-37`, Breite 96; Sortieren `TOPRIGHT -9/-34`). Die Geldzeile setzt `UpdateCurrencyFrames` neu (unten, oder über der Währungsleiste `BackpackTokenFrame`). BoroUI verschiebt deshalb keines davon.
+- Der Porträtknopf (`PortraitButton`, `DropdownButton`, öffnet Filter, Aufräumen, Umschalten) wird nur einmal verankert (XML bzw. `ContainerFrameCombinedBagsMixin:OnLoad`), danach ruft Blizzard nur `SetID` und `SetupMenu`. Er ist nicht geschützt. BoroUI setzt ihn einmal in die Lücke links neben das Suchfeld (Rucksack und kombinierte Tasche) und gibt ihm das eigene Pfeilzeichen. Der Titel leitet Klicks weiter an ihn (`ContainerFramePortraitButtonRouterTemplate`).
+- Bilder der Plätze ändert Blizzard nur in `ContainerFrameMixin:UpdateItems` (`SetItemButtonTexture`, `SyncAppearanceWithHasItem`). Der Haken je Gegenstandsknopf (`SetItemButtonTexture`) ist entfallen; BoroUI malt im vorhandenen Nach-Haken auf `UpdateItems` und liest `button:HasItem()`.
+- Kombiniert zeigt die Taschen 0 bis `NUM_BAG_FRAMES` (4); die Reagenzientasche gehört ohne Gamepad nicht dazu. Die Zählung „frei / gesamt“ nimmt dieselben Taschen.
+
+### Offen / im Spiel prüfen
+Annahmen: (1) `SetPoint`/`SetSize` am Porträtknopf und eine eigene Textur darauf lassen sein Menü unbelastet (kein Feld, kein Skript, kein Haken). (2) Die Geldknöpfe stehen rechtsbündig in der Geldzeile (`CopperButton RIGHT -13`), links bleibt Platz für die Zählung. (3) `C_Container.GetContainerNumFreeSlots/GetContainerNumSlots` sind nie geheim; falls doch, zeigt der Fuß „–“. (4) Eine Platte mit Radius 9 auf 22 px Höhe ergibt runde Enden ohne Zerrbild.
+1. **Taint, Forever zuerst** (`/console taintLog 1`, `/console scriptErrors 1`): Gegenstand benutzen im Kampf (Trank, Verband) und außerhalb, an- und ablegen, verkaufen (Rechtsklick beim Händler), zerlegen, sortieren, Taschen im Kampf zum ersten Mal öffnen, Menü am Pfeilknopf (Filter, „Tasche aufräumen“, Umschalten kombiniert/einzeln) und per Klick auf den Titel; danach `Logs/taint.log` nach „BoroUI“ durchsuchen. Kein „Aktion blockiert“.
+2. Kombinierte Tasche: Kopfband, darunter Pfeilknopf, Suchfeld, Sortieren auf einer Höhe; Lücken links/rechts gleich dem Raster; Hinweis-Tooltip des Tutorials hängt am Pfeilknopf.
+3. Fuß: Haarlinie zwischen Raster und Geld; „FREI 23 / 96“ links, Geld rechts in Gold; bei großem Vermögen keine Überlappung (Rucksack ohne das Wort). Zahl folgt Kaufen, Plündern, Taschenwechsel. Mit verfolgten Währungen: Leiste unter dem Geld ohne goldenen Kasten, Fuß wandert mit.
+4. Einzelne Taschen (kombiniert aus): Rucksack wie oben mit schmalem Pfeilknopf; übrige Taschen mit eigener Zahl „frei / gesamt“ rechts im Kopf, langer Taschenname gekürzt statt überdeckt; Filter-Symbol der Tasche (`FilterIcon`) liegt nicht auf dem Titel.
+5. Leere Plätze: ruhige dunkle Mulde ohne graues Taschenbild; beim Überfahren eines Taschenplatzes der Leiste leuchten die Plätze der Tasche weiter (`BagIndicator`).
+6. Retail: dasselbe mit Reagenzientasche (eigenes Fenster, eigene Zahl im Kopf).
+
+>>>>>>> worktree-agent-a485d58bad64457b9

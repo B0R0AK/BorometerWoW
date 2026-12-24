@@ -2005,9 +2005,15 @@ test("bags: item buttons styled on every UpdateItems", function()
     stateTextures(sort)
     sort:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
     BagItemAutoSortButton = sort
+    local search, oldSearch = CreateFrame("EditBox"), rawget(_G, "BagItemSearchBox")
+    search.Left, search.searchIcon, search.Instructions = w(), w(), search:CreateFontString()
+    BagItemSearchBox = search
     -- Bags registered for Blizzard_UIPanels_Game, which the stub reports loaded now.
     S.fire("ADDON_LOADED", "Blizzard_UIPanels_Game")
-    BagItemAutoSortButton = oldSort
+    BagItemAutoSortButton, BagItemSearchBox = oldSort, oldSearch
+    assert(search.Left.alpha == 0 and ns.Skin.EditPlate(search).radius == ns.Theme.radius.popover and search.points == nil,
+        "search: a pill where Blizzard put it")
+    assert(search.searchIcon.vcolor[1] == ns.Theme.color.dim[1] and search.Instructions.tc[1] == ns.Theme.color.dim[1], "its sign and hint quiet")
     assert(sort:GetNormalTexture().texture:find("sign-sort.tga", 1, true) and sort:GetPushedTexture().texture:find("sign-sort.tga", 1, true)
         and sort:GetNormalTexture().vcolor[1] == ns.Theme.color.inkSoft[1], "BoroUI's sort sign")
     assert(ns.Skin.SignPlate(sort) and #sort.hooks == 0, "on a plate, no script hook")
@@ -9247,17 +9253,23 @@ end)
 test("bags: empty slots without the bag picture, crop back on an item", function()
     local b = CreateFrame("ItemButton", "BagTestButton")
     b.icon = b:CreateTexture()
-    function b:HasItem() return false end
     function b:SetItemButtonTexture() end
     local bag = CreateFrame("Frame")
     function bag:EnumerateValidItems() local done = false return function() if done then return end done = true return 1, b end end
     function bag:UpdateItems() end
+    local has = false
+    function b:HasItem() return has end
+    local setTexture = b.SetItemButtonTexture
     ns.Skin.BagForTest(bag)
     assert(b.icon:GetAlpha() == 0, "empty slot: no picture")
-    b:SetItemButtonTexture("item")
+    -- Blizzard changes the pictures only inside UpdateItems; BoroUI paints after it, without a hook on the button.
+    has = true
+    bag:UpdateItems()
     assert(b.icon:GetAlpha() == 1, "item icon shows")
-    b:SetItemButtonTexture(nil)
+    has = false
+    bag:UpdateItems()
     assert(b.icon:GetAlpha() == 0, "empty again")
+    assert(b.SetItemButtonTexture == setTexture and #b.hooks == 0, "the button's method and scripts are Blizzard's")
 end)
 
 test("unit frames: textures and colours of shield, heal absorb, heals and background", function()
@@ -23151,6 +23163,177 @@ test("bank skin: paints on show, on bank events and after clicks; pooled buttons
         bzW(fx.pages[2].SelectedTexture).shown = false
         bzW(fx.pages[1].SelectedTexture).shown = true
         bzClean("bank skin signals")
+    end)
+end)
+
+-- Bags: one look (Skins/Bags.lua; 24.12.2026) -------------------------------------------------------
+-- A bag window like Blizzard's: "combined", "backpack" (search, money) or "bag" (a single bag).
+local function bagFx(name, kind, id)
+    local fx = { items = {}, has = {}, kind = kind }
+    local bag = CreateFrame("Frame", name)
+    _G[name] = nil
+    bag.NineSlice = CreateFrame("Frame", nil, bag)
+    bag.TitleContainer = CreateFrame("Frame", nil, bag)
+    fx.title = bag.TitleContainer:CreateFontString()
+    bag.TitleContainer.TitleText = fx.title
+    local menu = CreateFrame("Button", nil, bag)
+    stateTextures(menu)
+    menu.Highlight = menu:CreateTexture()
+    menu:SetPoint("TOPLEFT", bag, "TOPLEFT", -7, 2)
+    menu:SetSize(50, 40)
+    bag.PortraitButton, fx.menu = menu, menu
+    if kind ~= "bag" then
+        local m = CreateFrame("Frame", nil, bag)
+        m.Border = CreateFrame("Frame", nil, m)
+        for _, k in ipairs({ "Left", "Middle", "Right" }) do m.Border[k] = m.Border:CreateTexture() end
+        for _, k in ipairs({ "GoldButton", "SilverButton", "CopperButton" }) do
+            local b = CreateFrame("Button", nil, m)
+            b.normalFont = bankFx.white
+            function b:GetNormalFontObject() return self.normalFont end
+            function b:SetNormalFontObject(o) self.normalFont = o end
+            m[k] = b
+        end
+        bag.MoneyFrame, fx.money = m, m
+    end
+    for i = 1, 3 do
+        fx.items[i] = bzButton("ItemButton", { icon = bzTex(), IconBorder = bzTex(), EmptyBagIcon = bzTex(), IconQuestTexture = bzTex(),
+            NewItemTexture = bzTex(), Count = bz("FontString"), Cooldown = bz("Cooldown"),
+            HasItem = function() return fx.has[i] end }, { "Normal" })
+    end
+    function bag:EnumerateValidItems() return ipairs(fx.items) end
+    function bag:UpdateItems() end
+    function bag:GetBagID() return id end
+    function bag:IsCombinedBagContainer() return kind == "combined" end
+    fx.bag = bag
+    return fx
+end
+-- Free and all places per bag, as the client reports them.
+local function withBagCounts(free, slots, fn)
+    local oldFree, oldSlots = C_Container.GetContainerNumFreeSlots, C_Container.GetContainerNumSlots
+    C_Container.GetContainerNumFreeSlots = function(id) return free[id], 0 end
+    C_Container.GetContainerNumSlots = function(id) return slots[id] end
+    local ok, err = pcall(fn, free, slots)
+    C_Container.GetContainerNumFreeSlots, C_Container.GetContainerNumSlots = oldFree, oldSlots
+    if not ok then error(err, 0) end
+end
+local function assertBagHead(fx, name, where)
+    local e = ns.Skin.WindowEntry(name)
+    assert(e and e.head and e.head.height == 25 and fx.bag.NineSlice.alpha == 0, where .. ": the dark head band, Blizzard's frame art invisible")
+    local p = fx.title.points[#fx.title.points]
+    assert(fx.title.font[1] == ns.Theme.display and p[1] == "LEFT" and p[4] == 14, where .. ": title in Anton, left in the band")
+    return e
+end
+-- The places: BoroUI's box and picture state only; nothing anchored, sized, hooked or written.
+local function assertBagItems(fx, where)
+    fx.has[1], fx.has[2] = true, false
+    fx.bag:UpdateItems()
+    for i, b in ipairs(fx.items) do
+        assert(ns.Skin.slotPlates[b] and ns.Skin.slotPlates[b].owner == b, where .. ": place " .. i .. " on a dark box")
+        assert(bzW(b.EmptyBagIcon).alpha == 0 and bzW(b:GetNormalTexture()).alpha == 0, where .. ": no slot and no grey bag picture")
+        assert(bzW(b).points == nil and bzW(b).w == nil and bzW(b).h == nil, where .. ": place " .. i .. " never anchored or sized")
+        assert(bzW(b.IconBorder).alpha == nil and bzW(b.IconBorder).vcolor == nil, where .. ": quality colour is Blizzard's")
+        assert(bzW(b.Count).font == nil and bzW(b.Cooldown).alpha == nil and bzW(b.IconQuestTexture).alpha == nil
+            and bzW(b.NewItemTexture).alpha == nil, where .. ": count, cooldown, quest and new marks are Blizzard's")
+    end
+    assert(bzW(fx.items[1].icon).alpha == 1 and bzW(fx.items[1].icon).texCoord[1] == 0.08, where .. ": an item shows, cropped")
+    assert(bzW(fx.items[2].icon).alpha == 0 and bzW(fx.items[3].icon).alpha == 0, where .. ": an empty place is a quiet well")
+    fx.has[2] = true
+    fx.bag:UpdateItems()
+    assert(bzW(fx.items[2].icon).alpha == 1, where .. ": painted again after Blizzard's update")
+    bzClean(where)
+end
+
+test("bags: the combined bag has head band, bar and foot; free places counted, refreshed in one go, never from secret or missing values; places untouched", function()
+    local T, C, Skin = ns.Theme, ns.Theme.color, ns.Skin
+    local fx = bagFx("BagTestCombined", "combined", 0)
+    local bag = fx.bag
+    withGlobals(bankFx.globals, function()
+        withBagCounts({ [0] = 3, 5, 0, 7, 8, 99 }, { [0] = 16, 20, 20, 20, 20, 99 }, function(free, slots)
+            Skin.BagForTest(bag)
+            assertBagHead(fx, "BagTestCombined", "combined")
+            -- Bar: the menu button fills the gap left of Blizzard's search box.
+            local menu = fx.menu
+            local p = menu.points[1]
+            assert(#menu.points == 1 and p[1] == "TOPLEFT" and p[2] == bag and p[4] == 8 and p[5] == -35 and menu.w == 48 and menu.h == 22,
+                "menu button left in the bar, as high as the search")
+            assert(menu:GetNormalTexture().texture:find("sign-down.tga", 1, true) and menu.Highlight.alpha == 0 and Skin.BagMenu(bag).owner == menu,
+                "BoroUI's arrow on a plate instead of the bag picture")
+            assert(#menu.hooks == 0 and next(menu.scripts) == nil, "its scripts stay Blizzard's")
+            -- Foot: in Blizzard's money line.
+            local foot = Skin.BagFoot(bag)
+            assert(foot and foot.frame.parent == bag and foot.line and not foot.single, "foot: BoroUI's own frame with a hairline")
+            assert(foot.label.text == ns.L["Frei"]:upper() and foot.label.tc[1] == C.dim[1], "the word quiet")
+            assert(tostring(foot.free.text) == "23" and foot.free.tc[1] == C.gold[1] and foot.free.font[1] == T.display, "free places: a gold number")
+            assert(foot.total.text == "/ 96" and foot.total.tc[1] == C.dim[1], "all places quiet; the bag 5 (reagents) is not in the combined bag")
+            for _, k in ipairs({ "Left", "Middle", "Right" }) do assert(fx.money.Border[k].alpha == 0, "money: gold-edged box invisible") end
+            assert(fx.money.GoldButton.normalFont == ns.PanelSkin.FontCopy("NumberFontNormalRight", "gold") and fx.money.points == nil,
+                "money: the amount in gold, the line stays where Blizzard put it")
+            -- One refresh per batch, only while the bag is open.
+            free[1] = 1
+            foot.frame.shown = false
+            S.fire("BAG_UPDATE_DELAYED")
+            assert(tostring(foot.free.text) == "23", "closed: nothing counted")
+            foot.frame.shown = true
+            foot.frame.scripts.OnShow(foot.frame)
+            assert(tostring(foot.free.text) == "19", "counted when the bag opens")
+            free[3], slots[3] = 0, 12
+            S.fire("BAG_UPDATE_DELAYED")
+            assert(tostring(foot.free.text) == "12" and foot.total.text == "/ 88", "counted after the bag event")
+            assert(foot.frame.scripts.OnUpdate == nil, "no script per frame")
+            -- A secret or missing value is never added up.
+            free[2] = S.secret("free")
+            S.fire("BAG_UPDATE_DELAYED")
+            assert(foot.free.text == "–" and foot.total.text == "", "secret: a dash, no sum")
+            free[2], slots[4] = 0, nil
+            S.fire("BAG_UPDATE_DELAYED")
+            assert(foot.free.text == "–" and foot.total.text == "", "missing: a dash, no sum")
+            slots[4] = 20
+            S.fire("BAG_UPDATE_DELAYED")
+            assert(tostring(foot.free.text) == "12", "plain again")
+            assertBagItems(fx, "combined bag")
+            foot.frame.shown = false
+        end)
+    end)
+end)
+
+test("bags: with Blizzard's combined bag off, the backpack has the same head, bar and foot; a single bag shows its own places in the head", function()
+    local C, Skin = ns.Theme.color, ns.Skin
+    local back, single = bagFx("BagTestBackpack", "backpack", 0), bagFx("BagTestSingle", "bag", 2)
+    withGlobals(bankFx.globals, function()
+        withBagCounts({ [0] = 3, 5, 6, 7, 8 }, { [0] = 16, 20, 14, 20, 20 }, function(free)
+            Skin.BagForTest(back.bag)
+            Skin.BagForTest(single.bag)
+            -- The backpack carries search, sort and money of all single bags.
+            assertBagHead(back, "BagTestBackpack", "backpack")
+            local p = back.menu.points[1]
+            assert(p[1] == "TOPLEFT" and p[4] == 8 and p[5] == -35 and back.menu.w == 28 and back.menu.h == 22 and Skin.BagMenu(back.bag),
+                "backpack: the menu button in its narrower gap")
+            local foot = Skin.BagFoot(back.bag)
+            assert(foot and foot.line and foot.label == nil and tostring(foot.free.text) == "29" and foot.total.text == "/ 90",
+                "backpack foot: all bags, no word in the narrow window")
+            assert(back.money.GoldButton.normalFont == ns.PanelSkin.FontCopy("NumberFontNormalRight", "gold"), "backpack: money in gold")
+            -- A single bag: head only, with its own numbers.
+            assertBagHead(single, "BagTestSingle", "single bag")
+            local own = Skin.BagFoot(single.bag)
+            assert(own and own.single and own.line == nil and tostring(own.free.text) == "6" and own.total.text == "/ 14",
+                "single bag: its own free and all places")
+            assert(own.free.tc[1] == C.gold[1] and own.frame.points[1][1] == "TOPRIGHT" and own.frame.points[1][2] == single.bag, "in the head, the number gold")
+            assert(Skin.titleCap[single.title] == 14 and single.title.w == 88, "its title is smaller and cut before the numbers")
+            assert(single.menu.points[1][4] == -7 and single.menu.w == 50 and Skin.BagMenu(single.bag) == nil,
+                "without a bar the menu button stays under the title")
+            free[2] = 2
+            own.frame.shown, foot.frame.shown = true, true
+            S.fire("BAG_UPDATE_DELAYED")
+            assert(tostring(own.free.text) == "2" and tostring(foot.free.text) == "25", "both follow the bag event")
+            own.frame.shown, foot.frame.shown = false, false
+            assertBagItems(back, "backpack")
+            assertBagItems(single, "single bag")
+            -- Bank and bags share the head: same band, same title place.
+            local card, e = ns.CharacterSkin.Card(bankFx.win), Skin.WindowEntry("BagTestBackpack")
+            local bt, gt = bzW(bankFx.title).points, back.title.points
+            assert(card.head.height == e.head.height, "bank: the same head band as the bags")
+            assert(bt[#bt][1] == gt[#gt][1] and bt[#bt][4] == gt[#gt][4] and bt[#bt][5] == gt[#gt][5], "bank: the title at the same place")
+        end)
     end)
 end)
 
