@@ -14,11 +14,17 @@ ns.CharacterSlots = SL
 
 -- stage: the look "Bühne" (no ring, a quality bar under the symbol, the level on it, no names beside it).
 -- durability = "low" | "always" | "off"; names: item name and level beside the slot; tabs = "bottom" | "side".
+-- rebuilt: Forever's character tab in BoroUI's own layout (Skins/CharacterBuild.lua).
 ns.Config:Register("character", { qualityRing = true, itemLevel = true, durability = "low", durabilityLow = 0.5,
     average = true, setBar = true, inspect = true, textEdge = "all", names = true, enchants = true,
-    tabs = "bottom", statsBar = false, stage = true })
+    tabs = "bottom", statsBar = false, stage = true, rebuilt = true })
 local function cfg() return ns.Config:Get("character") end
 SL.Config = cfg
+
+-- The rebuilt layout is on: only with the skin of Forever's window.
+function SL.Rebuilt()
+    return cfg().rebuilt ~= false and ns.CharacterSkin ~= nil and ns.CharacterSkin.on == true
+end
 
 SL.LOW, SL.ALARM = 0.5, 0.2  -- default threshold; under ALARM the trace turns red and shows a number
 
@@ -115,7 +121,7 @@ local slotLocations = {}
 local function itemLevel(unit, id)
     if id < 1 then return nil end  -- the ammo slot (0) has no item level
     if unit == "player" then
-        if not (GetInventoryItemID("player", id) and ItemLocation and C_Item and C_Item.GetCurrentItemLevel) then return nil end
+        if not (GetInventoryItemID and GetInventoryItemID("player", id) and ItemLocation and C_Item and C_Item.GetCurrentItemLevel) then return nil end
         local loc = slotLocations[id]
         if not loc then
             loc = ItemLocation:CreateFromEquipmentSlot(id)
@@ -164,10 +170,10 @@ function SL.DurabilityState(p)
 end
 
 -- A fine trace along the foot of the slot; under 20 % red with the number.
-local function durability(button, id)
+local function durability(button, id, off)
     local d = deco[button]
     local p = SL.DurabilityOf(id)
-    local state = SL.DurabilityState(p)
+    local state = not off and SL.DurabilityState(p)
     if not state then
         if d.track then d.track:Hide() d.fill:Hide() end
         if d.pct then d.pct:SetText("") end
@@ -208,7 +214,9 @@ function SL.Update(button)
     local who = unit == "inspect" and SL.InspectUnit and SL.InspectUnit() or (unit == "player" and "player" or nil)
     local on = unit == "player" or o.inspect
     local quality = who and on and GetInventoryItemQuality(who, id)
-    local stage = o.stage and unit == "player"
+    -- The rebuilt layout keeps the ring in the quality colour; level and durability of the side slots stand beside them.
+    local rebuilt = unit == "player" and SL.Rebuilt()
+    local stage = o.stage and unit == "player" and not rebuilt
     ring(button, quality, on and o.qualityRing and not stage)
     if stage and isWidget(button.IconBorder) then button.IconBorder:SetAlpha(0) end
     qualityBar(button, quality, stage)
@@ -216,12 +224,14 @@ function SL.Update(button)
     local level = who and on and o.itemLevel and itemLevel(who, id)
     -- With the labels beside the slots the number moves there.
     local info = ns.CharacterInfo
-    if unit == "player" and info and info.active and info.SIDE[id] then level = nil end
-    edge(fs, stage and C.gold or C.lite)
+    local beside = unit == "player" and info and info.SIDE[id] and (rebuilt or info.active)
+    if beside then level = nil end
+    local dark = stage or rebuilt
+    edge(fs, dark and C.gold or C.lite)
     local shown = IsPlain(level) and type(level) == "number" and level > 1
     fs:SetText(shown and tostring(math.floor(level)) or "")
-    levelField(button, fs, stage and shown)
-    if unit == "player" then durability(button, id) end
+    levelField(button, fs, dark and shown)
+    if unit == "player" then durability(button, id, rebuilt and beside) end
 end
 
 -- Makes a button an equipment slot of `unit` ("player" or "inspect").

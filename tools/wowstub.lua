@@ -1259,8 +1259,8 @@ function S.foreverCharacter(mk)
 
     -- The character tab.
     fx.slots = {}
-    for i, name in ipairs({ "Head", "Chest", "MainHand", "Ammo" }) do
-        local id = ({ 1, 5, 16, 0 })[i]
+    for i, name in ipairs({ "Head", "Chest", "MainHand", "Ammo", "Hands" }) do
+        local id = ({ 1, 5, 16, 0, 10 })[i]
         local socket = layer(mk.tex(), "BACKGROUND")
         local b = mk.button("ItemButton", { icon = layer(mk.tex(), "BORDER"), BorderFrame = mk.frame("Frame"),
             IconBorder = mk.tex() }, { "Normal" })

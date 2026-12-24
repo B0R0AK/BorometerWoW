@@ -31,7 +31,7 @@ function X.AverageItemLevel()
     local floor = C_PaperDollInfo and C_PaperDollInfo.GetMinItemLevel and C_PaperDollInfo.GetMinItemLevel()
     if IsPlain(floor) and type(floor) == "number" and floor > equipped then equipped = floor end
     if equipped <= 0 then return nil end
-    return math.floor(equipped), IsPlain(overall) and type(overall) == "number" and math.floor(overall) or nil
+    return math.floor(equipped), IsPlain(overall) and type(overall) == "number" and math.floor(overall) or nil, equipped
 end
 
 local function percent(p) return ("%d\194\160%%"):format(math.floor(p * 100 + 0.5)) end
@@ -46,6 +46,7 @@ local function money(copper)
     return (parts[1] or "0") .. (parts[2] and " " .. parts[2] or "")
 end
 X.Money = money
+X.Percent = percent
 
 -- A small field in the head: quiet label, value in Anton.
 local function chip(h, text, ink)
@@ -60,6 +61,19 @@ local function chip(h, text, ink)
     return c
 end
 
+-- Tooltip of the average item level: worn, and with the best from the bags.
+function X.LevelTip(self)
+    local worn, overall = X.AverageItemLevel()
+    if not worn or not GameTooltip then return end
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+    GameTooltip:SetText(L("Durchschnittliche Gegenstandsstufe"), C.text[1], C.text[2], C.text[3])
+    GameTooltip:AddLine(L("Angelegt: %d"):format(worn), C.inkSoft[1], C.inkSoft[2], C.inkSoft[3])
+    if overall and overall ~= worn then
+        GameTooltip:AddLine(L("Mit dem Besten aus den Taschen: %d"):format(overall), C.dim[1], C.dim[2], C.dim[3])
+    end
+    GameTooltip:Show()
+end
+
 local function buildHead(parent, strip)
     local h = CreateFrame("Frame", nil, parent)
     local drop = (ns.CharacterSkin and ns.CharacterSkin.HEAD_DROP) or -7
@@ -72,17 +86,7 @@ local function buildHead(parent, strip)
     -- Tooltip of the item level (worn and best in the bags).
     local hit = h.chips[1]
     hit:EnableMouse(true)
-    hit:SetScript("OnEnter", function(self)
-        local worn, overall = X.AverageItemLevel()
-        if not worn or not GameTooltip then return end
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
-        GameTooltip:SetText(L("Durchschnittliche Gegenstandsstufe"), C.text[1], C.text[2], C.text[3])
-        GameTooltip:AddLine(L("Angelegt: %d"):format(worn), C.inkSoft[1], C.inkSoft[2], C.inkSoft[3])
-        if overall and overall ~= worn then
-            GameTooltip:AddLine(L("Mit dem Besten aus den Taschen: %d"):format(overall), C.dim[1], C.dim[2], C.dim[3])
-        end
-        GameTooltip:Show()
-    end)
+    hit:SetScript("OnEnter", X.LevelTip)
     hit:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     h.hit = hit
     return h
@@ -107,6 +111,12 @@ end
 local function paintHead(doll)
     local strip = doll.TopBackgroundStripHost
     local o = SL.Config()
+    -- The rebuilt layout shows these values on the stage and in the stats column.
+    if SL.Rebuilt() then
+        if head then head:Hide() end
+        return
+    end
+    if head then head:Show() end
     if not head then
         if not isWidget(strip) then return end
         local info = rawget(_G, "PaperDollLevelInfo")
