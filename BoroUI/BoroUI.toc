@@ -263,6 +263,7 @@ Modules\OwnFrames\CastInspector.lua
 Modules\OwnFrames\CastOptions.lua
 Modules\OwnFrames\DesignerCast.lua
 Modules\OwnFrames\DesignerAuras.lua
+Modules\OwnFrames\DesignerPower.lua
 Modules\Auras\PlayerAuras.lua
 Modules\RaidControl\Card.lua
 Modules\RaidControl\RaidControl.lua

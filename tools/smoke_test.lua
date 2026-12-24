@@ -34748,6 +34748,136 @@ test("workbench: the state Zaubert fills the cast bar at its place", function()
     ns.Config:SetModuleEnabled("CastBar", was[4])
 end)
 
+test("workbench: the power bar is a part with its own fields, on the stage and on the real frame", function()
+    bench("player", function(win, o)
+        local all, P = ns.Config:Get("ownframes"), D.Power
+        all.style, all.powerColor, all.barTexture, o.elements, o.power, o.width = "flat", "type", "brushed", nil, 6, 230
+        OF:Apply()
+        D.SelectFrame("player")
+        D.redraw()
+        local real, stage, F = BorometerUnit_player, S2.Frame(), P.fields
+        -- Checks one thing on the stage and on the real frame.
+        local function both(fn, what)
+            D.FlushApply()
+            assert(fn(stage.power, stage), what .. ": stage")
+            assert(fn(real.power, real), what .. ": real frame")
+        end
+        local function at(b) return b.points[1][2], b.points[1][3] end
+        local g = OF.Geometry("player")
+        assert(g.powerX == g.barX and g.powerW == g.barW and g.powerY == g.barY - o.health - 1 and g.h == o.health + 6 + 1 + 4 and g.extra == 0,
+            "nothing set: as before")
+        assert(P.box.shown and P.box.w == g.powerW * D.Scale() and P.row.dotOn.shown and not P.panel.shown, "a box and a row")
+        click(P.box)
+        assert(P.picked and P.panel.shown and not D._inspector.shown and D.Picked() == nil, "picked on the stage")
+        assert(P.box.plate.ring[1].vcolor[1] == C.gold[1] and P.row.sel.fill.shown, "gold")
+        assert(F.flow.Layout() > -P.panel.h and o.elements == nil, "the fields fit; a click stores nothing")
+        F.height.Commit(12)
+        both(function(b) return b.h == 12 end, "height")
+        P.box:GetScript("OnMouseWheel")(P.box, 1)
+        both(function(b) return b.h == 13 end, "wheel")
+        -- Colour: a palette name, the class, an own colour.
+        F.color.scripts.OnClick(F.color)
+        local rows = BorometerDropdownList.rows
+        rows[5].scripts.OnClick(rows[5])
+        both(function(b) return b.color[1] == OF.FIXED.frost[1] and b.color[3] == OF.FIXED.frost[3] end, "fixed colour")
+        F.color.scripts.OnClick(F.color)
+        rows[3].scripts.OnClick(rows[3])
+        both(function(b) local c = OF.PowerColor("player") return b.color[1] == c[1] end, "secret, not known as a player: the power's colour")
+        local isPlayer = UnitIsPlayer
+        UnitIsPlayer = function() return true end
+        OF:Apply("player")
+        D.redraw()
+        o.colorMode = "class"
+        local class = OF._healthColor("player", "player")
+        assert(o.elements.powerbar.color == "class" and class ~= OF.PowerColor("player"), "class chosen")
+        both(function(b) return b.color[1] == class[1] and b.color[3] == class[3] end, "class colour")
+        UnitIsPlayer = isPlayer
+        assert(not OF.HasClass("boss1") and not OF.HasClass("pet") and OF.HasClass("party1"), "who has a class")
+        o.elements.powerbar.color, o.elements.powerbar.rgb = "custom", { 0.1, 0.2, 0.3 }
+        D.Apply()
+        D.redraw()
+        both(function(b) return b.color[1] == 0.1 and b.color[3] == 0.3 end, "own colour")
+        -- Texture: only the power bar changes.
+        F.texture.scripts.OnClick(F.texture)
+        assert(rows[1].fs.text == ns.L("Wie Lebensbalken") and rows[2].fs.text == ns.L("Flach"))
+        rows[2].scripts.OnClick(rows[2])
+        both(function(b, f) return b.barTexture == ns.Look:BarPath("flat") and b.shade[1].shown and f.health.barTexture ~= b.barTexture
+            and not f.health.shade[1].shown end, "own texture")
+        -- Width, place, gap.
+        F.width.Commit(50)
+        for _, b in ipairs(F.align.items) do if b.value == "RIGHT" then click(b) end end
+        F.gap.Commit(5)
+        g = OF.Geometry("player")
+        local w = math.floor(g.barW * 0.5 + 0.5)
+        both(function(b, f) return b.w == w and at(b) == g.barX + g.barW - w and select(2, at(b)) == g.barY - o.health - 5
+            and f.h == o.health + 5 + 13 + 4 end, "width, right, gap")
+        assert(P.box.w == w * D.Scale(), "the box follows")
+        assert(real.manaCost.w == w, "the cost preview follows")
+        o.elements.powerbar.align = "CENTER"
+        assert(OF.Geometry("player").powerX == g.barX + math.floor((g.barW - w) / 2), "in the middle")
+        -- The power text from here.
+        click(F.text)
+        assert(D.Picked() == "power" and not P.picked and not P.panel.shown and D._inspector.shown, "to the power text")
+        click(P.row)
+        assert(P.picked and D.Picked() == nil, "back by the row")
+        -- Off and on again: the height comes back.
+        click(P.row.dot)
+        assert(o.power == 0 and not P.box.shown and not F.width.shown and P.panel.shown, "off")
+        both(function(b) return not b.shown end, "off")
+        click(P.row.dot)
+        assert(o.power == 13 and P.box.shown and o.elements.powerbar.keep == nil, "on, as high as before")
+        D.Undo()
+        assert(o.power == 0, "undone")
+        D.Redo()
+        -- Copy and reset.
+        assert(OF.CopyFrame("player", "focus", "all"))
+        local fo = OF.FrameConfig("focus")
+        assert(fo.power == 13 and fo.elements.powerbar.gap == 5 and fo.elements.powerbar ~= o.elements.powerbar, "copied")
+        P.Reset()
+        assert(o.power == 6 and o.elements.powerbar == nil, "reset")
+        both(function(b) return b.h == 6 and b.w == g.barW and b.barTexture ~= ns.Look:BarPath("flat") end, "reset")
+        fo.elements.powerbar.gap = 4
+        D.SelectFrame("focus")
+        assert(not P.picked, "another window: nothing picked")
+        D.ResetAll()
+        assert(OF.PowerEntry(OF.FrameConfig("focus")).gap == nil, "all elements reset")
+        D.SelectFrame("tot")
+        assert(not P.row.shown and not P.box.shown, "the target's target has none")
+        P.Pick()
+        assert(not P.picked)
+        -- A raid tier has its own upper limit.
+        D.SelectFrame(OF.Raid.Tiers()[1].id)
+        click(P.row)
+        assert(F.tierHeight.shown and not F.height.shown, "tier")
+        F.tierHeight.Commit(35)
+        assert(OF.FrameConfig(D.Current()).power == 20, "at most 20")
+    end)
+end)
+
+test("workbench: design Rund keeps the power bar's width, place and gap", function()
+    bench("player", function(_, o)
+        local all, F = ns.Config:Get("ownframes"), D.Power.fields
+        all.style, o.power, o.elements = "round", 3, nil
+        OF:Apply()
+        local g = OF.Geometry("player")
+        o.elements = { powerbar = { width = 50, align = "RIGHT", gap = 6, texture = "flat" } }
+        D.Apply()
+        D.redraw()
+        D.Power.Pick()
+        local h = OF.Geometry("player")
+        for k, v in pairs(g) do assert(h[k] == v, k .. " is fixed") end
+        assert(F.width.disabled and F.align.disabled and F.gap.disabled and not F.height.disabled, "locked")
+        assert(F.note.text:find("5", 1, true) and F.note.text:find(ns.L("Im Design „Rund“ bilden Lebens- und Kraftbalken einen Körper: Breite, Ausrichtung und Abstand sind dort fest."), 1, true), "and says why")
+        assert(S2.Frame().power.barTexture == ns.Look:BarPath("flat") and S2.Frame().power.h == 5, "texture and least height")
+        all.style = "flat"
+        D.redraw()
+        assert(not F.width.disabled and F.note.text == "", "free again")
+        -- The cast bar over the health bar ends above the power bar, whatever the gap.
+        local one = OF.Geometry("player")
+        assert(one.h - one.power - one.extra == o.health + 1 + 4)
+    end)
+end)
+
 test("workbench: aura blocks, added bars and free texts stand on the stage as in the game", function()
     bench("target", function(_, o)
         o.elements = { debuffs = { show = true, size = 20, perRow = 3, max = 5, spacing = 2, x = 10, y = -50, grow = "left", growY = "up", time = true },

@@ -91,6 +91,8 @@ local defaults = { enabled = true, text = "percent", classColor = true, style = 
         groups = { true, true, true, true, true, true, true, true } } }
 for _, u in ipairs(UNITS) do defaults.frames[u.key] = frameDefaults(u.key) end
 ns.Config:Register("ownframes", defaults)
+-- Usual height of a setting's power bar.
+function M.PowerDefault(key) return frameDefaults(key).power end
 
 local function cfg() return ns.Config:Get("ownframes") end
 -- The old switch classColor decides until a colour mode is chosen.
@@ -160,6 +162,26 @@ local function frameMode(key)
     return (o and o.colorMode) or colorMode()
 end
 M.FrameColorMode = frameMode
+-- A player's class colour; nil for everybody else.
+local function classColor(unit)
+    local isPlayer = UnitIsPlayer(unit)
+    if not (plain(isPlayer) and isPlayer) then return nil end
+    local _, class = UnitClass(unit)
+    if not (plain(class) and class) then return nil end
+    -- One table per class.
+    local muted = cfg().classMuted and true or false
+    local t = CLASS_RGB[muted][class]
+    if t then return t end
+    local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+    if not c then return nil end
+    -- Pure white (priest) reads as an empty bar: a warm bone white instead.
+    if c.r > 0.95 and c.g > 0.95 and c.b > 0.95 then c = BONE end
+    local lum = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
+    local k = muted and lum > CLASS_CAP and CLASS_CAP / lum or 1
+    t = { c.r * k, c.g * k, c.b * k }
+    CLASS_RGB[muted][class] = t
+    return t
+end
 local function healthColor(unit, key)
     local mode = frameMode(key)
     if mode == "fixed" then
@@ -167,26 +189,8 @@ local function healthColor(unit, key)
         return FIXED[(o and o.fixedColor) or cfg().fixedColor] or C.pos
     end
     if mode == "class" then
-        local isPlayer = UnitIsPlayer(unit)
-        if plain(isPlayer) and isPlayer then
-            local _, class = UnitClass(unit)
-            if plain(class) and class then
-                -- One table per class.
-                local muted = cfg().classMuted and true or false
-                local t = CLASS_RGB[muted][class]
-                if t then return t end
-                local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
-                if c then
-                    -- Pure white (priest) reads as an empty bar: a warm bone white instead.
-                    if c.r > 0.95 and c.g > 0.95 and c.b > 0.95 then c = BONE end
-                    local lum = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
-                    local k = muted and lum > CLASS_CAP and CLASS_CAP / lum or 1
-                    t = { c.r * k, c.g * k, c.b * k }
-                    CLASS_RGB[muted][class] = t
-                    return t
-                end
-            end
-        end
+        local c = classColor(unit)
+        if c then return c end
     end
     local r = UnitReaction(unit, "player")
     -- The player towards themselves: friendly green.
@@ -216,6 +220,23 @@ local function powerColor(unit)
     return Theme.seriesRest
 end
 M.PowerColor = powerColor
+
+-- The power bar's own look on one frame (elements.powerbar, DesignerPower.lua): color, rgb, texture,
+-- width (percent), align, gap. A missing field means: as for all frames.
+local NO_ENTRY = {}
+function M.PowerEntry(o)
+    local e = type(o.elements) == "table" and o.elements.powerbar
+    return type(e) == "table" and e or NO_ENTRY
+end
+-- Pets and bosses have no class.
+function M.HasClass(key) return key ~= "pet" and not key:find("^boss") end
+function M.PowerBarColor(unit, key)
+    local e = M.PowerEntry(M.FrameConfig(key))
+    local mode = e.color or cfg().powerColor
+    if mode == "accent" then return C.amber end
+    if mode == "custom" and type(e.rgb) == "table" then return e.rgb end
+    return FIXED[mode] or mode == "class" and M.HasClass(key) and classColor(unit) or powerColor(unit)
+end
 
 -- Absorbs and heal prediction: one call of Blizzard's calculator per event. Amounts may be
 -- secret: they go straight into status bars chained on their fill textures (health ->
@@ -330,7 +351,7 @@ local function updatePower(f)
     if not f.power then return end
     f.power:SetMinMaxValues(0, UnitPowerMax(u))
     f.power:SetValue(UnitPower(u))
-    local c = cfg().powerColor == "accent" and C.amber or powerColor(u)
+    local c = M.PowerBarColor(u, f.key)
     f.power:SetStatusBarColor(c[1], c[2], c[3])
     if f.powerText and f.powerText:IsShown() then
         f.powerText:SetText(AbbreviateLargeNumbers and AbbreviateLargeNumbers(UnitPower(u)) or "")
@@ -593,7 +614,7 @@ M.StyleFor = styleFor
 
 -- Geometry of a frame from settings and design, shared with the designer's preview.
 -- Fields: w, h, barX/barY/barW, health, powerX/powerY/powerW, power, portrait,
--- portraitX/Y/Size, pad, head, size, small.
+-- portraitX/Y/Size, pad, head, size, small; extra: room above the power bar beyond the usual 1.
 function M.Geometry(key, o)
     o = o or M.FrameConfig(key)
     local S = styleFor(key)
@@ -647,7 +668,10 @@ function M.Geometry(key, o)
             powerX = barX, powerY = barY - o.health - 1, powerW = barW, body = barsH, under = under, round = true, mirror = mirror,
             portraitX = mirror and (o.width - outer + ring) or ring, portraitY = -ring, portraitSize = d }
     end
-    local barsH = o.health + (hasPower and (powerH + 1) or 0)
+    -- Only here the power bar may be narrower than the health bar and stand apart from it.
+    local e = M.PowerEntry(o)
+    local gap = math.max(0, math.min(6, tonumber(e.gap) or 1))
+    local barsH = o.health + (hasPower and (powerH + gap) or 0)
     local pw = (S.portrait and not small) and (barsH + S.pad * 2) or 0
     local shift = pw > 0 and (pw - S.pad + 2) or 0
     -- Target and focus carry the portrait on the right, facing the player's.
@@ -655,10 +679,14 @@ function M.Geometry(key, o)
     local side = math.max(1, pw - S.pad * 2 - 2)
     local barW = math.max(1, o.width - S.pad * 2 - shift)
     local barX, barY = mirror and S.pad or (S.pad + shift), -S.pad
+    local part = math.max(20, math.min(100, tonumber(e.width) or 100))
+    local powerW = part < 100 and math.max(1, math.floor(barW * part / 100 + 0.5)) or barW
+    local free = barW - powerW
+    local powerX = barX + (e.align == "RIGHT" and free or e.align == "CENTER" and math.floor(free / 2) or 0)
     return { w = o.width, h = barsH + S.pad * 2, pad = S.pad, head = 0, portrait = pw,
         power = hasPower and powerH or 0, health = o.health, size = size, small = small, mirror = mirror or nil,
         barX = barX, barY = barY, barW = barW,
-        powerX = barX, powerY = barY - o.health - 1, powerW = barW,
+        powerX = powerX, powerY = barY - o.health - gap, powerW = powerW, extra = hasPower and gap - 1 or 0,
         portraitX = mirror and (o.width - S.pad - 1 - side) or (S.pad + 1), portraitY = -S.pad - 1, portraitSize = side }
 end
 
@@ -768,8 +796,9 @@ local function layout(f)
     f.health:SetStatusBarTexture(ns.Look:BarFile(f, c0.barTexture, g.health))
     shade(f.health, own)
     if f.power then
-        f.power:SetStatusBarTexture(ns.Look:BarFile(f, c0.barTexture, powerH))
-        shade(f.power, own)
+        local tex = M.PowerEntry(o).texture or c0.barTexture
+        f.power:SetStatusBarTexture(ns.Look:BarFile(f, tex, powerH))
+        shade(f.power, ns.Look.HasDepth(tex))
     end
     -- Shield, heal absorb and incoming heals: texture and colour.
     local sc = type(c0.shieldRGB) == "table" and c0.shieldRGB or C.info

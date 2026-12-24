@@ -60,6 +60,7 @@ end
 
 function E.Pick()
     if not has() then return end
+    if D.Power then D.Power.picked = false end
     D.Pick(nil)
     E.picked = true
     E.Sync()

@@ -155,7 +155,7 @@ local function paintFrame(f)
         if e and e.content then fs:SetText(slotText(e.content, hp)) end
     end
     if f.power then
-        fill(f.power, S.state == "dead" and 0 or 0.8, cfg().powerColor == "accent" and C.amber or OF.PowerColor("player"))
+        fill(f.power, S.state == "dead" and 0 or 0.8, OF.PowerBarColor("player", f.key))
         f.powerText:SetText(short(POWER))
     end
     if f.portrait:IsShown() and SetPortraitTexture then SetPortraitTexture(f.portrait, "player") end
