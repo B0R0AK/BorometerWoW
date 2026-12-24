@@ -16727,18 +16727,236 @@ test("roster bursts: one pass, only tokens with another player update in full; t
     S.runTimers()
     UnitName = name0
     assert((names.raid1 or 0) >= 1, "secret GUID: full update")
-    -- Threat pass: only frames on screen are asked.
+    -- Threat pass: only the tile of the event's unit is asked (since 24.12.2026; before, every
+    -- frame on screen), and after combat every frame on screen.
     local asked = {}
     local threat0 = UnitThreatSituation
     UnitThreatSituation = function(u) asked[u] = true return 0 end
     local hidden = R.Children(8)[1]
-    S.fire("UNIT_THREAT_SITUATION_UPDATE", "raid1")
+    S.fireUnit("UNIT_THREAT_SITUATION_UPDATE", "raid1")
     S.runTimers()
-    assert(asked.raid1 and asked.player, "frames on screen are asked")
+    assert(asked.raid1 and not asked.raid2 and not asked.player, "only the tile of that unit is asked")
+    asked = {}
+    S.fire("PLAYER_REGEN_ENABLED")
+    S.runTimers()
+    assert(asked.raid1 and asked.raid2 and asked.player, "after combat: frames on screen are asked")
     assert(hidden.shown == false and not asked.none, "tiles without a unit are not")
     UnitThreatSituation = threat0
     UnitGUID = oldGUID
     raidRoster(0)
+end)
+
+test("threat events: only the frames of the event's unit update; enemy frames follow the player and their own list", function()
+    local OF = ns.OwnFramesModule
+    local o = ns.Config:Get("ownframes")
+    local keys = { "player", "target", "focus", "party1" }
+    local before, canAttack, enemy0 = S.unitExists, S.canAttack, o.threatEnemy
+    local shown, all = {}, {}
+    -- Only these four frames are on screen.
+    for key, f in pairs(OF.Frames()) do all[f] = f.shown f.shown = false end
+    S.unitExists = { player = true, target = true, focus = true, party1 = true }
+    for _, k in ipairs(keys) do shown[k] = OF.GetFrame(k) shown[k].shown = true end
+    S.canAttack = true
+    o.threatEnemy = true
+    OF:Apply()
+    S.runTimers()
+    for _, k in ipairs(keys) do
+        local ev = shown[k].unitEvents.UNIT_THREAT_SITUATION_UPDATE
+        assert(shown[k].events.UNIT_THREAT_SITUATION_UPDATE and ev and ev[1] == shown[k].unit and #ev == 1, k .. ": event for its own unit only")
+    end
+    local asked, n = {}, 0
+    local threat0 = UnitThreatSituation
+    UnitThreatSituation = function(who, mob)
+        local key = who .. ">" .. tostring(mob)
+        asked[key], n = (asked[key] or 0) + 1, n + 1
+        return 0
+    end
+    local function pass(event, unit, times)
+        asked, n = {}, 0
+        local timers = #S.timers
+        for _ = 1, times or 1 do S.fireUnit(event, unit) end
+        local queued = #S.timers - timers
+        S.runTimers()
+        return queued
+    end
+    -- A group member: its own frame only.
+    pass("UNIT_THREAT_SITUATION_UPDATE", "party1")
+    assert(n == 1 and asked["party1>nil"] == 1, "party1: one frame, got " .. n)
+    -- A burst for one unit: one timer, one update.
+    assert(pass("UNIT_THREAT_SITUATION_UPDATE", "party1", 6) == 1 and n == 1, "burst: one pass, one frame")
+    -- The player: the player's frame and the enemy frames (they show the player's threat).
+    pass("UNIT_THREAT_SITUATION_UPDATE", "player")
+    assert(n == 3 and asked["player>nil"] == 1 and asked["player>target"] == 1 and asked["player>focus"] == 1,
+        "player: own frame and enemy frames, got " .. n)
+    -- The enemy's threat list: its own frame only.
+    pass("UNIT_THREAT_LIST_UPDATE", "target")
+    assert(n == 1 and asked["player>target"] == 1, "list of the target: the target frame, got " .. n)
+    pass("UNIT_THREAT_LIST_UPDATE", "focus")
+    assert(n == 1 and asked["player>focus"] == 1, "list of the focus: the focus frame")
+    -- A unit no frame shows: nothing.
+    assert(pass("UNIT_THREAT_SITUATION_UPDATE", "raid17") == 0 and n == 0, "foreign unit: no pass")
+    -- A new target: the target frame updates in full, threat included.
+    asked, n = {}, 0
+    S.fire("PLAYER_TARGET_CHANGED")
+    S.runTimers()
+    assert(asked["player>target"] and not asked["party1>nil"], "target change: the target frame")
+    -- A hidden frame does no work.
+    shown.party1.shown = false
+    assert(pass("UNIT_THREAT_SITUATION_UPDATE", "party1") == 0 and n == 0, "hidden: nothing")
+    shown.party1.shown = true
+    -- After combat: every frame on screen, so no edge stays lit.
+    asked, n = {}, 0
+    S.fire("PLAYER_REGEN_ENABLED")
+    S.runTimers()
+    assert(n == 4, "combat end: all four frames, got " .. n)
+    -- Enemy edge off: the player's event reaches the player's frame only.
+    o.threatEnemy = false
+    OF:Apply()
+    pass("UNIT_THREAT_SITUATION_UPDATE", "player")
+    assert(n == 1 and asked["player>nil"] == 1, "enemy edge off: only the player's frame, got " .. n)
+    -- Edge off: no frame listens.
+    o.threat = false
+    OF:Apply()
+    ns.Events:Flush()
+    assert(not shown.party1.events.UNIT_THREAT_SITUATION_UPDATE and not shown.target.events.UNIT_THREAT_LIST_UPDATE, "off: not registered")
+    assert(pass("UNIT_THREAT_SITUATION_UPDATE", "party1") == 0 and pass("UNIT_THREAT_SITUATION_UPDATE", "player") == 0, "off: no pass")
+    asked, n = {}, 0
+    S.fire("PLAYER_REGEN_ENABLED")
+    S.runTimers()
+    assert(n == 0, "off: nothing after combat")
+    o.threat = true
+    UnitThreatSituation = threat0
+    S.unitExists, S.canAttack, o.threatEnemy = before, canAttack, enemy0
+    for f, was in pairs(all) do f.shown = was end
+    OF:Apply()
+    S.runTimers()
+end)
+
+test("health path: a pure health event does not read the total shield; flag events only write the text", function()
+    local OF = ns.OwnFramesModule
+    local f = OF.GetFrame("player")
+    local shown, calc0 = f.shown, f.calc
+    f.shown = true
+    local on = f:GetScript("OnEvent")
+    local total, detail, hp = 0, 0, 0
+    local ua, ud, uh = UnitGetTotalAbsorbs, UnitGetDetailedHealPrediction, UnitHealth
+    UnitGetTotalAbsorbs = function() total = total + 1 return S.secret("absorb") end
+    UnitHealth = function() hp = hp + 1 return S.secret("hp") end
+    for _, withCalc in ipairs({ false, true }) do
+        local where = withCalc and "calculator: " or "no calculator: "
+        if withCalc then
+            UnitGetDetailedHealPrediction = function() detail = detail + 1 end
+            f.calc = { GetDamageAbsorbs = function() return S.secret("clamped"), S.secret("flag", "boolean") end }
+        else
+            f.calc = nil
+        end
+        total, detail, hp = 0, 0, 0
+        on(f, "UNIT_HEALTH", "player")
+        assert(total == 0 and hp >= 1, where .. "health event: the total shield is not read")
+        -- The calculator clamps to the missing health: it is asked on a health event.
+        assert(detail == (withCalc and 1 or 0), where .. "health event: calculator")
+        for _, e in ipairs({ "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_HEAL_ABSORB_AMOUNT_CHANGED", "UNIT_HEAL_PREDICTION", "UNIT_MAXHEALTH" }) do
+            total, detail = 0, 0
+            on(f, e, "player")
+            assert(total == 1 and detail == (withCalc and 1 or 0), where .. e .. " reads the shield")
+        end
+        -- Flags (dead, ghost, AFK): the text only.
+        f.hpText:SetText("old")
+        for _, e in ipairs({ "UNIT_FLAGS", "PLAYER_FLAGS_CHANGED" }) do
+            total, detail, hp = 0, 0, 0
+            local sets, set0 = 0, f.health.SetValue
+            f.health.SetValue = function(...) sets = sets + 1 return set0(...) end
+            on(f, e, "player")
+            f.health.SetValue = set0
+            assert(total == 0 and detail == 0 and sets == 0, where .. e .. ": no bar work")
+        end
+        assert(f.hpText:GetText() ~= "old" or f.hpText.formatted, where .. "the health text is written")
+    end
+    UnitGetTotalAbsorbs, UnitGetDetailedHealPrediction, UnitHealth = ua, ud, uh
+    f.calc, f.shown = calc0, shown
+    OF.UpdateAll(f)
+end)
+
+test("/boro status: a report to copy with version, client, modules, addons and errors, and without any name", function()
+    local R = ns.StatusReport
+    local name0, realm0, guild0, build0, locale0, addons0 = UnitName, GetRealmName, GetGuildInfo, GetBuildInfo, GetLocale, C_AddOns
+    -- Invented names: none of them may show up.
+    UnitName = function(u) if u == "player" then return "Zzyxquarn" end return name0(u) end
+    GetRealmName = function() return "Mornhollow" end
+    GetGuildInfo = function() return "Vexgilde" end
+    GetBuildInfo = function() return "1.60.1", "66123", "Dec 1 2026", 16001 end
+    -- enUS: the addon keeps the client language once it has asked (Locale.lua).
+    GetLocale = function() return "enUS" end
+    local list = { { "Zeta", true, "3.1" }, { "alpha", true, "0.9" }, { "BoroUI", true, "9.9" }, { "Sleeper", false, "1" }, { "Mid", true } }
+    C_AddOns = {
+        GetNumAddOns = function() return #list end,
+        GetAddOnInfo = function(i) return list[i][1], "Title of Zzyxquarn" end,
+        IsAddOnLoaded = function(i) return type(i) == "number" and list[i][2] or false end,
+        GetAddOnMetadata = function(n, field)
+            if n == "BoroUI" then return field == "Version" and "0.1.0" or nil end
+            for _, a in ipairs(list) do if a[1] == n then return a[3] end end
+        end,
+    }
+    local keys = BorometerDB.profileKeys
+    local profile0 = keys[ns.charKey]
+    local errors0 = #ns.Debug.errors
+    local ok, err = pcall(function()
+        -- A caught error is listed with its count; a name quoted in it is cut out.
+        local said = capturePrint(function()
+            for _ = 1, 3 do ns.Debug.Guard("StatusTest", function() error("broke near Zzyxquarn at Mornhollow", 0) end) end
+        end)
+        assert(#ns.Debug.errors == errors0 + 1 and ns.Debug.errors[#ns.Debug.errors].n == 3, "one entry, counted three times")
+        assert(#said == 1, "and still printed once")
+        SlashCmdList.BOROMETER("status")
+        local win = ns.ChatCopy._win()
+        assert(win and win:IsShown(), "the copy window shows")
+        local text = win.area.box:GetText()
+        assert(text == table.concat(R.Lines(), "\n"), "the window holds the report")
+        local function has(part) assert(text:find(part, 1, true), "missing: " .. part .. "\n" .. text) end
+        has("holds no character, realm, guild or account name")
+        has("BoroUI 0.1.0 (build " .. ns.build .. ")")
+        has("1.60.1 build 66123, interface 16001, Forever, locale enUS")
+        has("Screen: 2560x")
+        has("BoroUI scale ")
+        has("Character: level ")
+        has("Profile: default (")
+        has("Modules on: ")
+        has("OwnFrames")
+        has("Modules off: ")
+        has("Settings ownframes: style=")
+        has("Settings look: accent=")
+        -- Loaded addons only, sorted without regard to case, with their version; not BoroUI itself.
+        has("Other addons loaded: 3\n  alpha 0.9\n  Mid\n  Zeta 3.1")
+        assert(not text:find("Sleeper", 1, true), "an addon that is not loaded is not listed")
+        has("3x [StatusTest] broke near <name> at <name>")
+        for _, secret in ipairs({ "Zzyxquarn", "Mornhollow", "Vexgilde", "Tester", ns.charKey }) do
+            assert(not text:find(secret, 1, true), "the report holds a name: " .. secret)
+        end
+        -- Every module of the list with a switch stands in one of the two lines.
+        for _, m in ipairs(ns.ModulesPage.MODULES) do
+            if m[1] and ns.ModulesPage.Known(m[1]) then has(m[1]) end
+        end
+        -- A profile with another name (it may be a character's): only "own".
+        keys[ns.charKey] = "Zzyxquarn - Mornhollow"
+        local own = table.concat(R.Lines(), "\n")
+        assert(own:find("Profile: own (", 1, true) and not own:find("Zzyxquarn", 1, true), "own profile: no name")
+        keys[ns.charKey] = profile0
+        -- Retail by the interface number; more addons than the limit are counted, not listed.
+        GetBuildInfo = function() return "12.1.5", "65000", "", 120105 end
+        list = {}
+        for i = 1, R.MAX_ADDONS + 5 do list[i] = { ("Addon%03d"):format(i), true } end
+        local many = table.concat(R.Lines(), "\n")
+        assert(many:find("interface 120105, Retail", 1, true), "retail")
+        assert(many:find("... and 5 more", 1, true) and not many:find(("Addon%03d"):format(R.MAX_ADDONS + 1), 1, true), "addon list capped")
+        win:Hide()
+        assert(ns.SlashTaken.status, "status is a command of its own, not a settings page")
+        local help = table.concat(capturePrint(function() SlashCmdList.BOROMETER("help") end), "\n")
+        assert(help:find("/boro status", 1, true), "listed in /boro help")
+    end)
+    keys[ns.charKey] = profile0
+    for i = #ns.Debug.errors, errors0 + 1, -1 do ns.Debug.errors[i] = nil end
+    UnitName, GetRealmName, GetGuildInfo, GetBuildInfo, GetLocale, C_AddOns = name0, realm0, guild0, build0, locale0, addons0
+    if not ok then error(err, 0) end
 end)
 
 test("Apply(key): only the frames of that setting are laid out; ApplyChanged finds what changed", function()
@@ -31013,9 +31231,18 @@ test("minimap inset: on a wide or tall map the game's arrow is pulled into the v
         -- The scalar never gets smaller than the floor.
         assert(T.InsetFor(100, 10) == T.INSET_MIN and T.InsetFor(200, 200) == nil, "floor, and none for a square")
         -- Blizzard's landing page set its own on QUEST_LOG_UPDATE: BoroUI's is set again.
+        -- A burst of events in one frame is one call, on the next frame.
         C_Minimap.SetMinimapInsetInfo(2.10, 2.54, 0.8)
-        S.fire("QUEST_LOG_UPDATE")
+        S.runTimers()
+        local burst = #calls
+        for _ = 1, 8 do S.fire("QUEST_LOG_UPDATE") end
+        assert(#calls == burst, "nothing inside the event")
+        S.runTimers()
+        assert(#calls == burst + 1, "eight events in one frame: one ApplyInset, got " .. (#calls - burst))
         assert(last()[2] == 0 and near(last()[4], 0.8 * 0.92), "after Blizzard's event BoroUI's value again")
+        S.fire("QUEST_LOG_UPDATE")
+        S.runTimers()
+        assert(#calls == burst + 2, "the next frame's event sets again")
         -- Square: cleared once, and only because BoroUI had set.
         o.mapHeight = nil
         T:Layout(0)
@@ -31023,6 +31250,7 @@ test("minimap inset: on a wide or tall map the game's arrow is pulled into the v
         local n = #calls
         T:Layout(0)
         S.fire("QUEST_LOG_UPDATE")
+        S.runTimers()
         assert(#calls == n, "nothing of BoroUI's set: Blizzard's value is left alone")
         -- Round, and a map BoroUI does not shape: the same.
         o.mapHeight = 150
@@ -31053,6 +31281,7 @@ test("minimap inset: on a wide or tall map the game's arrow is pulled into the v
         C_Minimap.SetMinimapInsetInfo = nil
         T:Layout(0)
         S.fire("QUEST_LOG_UPDATE")
+        S.runTimers()
         assert(#calls == n, "no function: nothing happens")
         C_Minimap.SetMinimapInsetInfo = realSet
         T:Layout(0)

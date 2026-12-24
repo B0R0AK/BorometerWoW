@@ -178,9 +178,24 @@ function P.Open(cf, n)
     end
     if not win then build() end
     win.source, win.count = cf, n and P.Count(n) or nil
+    win.title:SetText(L("Chat kopieren"))
+    win.refresh:Show()
     win:Show()
     win:Raise()
     P.Fill()
+    return win
+end
+
+-- Any other text in the same window (/boro status). Plain text only.
+function P.ShowText(title, text)
+    if not win then build() end
+    win.source = nil
+    win.title:SetText(title)
+    win.refresh:Hide()
+    win.status:SetText("")
+    win.area:SetText(text)
+    win:Show()
+    win:Raise()
     return win
 end
 

@@ -21,6 +21,7 @@ Core\Combat.lua
 Core\Perf.lua
 Core\PerfReport.lua
 Core\PerfLog.lua
+Core\StatusReport.lua
 Core\Config.lua
 Core\Profiles.lua
 Core\Locale.lua

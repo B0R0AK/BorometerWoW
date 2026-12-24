@@ -155,10 +155,19 @@ function T:Start()
         end)
     end
     self:Layout()
-    -- Blizzard's landing page sets or clears its own inset on this event (retail only):
-    -- BoroUI's is set again after it.
+    -- Blizzard's landing page sets or clears its own inset on this event (retail only; it
+    -- listens to no other): BoroUI's is set again after it, once per frame for a burst.
     if C_Minimap and C_Minimap.SetMinimapInsetInfo then
-        ns.Events:Register("QUEST_LOG_UPDATE", T, function() if inset then T:ApplyInset() end end)
+        local pending = false
+        local function again()
+            pending = false
+            if inset then T:ApplyInset() end
+        end
+        ns.Events:Register("QUEST_LOG_UPDATE", T, function()
+            if not inset or pending then return end
+            pending = true
+            ns.Scheduler:After(0, again)
+        end)
     end
     ns.Mover:Register(holder, "Minimap", { "TOPRIGHT", "TOPRIGHT", -16, -16 }, "Minimap")
     return holder

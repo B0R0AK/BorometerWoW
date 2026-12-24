@@ -445,6 +445,17 @@ function S.fire(event, ...)
     end
 end
 
+-- A unit event the way the client delivers it: only to frames that registered it for this unit
+-- (RegisterUnitEvent) or for every unit.
+function S.fireUnit(event, unit, ...)
+    for _, f in ipairs(S.frames) do
+        local units = f.unitEvents and f.unitEvents[event]
+        local hit = not units
+        for _, u in ipairs(units or {}) do hit = hit or u == unit end
+        if hit and f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, unit, ...) end
+    end
+end
+
 -- Callback events (MINIMAP_PING and others marked CallbackEvent): the global RegisterEventCallback;
 -- the callback gets the owner (nil) and the payload.
 S.eventCallbacks = {}

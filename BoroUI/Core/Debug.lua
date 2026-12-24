@@ -4,6 +4,8 @@ local Debug = {}
 ns.Debug = Debug
 
 local seen = {}
+-- Caught errors in the order they first came: { text, n } (/boro status).
+Debug.errors = {}
 
 -- The first argument is translated (ns.L); formatted texts translate their pattern before format.
 function Debug.Print(first, ...)
@@ -16,8 +18,13 @@ function Debug.Guard(label, fn, ...)
     local ok, err = pcall(fn, ...)
     if not ok then
         local key = label .. tostring(err)
-        if not seen[key] then
-            seen[key] = true
+        local known = seen[key]
+        if known then
+            known.n = known.n + 1
+        else
+            known = { text = "[" .. label .. "] " .. tostring(err), n = 1 }
+            seen[key] = known
+            Debug.errors[#Debug.errors + 1] = known
             -- With BugGrabber installed the error goes to it, like any other addon's error.
             local handler = rawget(_G, "BugGrabber") and type(geterrorhandler) == "function" and geterrorhandler()
             if handler then

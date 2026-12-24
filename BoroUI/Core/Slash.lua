@@ -35,6 +35,7 @@ local help = {
     "/boro note <Text> - Notiz auf der Weltkarte an deinem Standort; /boro note dungeon|raid|pass <Name> - eigener Punkt; /boro note export - alle als Textzeilen",
     "/boro way x y - Wegpunkt im Gebiet, in dem du stehst; /boro way <Gebiet oder Karten-ID> x y; /boro way clear entfernt ihn",
     "/boro perf - Leistung messen: /boro perf start, stop (zeigt den Bericht), reset, combat (misst jeden Kampf), record (zeichnet die ganze Sitzung auf und speichert sie), export, clear; ohne Zusatz der Bericht",
+    "/boro status - Bericht für Fehlermeldungen zum Kopieren: Version, Client, Auflösung, Module, Einstellungen, andere Addons, letzte Fehler; ohne Namen",
     "/boro welcome - das Willkommen-Fenster mit den Basisprofilen",
     "/boro version - Build von BoroUI",
     "/boro module <name> on|off - Modul schalten",
@@ -44,7 +45,7 @@ local help = {
 }
 
 -- Words that are commands of their own; every other page key opens its page (/boro <page> [area]).
-local TAKEN = { unlock = true, pick = true, skin = true, settings = true, version = true, wpicon = true, perf = true, xp = true,
+local TAKEN = { unlock = true, pick = true, skin = true, settings = true, version = true, wpicon = true, perf = true, xp = true, status = true,
     frames = true, blizzframes = true, welcome = true, ids = true, meterlayout = true, swinglayout = true,
     anchors = true, layouts = true, auras = true, bars = true, way = true, note = true, copy = true, map = true,
     tray = true, skins = true, scale = true, resetpos = true, reset = true, modules = true, module = true,
@@ -94,6 +95,8 @@ SlashCmdList.BOROMETER = function(msg)
         ns.WaypointUISkin.Report()
     elseif cmd == "perf" then
         ns.Perf.Command(a and a:lower())
+    elseif cmd == "status" then
+        ns.StatusReport.Show()
     elseif cmd == "xp" and ns.XPBarOptions then
         ns.XPBarOptions:Toggle()
     elseif cmd == "frames" and ns.Settings then

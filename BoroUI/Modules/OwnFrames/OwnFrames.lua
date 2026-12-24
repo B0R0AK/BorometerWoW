@@ -142,7 +142,7 @@ end
 local function remerge() wipe(merged) end
 
 local frames = {}
-local syncThreatEvents  -- below, with Apply
+local syncThreatEvents, markThreat  -- below, with Apply
 local preview = false  -- preview mode
 local plain = ns.IsPlain
 -- Element register (Elements.lua).
@@ -241,8 +241,9 @@ end
 -- Absorbs and heal prediction: one call of Blizzard's calculator per event. Amounts may be
 -- secret: they go straight into status bars chained on their fill textures (health ->
 -- own heals -> others' heals -> shield). The secret "clamped" flag shows the overflow
--- through SetAlphaFromBoolean. setMax: also set the health maximum.
-local function updatePrediction(f, setMax)
+-- through SetAlphaFromBoolean. setMax: also set the health maximum. healthOnly: only the
+-- health changed, so the total shield (it has its own event) is not read again.
+local function updatePrediction(f, setMax, healthOnly)
     local a = f.absorb
     if not a then return end
     local u = f.unit
@@ -268,12 +269,12 @@ local function updatePrediction(f, setMax)
         end
         local amount, clamped = calc:GetDamageAbsorbs()
         a:SetValue(amount or 0)
-        f.overAbsorb:SetValue(UnitGetTotalAbsorbs and UnitGetTotalAbsorbs(u) or 0)
+        if not healthOnly then f.overAbsorb:SetValue(UnitGetTotalAbsorbs and UnitGetTotalAbsorbs(u) or 0) end
         if ns.IsSecret(clamped) or clamped ~= nil then
             f.overAbsorb:SetAlphaFromBoolean(clamped, 1, 0)
             f.overEdge:SetAlphaFromBoolean(clamped, 1, 0)
         end
-    else
+    elseif not healthOnly then
         a:SetValue(UnitGetTotalAbsorbs and UnitGetTotalAbsorbs(u) or 0)
     end
 end
@@ -316,7 +317,8 @@ local function healthRest(f, u, setMax)
         local col = UnitHealthPercent(u, true, M.curve)
         if col and col.GetRGBA then f.health:GetStatusBarTexture():SetVertexColor(col:GetRGBA()) end
     end
-    updatePrediction(f, setMax)
+    -- The calculator clamps heals and shields to the missing health: asked again.
+    updatePrediction(f, setMax, not setMax)
     healthText(f, u)
     if M.UpdateTexts then M.UpdateTexts(f, "health") end
 end
@@ -336,6 +338,12 @@ local function healthValue(f)
     if not UnitExists(u) then return end
     f.health:SetValue(UnitHealth(u))
     healthRest(f, u, false)
+end
+
+-- UNIT_FLAGS, PLAYER_FLAGS_CHANGED (dead, ghost, AFK): the health text only.
+local function flagsValue(f)
+    local u = f.unit
+    if UnitExists(u) then healthText(f, u) end
 end
 
 -- Prediction and absorb events: the prediction bars only.
@@ -522,14 +530,18 @@ local function healthFull(f)
     updateHealth(f)
 end
 El:Register({ name = "health", order = 50, update = healthFull,
-    events = { UNIT_HEALTH = healthValue, UNIT_MAXHEALTH = updateHealth, UNIT_FLAGS = healthValue,
-        PLAYER_FLAGS_CHANGED = healthValue, UNIT_CONNECTION = healthFull, UNIT_HEAL_PREDICTION = predictionValue,
+    events = { UNIT_HEALTH = healthValue, UNIT_MAXHEALTH = updateHealth, UNIT_FLAGS = flagsValue,
+        PLAYER_FLAGS_CHANGED = flagsValue, UNIT_CONNECTION = healthFull, UNIT_HEAL_PREDICTION = predictionValue,
         UNIT_ABSORB_AMOUNT_CHANGED = predictionValue, UNIT_HEAL_ABSORB_AMOUNT_CHANGED = predictionValue } })
 -- Power: only frames that show it listen (f.wantsPower from the layout).
 El:Register({ name = "power", order = 60, update = updatePower, wanted = function(f) return f.wantsPower end,
     events = { UNIT_POWER_UPDATE = powerValue, UNIT_MAXPOWER = updatePower, UNIT_DISPLAYPOWER = updatePower } })
 El:Register({ name = "auraRow", order = 70, update = function(f) updateAuras(f) end })
+-- Threat events come for the frame's own unit and only mark it; off with the edge.
+local function onThreatEvent(f) markThreat(f) end
 El:Register({ name = "threat", order = 80, update = updateThreat, events = { UNIT_FACTION = true } })
+El:Register({ name = "threatEvents", order = 81, wanted = function() return cfg().threat ~= false end,
+    events = { UNIT_THREAT_SITUATION_UPDATE = onThreatEvent, UNIT_THREAT_LIST_UPDATE = onThreatEvent } })
 -- Range and connection last: offline greys the bar.
 El:Register({ name = "state", order = 180, update = updateState,
     events = { UNIT_IN_RANGE_UPDATE = updateRange, UNIT_CONNECTION = true },
@@ -1371,26 +1383,61 @@ function M._queueBoss()
     C_Timer.After(0.1, bossPass)
 end
 
--- Threat changes: one pass per 0.1 s over the shown frames, only while the edge is on.
-local threatPending, threatOn = false, false
+-- Threat changes: one pass per 0.1 s over the frames an event marked, only while the edge is on.
+local threatPending, threatOn, threatAll = false, false, false
+local threatDirty = {}  -- frame -> true
 local function threatPass()
     threatPending = false
-    -- Only frames on screen.
-    for _, f in pairs(frames) do if f:IsVisible() then updateThreat(f) end end
+    -- Only frames on screen; a hidden one updates in full when it shows.
+    if threatAll then
+        for _, f in pairs(frames) do if f:IsVisible() then updateThreat(f) end end
+    else
+        for f in pairs(threatDirty) do if f:IsVisible() then updateThreat(f) end end
+    end
+    threatAll = false
+    wipe(threatDirty)
 end
 local function queueThreat()
     if threatPending then return end
     threatPending = true
     C_Timer.After(0.1, threatPass)
 end
-local THREAT_EVENTS = { "UNIT_THREAT_SITUATION_UPDATE", "UNIT_THREAT_LIST_UPDATE", "PLAYER_REGEN_ENABLED" }
+-- A threat event for the frame's own unit (registered per unit, Elements.lua).
+markThreat = function(f)
+    threatDirty[f] = true
+    queueThreat()
+end
+-- The player's threat changed: the enemy frames show it.
+local function markEnemies()
+    for _, f in pairs(frames) do
+        if not f.threatSelf then threatDirty[f] = true end
+    end
+    queueThreat()
+end
+-- Combat ended: every frame, so no edge stays lit.
+local function markAll()
+    threatAll = true
+    queueThreat()
+end
+local playerThreat  -- event frame for the player's threat, built on first use
 syncThreatEvents = function()
-    local on = next(frames) ~= nil and cfg().threat ~= false
+    local o = cfg()
+    local on = next(frames) ~= nil and o.threat ~= false
+    local enemy = on and o.threatEnemy == true
+    if enemy and not playerThreat then
+        playerThreat = CreateFrame("Frame")
+        playerThreat:SetScript("OnEvent", markEnemies)
+    end
+    if playerThreat then
+        if enemy then
+            playerThreat:RegisterUnitEvent("UNIT_THREAT_SITUATION_UPDATE", "player")
+        else
+            playerThreat:UnregisterEvent("UNIT_THREAT_SITUATION_UPDATE")
+        end
+    end
     if on == threatOn then return end
     threatOn = on
-    for _, e in ipairs(THREAT_EVENTS) do
-        if on then ns.Events:Register(e, M, queueThreat) else ns.Events:Unregister(e, M) end
-    end
+    if on then ns.Events:Register("PLAYER_REGEN_ENABLED", M, markAll) else ns.Events:Unregister("PLAYER_REGEN_ENABLED", M) end
 end
 M._syncThreatEvents = function() syncThreatEvents() end  -- tests
 
@@ -1616,7 +1663,7 @@ function M:OnEnable()
             changed = f.tick % 4 == 0
             f.lastGUID = nil
         end
-        if changed then updateAll(f) else updateHealth(f) updatePower(f) updateState(f) end
+        if changed then updateAll(f) else updateHealth(f) updatePower(f) updateState(f) updateThreat(f) end
     end
     local tot = frames.tot
     if tot then
