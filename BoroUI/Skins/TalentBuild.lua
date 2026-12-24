@@ -78,15 +78,13 @@ local function card(t, i, left, right)
     c.title:SetJustifyH("LEFT")
     -- The progress line: this tree's share of all points, in the tree's tone. A StatusBar, so the game draws the width.
     c.bar = CreateFrame("StatusBar", nil, c)
-    c.bar:SetHeight(2)
+    c.bar:SetHeight(Skin.TRACE)
     c.bar:SetPoint("TOPLEFT", c, "TOPLEFT", 14, -(HEAD - 4))
     c.bar:SetPoint("TOPRIGHT", c, "TOPRIGHT", -14, -(HEAD - 4))
     c.bar:SetStatusBarTexture(Theme.bar)
     local tone = TB.TONES[i]
     c.bar:SetStatusBarColor(tone[1], tone[2], tone[3])
-    c.track = c.bar:CreateTexture(nil, "BACKGROUND")
-    c.track:SetTexture(Theme.bar)
-    c.track:SetVertexColor(C.text[1], C.text[2], C.text[3], 0.1)
+    c.track = Skin.Trace(c.bar)
     c.track:SetAllPoints(c.bar)
     return c
 end

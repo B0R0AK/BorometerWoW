@@ -26,12 +26,7 @@ local function bar(sb, background)
     Skin.Once(sb)  -- the generic StatusBar skin of the window walk stays out
     Skin.Hide(sb.ProgressBarFrame)
     Skin.Hide(background)
-    Theme:Plate(sb, { radius = R.control, fill = C.well, ring = C.hair, inset = -1 })
-    if type(sb.SetStatusBarTexture) == "function" then
-        sb:SetStatusBarTexture(Theme.bar)
-        local t = sb:GetStatusBarTexture()
-        if Skin.IsWidget(t) then t:SetVertexColor(C.amber[1], C.amber[2], C.amber[3], 1) end
-    end
+    Skin.Lane(sb, C.amber)
     if Skin.IsWidget(sb.Text) then Skin.Font(sb.Text, "value", C.lite) end
 end
 

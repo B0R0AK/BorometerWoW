@@ -13,7 +13,7 @@ local once, isTexture, free = CS.Once, CS.IsTexture, CS.Free
 local boxes = setmetatable({}, { __mode = "k" })   -- ScrollBox -> its row function (guarded)
 local bars = setmetatable({}, { __mode = "k" })    -- progress bar -> BoroUI's track
 local fits = setmetatable({}, { __mode = "k" })    -- ScrollBox -> "wide" | "left" (statistics)
-local TRACE, FOOT = 2, 3                           -- height of a bar's trace and its way up from the foot
+local TRACE, FOOT = Skin.TRACE, 3                  -- height of a bar's trace and its way up from the foot
 
 -- Rows of a ScrollBox: those that exist now, and every one filled later.
 function CS.Rows(box, fn)
@@ -63,13 +63,9 @@ function CS.Bar(bar)
         for _, r in ipairs({ bar:GetRegions() }) do
             if isTexture(r) and r ~= fill and not r:IsObjectType("MaskTexture") then r:SetAlpha(0) end
         end
-        local track = bar:CreateTexture(nil, "BACKGROUND")
-        track:SetTexture(Theme.bar)
-        local c = C.hairStrong
-        track:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
+        local track = Skin.Trace(bar)
         track:SetPoint("BOTTOMLEFT", area, "BOTTOMLEFT", 0, FOOT)
         track:SetPoint("BOTTOMRIGHT", area, "BOTTOMRIGHT", 0, FOOT)
-        track:SetHeight(TRACE)
         -- The mask is cut for the 15 px bar; the trace lies outside of it.
         if isWidget(bar.Mask) and type(fill.RemoveMaskTexture) == "function" then fill:RemoveMaskTexture(bar.Mask) end
         fill:ClearAllPoints()

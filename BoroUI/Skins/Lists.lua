@@ -217,15 +217,32 @@ end
 local BAR_ART_KEYS = { "Border", "BorderLeft", "BorderRight", "BorderMid", "BorderMiddle", "LeftBorder", "RightBorder",
     "MiddleBorder", "BarBG", "BG", "Background", "BarFrame", "Frame", "Overlay", "ProgressBarFrame" }
 
+-- The lane: a progress bar with text in it. A well under a flat fill, in `tone` (a theme colour)
+-- or, without one, in Blizzard's own colour (it can carry meaning, like standing).
+function Skin.Lane(bar, tone)
+    Theme:Plate(bar, { radius = Theme.radius.control, fill = C.well, ring = C.hairStrong, inset = -1 })
+    if type(bar.SetStatusBarTexture) ~= "function" then return end
+    local r, g, b
+    if tone then r, g, b = tone[1], tone[2], tone[3] else r, g, b = bar:GetStatusBarColor() end
+    bar:SetStatusBarTexture(Theme.bar)
+    if r then bar:SetStatusBarColor(r, g, b) end
+end
+
+-- The trace: the 2 px track of a progress line in a list or a head. The caller places it.
+Skin.TRACE = 2
+function Skin.Trace(owner)
+    local track = owner:CreateTexture(nil, "BACKGROUND")
+    track:SetTexture(Theme.bar)
+    local c = C.hairStrong
+    track:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
+    track:SetHeight(Skin.TRACE)
+    return track
+end
+
 function Skin.StatusBar(bar)
     if not Skin.Once(bar) then return end
     for _, k in ipairs(BAR_ART_KEYS) do
         if isTexture(bar[k]) then bar[k]:SetAlpha(0) end
     end
-    Theme:Plate(bar, { radius = Theme.radius.control, fill = C.well, ring = C.hairStrong, inset = -1 })
-    if type(bar.SetStatusBarTexture) == "function" then
-        local r, g, b = bar:GetStatusBarColor()
-        bar:SetStatusBarTexture(Theme.bar)
-        if r then bar:SetStatusBarColor(r, g, b) end
-    end
+    Skin.Lane(bar)
 end
