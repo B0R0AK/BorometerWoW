@@ -17,6 +17,9 @@ local pct = ns.Theme.Pct
 function P.MoveOne(id)
     if ns.Hub then ns.Hub:ToggleMovers() end
     local M = ns.Mover
+    -- A raid tier has a handle only while it is the one being edited.
+    local R = ns.OwnFramesModule and ns.OwnFramesModule.Raid
+    if R then R.SetEditTier(id:match("^Unit_(raid.+)$")) end
     local o = M and M.Overlays and M.Overlays() and M.Overlays()[id]
     if o and o:IsShown() then
         M.Select(o)

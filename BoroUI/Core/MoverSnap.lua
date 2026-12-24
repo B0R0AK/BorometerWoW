@@ -226,7 +226,8 @@ function Mover.UpdateGrid()
     if not grid then
         grid = CreateFrame("Frame", nil, UIParent)
         grid:SetAllPoints(UIParent)
-        grid:SetFrameStrata("BACKGROUND")
+        grid:SetFrameStrata("DIALOG")
+        grid:SetFrameLevel(1)  -- above the veil, below the handles (Core/MoverLook.lua)
         grid.lines = {}
     end
     for _, t in ipairs(grid.lines) do t:Hide() end

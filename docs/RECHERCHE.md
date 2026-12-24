@@ -1405,3 +1405,12 @@ Gelesen in `.refs/wow-ui-forever`, nichts im Spiel geprüft.
 10. Abdunkeln: Maus auf einen Griff, die anderen treten auf rund 40 % zurück, der gewählte bleibt voll; kein Flackern beim Wechsel zwischen überlappenden Griffen.
 11. Mausrad über gestapelten Griffen (Raid-Stufen ohne „gleicher Platz“): reihum, „2 / 3“ stimmt, ein Klick danach geht weiter; über einem einzelnen Griff geschieht nichts (auch kein Kamerazoom: stört das?).
 12. Plätze je Layout: Layout in Blizzards Edit Mode wechseln, BoroUIs Plätze wechseln mit; Blizzards „Revert All Changes“ und „Save“ fassen BoroUIs Plätze nicht mehr an.
+
+## Bearbeitungsmodus: Glaskarten, Schleier, eine Raid-Stufe (24.12.2026): im Spiel prüfen
+Nichts davon im Spiel geprüft.
+1. Schleier: deckt den ganzen Schirm (3840 × 1600), dunkelt Welt und Elemente ab, lässt Klicks in die Welt und Kameradrehen durch; in der Kampf-Pause weg. Liegt etwas von Blizzard in `DIALOG` oder höher hell darüber?
+2. Karten: runde Ecken auch bei flachen Griffen (22 hoch), Rand der Auswahl gleichmäßig 2 px, Tönung über hellen Elementen (Raid-Kacheln) erkennbar.
+3. Namen: lesbar über den durchscheinenden Elementen; schmale Griffe tragen das Schild außen; Umlaute in Versalien.
+4. Leiste: runde Enden sauber (Nine-Slice bei genau 56 und 32 Höhe, Rand 28 und 16 je Seite), auch mit mehreren Zeilen; Größe auf 3840 × 1600 richtig.
+5. Raster liegt jetzt über den Elementen statt dahinter: stört das?
+6. Raid-Umschalter: Griff und Beispielkacheln wechseln, die neue Stufe ist gewählt; Plätze der anderen unverändert; im echten Raid beginnt er mit der passenden Stufe.

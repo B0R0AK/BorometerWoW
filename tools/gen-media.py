@@ -103,6 +103,12 @@ for radius in (5, 6, 9, 11):
     write_shape(f"round{radius}.tga", 0.5 - d)                        # filled, 1px AA edge
     write_shape(f"ring{radius}.tga", np.clip(0.5 - d, 0, 1) * np.clip(d + 1.5, 0, 1))  # 1px ring
 
+# Round ends of the edit bar and its pills (Theme.radius.bar and pill).
+for radius in (14, 26):
+    d = rounded_sdf(64, radius)
+    write_shape(f"round{radius}.tga", 0.5 - d)
+    write_shape(f"ring{radius}.tga", np.clip(0.5 - d, 0, 1) * np.clip(d + 1.5, 0, 1))
+
 # The same shapes four times as large for the look's test switch "sharp" (Media/Plate.lua draws
 # them scaled down by four): radius, ring width and slice margin all times four.
 for radius in (5, 6, 9, 11):

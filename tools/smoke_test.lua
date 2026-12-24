@@ -12534,8 +12534,12 @@ test("raid: a place per tier or one for all, quick settings, mover label", funct
         "an anchor per tier and a shared one")
     assert(Mover.PageOf("Unit_raid30") == "groupframes")
     Mover:SetUnlocked(true)
-    assert(Mover._overlay("Unit_raid20") and Mover._overlay("Unit_raid20").shown and Mover._overlay("Unit_raid40").shown,
-        "every tier has its own place in the move mode")
+    local function handle(id) local o = Mover._overlay(id) return o ~= nil and o.shown end
+    assert(handle("Unit_raid20") and not handle("Unit_raid30") and not handle("Unit_raid40"),
+        "one tier at a time in the move mode: the one for the group of now")
+    R.SetEditTier("raid40")
+    assert(handle("Unit_raid40") and not handle("Unit_raid20"), "the others on demand, each at its own place")
+    R.SetEditTier("raid20")
     assert(not (Mover._overlay("Unit_raid") and Mover._overlay("Unit_raid").shown), "shared place not offered")
     assert(R.Anchor() == BorometerUnitGroup_raid20 and R.Header(1).parent == BorometerUnitGroup_raid20, "headers at the tier's place")
     c.samePlace = true
@@ -12543,7 +12547,7 @@ test("raid: a place per tier or one for all, quick settings, mover label", funct
     assert(Mover._overlay("Unit_raid").shown and Mover._overlay("Unit_raid20").shown == false, "one place for all")
     assert(R.Anchor() == BorometerUnitGroup_raid and R.Header(1).parent == BorometerUnitGroup_raid, "headers at the shared place")
     Mover:SetLabel("Unit_raid", "Raid (alle)")
-    assert(Mover._overlay("Unit_raid").tagLabel.text == "Raid (alle)", "Mover:SetLabel renames the overlay")
+    assert(Mover._overlay("Unit_raid").tagLabel.text == "RAID (ALLE)", "Mover:SetLabel renames the overlay")
     Mover:SetLabel("Unit_raid", "Raid")
     Mover:SetLabel("Unit_none", "x")  -- unknown id: ignored
     c.samePlace = false
@@ -12814,11 +12818,11 @@ test("raid preview in the edit mode: samples at the tier's handle while alone, g
     Mover:SetUnlocked(true)
     assert(seen > 0, "Mover.Watch: told about the move mode")
     assert(R.IsPreview() and not OF.IsPreview() and R.Active() == "raid20" and raidSamples() == 20, "samples of the roster's tier: " .. raidSamples())
-    -- Another tier's handle selected: its samples.
+    -- Another tier chosen: its handle and its samples.
     local before = seen
-    Mover.Select(Mover._overlay("Unit_raid40"))
-    assert(seen > before, "Mover.Watch: told about the selection")
-    assert(R.Active() == "raid40" and raidSamples() == 40, "the selected tier: " .. raidSamples())
+    R.SetEditTier("raid40")
+    assert(seen > before and Mover.SelectedOverlay() == Mover._overlay("Unit_raid40"), "Mover.Watch: told; its handle is selected")
+    assert(R.Active() == "raid40" and raidSamples() == 40, "the chosen tier: " .. raidSamples())
     Mover.Select(Mover._overlay("Unit_player"))
     assert(R.Active() == "raid40" and raidSamples() == 40, "another handle keeps the tier")
     -- A real raid: its members, no samples.
@@ -12827,8 +12831,9 @@ test("raid preview in the edit mode: samples at the tier's handle while alone, g
     assert(not R.IsPreview() and raidSamples() == 0 and R.Header(1).shown and raidShown(1) == 5, "real members in a raid")
     S.inRaid = false
     raidRoster(0)
-    assert(R.IsPreview() and raidSamples() == 20, "samples again after the raid")
+    assert(R.IsPreview() and R.EditTier() == "raid40" and raidSamples() == 40, "samples of the chosen tier again after the raid")
     Mover:SetUnlocked(false)
+    assert(R.EditTier() == "raid20", "the choice is forgotten")
     assert(not R.IsPreview() and raidSamples() == 0 and R.forced == nil and R.Header(1).shown, "gone with the move mode")
     -- The menu's button "Abstände …": the menu closes, the tier's handle is selected, its samples stand.
     ns.Settings:Open("ownframes")
@@ -13477,14 +13482,14 @@ test("move mode: a left click selects and opens the quick settings, a drag does 
     click(o)
     assert(Mover.SelectedOverlay() == o, "left click selects")
     assert(Q.IsOpen() and Q.Current() == o, "and opens its quick settings beside it")
-    assert(C.lite[1] ~= C.text[1] and C.lite[1] ~= C.inkHi[1], "the selection's ink differs from rest and hover")
-    assert(o.tagLabel.tc[1] == C.lite[1], "the selection is marked")
-    assert(o2.tagLabel.tc == nil or o2.tagLabel.tc[1] ~= C.lite[1], "only the selection")
+    assert(C.gold[1] ~= C.text[1] and C.gold[1] ~= C.inkHi[1], "the selection's ink differs from rest and hover")
+    assert(o.tagLabel.tc[1] == C.gold[1], "the selection is marked")
+    assert(o2.tagLabel.tc[1] ~= C.gold[1], "only the selection")
     assert(BorometerQuickSettings.points[1][2] == o, "the window stands at the element")
     -- A drag selects and moves, it opens nothing; open settings move over to the dragged element.
     drag(o2)
     assert(Mover.SelectedOverlay() == o2 and Q.Current() == o2, "open settings never show another element")
-    assert(o.tagLabel.tc[1] ~= C.lite[1], "the old selection lost its mark")
+    assert(o.tagLabel.tc[1] ~= C.gold[1], "the old selection lost its mark")
     Q.Close()
     drag(o)
     assert(Mover.SelectedOverlay() == o and not Q.IsOpen(), "a drag alone opens nothing")
@@ -13505,7 +13510,7 @@ test("move mode: a left click selects and opens the quick settings, a drag does 
     assert(propagated == false and ns.Config:Get("movers").QuestTracker, "arrow moved the selected element")
     keys:GetScript("OnKeyDown")(keys, "ESCAPE")
     assert(propagated == false and Mover.SelectedOverlay() == nil and not Q.IsOpen(), "Escape drops selection and window")
-    assert(o2.tagLabel.tc[1] ~= C.lite[1])
+    assert(o2.tagLabel.tc[1] ~= C.gold[1])
     -- Escape without a selection leaves the edit mode; a place was changed, so it asks first.
     keys:GetScript("OnKeyDown")(keys, "ESCAPE")
     local ask = ns.EditBar.AskFrame()
@@ -13571,7 +13576,7 @@ test("move mode: a left click selects and opens the quick settings, a drag does 
     -- Leaving the move mode drops everything and stops listening.
     click(o)
     Mover:SetUnlocked(false)
-    assert(Mover.SelectedOverlay() == nil and not Q.IsOpen() and o.tagLabel.tc[1] ~= C.lite[1], "closed with the move mode")
+    assert(Mover.SelectedOverlay() == nil and not Q.IsOpen() and o.tagLabel.tc[1] ~= C.gold[1], "closed with the move mode")
     local calls = 0
     GetMouseFoci = function() calls = calls + 1 return {} end
     S.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
@@ -14023,9 +14028,9 @@ test("edit bar: /boro unlock and the menu open BoroUI's own edit mode with its b
         -- From the left: title, a pill per group, grid and snapping; right: count, "…", discard, save.
         for _, g in ipairs(ns.MoverGroups.LIST) do
             local pill = bar.groups[g.key]
-            assert(pill and pill.fs.text == ns.L(g.label) and pill.active == true, "pill of the group " .. g.key)
+            assert(pill and pill.label.text == ns.L(g.label) and pill.active == true, "pill of the group " .. g.key)
         end
-        assert(#bar.flow == #ns.MoverGroups.LIST + 2 and bar.grid and bar.snap, "then grid and snapping")
+        assert(#bar.flow == #ns.MoverGroups.LIST + 3 and bar.raid and bar.grid and bar.snap, "then the raid tier, grid and snapping")
         assert(bar.save.hot == true and bar.discard.hot == false and bar.moreButton.hot == false, "only Speichern is the hot button")
         assert(bar.save.label.text == ns.L("Speichern") and bar.discard.label.text == ns.L("Verwerfen"))
         assert(bar.word.text == ns.L("Keine Änderungen") and bar.num.text == "", "nothing changed yet")
@@ -14033,7 +14038,7 @@ test("edit bar: /boro unlock and the menu open BoroUI's own edit mode with its b
         local at = bar.points[1]
         assert(#bar.points == 1 and at[1] == "TOP" and at[2] == UIParent and at[3] == "TOP" and at[4] == 0 and at[5] == -60,
             "start place below the top edge")
-        assert(bar.rows == 1 and bar.h == 44, "one line")
+        assert(bar.rows == 1 and bar.h == 56, "one line")
         -- Behind "…": what the old panel under Blizzard's window offered.
         assert(ns.EditBar.More() == nil or not ns.EditBar.More():IsShown(), "folded at first")
         tap(bar.moreButton)
@@ -14055,7 +14060,7 @@ test("edit bar: /boro unlock and the menu open BoroUI's own edit mode with its b
         Mover:SetUnlocked(false)
         UIParent.w = 800
         Mover:SetUnlocked(true)
-        assert(bar.w == 760 and bar.rows > 1 and bar.h == 44 + (bar.rows - 1) * 30, "wraps on a narrow screen: " .. tostring(bar.rows))
+        assert(bar.w == 760 and bar.rows > 1 and bar.h == 56 + (bar.rows - 1) * 40, "wraps on a narrow screen: " .. tostring(bar.rows))
         for i, item in ipairs(bar.flow) do
             local x = item.points[1][4]
             assert(item.points[1][2] == bar and x >= 0 and x + item.w <= bar.w, "item " .. i .. " inside the bar")
@@ -14307,6 +14312,7 @@ test("edit session: combat pauses it: handles, bar, hints and keys go, changes, 
         assert(not x.dragging and not Snap.IsDragging(), "the drag is ended cleanly")
         for id, h in pairs(Mover.Overlays()) do assert(not h:IsShown(), "handle away: " .. id) end
         assert(not bar:IsShown() and not Look.Hints():IsShown() and not Q.IsOpen(), "bar, hints and quick settings away")
+        assert(not Look.Veil():IsShown(), "and the veil: the world is bright in a fight")
         assert(keyboard == false and not keys:IsShown(), "the keyboard is free")
         local line = ns.EditBar.PauseLine()
         assert(line and line:IsShown() and line.protected ~= true and line.parent == UIParent, "a plain line says so")
@@ -14326,7 +14332,7 @@ test("edit session: combat pauses it: handles, bar, hints and keys go, changes, 
         S.fire("PLAYER_REGEN_ENABLED")
         S.runTimers(true)
         assert(Mover:IsUnlocked() and not Mover:IsPaused(), "goes on")
-        assert(bar:IsShown() and Look.Hints():IsShown() and not line:IsShown() and keyboard == true and keys:IsShown(), "bar, hints and keys are back")
+        assert(Look.Veil():IsShown() and bar:IsShown() and Look.Hints():IsShown() and not line:IsShown() and keyboard == true and keys:IsShown(), "bar, hints and keys are back")
         assert(o:IsShown() and x:IsShown() and Mover.SelectedOverlay() == o and o.look.state == "selected", "handles and selection are back")
         assert(Q.IsOpen() and Q.Current() == o, "and the quick settings that were open")
         assert(Session.Count() == count and bar.num.text == tostring(count), "the changes still count")
@@ -29891,7 +29897,8 @@ test("move mode: the name tag stays on screen: under the handle at the top edge,
     UIParent.w = 1920
     ns.Mover:SetUnlocked(true)
     local o = ns.Mover.Overlays().XPBar
-    o.bottom, o.h = 500, 20
+    local w = o.w
+    o.bottom, o.h, o.w = 500, 20, 60  -- too narrow for its name
     ns.Mover.PlaceTag(o)
     assert(o.tag.points[1][1] == "BOTTOMLEFT" and o.tag.points[1][3] == "TOPLEFT" and o.tag.points[1][4] == 0, "room: above")
     o.bottom = screen - 20
@@ -29909,7 +29916,7 @@ test("move mode: the name tag stays on screen: under the handle at the top edge,
     ns.Mover.PlaceTag(o)
     assert(1900 + o.tag.points[1][4] + o.tag:GetWidth() + 4 + o.count:GetWidth() == 1920, "the count beside it stays on screen too")
     o.count:Hide()
-    o.bottom, o.left = nil, nil
+    o.bottom, o.left, o.w = nil, nil, w
     UIParent.w = uw
     ns.Mover:SetUnlocked(false)
 end)
@@ -29950,31 +29957,122 @@ do
         if not ok then error(err, 0) end
     end
 
-    test("move mode: a handle is an outline without a fill; rest is pale, hover bright with a tag, the selection gold", function()
+    test("move mode: a handle is a glass card; hover is brighter, the selection gold with a ring of 2 px", function()
         screen(function(a, b)
             local C, look = ns.Theme.color, a.look
-            assert(a.plate == nil and look.fill == nil and look.plate.owner == a.tag, "no plate on the handle: the only plate is the name tag's")
-            for _, t in ipairs(look.light) do assert(t.texture == ns.Theme.bar and (t.h == 1 or t.w == 1), "four hairlines") end
-            for _, t in ipairs(look.dark) do assert((t.h == 3 or t.w == 3) and t.vcolor[1] == C.pitch[1], "a dark seam under them") end
-            assert(#look.light == 4 and #look.dark == 4 and a._mouse == true, "and the whole area still takes the mouse")
+            local ring = look.card.ring[1]
+            assert(look.card.owner == a and look.card.radius == ns.Theme.radius.nest and look.card.fill.shown ~= false, "a rounded plate on the handle")
+            assert(a._mouse == true and look.light == nil, "the whole card takes the mouse, no wire frame")
             -- Rest.
-            assert(look.state == "rest" and look.light[1].vcolor[1] == C.inkSoft[1] and look.light[1].vcolor[4] < 1, "rest: a quiet line")
-            assert(look.plate.fill.shown == false and a.tagLabel.font[3] == "OUTLINE" and a.tagLabel.tc[1] == C.text[1], "rest: the name as free text with an outline")
+            assert(look.state == "rest" and near(look.card.flat.a, 0.1) and look.card.flat.r == C.inkHi[1], "rest: a light tint")
+            assert(ring.vcolor[1] == C.ctlEdge[1] and ring.vcolor[4] < 0.5 and look.gold.fill.shown == false, "a fine edge, no gold")
+            assert(a.tagLabel.tc[1] == C.text[1] and a.tagLabel.font[1] == ns.Theme.display, "the name in the title font")
             -- Mouse over it.
             a:GetScript("OnEnter")(a)
-            assert(look.state == "hover" and look.light[1].vcolor[1] == C.inkHi[1] and look.light[1].vcolor[4] == 1, "hover: a bright line")
-            assert(look.plate.fill.shown and a.tagLabel.font[3] == "" and a.tagLabel.tc[1] == C.inkHi[1], "hover: the name on its tag")
-            assert(look.plate.ring[1].vcolor[1] == C.ctlEdgeHi[1] and b.look.state == "rest", "a cool edge; the others stay pale")
+            assert(look.state == "hover" and near(look.card.flat.a, 0.2) and ring.vcolor[1] == C.inkHi[1] and ring.vcolor[4] == 1, "hover: brighter")
+            assert(a.tagLabel.tc[1] == C.inkHi[1] and b.look.state == "rest", "the others stay pale")
             a:GetScript("OnLeave")(a)
-            assert(look.state == "rest" and look.plate.fill.shown == false, "back to rest")
+            assert(look.state == "rest" and near(look.card.flat.a, 0.1), "back to rest")
             -- Selected.
             click(a)
-            assert(look.state == "selected" and look.light[1].vcolor[1] == C.gold[1] and look.light[1].h == 2 and look.light[3].w == 2, "selected: a gold frame of 2 px")
-            assert(look.plate.fill.shown and look.plate.ring[1].shown ~= false and look.plate.ring[1].vcolor[1] == C.gold[1], "and a gold edge on the tag")
+            local inner = look.gold
+            assert(look.state == "selected" and ring.vcolor[1] == C.gold[1] and inner.ring[1].vcolor[1] == C.gold[1]
+                and inner.ring[1].shown and inner.fill.points[1][4] == 1, "selected: two gold rings side by side")
+            assert(inner.fill.shown and inner.flat.r == C.gold[1] and a.tagLabel.tc[1] == C.gold[1], "a gold tint and a gold name")
             a:GetScript("OnLeave")(a)
-            assert(look.state == "selected" and a.tagLabel.tc[1] == C.lite[1], "the selection keeps its look without the mouse")
+            assert(look.state == "selected" and inner.fill.shown, "the selection keeps its look without the mouse")
             click(b)
-            assert(look.state == "rest" and b.look.state == "selected", "one selection")
+            assert(look.state == "rest" and inner.fill.shown == false and inner.ring[1].shown == false and b.look.state == "selected", "one selection")
+        end)
+    end)
+
+    test("move mode: the name stands in the middle of its card, as large as it fits; else as a sign outside", function()
+        S.stringWidth = function(fs) return #(fs.text or "") * fs.font[2] * 0.5 end
+        local ok, err = pcall(screen, function(a)
+            local Mover, fs = ns.Mover, ns.Theme.fs
+            local function size(w, h)
+                solid(a, 300, 300, w, h)
+                Mover.PlaceTag(a)
+            end
+            local name = ns.Theme.Upper(ns.L(a.entry.label))
+            assert(a.tagLabel.text == name, "in capitals")
+            local count = #name * 0.5
+            local function middle(step)
+                local p = a.tag.points[1]
+                return #a.tag.points == 1 and p[1] == "CENTER" and p[2] == a and a.look.plate.fill.shown == false and a.tagLabel.font[2] == fs[step]
+            end
+            size(600, 100)
+            assert(middle("xl"), "a large card: the largest step, no sign behind it")
+            size(count * fs.lg + 13, 100)
+            assert(middle("lg"), "narrower: one step down")
+            size(600, 22)
+            assert(middle("base"), "a flat card: the smallest step")
+            size(60, 200)
+            assert(a.tag.points[1][1] == "BOTTOMLEFT" and a.tag.points[1][3] == "TOPLEFT" and a.look.plate.fill.shown, "too narrow: a sign above")
+            -- With the name in the middle the count of stacked handles stands where the sign would.
+            size(600, 100)
+            local n = a.count.points[1]
+            assert(middle("xl") and n[1] == "BOTTOMLEFT" and n[2] == a and n[3] == "TOPLEFT", "the count above the card")
+            size(60, 200)
+            assert(a.count.points[1][2] == a.tag, "beside the sign otherwise")
+        end)
+        S.stringWidth = nil
+        if not ok then error(err, 0) end
+    end)
+
+    test("edit mode: a dark veil below the handles and above everything else, without a mouse", function()
+        screen(function(a)
+            local veil = ns.MoverLook.Veil()
+            local C = ns.Theme.color
+            assert(veil.shown and veil.parent == UIParent and veil.strata == "DIALOG" and veil._mouse == nil, "shows and takes no mouse")
+            assert(veil:GetFrameLevel() < ns.MoverLook.Hints():GetFrameLevel() and ns.MoverLook.Hints():GetFrameLevel() < a:GetFrameLevel(), "veil, hints, handles")
+            assert(veil.fill.vcolor[1] == C.pitch[1] and near(veil.fill.vcolor[4], 0.45), "45 % of the darkest colour")
+            assert(veil.scripts.OnUpdate == nil)
+        end)
+        assert(not ns.MoverLook.Veil().shown, "gone with the edit mode")
+    end)
+
+    test("edit bar: the raid switch shows one tier at a time and leaves every place alone; quiet pills without gold", function()
+        screen(function()
+            local Mover, G, C = ns.Mover, ns.MoverGroups, ns.Theme.color
+            local R = ns.OwnFramesModule.Raid
+            local movers = ns.Config:Get("movers")
+            local keep = ns.Copy(movers)
+            movers.Unit_raid30, movers.Unit_raid40 = { "CENTER", "CENTER", 7, 8, 2 }, { "CENTER", "CENTER", 9, 10, 2 }
+            local w = BorometerEditBar.raid
+            local function shown(id) local o = Mover._overlay(id) return o ~= nil and o.shown end
+            local function one(id)
+                for _, t in ipairs(R.Tiers()) do
+                    if shown("Unit_" .. t.id) ~= (t.id == id) then return false end
+                end
+                for _, b in ipairs(w.buttons) do if b.active ~= (b.tier == id) then return false end end
+                return true
+            end
+            assert(w.shown and #w.buttons == 3 and w.buttons[2].label.text == "21\226\128\14730", "a button per tier")
+            assert(one("raid20"), "no raid: 1-20")
+            local b40 = w.buttons[3]
+            b40.scripts.OnClick(b40)
+            assert(one("raid40") and Mover.SelectedOverlay() == Mover._overlay("Unit_raid40"), "the other tier, selected")
+            assert(movers.Unit_raid30[3] == 7 and movers.Unit_raid40[3] == 9 and movers.Unit_raid40[4] == 10
+                and ns.MoverSession.Count() == 2, "switching writes no place")
+            -- All, none and the pill count the other tiers as not there.
+            G.SetAll(false)
+            assert(not shown("Unit_raid20") and not shown("Unit_raid40") and w.alpha < 1, "none")
+            G.SetAll(true)
+            assert(one("raid40") and w.alpha == 1, "all: still one tier")
+            Mover:SetUnlocked(false)
+            Mover:SetUnlocked(true)
+            assert(one("raid20"), "the choice is forgotten on leaving")
+            -- Pills: on is filled, off is only an edge; neither is gold.
+            local bar = BorometerEditBar
+            local pill = bar.groups.cast
+            assert(pill.active and pill.plate.flat.a == 1 and pill.label.tc[1] == C.text[1], "on: filled and bright")
+            pill.scripts.OnClick(pill)
+            assert(not pill.active and pill.plate.flat.a == 0 and pill.label.tc[1] == C.dimmer[1], "off: empty and dim")
+            pill.scripts.OnClick(pill)
+            assert(bar.save.hot and bar.save.label.tc[1] == C.inkOnGold[1] and bar.save.plate.radius == ns.Theme.radius.pill, "one golden button")
+            wipe(movers)
+            for k, v in pairs(keep) do movers[k] = v end
         end)
     end)
 
@@ -30166,10 +30264,10 @@ do
         assert(not (Look.Hints() and Look.Hints().shown), "no hints outside the move mode")
         screen(function(a)
             local hints = Look.Hints()
-            assert(hints and hints.shown and #hints.lines == 5, "five lines of keys")
-            assert(hints.lines[1].text == ns.L("Ziehen: verschieben (Umschalt: ohne Einrasten)")
-                and hints.lines[4].text == ns.L("Mausrad: durch übereinanderliegende Griffe blättern")
-                and hints.lines[5].text == ns.L("H: diesen Griff ausblenden, Umschalt+H: alle wieder zeigen"), "the texts the tooltips had, and the wheel")
+            assert(hints and hints.shown and #hints.lines == 6 and #hints.caps == 6, "six keys")
+            assert(hints.caps[1].text.text == ns.L("Ziehen") and hints.lines[1].text == ns.L("Verschieben (Umschalt: ohne Einrasten)")
+                and hints.caps[4].text.text == ns.L("Mausrad") and hints.lines[4].text == ns.L("Durch übereinanderliegende Griffe blättern")
+                and hints.caps[5].text.text == "H" and hints.lines[5].text == ns.L("Griff ausblenden (Umschalt: alle wieder zeigen)"), "a key cap and what it does")
             assert(hints.points[1][1] == "BOTTOMLEFT" and hints.points[1][2] == UIParent and hints._mouse == nil, "in a screen corner, taking no mouse")
             local title, lines = nil, 0
             local setText, addLine = GameTooltip.SetText, GameTooltip.AddLine
@@ -32609,7 +32707,7 @@ test("loot rolls: a handle in the move mode; the dragged place wins over Blizzar
         assert(hp[1] == "BOTTOM" and hp[2] == UIParent and hp[4] == 960 and hp[5] == 350 - 33.5, "handle on Blizzard's first roll frame")
         M:SetUnlocked(true)
         local o = M._overlay(id)
-        assert(o and o.tagLabel.text == "Loot rolls", "handle in the move mode")
+        assert(o and o.tagLabel.text == "LOOT ROLLS", "handle in the move mode")
 
         -- Dragged into the lower half: saved, the stack grows up from the holder.
         function o:GetCenter() return 400, 200 end

@@ -125,6 +125,7 @@ end
 -- Sample tiles are frames of BoroUI's own, placed by BoroUI. Blizzard's headers are hidden
 -- meanwhile, so nothing they do can move or hide a sample.
 local previewOn, menuOn, moveOn = false, false, false
+local moveTier  -- the tier whose handle the move mode shows
 function R.IsPreview() return previewOn end
 
 -- Does the roster need the real tiles: in a raid, or in a party that uses them.
@@ -196,7 +197,9 @@ function R.SyncPreview()
     local on = menuOn or (moveOn and not R.Needed())
     if on == previewOn then return false end
     previewOn = on
-    if not on then
+    if on then
+        R.forced = moveTier or R.forced
+    else
         R.forced = nil
         -- Gone at once, also where hiding has to wait for the end of a fight.
         if holder then holder:SetAlpha(0) end
@@ -289,18 +292,34 @@ function R.PreviewTier(id)
     if previewOn then previewChanged() end
 end
 
--- Move mode: samples stand at the raid's handle while it shows, for the tier whose handle is selected.
+-- Move mode: only one tier has a handle, the one for the group of now or the one chosen in the
+-- edit bar. The choice is forgotten on leaving; saved places are never touched by it.
+local editTier
+function R.EditTier() return R.IsTier(editTier) and editTier or R.RosterTier() end
+function R.SetEditTier(id)
+    if not R.IsTier(id) or cfg().samePlace then return end
+    editTier = id
+    ns.Mover.RefreshHandles()
+    local o = (ns.Mover.Overlays() or {})["Unit_" .. id]
+    if o and o:IsShown() then ns.Mover.Select(o) end
+end
+ns.Mover.Aside = function(id)
+    local tier = id:match("^Unit_(raid.+)$")
+    return R.IsTier(tier) and tier ~= R.EditTier()
+end
+
+-- Samples stand at the raid's handle while it shows.
 ns.Mover.Watch(function()
     local M = ns.Mover
+    if not M:IsUnlocked() then editTier = nil end
     local overlays = M:IsUnlocked() and R.IsActive() and M.Overlays()
-    local picked = overlays and M.SelectedOverlay()
-    local tier = picked and picked.entry.id:match("^Unit_(.+)$")
-    if not (tier and R.IsTier(tier) and not cfg().samePlace) then tier = nil end
-    local handle = overlays and overlays["Unit_" .. (cfg().samePlace and "raid" or tier or R.forced or R.Active())]
+    local tier = overlays and not cfg().samePlace and R.EditTier() or nil
+    local handle = overlays and overlays["Unit_" .. (tier or "raid")]
     local on = handle and handle:IsShown() and true or false
-    if on == moveOn and (not tier or tier == R.forced) then return end
-    moveOn = on
-    if on and tier then R.forced = tier end
+    if not on then tier = nil end
+    if on == moveOn and tier == moveTier then return end
+    moveOn, moveTier = on, tier
+    if tier then R.forced = tier end
     previewChanged()
 end)
 

@@ -1,108 +1,108 @@
 local _, ns = ...
 local L = ns.L
 
--- Look of the move mode: handles as outlines, name tags, click-through, sizes and key hints.
+-- Look of the move mode: a veil over the world, handles as glass cards, click-through, sizes and
+-- key hints.
 local Look = {}
 ns.MoverLook = Look
 local Mover = ns.Mover
 local abs, floor, max, min = math.abs, math.floor, math.max, math.min
 
-local TAG_H, BASE_LEVEL, SAME = 18, 10, 4
+local TAG_H, BASE_LEVEL, SAME = 20, 10, 4
 local counted, countAt, countOf  -- the handle picked by clicking through, its place in the stack
 local lastX, lastY               -- where the last click was
 
--- Four thin lines along the edges of a handle.
-local function edges(o, layer)
-    local t = {}
-    for i = 1, 4 do
-        t[i] = o:CreateTexture(nil, layer)
-        t[i]:SetTexture(ns.Theme.bar)
+-- Sizes of the name (keys of Theme.fs): the largest one that fits into the card.
+local STEPS, CARD_PAD = { "xl", "lg", "base" }, 6
+
+-- Sets the name to the size that fits into the card; false when even the smallest does not.
+local function fitName(o)
+    local w, h = o:GetWidth() or 0, o:GetHeight() or 0
+    if o.fitW == w and o.fitH == h then return o.fits end
+    local T, label, fits = ns.Theme, o.tagLabel, false
+    local size, wide
+    for _, step in ipairs(STEPS) do
+        size = T.fs[step]
+        T:SetRole(label, "value", o.ink, size)
+        wide = label:GetStringWidth() or #(label:GetText() or "") * size * 0.5
+        fits = wide + 2 * CARD_PAD <= w and size * 1.5 <= h
+        if fits then break end
     end
-    return t
-end
-local function box(t, o, inset, thick, c, alpha)
-    for i = 1, 4 do
-        t[i]:ClearAllPoints()
-        t[i]:SetVertexColor(c[1], c[2], c[3], alpha)
-    end
-    t[1]:SetPoint("TOPLEFT", o, "TOPLEFT", inset, -inset)
-    t[1]:SetPoint("TOPRIGHT", o, "TOPRIGHT", -inset, -inset)
-    t[2]:SetPoint("BOTTOMLEFT", o, "BOTTOMLEFT", inset, inset)
-    t[2]:SetPoint("BOTTOMRIGHT", o, "BOTTOMRIGHT", -inset, inset)
-    t[3]:SetPoint("TOPLEFT", o, "TOPLEFT", inset, -inset)
-    t[3]:SetPoint("BOTTOMLEFT", o, "BOTTOMLEFT", inset, inset)
-    t[4]:SetPoint("TOPRIGHT", o, "TOPRIGHT", -inset, -inset)
-    t[4]:SetPoint("BOTTOMRIGHT", o, "BOTTOMRIGHT", -inset, inset)
-    t[1]:SetHeight(thick)
-    t[2]:SetHeight(thick)
-    t[3]:SetWidth(thick)
-    t[4]:SetWidth(thick)
+    o.fitW, o.fitH, o.fits = w, h, fits
+    o.look.plate:SetShown(not fits)
+    if fits then o.tag:SetSize(wide, size * 1.5) else o.tag:SetSize(max(40, wide + 12), TAG_H) end
+    return fits
 end
 
--- The name tag stays on screen: above the handle; under it when the screen ends above;
--- inside only when there is no room under it either.
+-- The name stands in the middle of its card. Where it does not fit, it is a small sign above the
+-- card; under it when the screen ends above; inside only when there is no room under it either.
+-- With the name in the middle, the count of the stacked handles takes the place of the sign.
 function Look.PlaceTag(o)
-    local tag = o.tag
+    local tag, count = o.tag, o.count
     if not tag then return end
+    local fits = fitName(o)
+    local box = fits and count or tag
     local top, bottom, left = o:GetTop(), o:GetBottom(), o:GetLeft()
     local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
     local at = "above"
     if top and sh and top + TAG_H + 2 > sh then
         at = (bottom and bottom - TAG_H - 2 >= 0) and "below" or "inside"
     end
-    local width = tag:GetWidth() or 0
-    if o.count:IsShown() then width = width + 4 + (o.count:GetWidth() or 0) end
+    local width = box:GetWidth() or 0
+    if not fits and count:IsShown() then width = width + 4 + (count:GetWidth() or 0) end
     local x = at == "inside" and 3 or 0
     if left and sw and left + x + width > sw then x = max(-left, sw - left - width) end
-    if at == o.tagAt and x == o.tagX then return end
-    o.tagAt, o.tagX = at, x
+    if at == o.tagAt and x == o.tagX and box == o.tagBox then return end
+    o.tagAt, o.tagX, o.tagBox = at, x, box
     tag:ClearAllPoints()
-    if at == "inside" then tag:SetPoint("TOPLEFT", o, "TOPLEFT", x, -3)
-    elseif at == "below" then tag:SetPoint("TOPLEFT", o, "BOTTOMLEFT", x, -2)
-    else tag:SetPoint("BOTTOMLEFT", o, "TOPLEFT", x, 2) end
+    count:ClearAllPoints()
+    if fits then tag:SetPoint("CENTER", o, "CENTER", 0, 0) else count:SetPoint("LEFT", tag, "RIGHT", 4, 0) end
+    if at == "inside" then box:SetPoint("TOPLEFT", o, "TOPLEFT", x, -3)
+    elseif at == "below" then box:SetPoint("TOPLEFT", o, "BOTTOMLEFT", x, -2)
+    else box:SetPoint("BOTTOMLEFT", o, "TOPLEFT", x, 2) end
 end
 Mover.PlaceTag = Look.PlaceTag
+
+function Look.SetName(o, text)
+    o.tagLabel:SetText(ns.Theme.Upper(text))
+    o.fitW = nil  -- measure again
+end
 
 -- Gives a handle its look. Returns paint(on): on = the mouse is over it.
 function Look.Dress(o, text)
     local T, C = ns.Theme, ns.Theme.color
-    -- No fill: a light line with a dark line under it, so it shows on bright and dark ground.
-    local dark, light = edges(o, "BORDER"), edges(o, "ARTWORK")
+    local card = T:Plate(o, { radius = T.radius.nest, fill = C.inkHi, alpha = 0.1, ring = C.ctlEdge, keepRing = true })
+    -- Shown while selected: a gold tint, and a second ring inside the first (2 px together).
+    local gold = T:Plate(o, { radius = T.radius.control, inset = 1, fill = C.gold, alpha = 0.18, ring = C.gold,
+        keepRing = true, base = 3 })
     local tag = CreateFrame("Frame", nil, o)
-    local plate = T:Plate(tag, { radius = T.radius.control, fill = C.pitch, alpha = 0.9, ring = C.ctlEdgeHi, keepRing = true })
+    local plate = T:Plate(tag, { radius = T.radius.control, fill = C.pitch, alpha = 0.8, ring = C.ctlEdge, keepRing = true })
     local label = tag:CreateFontString(nil, "OVERLAY")
-    T:SetRole(label, "labelBold", C.inkSoft)
-    label:SetPoint("LEFT", 6, 0)
-    label:SetText(text)
-    tag:SetSize(max(40, (label:GetStringWidth() or 40) + 12), TAG_H)
+    label:SetPoint("CENTER")
     -- "2 / 3": which of the handles under the click this one is.
     local count = CreateFrame("Frame", nil, tag)
-    count:SetPoint("LEFT", tag, "RIGHT", 4, 0)
-    count:SetSize(38, TAG_H)
+    count:SetSize(42, TAG_H)
     T:Plate(count, { radius = T.radius.control, fill = C.pitch, alpha = 0.9, ring = C.gold, keepRing = true })
     count.text = count:CreateFontString(nil, "OVERLAY")
-    T:SetRole(count.text, "headline", C.gold, T.fs.xs)
+    T:SetRole(count.text, "headline", C.gold, T.fs.sm)
     count.text:SetPoint("CENTER")
     count:Hide()
     o.tag, o.tagLabel, o.count = tag, label, count
-    o.look = { dark = dark, light = light, plate = plate }
+    o.look = { card = card, gold = gold, plate = plate }
+    T:SetRole(label, "value", C.text)
+    Look.SetName(o, text)
 
-    -- Rest: quiet but readable. Mouse over it: bright, name on a tag. Selected: gold (Glut rule).
-    local REST_ALPHA = 0.75
+    -- Rest: quiet glass. Mouse over it: brighter. Selected: gold (Glut rule).
     local function paint(on)
         local sel = Mover.SelectedOverlay() == o
-        local px = T.PixelSize(o)
-        local thick = (sel and 2 or 1) * px
-        local c = sel and C.gold or (on and C.inkHi or C.inkSoft)
-        box(dark, o, 0, thick + 2 * px, C.pitch, (sel or on) and 0.8 or 0.6)
-        box(light, o, px, thick, c, (sel or on) and 1 or REST_ALPHA)
-        local shield = sel or on or false
         o.look.state = sel and "selected" or (on and "hover" or "rest")
-        plate:SetShown(shield)
-        plate:SetRing(sel and C.gold or C.ctlEdgeHi)
-        local ink = sel and C.lite or (on and C.inkHi or C.text)
-        label:SetFont(T.bodyBold, T.fs.sm, shield and "" or "OUTLINE")
-        label:SetTextColor(ink[1], ink[2], ink[3], 1)
+        card:SetFill(C.inkHi, on and 0.2 or 0.1)
+        local edge = sel and C.gold or (on and C.inkHi or C.ctlEdge)
+        card:SetRing(edge)
+        gold:SetShown(sel)
+        plate:SetRing(edge)
+        o.ink = sel and C.gold or (on and C.inkHi or C.text)
+        o.fitW = nil  -- the name takes the new ink (and the font sizes of now)
         local stacked = sel and counted == o and countOf > 1
         if stacked then count.text:SetText(countAt .. " / " .. countOf) end
         count:SetShown(stacked)
@@ -210,8 +210,7 @@ local function buildMeasure()
     m:SetFrameStrata("DIALOG")
     m:SetFrameLevel(200)
     m.size = m:CreateFontString(nil, "OVERLAY")
-    T:SetRole(m.size, "label", C.text, T.fs.xs)
-    m.size:SetFont(T.bodyBold, T.fs.xs, "OUTLINE")
+    T:SetRole(m.size, "labelBold", C.inkSoft)
     for _, key in ipairs({ "x", "y" }) do
         local part = { line = m:CreateTexture(nil, "ARTWORK"), num = m:CreateFontString(nil, "OVERLAY") }
         part.line:SetTexture(T.bar)
@@ -271,52 +270,79 @@ function Look.Follow()
     m:Show()
 end
 
--- The keys of the edit mode, said once in a corner of the screen.
+-- A dark veil over everything below the handles. It takes no mouse and rests while the mode pauses.
+local veil
+local function placeVeil()
+    local on = Mover:IsUnlocked() and not Mover:IsPaused()
+    if on and not veil then
+        local c = ns.Theme.color.pitch
+        veil = CreateFrame("Frame", nil, UIParent)
+        veil:SetAllPoints(UIParent)
+        veil:SetFrameStrata("DIALOG")
+        veil:SetFrameLevel(0)
+        veil.fill = veil:CreateTexture(nil, "BACKGROUND")
+        veil.fill:SetAllPoints(veil)
+        veil.fill:SetTexture(ns.Theme.bar)
+        veil.fill:SetVertexColor(c[1], c[2], c[3], 0.45)
+    end
+    if veil then veil:SetShown(on) end
+end
+
+-- The keys of the edit mode, said once in a corner of the screen: a key cap, then what it does.
 local HINTS = {
-    "Ziehen: verschieben (Umschalt: ohne Einrasten)",
-    "Klick: auswählen, Einstellungen daneben",
-    "Pfeiltasten: 1 Pixel (Umschalt: 10), Esc: Auswahl aufheben, dann beenden",
-    "Mausrad: durch übereinanderliegende Griffe blättern",
-    "H: diesen Griff ausblenden, Umschalt+H: alle wieder zeigen",
+    { "Ziehen", "Verschieben (Umschalt: ohne Einrasten)" },
+    { "Klick", "Auswählen, Einstellungen daneben" },
+    { "Pfeile", "1 Pixel (Umschalt: 10)" },
+    { "Mausrad", "Durch übereinanderliegende Griffe blättern" },
+    { "H", "Griff ausblenden (Umschalt: alle wieder zeigen)" },
+    { "Esc", "Auswahl aufheben, dann beenden" },
 }
-local hints, hintsAt
-local function placeHints()
-    local on = Mover:IsUnlocked() and not Mover:IsPaused() and not Mover.picking
-    local at = on and "bottom" or "off"
-    if at == hintsAt then return end
-    hintsAt = at
-    if at == "off" then
-        if hints then hints:Hide() end
-        return
+local HINT_ROW, HINT_PAD = 26, 14
+local hints
+local function buildHints()
+    local T, C = ns.Theme, ns.Theme.color
+    hints = CreateFrame("Frame", nil, UIParent)
+    hints:SetFrameStrata("DIALOG")
+    hints:SetFrameLevel(5)  -- above the veil, below the handles
+    T:Plate(hints, { radius = T.radius.popover, fill = C.pitch, alpha = 0.8, ring = C.hair })
+    hints.caps, hints.lines = {}, {}
+    local capW, lineW = 0, 0
+    for i, row in ipairs(HINTS) do
+        local y = -HINT_PAD - (i - 1) * HINT_ROW
+        local cap = CreateFrame("Frame", nil, hints)
+        T:Plate(cap, { radius = T.radius.control, fill = C.raise, ring = C.hairStrong, keepRing = true })
+        cap.text = T:Text(cap, nil, C.text, "label")
+        cap.text:SetPoint("CENTER")
+        cap.text:SetText(L(row[1]))
+        local w = max(22, (cap.text:GetStringWidth() or 40) + 14)
+        cap:SetSize(w, 20)
+        cap:SetPoint("TOPLEFT", HINT_PAD, y)
+        local line = T:Text(hints, T.fs.base, C.dim, "label")
+        line:SetText(L(row[2]))
+        capW, lineW = max(capW, w), max(lineW, line:GetStringWidth() or 300)
+        hints.caps[i], hints.lines[i] = cap, line
     end
-    if not hints then
-        local T, C = ns.Theme, ns.Theme.color
-        hints = CreateFrame("Frame", nil, UIParent)
-        hints:SetFrameStrata("DIALOG")
-        T:Plate(hints, { radius = T.radius.control, fill = C.pitch, alpha = 0.8, ring = C.hair })
-        hints.lines = {}
-        local wide = 0
-        for i, text in ipairs(HINTS) do
-            local fs = T:Text(hints, nil, C.dim, "hint")
-            fs:SetPoint("TOPLEFT", 12, 8 - i * 16)
-            fs:SetText(L(text))
-            wide = max(wide, fs:GetStringWidth() or 340)
-            hints.lines[i] = fs
-        end
-        hints:SetSize(wide + 24, #HINTS * 16 + 16)
+    for i, line in ipairs(hints.lines) do
+        line:SetPoint("LEFT", hints, "TOPLEFT", HINT_PAD + capW + 12, -HINT_PAD - (i - 1) * HINT_ROW - 10)
     end
-    hints:ClearAllPoints()
+    hints:SetSize(HINT_PAD * 2 + capW + 12 + lineW, HINT_PAD * 2 + #HINTS * HINT_ROW - 6)
     -- A screen corner: the middle belongs to the elements that are being placed.
     hints:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 16, 16)
-    hints:Show()
+end
+local function placeHints()
+    local on = Mover:IsUnlocked() and not Mover:IsPaused() and not Mover.picking
+    if on and not hints then buildHints() end
+    if hints then hints:SetShown(on) end
 end
 
 Mover.Watch(function()
     order()
     Look.Dim()
+    placeVeil()
     placeHints()
     Look.Follow()
 end)
 
+function Look.Veil() return veil end        -- tests
 function Look.Hints() return hints end      -- tests
 function Look.Measure() return m end        -- tests

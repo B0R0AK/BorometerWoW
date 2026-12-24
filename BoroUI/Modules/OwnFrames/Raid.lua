@@ -51,15 +51,15 @@ function R.TierFor(n)
     return tiers[#tiers]
 end
 
--- Label like "Raid 21–30".
-function R.Label(id)
+-- The player counts of a tier: "21–30".
+function R.Range(id)
     local t, i = R.Tier(id)
-    if not t then return "Raid" end
-    local tiers = R.Tiers()
-    local lo = i > 1 and (tiers[i - 1].max + 1) or 1
-    return ("Raid %d\226\128\147%d"):format(math.min(lo, t.max), t.max)
+    if not t then return "" end
+    local lo = i > 1 and (R.Tiers()[i - 1].max + 1) or 1
+    return ("%d\226\128\147%d"):format(math.min(lo, t.max), t.max)
 end
-
+-- Label like "Raid 21–30".
+function R.Label(id) return R.Tier(id) and "Raid " .. R.Range(id) or "Raid" end
 function R.Choices()
     local out = {}
     for i, t in ipairs(R.Tiers()) do out[i] = { t.id, R.Label(t.id) } end
@@ -280,11 +280,15 @@ end
 -- Tier in use -----------------------------------------------------------------------------------
 local active, switchQueued
 
+-- The tier for the group of now (no raid: the first).
+function R.RosterTier()
+    local n = GetNumGroupMembers and GetNumGroupMembers() or 0
+    return R.TierFor(ns.IsPlain(n) and n or 0).id
+end
 -- The tier that should be in use: the previewed one, else by player count.
 local function wanted()
     if R.forced and R.IsPreview() and R.IsTier(R.forced) then return R.forced end
-    local n = GetNumGroupMembers and GetNumGroupMembers() or 0
-    return R.TierFor(ns.IsPlain(n) and n or 0).id
+    return R.RosterTier()
 end
 function R.Active() return active end
 
@@ -296,6 +300,7 @@ local function switch()
     OF.SetRaidTier(id)
     -- Sizes, attributes and places of the new tier (out of combat).
     OF:Apply(id)
+    if ns.Mover:IsUnlocked() then ns.Mover.RefreshHandles() end  -- the move mode shows the tier of the group
 end
 
 -- Roster or limit changed: another tier takes over, after combat. True when a change is on its way.

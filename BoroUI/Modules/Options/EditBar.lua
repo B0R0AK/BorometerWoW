@@ -9,9 +9,10 @@ local Theme = ns.Theme
 local C = Theme.color
 local Mover, Session = ns.Mover, ns.MoverSession
 
-local PAD, GAP, ROW, HEIGHT, MARGIN = 14, 6, 30, 44, 20
+local PAD, GAP, LEAD, ROW, HEIGHT, PILL, MARGIN = 24, 8, 14, 40, 56, 32, 20
 local START_Y = -60  -- below the top edge: an experience bar often sits right at it
-local RIGHT = 12 + 130 + 10 + 28 + GAP + 96 + GAP + 96 + PAD  -- counter, "…", discard, save
+local WIDE, DOTS = 112, 40  -- save and discard, "…"
+local RIGHT = 12 + 134 + 12 + DOTS + GAP + WIDE + GAP + WIDE + 12  -- counter, "…", discard, save
 local bar, pauseLine, ask
 
 local function options() return ns.Config:Get("moverOptions") end
@@ -27,18 +28,22 @@ end
 
 -- One line when the screen is wide enough; else the switches wrap into further lines.
 local function layout()
-    local natural = PAD + bar.titleW + 16 + RIGHT
-    for _, item in ipairs(bar.flow) do natural = natural + (item:GetWidth() or 0) + GAP end
-    local w = math.min(natural, (UIParent:GetWidth() or 1920) - 2 * MARGIN)
-    local x, row, limit = PAD + bar.titleW + 16, 0, w - RIGHT
+    local natural = PAD + bar.titleW + LEAD + RIGHT
     for _, item in ipairs(bar.flow) do
-        local iw = item:GetWidth() or 0
-        if x + iw > limit then
-            row, x, limit = row + 1, PAD, w - PAD
+        if item:IsShown() then natural = natural + (item.lead or 0) + (item:GetWidth() or 0) + GAP end
+    end
+    local w = math.min(natural, (UIParent:GetWidth() or 1920) - 2 * MARGIN)
+    local x, row, limit = PAD + bar.titleW + LEAD, 0, w - RIGHT
+    for _, item in ipairs(bar.flow) do
+        if item:IsShown() then
+            local iw, lead = item:GetWidth() or 0, item.lead or 0
+            if x + lead + iw > limit then
+                row, x, limit, lead = row + 1, PAD, w - PAD, 0
+            end
+            item:ClearAllPoints()
+            item:SetPoint("LEFT", bar, "TOPLEFT", x + lead, -HEIGHT / 2 - row * ROW)
+            x = x + lead + iw + GAP
         end
-        item:ClearAllPoints()
-        item:SetPoint("LEFT", bar, "TOPLEFT", x, -HEIGHT / 2 - row * ROW)
-        x = x + iw + GAP
     end
     bar.rows = row + 1
     bar:SetSize(w, HEIGHT + row * ROW)
@@ -109,21 +114,119 @@ function B.Ask(on, toBlizzard)
 end
 Session.ask = function() B.Ask() end
 
+-- A quiet pill. active true: filled, bright (switched on); false: only an edge, dim (off);
+-- nil: a plain button. Hot: the one golden button. No other gold.
+local function paintPill(b)
+    local on, hover = b.active, b.hover
+    if b.hot then
+        b.plate:SetFill(Theme.grad.hot)
+        b.plate:SetRing(C.ctlEdge, hover and 0.7 or 0)
+        Theme:SetRole(b.label, "labelBold", C.inkOnGold, Theme.fs.md)
+        return
+    end
+    b.plate:SetFill(C.ridge, on and 1 or (hover and 0.5 or 0))
+    -- bare: no edge while off (the raid tiers share one).
+    b.plate:SetRing(hover and C.ctlEdgeHi or (on ~= false and C.ctlEdge or C.hairStrong), on == false and b.bare and 0 or nil)
+    local ink = on == false and (hover and C.inkSoft or C.dimmer) or (hover and C.inkHi or C.text)
+    Theme:SetRole(b.label, on and "labelBold" or "label", ink, Theme.fs.md)
+end
+local function setActive(b, on)
+    b.active = on and true or false
+    paintPill(b)
+end
+-- The label is measured in bold: the row stands still when a pill turns on.
+local function setText(b, text)
+    Theme:SetRole(b.label, "labelBold", C.text, Theme.fs.md)
+    b.label:SetText(text)
+    b:SetWidth(math.floor((b.label:GetStringWidth() or #text * 7) + 0.5) + 24)
+    paintPill(b)
+end
+local function newPill(parent, text, onClick, height, radius)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetHeight(height or PILL)
+    b.plate = Theme:Plate(b, { radius = radius or Theme.radius.pill, fill = C.ridge, ring = C.ctlEdge, keepRing = true,
+        grain = false })
+    b.label = Theme:Text(b, Theme.fs.md, C.text, "label")
+    b.label:SetPoint("CENTER")
+    b.hot, b.SetActive, b.SetLabel = false, setActive, setText
+    b:SetScript("OnEnter", function(self) self.hover = true paintPill(self) end)
+    b:SetScript("OnLeave", function(self) self.hover = false paintPill(self) end)
+    b:SetScript("OnClick", onClick)
+    setText(b, text)
+    return b
+end
+-- A pill for a switch of the edit mode (grid, snapping).
+local function switchPill(text, key, onChange)
+    local b
+    b = newPill(bar, L(text), function()
+        options()[key] = not options()[key]
+        b:Refresh()
+        if onChange then onChange() end
+    end)
+    function b:Refresh()
+        self.checked = options()[key] and true or false
+        self:SetActive(self.checked)
+    end
+    return b
+end
+
+-- "Raid 1–20 | 21–30 | 31–40": which raid tier has its handle on the screen.
+local function raidSwitch()
+    local R = ns.OwnFramesModule.Raid
+    local w = CreateFrame("Frame", nil, bar)
+    w:SetHeight(PILL)
+    w.lead, w.buttons = LEAD, {}
+    Theme:Plate(w, { radius = Theme.radius.pill, fill = C.well, ring = C.hairStrong, grain = false })
+    local head = Theme:Text(w, Theme.fs.md, C.dim, "label")
+    head:SetPoint("LEFT", 14, 0)
+    head:SetText(L("Raid"))
+    -- Opening: a button per tier. Away without raid frames, with one tier or one place for all.
+    function w:Fill()
+        local tiers = R.IsActive() and not R.Config().samePlace and R.Tiers() or {}
+        self:SetShown(#tiers > 1)
+        local x = 14 + (head:GetStringWidth() or 30) + 8
+        for i = 1, math.max(#tiers, #self.buttons) do
+            local t, b = tiers[i], self.buttons[i]
+            if t then
+                b = b or newPill(self, "", function(me) R.SetEditTier(me.tier) end, PILL - 6, Theme.radius.surface)
+                self.buttons[i], b.tier, b.bare = b, t.id, true
+                b:SetLabel(R.Range(t.id))
+                b:SetPoint("LEFT", x, 0)
+                x = x + b:GetWidth() + 2
+            end
+            if b then b:SetShown(t ~= nil) end
+        end
+        self:SetWidth(x + 1)
+    end
+    -- Dim while the pill of the unit frames is off: then no tier has a handle.
+    function w:Refresh()
+        if not self:IsShown() then return end
+        local on = ns.MoverGroups.IsShown("unit")
+        self:SetAlpha(on and 1 or 0.4)
+        for _, b in ipairs(self.buttons) do
+            b:EnableMouse(on)
+            b:SetActive(b.tier == R.EditTier())
+        end
+    end
+    return w
+end
+
 local function build()
-    local UI, G = ns.UI, ns.MoverGroups
+    local G = ns.MoverGroups
     bar = CreateFrame("Frame", "BorometerEditBar", UIParent)
     bar:SetFrameStrata("DIALOG")
     bar:SetFrameLevel(300)  -- above the handles
     bar:EnableMouse(true)   -- a click on the bar is no click into the world
     bar:SetMovable(true)
     bar:SetClampedToScreen(true)
-    Theme:Plate(bar, { radius = Theme.radius.surface, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
+    Theme:Plate(bar, { radius = Theme.radius.bar, grad = Theme.grad.bar, ring = C.hairStrong })
 
     -- The title is the grip: drag moves the bar, a double click puts it back.
-    local title = Theme:Display(bar, "headline", C.text)
+    local title = Theme:Display(bar, "section", C.text)
+    Theme:SetRole(title, "section", C.text, Theme.fs.xl)
     title:SetPoint("LEFT", bar, "TOPLEFT", PAD, -HEIGHT / 2)
     title:SetText("BOROUI EDIT")
-    bar.titleW = math.max(90, math.floor((title:GetStringWidth() or 90) + 0.5))
+    bar.titleW = math.max(90, math.floor((title:GetStringWidth() or 100) + 0.5))
     local grip = CreateFrame("Button", nil, bar)
     grip:SetPoint("TOPLEFT", 0, 0)
     grip:SetSize(PAD + bar.titleW + 8, HEIGHT)
@@ -149,36 +252,40 @@ local function build()
     grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
     bar.grip = grip
 
-    -- Groups of handles as pills, then grid and snapping.
+    -- Groups of handles as pills, the raid tier, then grid and snapping.
     bar.flow, bar.groups = {}, {}
     for _, g in ipairs(G.LIST) do
-        local pill = UI.Segment(bar, g.label)
-        pill:SetScript("OnClick", function()
+        local pill = newPill(bar, L(g.label), function()
             G.SetShown(g.key, not G.IsShown(g.key))
             B.Refresh()
         end)
         bar.groups[g.key] = pill
         bar.flow[#bar.flow + 1] = pill
     end
-    bar.grid = UI.Check(bar, 84, "Raster", function() return options().grid end, function(v) options().grid = v end,
-        function() bar.grid:Refresh() Mover.UpdateGrid() end)
-    bar.snap = UI.Check(bar, 104, "Einrasten", function() return options().snap end, function(v) options().snap = v end,
-        function() bar.snap:Refresh() end)
+    bar.raid = raidSwitch()
+    bar.grid = switchPill("Raster", "grid", Mover.UpdateGrid)
+    bar.grid.lead = LEAD
+    bar.snap = switchPill("Einrasten", "snap")
+    bar.flow[#bar.flow + 1] = bar.raid
     bar.flow[#bar.flow + 1] = bar.grid
     bar.flow[#bar.flow + 1] = bar.snap
 
     -- Right: save (the one hot button), discard, "…", the count of changed places.
-    bar.save = UI.Button(bar, "Speichern", 96, function() leave(false) end)
-    bar.save:SetHot(true)
-    bar.save:SetPoint("RIGHT", bar, "TOPRIGHT", -PAD, -HEIGHT / 2)
-    bar.discard = UI.Button(bar, "Verwerfen", 96, function() leave(true) end)
+    bar.save = newPill(bar, L("Speichern"), function() leave(false) end)
+    bar.save.hot = true
+    bar.save:SetWidth(WIDE)
+    paintPill(bar.save)
+    bar.save:SetPoint("RIGHT", bar, "TOPRIGHT", -12, -HEIGHT / 2)
+    bar.discard = newPill(bar, L("Verwerfen"), function() leave(true) end)
+    bar.discard:SetWidth(WIDE)
     bar.discard:SetPoint("RIGHT", bar.save, "LEFT", -GAP, 0)
-    bar.moreButton = UI.Button(bar, "…", 28, function() B.ToggleMore() end)
+    bar.moreButton = newPill(bar, "…", function() B.ToggleMore() end)
+    bar.moreButton:SetWidth(DOTS)
     bar.moreButton:SetPoint("RIGHT", bar.discard, "LEFT", -GAP, 0)
-    bar.word = Theme:Text(bar, nil, C.dim, "label")
-    bar.word:SetPoint("RIGHT", bar.moreButton, "LEFT", -10, 0)
-    bar.num = Theme:Text(bar, nil, C.gold, "value")
-    bar.num:SetPoint("RIGHT", bar.word, "LEFT", -4, 0)
+    bar.word = Theme:Text(bar, Theme.fs.md, C.dim, "label")
+    bar.word:SetPoint("RIGHT", bar.moreButton, "LEFT", -12, 0)
+    bar.num = Theme:Text(bar, Theme.fs.lg, C.gold, "value")
+    bar.num:SetPoint("RIGHT", bar.word, "LEFT", -6, 0)
     bar:Hide()
 end
 
@@ -192,11 +299,11 @@ local function showPause(on)
         pauseLine = CreateFrame("Frame", nil, UIParent)
         pauseLine:SetFrameStrata("DIALOG")
         pauseLine:SetPoint("TOP", UIParent, "TOP", 0, START_Y)
-        Theme:Plate(pauseLine, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.8, ring = C.hair })
-        local fs = Theme:Text(pauseLine, nil, C.dim, "hint")
+        Theme:Plate(pauseLine, { radius = Theme.radius.pill, fill = C.pitch, alpha = 0.8, ring = C.hair })
+        local fs = Theme:Text(pauseLine, Theme.fs.md, C.dim, "label")
         fs:SetPoint("CENTER")
         fs:SetText(L("Bearbeitung pausiert (Kampf)"))
-        pauseLine:SetSize((fs:GetStringWidth() or 200) + 24, 24)
+        pauseLine:SetSize((fs:GetStringWidth() or 200) + 36, PILL)
     end
     pauseLine:Show()
 end
@@ -215,12 +322,14 @@ function B.Refresh()
     if not bar then build() end
     if not bar:IsShown() then
         place()
+        bar.raid:Fill()
         layout()
         bar.grid:Refresh()
         bar.snap:Refresh()
         bar:Show()
     end
     for key, pill in pairs(bar.groups) do pill:SetActive(ns.MoverGroups.IsShown(key)) end
+    bar.raid:Refresh()
     local n = Session.Count()
     bar.num:SetText(n > 0 and tostring(n) or "")
     bar.word:SetText(L(n == 0 and "Keine Änderungen" or (n == 1 and "Änderung" or "Änderungen")))

@@ -109,10 +109,16 @@ Theme.pad = 2
 
 -- Corner radii (DESIGN.md, Shapes) and their nine-slice textures (tools/gen-media.py).
 local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\"
-Theme.radius = { mark = 0, control = 5, nest = 6, popover = 9, surface = 11 }
+-- pill and bar: round ends for controls 32 and bars 56 high.
+Theme.radius = { mark = 0, control = 5, nest = 6, popover = 9, surface = 11, pill = 14, bar = 26 }
 Theme.shape = {}
 for _, r in ipairs({ 5, 6, 9, 11 }) do
     Theme.shape[r] = { fill = MEDIA .. "round" .. r .. ".tga", ring = MEDIA .. "ring" .. r .. ".tga", margin = r + 2 }
+end
+-- Drawn in one size only: the look's test "sharp" leaves them as they are.
+for _, r in ipairs({ 14, 26 }) do
+    Theme.shape[r] = { fill = MEDIA .. "round" .. r .. ".tga", ring = MEDIA .. "ring" .. r .. ".tga", margin = r + 2,
+        oneSize = true }
 end
 -- A full circle (Theme:Plate with round = true): one stretched picture, no margin.
 Theme.shape.round = { fill = MEDIA .. "disc.tga", ring = MEDIA .. "disc-ring.tga" }

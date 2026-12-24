@@ -132,7 +132,10 @@ function Mover:SetLabel(id, label)
     if not entry then return end
     entry.label = label
     local o = overlays and overlays[id]
-    if o and o.tagLabel then o.tagLabel:SetText(L(label)) end
+    if o then
+        ns.MoverLook.SetName(o, L(label))
+        Mover.PlaceTag(o)
+    end
 end
 
 -- Grid and snapping of the edit mode. Snapping (Mover.SnapShift), its guide lines and the
@@ -190,6 +193,7 @@ local function place(o, entry)
         o:SetSize(MIN_W, MIN_H)
         o:SetPoint("CENTER")
     end
+    Mover.PlaceTag(o)
 end
 
 -- One physical pixel in UIParent units (pixel-perfect nudging).
@@ -343,7 +347,7 @@ local function createOverlay(entry)
     o:RegisterForDrag("LeftButton")
     o:SetClampedToScreen(true)
     o.entry = entry
-    -- An outline with a name, no fill (Core/MoverLook.lua): the element stays in view.
+    -- A glass card with a name (Core/MoverLook.lua): the element stays in view.
     local hot = ns.MoverLook.Dress(o, L(entry.label))
     o:SetScript("OnEnter", function(self)
         hovered = self
@@ -505,6 +509,8 @@ local function wanted(entry)
     if entry.inactive or tucked[entry.id] then return false end
     if not Mover.picking and Mover.Hides and Mover.Hides(entry.id) then return false end
     if Mover.Unused and Mover.Unused(entry.id) then return false end
+    -- Aside: a raid tier other than the one being edited (Modules/OwnFrames/RaidLayout.lua).
+    if Mover.Aside and Mover.Aside(entry.id) then return false end
     return true
 end
 -- Every element in use, with or without a handle: fn(id, entry).
@@ -521,7 +527,7 @@ local function refreshOne(id, entry, all)
         overlays[id] = o
         if all or fresh then place(o, entry) end
         o:Show()
-        if fresh then o.hot(false) end  -- line widths for the screen scale of now
+        if fresh then o.hot(false) end
         Mover.PlaceTag(o)
     elseif o then
         if selected == o and not paused then Mover.Select(nil) end
