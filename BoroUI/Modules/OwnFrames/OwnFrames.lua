@@ -62,6 +62,8 @@ local defaults = { enabled = true, text = "percent", classColor = true, style = 
     healPrediction = true, crest = true, restGlow = true,
     -- Threat edge in Blizzard's threat colours.
     threat = true,
+    -- The threat edge breathes slowly.
+    threatPulse = true,
     -- Threat edge on enemy frames (the player's threat); off by default.
     threatEnemy = false,
     -- Tooltip, status text and icons, target and hover edge, class resources.
@@ -358,6 +360,24 @@ local function threatUnits(f)
     if plain(hostile) and hostile then return "player", u end
 end
 
+-- Lets a frame or texture breathe: its alpha swings slowly between full and half.
+local function setPulse(region, on)
+    local group = region.pulse
+    if on and not group then
+        group = region:CreateAnimationGroup()
+        group:SetLooping("BOUNCE")
+        local a = group:CreateAnimation("Alpha")
+        a:SetFromAlpha(1)
+        a:SetToAlpha(0.45)
+        a:SetDuration(0.9)
+        a:SetSmoothing("IN_OUT")
+        region.pulse = group
+    end
+    if not group then return end
+    if not on then group:Stop() elseif not group:IsPlaying() then group:Play() end
+end
+M.SetPulse = setPulse
+
 local function updateThreat(f)
     local edge = f.threatEdge
     if not edge then return end
@@ -367,6 +387,7 @@ local function updateThreat(f)
     if off then
         if f.threatLast and M.RoundThreat then M.RoundThreat(f, nil) end
         f.threatLast = nil
+        setPulse(edge, false)
         edge:Hide()
         return
     end
@@ -374,11 +395,12 @@ local function updateThreat(f)
     if not plain(status) or status <= 0 then
         if f.threatLast and M.RoundThreat then M.RoundThreat(f, nil) end
         f.threatLast = nil
+        setPulse(edge, false)
         edge:Hide()
         return
     end
     -- Paint only on a change.
-    if f.threatLast == status and edge:IsShown() then return end
+    if f.threatLast == status and edge:IsShown() then setPulse(edge, o.threatPulse ~= false) return end
     f.threatLast = status
     local r, g, b = 1, 0, 0
     if GetThreatStatusColor then r, g, b = GetThreatStatusColor(status) end
@@ -386,8 +408,9 @@ local function updateThreat(f)
     c[1], c[2], c[3], c[4] = r, g, b, 1
     for _, p in ipairs(edge.plates) do p:SetRing(c) end
     -- Round design: the colour goes onto the portrait ring and bar edges.
-    if M.RoundThreat and M.RoundThreat(f, c) then edge:Hide() return end
+    if M.RoundThreat and M.RoundThreat(f, c) then setPulse(edge, false) edge:Hide() return end
     edge:Show()
+    setPulse(edge, o.threatPulse ~= false)
 end
 M.UpdateThreat = updateThreat
 

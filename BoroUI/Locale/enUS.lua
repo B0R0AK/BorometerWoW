@@ -3688,3 +3688,4 @@ T["Durch übereinanderliegende Griffe blättern"] = "Step through handles that l
 T["Griff ausblenden (Umschalt: alle wieder zeigen)"] = "Hide this handle (Shift: show all again)"
 T["Auswahl aufheben, dann beenden"] = "Clear the selection, then leave"
 T["Bearbeiten"] = "Edit mode"
+T["Aggro-Rand pulsiert leicht"] = "Aggro edge pulses slightly"

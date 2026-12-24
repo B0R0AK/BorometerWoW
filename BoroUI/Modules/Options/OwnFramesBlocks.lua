@@ -342,6 +342,7 @@ function B.General(s, f)
     local function threat() return og("threat")() ~= false end
     s.needs(threat)
     s.fine()
+    s.check("Aggro-Rand pulsiert leicht", og("threatPulse"), os_("threatPulse"), apply)
     s.check("Aggro auch an Ziel, Fokus und Boss zeigen", og("threatEnemy"), os_("threatEnemy"), apply)
     s.needs(function() return threat() and round() end)
     s.row("Aggro im Design „Rund“", UI.Choice(f, { { "ring", "Nur Porträtring" }, { "all", "Ring und Balkenrand" } },

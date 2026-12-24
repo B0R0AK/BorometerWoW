@@ -3666,6 +3666,14 @@ test("own unit frames: round design shows threat on the ring, on the bar edges b
     local red = f.threatColor
     assert(not f.threatEdge.shown and r.rim.vcolor[1] == red[1] and r.rim.vcolor[2] == red[2], "the ring takes the colour, no box")
     assert(r.shadow.vcolor[1] == red[1] and r.shadow.vcolor[2] == red[2], "the shadow under the ring glows")
+    -- Wish of the owner (24.12.2026): the aggro display pulses slightly.
+    assert(r.shadow.pulse and r.shadow.pulse:IsPlaying(), "the glow breathes")
+    c.threatPulse = false
+    OF.UpdateThreat(f)
+    assert(not r.shadow.pulse:IsPlaying(), "switched off: a steady glow")
+    c.threatPulse = nil
+    OF.UpdateThreat(f)
+    assert(r.shadow.pulse:IsPlaying(), "and on again")
     assert(line.vcolor[2] == red[2], "the bar edges too, when asked for")
     -- A new layout paints the usual colours; the threat colour comes back.
     OF.LayoutStyle(f, OF.FrameConfig("player"), OF.Geometry("player"), OF.STYLES.round)
@@ -3678,6 +3686,7 @@ test("own unit frames: round design shows threat on the ring, on the bar edges b
     OF.UpdateThreat(f)
     assert(r.rim.vcolor[2] ~= red[2] or r.rim.vcolor[1] ~= red[1], "no threat: the ring's own colour")
     assert(r.shadow.vcolor[1] == 0 and r.shadow.vcolor[4] == 0, "the glow is gone again")
+    assert(not r.shadow.pulse:IsPlaying(), "no threat: nothing breathes")
     S.threat = nil
     c.style, c.threatRound = oldStyle, oldRound
     OF:ApplyChanged()

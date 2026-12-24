@@ -329,6 +329,8 @@ function OF.RoundThreat(f, c)
     r.rim:SetVertexColor(rim[1], rim[2], rim[3], 1)
     -- The shadow under the ring turns into a glow in the threat colour.
     if c then r.shadow:SetVertexColor(c[1], c[2], c[3], 1) else r.shadow:SetVertexColor(0, 0, 0, SHADE) end
+    -- Only the glow breathes; the ring itself stays steady.
+    OF.SetPulse(r.shadow, c ~= nil and ns.Config:Get("ownframes").threatPulse ~= false)
     -- The bar edges stay calm unless asked for, or the frame shows no portrait.
     if c and ns.Config:Get("ownframes").threatRound ~= "all" and f.portrait:IsShown() then c = nil end
     local ec = c or edgeColor()
