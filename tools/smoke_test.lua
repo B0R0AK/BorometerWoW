@@ -24746,9 +24746,28 @@ test("loot roll skin: card under Blizzard's timer, quality ring, timer as a fine
             local b = f.LootButtonContainer[key]
             assert(p.boxes[key] and p.boxes[key].owner == b, key .. ": a quiet box")
             -- Blizzard fades a locked button itself, so the sign keeps its ink there.
-            assertSign(b, sign, nil, T.color.inkSoft)
+            -- Greed is amber and Pass red at rest; the check runs with the plain ink put back.
+            local ink = ({ GreedButton = T.color.amber, PassButton = T.color.neg })[key]
+            local normal = bzW(b:GetNormalTexture())
+            if ink then
+                assert(normal.vcolor[1] == ink[1] and normal.vcolor[3] == ink[3], key .. ": its own colour")
+                local keep = normal.vcolor
+                normal.vcolor = { T.color.inkSoft[1], T.color.inkSoft[2], T.color.inkSoft[3], 1 }
+                assertSign(b, sign, nil, T.color.inkSoft)
+                normal.vcolor = keep
+            else
+                assertSign(b, sign, nil, T.color.inkSoft)
+            end
             assert(bzW(b).alpha == nil, key .. ": the button's own fading is Blizzard's")
         end
+        -- One even row from the right: Pass, Greed, Need; Transmog keeps Blizzard's anchor on Greed.
+        local box = f.LootButtonContainer
+        for key, n in pairs({ PassButton = 0, GreedButton = 1, NeedButton = 2 }) do
+            local w = bzW(box[key])
+            assert(w.w == 24 and w.h == 24 and #w.points == 1 and w.points[1][1] == "RIGHT" and w.points[1][2] == f
+                and w.points[1][4] == -10 - n * 28, key .. ": its place in the row")
+        end
+        assert(bzW(box.TransmogButton).w == 24 and #(bzW(box.TransmogButton).points or {}) == 0, "transmog: sized, not moved")
         assert(RS.State(f2) == nil, "the other frames wait for their roll")
         -- Blizzard reuses the frame for the next item (START_LOOT_ROLL), a frame later it is painted.
         bzW(f.Border).vcolor = { 0, 0.44, 0.87 }

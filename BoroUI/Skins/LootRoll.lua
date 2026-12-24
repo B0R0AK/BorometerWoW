@@ -15,6 +15,10 @@ RS.COUNT = 4
 
 local frames = setmetatable({}, { __mode = "k" })  -- roll frame -> { card, slot, boxes }
 local BUTTONS = { NeedButton = "need", GreedButton = "greed", TransmogButton = "transmog", PassButton = "pass" }
+-- Side of a roll button, and its place in the row counted from the right.
+local SIDE = 24
+local ROW = { PassButton = 0, GreedButton = 1, NeedButton = 2 }
+local INK = { GreedButton = "amber", PassButton = "neg" }
 
 local function build(f)
     local p = {}
@@ -44,8 +48,17 @@ local function build(f)
     for key, sign in pairs(BUTTONS) do
         local b = isWidget(box) and box[key]
         if isWidget(b) then
-            p.boxes[key] = Theme:Plate(b, { radius = R.control, fill = C.well, ring = C.hair, inset = -2 })
-            if Skin.SignStates(b, sign, 22) then
+            -- One even row at the right edge instead of Blizzard's overlapping stack. Transmog
+            -- stands on Greed's place (Blizzard shows one of the two) and keeps its own anchor.
+            b:SetSize(SIDE, SIDE)
+            if ROW[key] then
+                b:ClearAllPoints()
+                b:SetPoint("RIGHT", f, "RIGHT", -10 - ROW[key] * (SIDE + 4), 2)
+            end
+            p.boxes[key] = Theme:Plate(b, { radius = R.control, fill = C.well, ring = C.hair })
+            if Skin.SignStates(b, sign, 16) then
+                -- Greed in amber and Pass in red, so the choice reads at a glance.
+                if INK[key] then Skin.Tint(b:GetNormalTexture(), C[INK[key]]) end
                 -- Blizzard fades a locked button as a whole: no second darkening.
                 Skin.Tint(b:GetDisabledTexture(), C.inkSoft)
                 Skin.Veil(b:GetHighlightTexture(), 0)
