@@ -113,18 +113,10 @@ local function tab(t)
     if not o then
         Skin.Hide(t.Background)
         Skin.Hide(t.SelectedTexture)
-        Theme:Plate(t, { radius = R.popover, fill = C.comb, ring = C.hair })
-        o = { on = Theme:Plate(t, { radius = R.popover, fill = C.tint, ring = false, base = 1 }) }
-        o.mark = t:CreateTexture(nil, "OVERLAY")
-        o.mark:SetTexture(Theme.bar)
-        o.mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
-        o.mark:SetSize(3, 16)
-        o.mark:SetPoint("LEFT", t, "LEFT", -1, 0)
+        o = Skin.RailTab(t)
         tabs[t] = o
     end
-    local chosen = isWidget(t.SelectedTexture) and t.SelectedTexture:IsShown() and true or false
-    o.on:SetShown(chosen)
-    o.mark:SetShown(chosen)
+    Skin.RailPaint(o, isWidget(t.SelectedTexture) and t.SelectedTexture:IsShown())
 end
 
 local function list(sf)

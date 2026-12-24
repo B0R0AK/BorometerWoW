@@ -21,7 +21,7 @@ local function wash(tex, color)
     tex:SetBlendMode("BLEND")
 end
 
--- Right side tab: same rail as Skin.SideTab (plate, gold tint and mark when chosen).
+-- Right side tab: the shared rail tab (plate, gold tint and mark when chosen), its mark at the right edge.
 local function rightTab(tab)
     if not isWidget(tab) or not Skin.Once(tab) then return end
     for i = 1, tab:GetNumRegions() do
@@ -30,15 +30,10 @@ local function rightTab(tab)
             r:SetAlpha(0)
         end
     end
-    Theme:Plate(tab, { radius = R.popover, fill = C.comb, ring = C.hair, inset = -2 })
+    local t = Skin.RailTab(tab, { inset = -2, right = true })
     wash(tab:GetHighlightTexture(), C.pickWash)
-    wash(tab:GetCheckedTexture(), C.tint)
-    local mark = tab:CreateTexture(nil, "OVERLAY")
-    mark:SetTexture(Theme.bar)
-    mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
-    mark:SetSize(3, 16)
-    mark:SetPoint("RIGHT", tab, "RIGHT", 3, 0)
-    local function paint() mark:SetShown(tab:GetChecked() and true or false) end
+    Skin.Hide(tab:GetCheckedTexture())  -- the rail tab's own tint shows the choice
+    local function paint() Skin.RailPaint(t, tab:GetChecked()) end
     hooksecurefunc(tab, "SetChecked", paint)
     paint()
     if isTexture(tab.Icon) then tab.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end

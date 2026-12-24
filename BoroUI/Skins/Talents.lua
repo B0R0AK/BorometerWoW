@@ -15,10 +15,8 @@ local PS = ns.PanelSkin
 local TL = {}
 ns.TalentsSkin = TL
 TL.DUAL_SPEC_FONT = "GameFontNormal"
--- The plate follows the text Blizzard sets 4 px low; the unchosen spec gets a quiet box.
-TL.DUAL_SPEC_SHAPE = { top = 8, bottom = 0, side = 1, rest = true }
--- The rebuilt tab shows both specs as pills: the one on screen gets a gold ring and a gold word.
-TL.DUAL_SPEC_PILL = { top = 8, bottom = 0, side = 1, rest = true, pill = true }
+-- Both specs are pills; the plate follows the text Blizzard sets 4 px low.
+TL.DUAL_SPEC_SHAPE = { top = 8, bottom = 0, side = 1 }
 TL.CLASS_ALPHA = 0.3  -- the class picture behind the trees, quiet
 
 local done = setmetatable({}, { __mode = "k" })
@@ -68,7 +66,7 @@ local function talents(t)
         CS.Button(spec.ActivateButton)
     end
     if isWidget(t.TabSystem) then
-        PS.Tabs(t.TabSystem.tabs, TL.DUAL_SPEC_FONT, ns.TalentBuild.On(t) and TL.DUAL_SPEC_PILL or TL.DUAL_SPEC_SHAPE)
+        PS.Tabs(t.TabSystem.tabs, TL.DUAL_SPEC_FONT, TL.DUAL_SPEC_SHAPE)
     end
     if type(t.treeHeaders) == "table" then
         for _, h in ipairs(t.treeHeaders) do treeHead(h) end

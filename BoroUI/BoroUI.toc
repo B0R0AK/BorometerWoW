@@ -46,6 +46,7 @@ Media\Look.lua
 BoroMedia\Media.lua
 
 Skins\Common.lua
+Skins\Tabs.lua
 Skins\Lists.lua
 Skins\Window.lua
 Skins\Look.lua

@@ -156,22 +156,14 @@ function CS.SideTab(tab, chosen)
         Skin.Hide(tab.Background)
         Skin.Hide(tab.SelectedTexture)
         if isTexture(tab.HighlightTexture) then Parts.Wash(tab.HighlightTexture, 3) end
-        t = { base = Theme:Plate(tab, { radius = R.popover, fill = C.comb, alpha = 0.9, ring = C.hair, inset = 2 }),
-            on = Theme:Plate(tab, { radius = R.popover, fill = C.tint, ring = false, base = 1, inset = 2 }) }
-        t.mark = tab:CreateTexture(nil, "OVERLAY")
-        t.mark:SetTexture(Theme.bar)
-        t.mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
-        t.mark:SetSize(3, 16)
-        t.mark:SetPoint("LEFT", tab, "LEFT", 1, 0)
+        t = Skin.RailTab(tab, { inset = 2 })
         tabs[tab] = t
     end
     if chosen == nil then
         local sel = tab.SelectedTexture
         chosen = isWidget(sel) and sel:IsShown() and true or false
     end
-    t.on:SetShown(chosen)
-    t.mark:SetShown(chosen)
-    t.chosen = chosen
+    Skin.RailPaint(t, chosen)
 end
 function CS.TabState(tab) return tabs[tab] end  -- tests
 

@@ -104,14 +104,8 @@ local function tab(t)
         box:SetPoint("LEFT", t, "LEFT", 1, 0)
         box:SetSize(h + 2, h - 2)
         box:SetAlpha(0)
-        o = { box = box }
-        Theme:Plate(t, { anchor = box, radius = R.control, fill = C.pitch, alpha = 0.82, ring = C.hairStrong, keepRing = true })
-        o.on = Theme:Plate(t, { anchor = box, radius = R.control, fill = C.tint, ring = false, base = 1 })
-        o.mark = t:CreateTexture(nil, "OVERLAY")
-        o.mark:SetTexture(Theme.bar)
-        o.mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
-        o.mark:SetSize(3, 16)
-        o.mark:SetPoint("LEFT", box, "LEFT", -1, 0)
+        o = Skin.RailTab(t, { anchor = box })
+        o.box = box
         local hl = t.HighlightTexture
         if isWidget(hl) then
             local w = C.pickWash

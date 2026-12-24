@@ -966,8 +966,10 @@ test("windows: templated window, tabs, controls by template keys", function()
     assert(f.NineSlice.alpha == 0 and f.Bg.alpha == 0 and f.Inset.NineSlice.alpha == 0)
     assert(f.TitleContainer.TitleText.font[1] == ns.Theme.display)
     assert(tab1.Text.font[1] == ns.Theme.bodyBold, "selected tab is semibold")
-    local mark = ns.Skin.TabMark(tab1)
-    assert(mark and mark.shown ~= false and mark.h == 2, "the open tab carries the gold stroke, as in the newer windows")
+    local pill = ns.Skin.TabPlate(tab1)
+    assert(pill and pill.radius == ns.Theme.radius.popover and pill.ring[1].vcolor[1] == ns.Theme.color.gold[1],
+        "the open tab is a pill with a gold ring, as in the character window")
+    assert(tab1.Text.tc[1] == ns.Theme.color.gold[1], "and a gold word")
     assert(tab1.Left.alpha == 0, "left"); assert(tab1.LeftActive.alpha == 0, "la"); assert(tab1.Text.font, "font")
     assert(button.Left.alpha == 0 and edit.Middle.alpha == 0, "nested controls not found")
     assert(bar.Track.Begin.alpha == 0, "scroll bar not found")
@@ -996,7 +998,7 @@ test("communities: list art, side tabs and the member card are styled", function
     S.fire("ADDON_LOADED", "Blizzard_Communities")
     assert(f.PortraitOverlay.alpha == 0, "portrait")
     assert(l.Bg.alpha == 0 and l.TopFiligree.alpha == 0, "list art")
-    assert(checked.texture == ns.Theme.bar, "checked tab is a wash")
+    assert(checked.alpha == 0, "Blizzard's checked picture goes; the shared rail tab shows the choice")
     assert(d.Border.alpha == 0 and d.NoteBackground.NineSlice.alpha == 0, "member card")
     -- The member list inset lies over the members: it keeps no fill of its own.
     local p = ns.Skin.insetPlates[members.InsetFrame]
@@ -22513,11 +22515,13 @@ test("merchant skin: card, goods as equal boxes on the item frames, tabs, repair
         assert(bzW(fx.items[2].Name).tc[1] == 0.64, "the quality colour of a name is Blizzard's")
         -- Tabs.
         local t1, t2 = PS.TabState(fx.tab1), PS.TabState(fx.tab2)
-        assert(t1.chosen and t1.on.fill.shown and not t2.chosen and not t2.on.fill.shown, "plate on the chosen tab only")
+        assert(t1.chosen and not t2.chosen and t1.pill.fill.shown and t2.pill.fill.shown, "both tabs are pills")
+        assert(t1.pill.ring[1].vcolor[1] == T.color.gold[1] and t2.pill.ring[1].vcolor[1] == T.color.hair[1], "gold ring on the chosen pill only")
         assert(bzW(fx.tab1.Left).alpha == 0 and bzW(fx.tab1.LeftActive).alpha == 0, "tab art invisible")
-        assert(bzW(fx.tab1).normalFont == T:FontObject("labelBold", "lite") and bzW(fx.tab2).normalFont == T:FontObject("label", "dim"),
-            "inks as the buttons' own font objects")
-        assert(bzW(fx.tab2.MiddleHighlight).texture == T.bar and bzW(fx.tab2.LeftHighlight).alpha == 0, "hover wash from Blizzard's highlight piece")
+        assert(bzW(fx.tab1).normalFont == T:FontObject("labelBold", "gold") and bzW(fx.tab2).normalFont == T:FontObject("label", "dim"),
+            "inks as the buttons' own font objects: gold word on the chosen pill")
+        assert(bzW(fx.tab2.MiddleHighlight).texture == T.bar and bzW(fx.tab2.MiddleHighlight).blend == "ADD" and bzW(fx.tab2.LeftHighlight).alpha == 0,
+            "hover veil from Blizzard's highlight piece, light, not gold")
         -- Repair buttons: slot art off, symbol stays, box, hover wash.
         assert(bzW(fx.repairSlot).alpha == 0 and bzW(fx.repairAll.Icon).alpha == nil, "repair: slot art off, symbol stays")
         assert(bzW(fx.repairAll:GetPushedTexture()).alpha == 0 and bzW(fx.repairAll:GetHighlightTexture()).texture == T.bar, "pushed art off, wash")
@@ -22560,7 +22564,7 @@ test("merchant skin: paints on show, on the window's events and after clicks; cl
         S.runTimers(true)
         assert(paints == 3, "three signals, one paint")
         assert(PS.TabState(fx.tab2).chosen and not PS.TabState(fx.tab1).chosen, "the choice follows Blizzard's art")
-        assert(bzW(fx.tab2).normalFont == T:FontObject("labelBold", "lite"), "ink of the chosen tab")
+        assert(bzW(fx.tab2).normalFont == T:FontObject("labelBold", "gold"), "ink of the chosen tab")
         npcShow(fx.win, false)
         S.fire("MERCHANT_UPDATE")
         S.fire("GLOBAL_MOUSE_UP")
@@ -22605,8 +22609,9 @@ test("mail skin: card, tabs, inbox rows without border art, read and unread kept
         assert(bzW(fx.portrait).alpha == 0 and bzW(fx.barBorder).alpha == 0 and bzW(fx.inboxBg).alpha == 0,
             "portrait, button bar and the inbox parchment invisible")
         local t1, t2 = PS.TabState(fx.tab1), PS.TabState(fx.tab2)
-        assert(t1.chosen and t1.on.fill.shown and not t2.chosen and not t2.on.fill.shown, "gold plate on the chosen tab only")
-        assert(bzW(fx.tab1).normalFont == T:FontObject("labelBold", "lite") and bzW(fx.tab2).normalFont == T:FontObject("label", "dim"), "tab inks")
+        assert(t1.chosen and not t2.chosen and t1.pill.ring[1].vcolor[1] == T.color.gold[1] and t2.pill.ring[1].vcolor[1] == T.color.hair[1],
+            "gold ring on the chosen pill only")
+        assert(bzW(fx.tab1).normalFont == T:FontObject("labelBold", "gold") and bzW(fx.tab2).normalFont == T:FontObject("label", "dim"), "tab inks")
         for i, r in ipairs(fx.rows) do
             for _, art in ipairs(r.art) do assert(bzW(art).alpha == 0, "row " .. i .. ": border art and line invisible") end
             assert(bzW(r.slot).alpha == 0, "row " .. i .. ": slot art invisible")
@@ -23038,11 +23043,11 @@ test("guild bank skin: lazy with Blizzard_GuildBankUI, own switch; card, 98 plac
             "a tab that cannot be viewed keeps Blizzard's grey symbol")
         -- Panel tabs.
         for i, tab in ipairs(fx.tabs) do
-            assert(PS.TabState(tab).chosen == (i == 1) and PS.TabState(tab).on.fill.shown == (i == 1) and bzW(tab.Left).alpha == 0,
-                "tab " .. i .. ": plate on the chosen one only")
+            assert(PS.TabState(tab).chosen == (i == 1) and PS.TabState(tab).pill.fill.shown and bzW(tab.Left).alpha == 0,
+                "tab " .. i .. ": a pill")
             local st = PS.TabState(tab)
-            assert(st.on.ring == nil and st.mark.shown == (i == 1) and st.mark.vcolor[1] == T.color.gold[1],
-                "tab " .. i .. ": no ring, a gold stroke under the chosen one")
+            assert(st.mark == nil and st.pill.ring[1].vcolor[1] == (i == 1 and T.color.gold or T.color.hair)[1],
+                "tab " .. i .. ": no stroke, a gold ring on the chosen one only")
         end
         -- Head: search, the tab's name, the limit.
         assert(bzW(fx.search.Left).alpha == 0 and bzW(fx.search).font[1] == T.body and bzW(fx.search.searchIcon).vcolor[1] == C.dim[1], "search box as a field")
@@ -24025,33 +24030,33 @@ test("talent skin (Camelot), rebuilt layout switched off: card, tree heads, bars
         a.ClassBackground:SetAtlas("talents-background-warrior-fury")
         assert(bzW(a.ClassBackground).alpha == 0.3, "still quiet after Blizzard's SetAtlas")
         -- The dual spec switch.
-        do  -- both tabs are boxes: the chosen one lit, the other quiet (shown the other way round)
+        do  -- both tabs are pills, also without the rebuilt layout: gold ring on the chosen one
             local a1, a2 = PS.TabState(fx.primary), PS.TabState(fx.secondary)
-            assert(a1.off and a2.off, "a quiet plate for the spec that is not chosen")
-            assert(a1.on.fill:IsShown() ~= a1.off.fill:IsShown() and a2.on.fill:IsShown() ~= a2.off.fill:IsShown(),
-                "one of the two plates per tab")
+            assert(a1.pill.fill:IsShown() and a2.pill.fill:IsShown(), "a pill per tab")
+            assert(a1.pill.ring[1].vcolor[1] ~= a2.pill.ring[1].vcolor[1], "one of the two rings is gold")
             local hover = fx.primary.MiddleHighlight
             if hover then
                 local pts = bzW(hover).points
-                assert(pts[1][2] ~= fx.primary and pts[1][2].parent == fx.primary and pts[1][4] == 3,
-                    "the hover wash lies inside the moved plate, not on the whole tab")
+                assert(pts[1][2] ~= fx.primary and pts[1][2].parent == fx.primary and pts[1][4] == 4,
+                    "the hover veil lies inside the moved pill, not on the whole tab")
             end
         end
         local p, s2 = bzW(fx.primary), bzW(fx.secondary)
-        local lite, dim, dimmer = PS.FontCopy("GameFontNormal", "lite"), PS.FontCopy("GameFontNormal", "dim"), PS.FontCopy("GameFontNormal", "dimmer")
-        assert(lite.copied == GameFontNormal and lite.tc[1] == T.color.lite[1], "ink on a copy of Blizzard's font: its face and size")
+        local lite, dim, dimmer = PS.FontCopy("GameFontNormal", "gold"), PS.FontCopy("GameFontNormal", "dim"), PS.FontCopy("GameFontNormal", "dimmer")
+        assert(lite.copied == GameFontNormal and lite.tc[1] == T.color.gold[1], "ink on a copy of Blizzard's font: its face and size")
         assert(lite.font == nil, "the copy never gets another face")
-        assert(p.normalFont == lite and p.disabledFont == lite, "active spec: bright ink, Blizzard's metrics")
+        assert(p.normalFont == lite and p.disabledFont == lite, "active spec: gold word, Blizzard's metrics")
         assert(s2.normalFont == dim and s2.disabledFont == dimmer and PS.TabState(fx.secondary).locked, "locked spec: ash, Blizzard's metrics")
-        assert(p.normalFont ~= T:FontObject("labelBold", "lite"), "not BoroUI's wider face (it cut the inline art off)")
+        assert(p.normalFont ~= T:FontObject("labelBold", "gold"), "not BoroUI's wider face (it cut the inline art off)")
         local pt, st = bzW(fx.primary.Text), bzW(fx.secondary.Text)
         assert(pt.text:find("Talents%-Checkmark") and st.text:find("Talents%-lock"), "check mark and lock stay in the text")
         assert(pt.font == nil and st.font == nil and pt.w == nil and st.w == nil and p.w == nil and s2.w == nil,
             "text face, text width and tab width are never set (the old tab skin grew or cut them)")
-        assert(PS.TabState(fx.primary).on.fill.shown and not PS.TabState(fx.secondary).on.fill.shown, "plate on the chosen tab")
+        assert(PS.TabState(fx.primary).pill.ring[1].vcolor[1] == T.color.gold[1] and PS.TabState(fx.secondary).pill.ring[1].vcolor[1] == T.color.hair[1],
+            "gold ring on the chosen tab")
         assert(bzW(fx.primary.LeftActive).alpha == 0, "Blizzard's tab art invisible")
         -- Bottom tabs of the shell: BoroUI's own font objects.
-        assert(bzW(fx.tabs[2]).normalFont == T:FontObject("labelBold", "lite") and bzW(fx.tabs[1]).normalFont == T:FontObject("label", "dim"), "shell tabs")
+        assert(bzW(fx.tabs[2]).normalFont == T:FontObject("labelBold", "gold") and bzW(fx.tabs[1]).normalFont == T:FontObject("label", "dim"), "shell tabs")
         -- Head and foot of the talent tab.
         assert(bzW(fx.apply.Left).alpha == 0 and fx.apply:GetNormalTexture() ~= nil and bzW(fx.apply:GetDisabledTexture()).alpha == 0,
             "Apply: the one hot button, gold only while enabled")
@@ -24181,8 +24186,8 @@ test("talent tab rebuilt (Camelot): three cards behind the trees with name, poin
         assert(t1.pill.radius == T.radius.popover and t1.pill.owner == fx.primary, "round like the character window's pills, drawn on the tab itself")
         assert(t1.pill.ring[1].vcolor[1] == gold[1] and t1.pill.ring[1].shown, "the tab on screen: gold ring")
         assert(t2.pill.ring[1].vcolor[1] == T.color.hair[1] and t2.pill.ring[1].vcolor[4] == T.color.hair[4], "the other tab: a quiet ring")
-        assert(not t1.on.fill.shown and not t1.mark.shown and not t1.off.fill.shown and not t2.off.fill.shown,
-            "no box and no stroke of the plain skin under the pills")
+        assert(t1.on == nil and t1.mark == nil and t1.off == nil and t2.off == nil,
+            "no box and no stroke under the pills")
         assert(p1.normalFont == PS.FontCopy("GameFontNormal", "gold") and p1.disabledFont == p1.normalFont, "the tab on screen: gold word, Blizzard's metrics")
         assert(p2.normalFont == PS.FontCopy("GameFontNormal", "dim") and p2.disabledFont == PS.FontCopy("GameFontNormal", "dimmer") and t2.locked,
             "the other tab quiet, the locked one ash")
@@ -24355,13 +24360,13 @@ test("talent tab rebuilt (Camelot): three cards behind the trees with name, poin
         assert(bzW(fx.heads[1]).alpha == 1 and bzW(fx.currency).alpha == 1 and bzW(a.ClassBackground).alpha == 0.3,
             "switch off: Blizzard's heads and points display back, the class picture as in the plain skin")
         assert(bzW(fx.heads[1].Name).font[1] == T.display and bzW(fx.heads[1].Text).tc[1] == gold[1], "the plain skin's tree heads")
-        assert(not t1.pill.fill.shown and not t2.pill.fill.shown and not t1.pill.ring[1].shown and t1.on.fill.shown and t1.mark.shown and t2.off.fill.shown
-            and p1.normalFont == PS.FontCopy("GameFontNormal", "lite"), "switch off: the plain skin's boxes, no pills")
+        assert(t1.pill.fill.shown and t2.pill.fill.shown and t1.pill.ring[1].vcolor[1] == gold[1]
+            and p1.normalFont == PS.FontCopy("GameFontNormal", "gold"), "switch off: the plain skin keeps the pills, as every window's tabs")
         assert(not strip.shown and not badge.shown, "switch off: no strip, no badge")
         cfg.rebuilt = true
         TL.watch.Refresh()
         assert(c1.shown and bzW(fx.heads[1]).alpha == 0 and OV.frame.shown, "and on again")
-        assert(t1.pill.fill.shown and t1.pill.ring[1].shown and not t1.on.fill.shown and strip.shown and badge.shown, "pills and strip back")
+        assert(t1.pill.fill.shown and t1.pill.ring[1].shown and strip.shown and badge.shown, "pills stay, strip back")
         -- No talents readable (no C_Traits): the cards stay, Blizzard names its trees itself.
         C_Traits = nil
         TL.Paint()
@@ -25146,7 +25151,8 @@ test("baganator: regions through the skin interface; card, boxes, tabs, heads; n
         assert(bzW(fx.label).normalFont == T:FontObject("hint", "dim"), "category name in ash")
         assert(bzW(fx.head).normalFont == T:FontObject("headline", "text") and bzW(fx.head.arrow).vcolor[1] == T.color.dim[1], "section head in the heading face")
         local hx = BG.Extras[fx.head]
-        assert(hx.mark.w == 28 and hx.mark.h == 2 and hx.mark.color[1] == T.color.amber[1], "amber stroke under the section head")
+        assert(hx.mark.color[1] == T.color.hairStrong[1] and hx.mark.points[1][2] == hx.band and #hx.mark.points == 2,
+            "a hairline under the section head, as wide as its band (no amber stroke)")
         assert(hx.band.color[4] == 0.42 and #hx.band.points == 4, "the head lies on a dark band")
         fx.report("CategorySectionHeader", fx.head)
         assert(BG.Extras[fx.head] == hx, "a head reported again keeps its one band")
@@ -34321,6 +34327,129 @@ test("controls: buttons, edit boxes, dropdowns and scroll bars look the same fro
         assert(#s2.Track.Thumb.hooks == 0, "bare scroll bar: no script hook")
     end)
     Theme.Plate = plate
+    if not ok then error(err, 0) end
+end)
+
+test("tabs: one pill drawer for the hooked and the hookless tab skin; gold ring and gold word on the chosen one", function()
+    local Skin, PS, Theme, C = ns.Skin, ns.PanelSkin, ns.Theme, ns.Theme.color
+    local pills = {}
+    local pill = Skin.Pill
+    function Skin.Pill(owner, ...)
+        local p = pill(owner, ...)
+        pills[owner] = p
+        return p
+    end
+    local ok, err = pcall(function()
+        -- The hooked skin (Skin.Tab): selection through Blizzard's SetTabSelected.
+        local function hooked(selected)
+            local tab = CreateFrame("Button")
+            tab.Left, tab.Middle, tab.LeftActive, tab.Text = S.newWidget(), S.newWidget(), S.newWidget(), S.newWidget()
+            tab.isSelected = selected
+            function tab:SetTabSelected() end
+            Skin.Tab(tab)
+            return tab
+        end
+        local on, off = hooked(true), hooked(false)
+        -- The hookless skin (PS.Tab): selection read from Blizzard's art on every paint.
+        local function bare(selected)
+            local tab = CreateFrame("Button")
+            tab.Left, tab.LeftActive = S.newWidget(), S.newWidget()
+            tab.LeftActive.shown = selected
+            function tab:SetNormalFontObject(f) self.normalFont = f end
+            function tab:SetHighlightFontObject(f) self.highlightFont = f end
+            function tab:SetDisabledFontObject() end
+            PS.Tab(tab)
+            return tab
+        end
+        local bOn, bOff = bare(true), bare(false)
+        for _, tab in ipairs({ on, off, bOn, bOff }) do
+            assert(pills[tab], "drawn by the shared drawer")
+        end
+        assert(Skin.TabPlate(on) == pills[on] and PS.TabState(bOn).pill == pills[bOn], "each skin keeps the drawer's plate")
+        local function same(x, y)
+            return x.radius == y.radius and x.ring[1].vcolor[1] == y.ring[1].vcolor[1] and x.ring[1].vcolor[4] == y.ring[1].vcolor[4]
+                and x.fill.shown ~= false and y.fill.shown ~= false
+        end
+        assert(same(pills[on], pills[bOn]) and same(pills[off], pills[bOff]), "the same pill from both skins")
+        assert(pills[on].radius == Theme.radius.popover, "round, like the character window's pills")
+        assert(pills[on].ring[1].vcolor[1] == C.gold[1] and pills[off].ring[1].vcolor[1] == C.hair[1], "gold ring on the chosen pill only")
+        assert(on.Text.tc[1] == C.gold[1] and off.Text.tc[1] == C.dim[1], "hooked: gold word on the chosen pill, ash on the others")
+        assert(bOn.normalFont == Theme:FontObject("labelBold", "gold") and bOff.normalFont == Theme:FontObject("label", "dim"),
+            "hookless: the same inks as font objects")
+        assert(bOff.highlightFont == Theme:FontObject("label", "text"), "a quiet tab reads brighter under the pointer, not gold")
+        assert(on.Left.alpha == 0 and bOn.Left.alpha == 0, "Blizzard's tab art invisible")
+        assert(on.w == nil and on.h == nil and bOn.w == nil and bOn.h == nil and bOn.points == nil, "the tab keeps Blizzard's size and place")
+        -- The choice moves: Blizzard selects the other tab.
+        bOff.LeftActive.shown, bOn.LeftActive.shown = true, false
+        PS.Tab(bOff)
+        PS.Tab(bOn)
+        assert(pills[bOff].ring[1].vcolor[1] == C.gold[1] and pills[bOn].ring[1].vcolor[1] == C.hair[1], "the gold follows")
+    end)
+    Skin.Pill = pill
+    if not ok then error(err, 0) end
+end)
+
+test("side tabs: one rail tab for every window; same rounding, same gold mark", function()
+    local Skin, CS, Theme, C = ns.Skin, ns.CharacterSkin, ns.Theme, ns.Theme.color
+    local function tab(selected)
+        local t = CreateFrame("CheckButton")
+        t.Background, t.SelectedTexture, t.Icon = S.newWidget(), S.newWidget(), S.newWidget()
+        t.SelectedTexture.shown = selected
+        return t
+    end
+    local a, b = tab(true), tab(true)
+    Skin.SideTab(a)   -- generic window skin, with a hook
+    CS.SideTab(b)     -- character family, hookless
+    local ta, tb = Skin.SideTabState(a), CS.TabState(b)
+    assert(ta and tb and ta.chosen and tb.chosen, "both read the choice")
+    for _, key in ipairs({ "base", "on" }) do
+        assert(ta[key].radius == Theme.radius.popover and tb[key].radius == Theme.radius.popover, key .. ": same rounding")
+    end
+    assert(ta.mark.w == 3 and ta.mark.h == 16 and tb.mark.w == 3 and tb.mark.h == 16, "same mark")
+    assert(ta.mark.vcolor[1] == C.gold[1] and tb.mark.vcolor[1] == C.gold[1], "the mark is gold")
+    assert(ta.mark.points[1][4] == -1 and tb.mark.points[1][4] == 1, "one pixel outside the plate's edge (inset 0 and 2)")
+    local right = Skin.RailTab(tab(false), { inset = -2, right = true })
+    assert(right.mark.points[1][1] == "RIGHT" and right.mark.points[1][4] == 3, "a rail at the right: the mark at the right edge")
+    Skin.RailPaint(right, true)
+    assert(right.on.fill.shown and right.mark.shown and right.chosen)
+    Skin.RailPaint(right, false)
+    assert(not right.on.fill.shown and not right.mark.shown and not right.chosen, "quiet when not chosen")
+end)
+
+test("heads, bars and power colours come from one place each", function()
+    local Skin, PS, Theme, C = ns.Skin, ns.PanelSkin, ns.Theme, ns.Theme.color
+    -- A section head: the section face over a hairline, no amber stroke.
+    local row = CreateFrame("Frame")
+    local made = {}
+    local create = row.CreateTexture
+    function row:CreateTexture(...) local t = create(self, ...) made[#made + 1] = t return t end
+    local label = row:CreateFontString()
+    PS.Head(row, label)
+    local line = PS.HeadLine(label)
+    assert(line and #made == 1 and made[1] == line, "one line under the head")
+    assert(line.vcolor[1] == C.hairStrong[1] and line.vcolor[1] ~= C.amber[1] and line.points[1][2] == label, "a hairline under the title")
+    assert(label.font[1] == Theme.display, "title face")
+    PS.Head(row, label)
+    assert(#made == 1, "painted again: still one line")
+    -- The lane keeps Blizzard's colour, or takes a theme tone.
+    local bar = CreateFrame("StatusBar")
+    function bar:GetStatusBarColor() return 0.1, 0.9, 0.2 end
+    Skin.Lane(bar)
+    assert(bar.color[1] == 0.1 and bar.color[2] == 0.9, "Blizzard's colour kept: it carries meaning")
+    local toned = CreateFrame("StatusBar")
+    Skin.Lane(toned, C.amber)
+    assert(toned.color[1] == C.amber[1] and toned.color[3] == C.amber[3], "a theme tone")
+    local track = Skin.Trace(CreateFrame("Frame"))
+    assert(track.h == Skin.TRACE and track.vcolor[1] == C.hairStrong[1], "the trace: a 2 px track in the hairline tone")
+    -- Power colours: one table in the theme, read by both unit frame modules.
+    assert(Theme.power.MANA and Theme.power.RAGE and Theme.power.ENERGY and Theme.power.FOCUS and Theme.power.RUNIC_POWER)
+    local old = UnitPowerType
+    UnitPowerType = function() return 0, "MANA" end
+    local own = ns.OwnFramesModule and ns.OwnFramesModule.PowerColor
+    local ok, err = pcall(function()
+        assert(type(own) == "function" and own("player") == Theme.power.MANA, "BoroUI's own frames read the theme's table")
+    end)
+    UnitPowerType = old
     if not ok then error(err, 0) end
 end)
 

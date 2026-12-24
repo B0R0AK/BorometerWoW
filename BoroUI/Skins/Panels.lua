@@ -13,7 +13,7 @@ local PS = {}
 ns.PanelSkin = PS
 
 local seen = setmetatable({}, { __mode = "k" })    -- anything styled once
-local tabs = setmetatable({}, { __mode = "k" })    -- tab -> { on = plate }
+local tabs = setmetatable({}, { __mode = "k" })    -- tab -> { pill = plate, chosen, locked }
 local boxes = setmetatable({}, { __mode = "k" })   -- ScrollBox -> true (callback registered)
 local MOUSE = { "GLOBAL_MOUSE_DOWN", "GLOBAL_MOUSE_UP" }
 
@@ -80,9 +80,9 @@ PS.FontCopy = fontCopy
 local TAB_ART = { "Left", "Right", "Middle", "LeftActive", "RightActive", "MiddleActive", "LeftHighlight",
     "RightHighlight", "LeftDisabled", "RightDisabled", "MiddleDisabled" }
 
--- One tab. `metrics`: Blizzard font object whose face and size the text keeps.
--- `shape` (optional): { top, bottom, side } px off the plate, rest = true for a plate at rest,
--- pill = true for a round plate whose gold ring and gold word mark the open tab.
+-- One tab as a pill, without a hook: the state is read from Blizzard's tab on every paint.
+-- `metrics`: Blizzard font object whose face and size the text keeps.
+-- `shape` (optional): { top, bottom, side } px the pill stands off the tab's edges.
 -- Font objects are set on every paint: Blizzard puts its own back.
 function PS.Tab(tab, metrics, shape)
     if not isWidget(tab) or not CS.Free(tab) then return end
@@ -90,32 +90,20 @@ function PS.Tab(tab, metrics, shape)
     if not t then
         for _, key in ipairs(TAB_ART) do Skin.Hide(tab[key]) end
         local hover = CS.IsTexture(tab.MiddleHighlight) and tab.MiddleHighlight
-        if hover then Parts.Wash(hover, 3) end
+        -- The veil stays inside the pill's round corners.
+        if hover then Skin.Veil(hover, 5) end
         local anchor
         if shape then
             anchor = CreateFrame("Frame", nil, tab)
             anchor:SetPoint("TOPLEFT", tab, "TOPLEFT", shape.side or 0, -(shape.top or 0))
             anchor:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -(shape.side or 0), shape.bottom or 0)
-            -- The hover wash stays inside the moved plate, not on the whole tab.
             if hover then
                 hover:ClearAllPoints()
-                hover:SetPoint("TOPLEFT", anchor, "TOPLEFT", 3, -3)
-                hover:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -3, 3)
+                hover:SetPoint("TOPLEFT", anchor, "TOPLEFT", 4, -4)
+                hover:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -4, 4)
             end
         end
-        t = { anchor = anchor }
-        if shape and shape.rest then
-            t.off = Theme:Plate(tab, { radius = R.nest, grad = Theme.grad.lift1, ring = false, inset = 2,
-                anchor = anchor })
-        end
-        -- The open tab: a quiet field with a gold stroke under the text.
-        t.on = Theme:Plate(tab, { radius = R.nest, fill = C.pitch, alpha = 0.42, ring = false, inset = 2, anchor = anchor })
-        t.mark = tab:CreateTexture(nil, "ARTWORK")
-        t.mark:SetTexture(Theme.bar)
-        t.mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
-        t.mark:SetHeight(2)
-        t.mark:SetPoint("BOTTOMLEFT", anchor or tab, "BOTTOMLEFT", 10, 5)
-        t.mark:SetPoint("BOTTOMRIGHT", anchor or tab, "BOTTOMRIGHT", -10, 5)
+        t = { anchor = anchor, pill = Skin.Pill(tab, anchor, shape and 1 or 2) }
         tabs[tab] = t
     end
     local active = tab.LeftActive
@@ -125,31 +113,21 @@ function PS.Tab(tab, metrics, shape)
     else
         chosen = type(tab.IsEnabled) == "function" and tab:IsEnabled() == false
     end
-    local pill = shape and shape.pill or false
-    if pill and not t.pill then
-        t.pill = Theme:Plate(tab, { radius = R.popover, fill = C.comb, alpha = 0.9, ring = C.hair, inset = 1, anchor = t.anchor })
-    end
-    if t.pill then
-        t.pill:SetShown(pill)
-        t.pill:SetRing(chosen and C.gold or C.hair)
-    end
-    t.on:SetShown(chosen and not pill)
-    t.mark:SetShown(chosen and not pill)
-    if t.off then t.off:SetShown(not chosen and not pill) end
+    local role, ink = Skin.PillPaint(t.pill, chosen)
     t.chosen = chosen
     t.locked = not chosen and type(tab.IsEnabled) == "function" and tab:IsEnabled() == false
     if type(tab.SetNormalFontObject) ~= "function" then return end
-    local function font(role, ink)
-        if metrics then return fontCopy(metrics, ink) end
-        return Theme:FontObject(role, ink)
+    local function font(r, i)
+        if metrics then return fontCopy(metrics, i) end
+        return Theme:FontObject(r, i)
     end
     if chosen then
-        local f = font("labelBold", pill and "gold" or "lite")
+        local f = font(role, ink)
         tab:SetNormalFontObject(f)
         tab:SetHighlightFontObject(f)
         tab:SetDisabledFontObject(f)
     else
-        tab:SetNormalFontObject(font("label", "dim"))
+        tab:SetNormalFontObject(font(role, ink))
         tab:SetHighlightFontObject(font("label", "text"))
         tab:SetDisabledFontObject(font("label", "dimmer"))
     end
@@ -203,20 +181,18 @@ function PS.Quiet(f)
     Skin.Hide(f.Bg)
 end
 
--- A head inside a window: the section face with a short amber stroke under it.
+-- A head inside a window: the section face over a hairline.
+local headLines = setmetatable({}, { __mode = "k" })
 function PS.Head(owner, fs)
     if not isWidget(fs) then return end
     Skin.Font(fs, "section", C.inkSoft)
     -- These heads sit in list rows: smaller than a window's title.
     if type(fs.SetFont) == "function" then fs:SetFont(Theme.display, Theme.fs.sm, Theme:Flags("")) end
     if isWidget(owner) and PS.Once(fs) then
-        local mark = owner:CreateTexture(nil, "BORDER")
-        mark:SetTexture(Theme.bar)
-        mark:SetVertexColor(C.amber[1], C.amber[2], C.amber[3], 1)
-        mark:SetSize(28, 2)
-        mark:SetPoint("TOPLEFT", fs, "BOTTOMLEFT", 0, -1)
+        headLines[fs] = Theme:Hairline(owner, fs, "bottom", C.hairStrong)
     end
 end
+function PS.HeadLine(fs) return headLines[fs] end  -- tests
 
 -- A money frame's amount in gold; only the white font object is replaced (red stays).
 local COINS = { "GoldButton", "SilverButton", "CopperButton" }

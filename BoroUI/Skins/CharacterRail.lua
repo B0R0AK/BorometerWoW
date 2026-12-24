@@ -75,9 +75,9 @@ local function words(holder, win, mode)
         local t = CS.TabState(tab)
         t.label:Show()
         -- Gold marks the choice: the pill's ring and word, or the line under the word.
-        local ink = t.chosen and (pill and C.gold or C.text) or C.dim
+        local _, pillInk = Skin.PillPaint(t.base, pill and t.chosen)
+        local ink = pill and C[pillInk] or (t.chosen and C.text or C.dim)
         t.label:SetTextColor(ink[1], ink[2], ink[3], 1)
-        t.base:SetRing((pill and t.chosen) and C.gold or C.hair)
         Skin.Hide(tab.Icon)
         tab:SetSize(t.wide, height)
         t.mark:ClearAllPoints()
@@ -102,12 +102,12 @@ local function side(holder, win)
         local t = CS.TabState(tab)
         if t and t.label and free(tab) then
             t.label:Hide()
-            t.base:SetRing(C.hair)
+            Skin.PillPaint(t.base, false)
             if isWidget(tab.Icon) then tab.Icon:SetAlpha(1) end
             if type(t.width) == "number" and type(t.height) == "number" then tab:SetSize(t.width, t.height) end
             t.mark:ClearAllPoints()
             t.mark:SetSize(3, 16)
-            t.mark:SetPoint("LEFT", tab, "LEFT", 1, 0)
+            t.mark:SetPoint("LEFT", tab, "LEFT", 1, 0)  -- where Skin.RailTab puts it
             if tab:IsShown() then
                 tab:ClearAllPoints()
                 if prev then tab:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -2) else tab:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0) end

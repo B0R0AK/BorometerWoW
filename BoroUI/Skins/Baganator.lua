@@ -22,7 +22,6 @@ local ART = { "Bg", "TopTileStreaks", "TitleBg", "BotLeftCorner", "BotRightCorne
 local WINDOW_NAME = { backpack = "Baganator" }  -- look per window (page "Fenster"): the bags
 local extras = setmetatable({}, { __mode = "k" })    -- region -> BoroUI's own textures on it (tests)
 BG.Extras = extras
-local MARK_W = 28
 
 local function once(obj)
     if seen[obj] then return false end
@@ -414,8 +413,8 @@ local function categoryLabel(b)
     if type(b.SetHighlightFontObject) == "function" then b:SetHighlightFontObject(Theme:FontObject("hint", "text")) end
 end
 
--- A section head of the category view: heading face on a dark band as wide as the bag, with the
--- amber stroke every BoroUI head has.
+-- A section head of the category view: heading face on a dark band as wide as the bag, over the
+-- hairline every BoroUI head has.
 local function sectionHeader(b)
     if type(b.SetNormalFontObject) == "function" then
         b:SetNormalFontObject(Theme:FontObject("headline", "text"))
@@ -433,9 +432,11 @@ local function sectionHeader(b)
     band:SetPoint("BOTTOM", b, "BOTTOM", 0, -3)
     band:SetPoint("LEFT", wide, "LEFT", 0, 0)
     band:SetPoint("RIGHT", wide, "RIGHT", 0, 0)
-    mark:SetColorTexture(C.amber[1], C.amber[2], C.amber[3], 1)
-    mark:SetSize(MARK_W, 2)
-    mark:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, -3)
+    local c = C.hairStrong
+    mark:SetColorTexture(c[1], c[2], c[3], c[4])
+    mark:SetPoint("TOPLEFT", band, "BOTTOMLEFT", 0, 0)
+    mark:SetPoint("TOPRIGHT", band, "BOTTOMRIGHT", 0, 0)
+    Theme:PixelLine(mark, true)
     extras[b] = { band = band, mark = mark }
 end
 
