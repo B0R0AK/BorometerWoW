@@ -19683,14 +19683,30 @@ test("character window rebuilt: the tabs are pills in the head and stay Blizzard
             CS.Paint()
             assert(own.text.text == UnitPVPName("player") and own.text.w == 0, "a name that fits, with its title")
             bzClean("pills on every page")
-            -- The folded window: the row of words right above the window, with Blizzard's title.
+            -- The folded window with words too long even for tight pills: the row right above the window, with Blizzard's title.
             bzW(win).w = 398
+            S.stringWidth = function() return 60 end
             CS.Paint()
             local tp = bzW(holder).points[1]
             assert(CS.RailMode(holder) == "top" and tp[3] == "TOPLEFT" and tp[5] > 0 and bzW(fx.tabs[2]).h == 26, "above the window, not under it")
             assert(theirs.alpha == 1 and own.frame.shown == false, "Blizzard's title again")
             assert(t1.base.ring[1].vcolor[1] ~= Cc.gold[1] and t1.mark.shown and t1.label.tc[1] == Cc.text[1], "the choice as a line there")
+            -- Shorter words fit the folded head as tight pills: no title, "PvP" for the long word.
+            local longWas, shortWas, tipWas = rawget(_G, "PLAYER_V_PLAYER"), rawget(_G, "PVP"), bzW(fx.tabs[4]).tooltipText
+            PLAYER_V_PLAYER, PVP = "Player vs. Player", "PvP"
+            bzW(fx.tabs[4]).tooltipText = "Player vs. Player"
+            S.stringWidth = function() return 40 end
+            CS.Paint()
+            local np = bzW(holder).points[1]
+            assert(CS.RailMode(holder) == "head" and np[3] == "TOPRIGHT" and np[4] == -(6 * 49 + 38), "folded: tight pills in the head")
+            assert(bzW(fx.tabs[2]).w == 46 and bzW(fx.tabs[2]).h == 20, "less padding")
+            assert(CS.TabState(fx.tabs[4]).label.text == "PvP", "the long word is short there")
+            assert(theirs.alpha == 0 and own.frame.shown == false, "no title beside them")
             bzW(win).w = nil
+            CS.Paint()
+            assert(CS.TabState(fx.tabs[4]).label.text == "Player vs. Player" and bzW(fx.tabs[2]).w == 56, "unfolded: the full word and padding again")
+            PLAYER_V_PLAYER, PVP, bzW(fx.tabs[4]).tooltipText = longWas, shortWas, tipWas
+            S.stringWidth = function() return 50 end
             -- Switched off: the setting of the page decides again.
             o.rebuilt, o.tabs = false, "side"
             CS.Paint()
