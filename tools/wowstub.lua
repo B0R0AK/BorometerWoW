@@ -1425,8 +1425,12 @@ function S.tipData(tooltip, data)
     for _, c in ipairs(S.tip.pre) do
         if (c[1] == "ALL" or c[1] == kind) and c[2](tooltip, data) then return false end
     end
+    -- Like the client: the calls for every type first, then the ones for the data's type.
     for _, c in ipairs(S.tip.post) do
-        if c[1] == "ALL" or c[1] == kind then c[2](tooltip, data) end
+        if c[1] == "ALL" then c[2](tooltip, data) end
+    end
+    for _, c in ipairs(S.tip.post) do
+        if c[1] ~= "ALL" and c[1] == kind then c[2](tooltip, data) end
     end
     return true
 end
@@ -1461,7 +1465,8 @@ end
 -- like TooltipDataHandlerMixin:InternalProcessInfo (tooltip pre calls, per line the line pre calls
 -- and Blizzard's AddLine with lineIndex, then the post calls, then Show).
 Enum.TooltipDataType.Object = 4
-Enum.TooltipDataLineType = { None = 0, UnitName = 2, UnitLevel = 47, UnitType = 48, AuraCaster = 51 }
+Enum.TooltipDataLineType = { None = 0, UnitName = 2, ItemBinding = 20, EquipSlot = 21, ItemLevel = 31, UnitLevel = 47,
+    UnitType = 48, AuraCaster = 51 }
 S.tip.linePre, S.tip.info = {}, setmetatable({}, { __mode = "k" })
 S.tip.minWidth = setmetatable({}, { __mode = "k" })
 TooltipDataProcessor.AddLinePreCall = function(kind, fn) S.tip.linePre[#S.tip.linePre + 1] = { kind, fn } end
@@ -1539,7 +1544,10 @@ function S.tipBuild(tooltip, data, info)
         end
     end
     for _, c in ipairs(S.tip.post) do
-        if c[1] == "ALL" or rawequal(c[1], kind) then c[2](tooltip, data) end
+        if c[1] == "ALL" then c[2](tooltip, data) end
+    end
+    for _, c in ipairs(S.tip.post) do
+        if c[1] ~= "ALL" and rawequal(c[1], kind) then c[2](tooltip, data) end
     end
     tooltip:Show()
     return true
@@ -1548,12 +1556,13 @@ end
 -- A small world of units for the tooltip tests: S.world(units) swaps the unit functions for ones
 -- that answer from the table (a unit with secret = true answers every identity question with a
 -- secret) and returns the function that puts the old ones back.
--- unit = { guid, name, realm, player, class, color = { r, g, b }, target = "token", secret,
+-- unit = { guid, name, realm, player, class, className, race, level, color = { r, g, b }, target = "token", secret,
 --          guild, rank, pvpName, faction }
 function S.world(units, opts)
     opts = opts or {}
     local saved, names = {}, { "UnitTokenFromGUID", "UnitIsPlayer", "UnitClassBase", "UnitSelectionColor", "UnitExists",
-        "UnitName", "UnitIsUnit", "UnitPVPName", "GetGuildInfo", "UnitFactionGroup", "C_Secrets" }
+        "UnitName", "UnitIsUnit", "UnitPVPName", "GetGuildInfo", "UnitFactionGroup", "C_Secrets", "UnitLevel", "UnitClass",
+        "UnitRace" }
     for _, n in ipairs(names) do saved[n] = rawget(_G, n) end
     local function unit(token)
         if issecretvalue(token) then error("secret unit token as an argument", 3) end
@@ -1591,6 +1600,10 @@ function S.world(units, opts)
         if u.secret then return S.secret("name", "string"), S.secret("realm", "string") end
         return u.name, u.realm
     end
+    -- level, className and race: plain numbers and texts of the unit (nil when the test gives none).
+    function UnitLevel(token) return ident(token, function(u) return u.level end, "number") end
+    function UnitClass(token) return ident(token, function(u) return u.className end) end
+    function UnitRace(token) return ident(token, function(u) return u.race end) end
     function UnitPVPName(token) return ident(token, function(u) return u.pvpName or u.name end) end
     function GetGuildInfo(token)
         local u = unit(token)

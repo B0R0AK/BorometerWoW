@@ -64,6 +64,13 @@ function UL.Guild(tooltip, data, unit)
     end
 end
 
+-- The faction's line: the whole text equal to what the game reports. Returns line, index, text.
+function UL.FactionLine(data, unit, from)
+    if type(UnitFactionGroup) ~= "function" then return nil end
+    local _, faction = UnitFactionGroup(unit)
+    if text(faction) then return lineWith(data, from, faction) end
+end
+
 -- The faction and the PvP line: after the level line, the whole text equal to the API's value.
 local found = {}
 local function quietLines(data, unit)
@@ -75,10 +82,7 @@ local function quietLines(data, unit)
         local kind = line.type
         if plain(kind) and (kind == types.UnitLevel or kind == types.UnitType) then from = i + 1 break end
     end
-    if type(UnitFactionGroup) == "function" then
-        local _, faction = UnitFactionGroup(unit)
-        if text(faction) then found[#found + 1] = lineWith(data, from, faction) end
-    end
+    found[#found + 1] = UL.FactionLine(data, unit, from)
     local pvp = rawget(_G, "PVP")
     if text(pvp) then found[#found + 1] = lineWith(data, from, pvp) end
     return found
@@ -98,10 +102,42 @@ function UL.Quiet(tooltip, data, unit)
     end
 end
 
+-- A player's "Level 60 Undead (Player)", "Priest" and "Horde" as one quiet line. The class's line
+-- is the one whose whole text is the class; the level's line stands right above it and names the
+-- race. Returns the class's line, the level's line, its text, "Undead Priest" and the class's place.
+local DOT = " \194\183 "
+local function playerLines(data, unit)
+    local lines, none = data.lines, lineTypes().None
+    if type(lines) ~= "table" or type(UnitClass) ~= "function" or type(UnitRace) ~= "function" then return end
+    local class, race = UnitClass(unit), UnitRace(unit)
+    if not (text(class) and text(race)) then return end
+    for i = 3, #lines do
+        local line, above = lines[i], lines[i - 1]
+        local kind, left, level = line.type, line.leftText, above.leftText
+        if plain(kind) and kind == none and text(left) and left == class and text(level) and level:find(race, 1, true) then
+            return line, above, level .. DOT .. class, race .. " " .. class, i
+        end
+    end
+end
+-- With the level as the head's number the line is "Undead Priest · Horde"; else the level stays in it.
+function UL.Player(tooltip, data, unit)
+    local line, above, long, short, at = playerLines(data, unit)
+    if not line or not hidden[line] then return end
+    local skin = ns.TooltipSkin
+    local label = (skin and skin.Number and skin.Number(tooltip) and not cfg().healthText) and short or long
+    local faction, _, name = UL.FactionLine(data, unit, at + 1)
+    if faction and hidden[faction] and cfg().faction ~= "hide" then label = label .. DOT .. name end
+    local index = above.lineIndex
+    local fs = plain(index) and type(index) == "number" and Tips.Font(tooltip, index)
+    if not fs then return end
+    fs:SetText(label)
+    local c = C.dim
+    fs:SetTextColor(c[1], c[2], c[3])
+end
+
 -- "Level 51" and "Humanoid" as one quiet line. The kind's line is the one whose whole text is what
 -- the game reports as the creature's kind; the level's line stands right above it. Secret texts
 -- (hidden from addons in combat) are never compared: Blizzard's two lines stay then.
-local DOT = " \194\183 "
 local function kindLines(data, unit)
     local lines = data.lines
     if type(lines) ~= "table" or type(UnitCreatureType) ~= "function" then return end
@@ -147,6 +183,16 @@ local function mark(tooltip, data)
     if not unit or not Tips.IsPlayer(unit) or not Tips.IdentityOpen(unit) then return end
     for _, line in ipairs(quietLines(data, unit)) do hidden[line] = true end
 end
+local function markPlayer(tooltip, data)
+    if not cfg().playerLine or not Tips.Game(tooltip) or type(data) ~= "table" then return end
+    local unit = Tips.Unit(data)
+    if not unit or not Tips.IsPlayer(unit) or not Tips.IdentityOpen(unit) then return end
+    local line, _, _, _, at = playerLines(data, unit)
+    if not line then return end
+    hidden[line] = true
+    local faction = UL.FactionLine(data, unit, at + 1)
+    if faction then hidden[faction] = true end
+end
 local function unmark(data)
     for _, line in ipairs(data.lines) do hidden[line] = nil end
 end
@@ -156,6 +202,7 @@ local function onUnit(tooltip, data)
     Tips.Safe(unmark, data)
     Tips.Safe(mark, tooltip, data)
     Tips.Safe(markKind, tooltip, data)
+    Tips.Safe(markPlayer, tooltip, data)
     -- Never ends the tooltip.
 end
 -- true leaves the line out. One table lookup per "None" or kind line of any tooltip.
@@ -164,7 +211,7 @@ local function onLine(_, lineData)
 end
 UL._onLine = onLine  -- tests
 
-Tips.Lazy("faction", function() return cfg().faction == "hide" or cfg().kindLine end, function()
+Tips.Lazy("faction", function() return cfg().faction == "hide" or cfg().kindLine or cfg().playerLine end, function()
     local P, T, LT = rawget(_G, "TooltipDataProcessor"), Enum and Enum.TooltipDataType, lineTypes()
     if not (P and P.AddTooltipPreCall and P.AddLinePreCall and T and T.Unit ~= nil and LT.None ~= nil) then return end
     P.AddTooltipPreCall(T.Unit, onUnit)

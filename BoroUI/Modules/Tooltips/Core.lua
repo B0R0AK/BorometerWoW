@@ -22,7 +22,10 @@ ns.Config:Register("tipinfo", {
     auraSource = true,      -- "Von: <Name>"
     mount = true,           -- "Reittier: <Name>"
     targetedBy = false,     -- "Im Ziel von: <Namen>"
-    healthText = false,     -- per cent at the health bar
+    healthText = false,     -- per cent instead of the level in the head line
+    playerLine = true,      -- "Undead Priest · Horde" as one line, the level as the head's number
+    quietLines = true,      -- an item's kind and binding in the quiet colour
+    foot = true,            -- a hairline above the lines that addons add
 })
 local function cfg() return ns.Config:Get("tipinfo") end
 Tips.Config = cfg
@@ -117,13 +120,13 @@ function Tips.NumLines(tooltip)
     return (plain(n) and type(n) == "number") and n or nil
 end
 
--- "Label   value": the label in smoke, the value in ink (or the colour given).
+-- "Label   value" as a quiet foot line: both in smoke, the value in the colour given.
 function Tips.Pair(tooltip, label, value, r, g, b)
-    local d, t = C.dim, C.text
-    tooltip:AddDoubleLine(ns.L(label), value, d[1], d[2], d[3], r or t[1], g or t[2], b or t[3])
+    local d, v = C.dimmer, C.dim
+    tooltip:AddDoubleLine(ns.L(label), value, d[1], d[2], d[3], r or v[1], g or v[2], b or v[3])
 end
 
--- Handlers per data type, in the order of the TOC.
+-- Handlers per data type ("ALL": every type; Blizzard calls those first), in the order of the TOC.
 local handlers, order = {}, {}
 function Tips.Handle(kind, fn)
     if not handlers[kind] then
@@ -192,8 +195,10 @@ function Tips.Install()
     if Tips.installed or not (P and P.AddTooltipPostCall and T) then return end
     Tips.installed = true
     for _, kind in ipairs(order) do
-        if T[kind] ~= nil then
-            P.AddTooltipPostCall(T[kind], function(tooltip, data) dispatch(kind, tooltip, data) end)
+        local key = T[kind]
+        if kind == "ALL" then key = P.AllTypes end
+        if key ~= nil then
+            P.AddTooltipPostCall(key, function(tooltip, data) dispatch(kind, tooltip, data) end)
         end
     end
     Tips.Apply()

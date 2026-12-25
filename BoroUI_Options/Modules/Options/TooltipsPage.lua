@@ -43,8 +43,10 @@ function P.Units(s, f)
         .. "als Gilde, Fraktion oder „PvP“ meldet. In Instanzen und im Kampf bleiben sie Blizzards.")
     s.section("Stufe und Art", "Die Zeilen unter dem Namen einer Kreatur")
     s.check("Stufe und Art in einer Zeile („Level 51 · Humanoid“)", infoGet("kindLine"), infoSet("kindLine"), tips)
-    s.note("Die Zeile steht leise unter dem Kopfband. BoroUI fasst nur zusammen, wenn beide Texte frei lesbar sind; "
-        .. "sonst bleiben Blizzards zwei Zeilen.")
+    s.check("Volk, Klasse und Fraktion eines Spielers in einer Zeile („Undead Priest · Horde“)", infoGet("playerLine"),
+        infoSet("playerLine"), tips)
+    s.note("Die Zeile steht leise unter der Kopfzeile; die Stufe eines Spielers steht dann als Zahl im Kopf. BoroUI fasst "
+        .. "nur zusammen, wenn die Texte frei lesbar sind; sonst bleiben Blizzards Zeilen.")
 end
 
 function P.More(s)
@@ -68,8 +70,11 @@ function P.Items(s)
     s.note("Das ist Blizzards eigene Einstellung (alwaysCompareItems), sie gilt für alle Charaktere. Im Kampf "
         .. "geändert, wirkt sie nach dem Kampf.")
     s.check("Anzahl in Taschen und Bank zeigen", infoGet("itemCount"), infoSet("itemCount"), tips)
-    s.note("Eine Zeile „Im Besitz: 12 (Bank 30)“: Taschen und Angelegtes, dahinter Bank mit Reagenzienbank und die "
-        .. "Kriegsmeuten-Bank, soweit das Spiel sie kennt.")
+    s.note("Eine leise Zeile „Im Besitz … 12 (Bank 30)“ im Fuß: Taschen und Angelegtes, dahinter Bank mit Reagenzienbank "
+        .. "und die Kriegsmeuten-Bank, soweit das Spiel sie kennt.")
+    s.check("Art, Bindung und Gegenstandsstufe leiser", infoGet("quietLines"), infoSet("quietLines"), tips)
+    s.note("„Neck“, „Soulbound“ und „Item Level“ stehen gedämpft, Werte und Effekte bleiben hell. BoroUI erkennt die "
+        .. "Zeilen an Blizzards Zeilentyp, nie am Text.")
     s.check("Bei Questgegenständen zeigen, welche Quest sie braucht", infoGet("questItem"), infoSet("questItem"), tips)
     s.note("„Benötigt für: Quest (3/8)“ oder „Keine aktive Quest braucht das“. Ein Hinweis aus dem Questlog, keine "
         .. "Garantie: Ein Gegenstand kann zu einer Quest gehören, die du noch nicht angenommen hast.")
@@ -82,7 +87,7 @@ function P.Auras(s)
     s.note("Nur außerhalb von Kampf und Sperren: dort sind Auren für Addons geheim, die Zeile fehlt dann.")
     s.check("IDs in Tooltips zeigen (Auren, Zauber, Gegenstände, NPCs)", function() return ns.Config:Get("spellids").tooltips end,
         function(v) ns.Config:Get("spellids").tooltips = v end)
-    s.note("Eine leise Zeile unter dem Tooltip. „/boro auras“ listet Buffs und Debuffs auf dir mit ihrer ID "
+    s.note("Eine leise Zeile im Fuß des Tooltips. „/boro auras“ listet Buffs und Debuffs auf dir mit ihrer ID "
         .. "(Seite „Befehle und Diagnose“).")
 end
 
@@ -110,17 +115,18 @@ function P.Build()
     s.section("Hintergrund", "Die Platte hinter dem Text; Blizzards Rand ist unsichtbar")
     s.row("Deckkraft", UI.Stepper(f, cfgGet("alpha"), cfgSet("alpha"), 0.4, 1, 0.05, pct, apply))
     s.row("Größe der Tooltips", UI.Stepper(f, cfgGet("scale"), cfgSet("scale"), 0.6, 1.6, 0.05, pct, apply))
-    s.check("Kopfband: Name auf eigenem Band, Farbe als Strich darunter", cfgGet("band"), cfgSet("band"), apply)
-    s.note("Der Strich zeigt bei Gegenständen ihre Qualität (ab Ungewöhnlich) und bei Einheiten die Klassen- oder "
-        .. "Reaktionsfarbe; der Name bleibt hell. Gibt das Spiel den Wert gerade nicht frei (im Kampf, in Instanzen), "
-        .. "bleibt der Strich neutral. Kurze Hinweise mit einer Zeile bekommen kein Band. Ohne Kopfband trägt der "
-        .. "Rand die Farbe. Die Größe gilt für den Tooltip, die Vergleichs-Tooltips und angeklickte Links.")
+    s.check("Kopfzeile mit Linie: Zahl rechts, Farbe als Linie darunter", cfgGet("band"), cfgSet("band"), apply)
+    s.note("Rechts neben dem Namen steht in Gold die Gegenstandsstufe oder die Stufe der Einheit, darunter eine feine "
+        .. "Linie: bei Gegenständen in ihrer Qualität (ab Ungewöhnlich), bei Einheiten in Klassen- oder Reaktionsfarbe. "
+        .. "Gibt das Spiel einen Wert gerade nicht frei (im Kampf, in Instanzen) oder ist der Name zu lang, fehlt die "
+        .. "Zahl und die Linie bleibt neutral. Kurze Hinweise mit einer Zeile bleiben schlicht. Ohne Kopfzeile trägt "
+        .. "der Rand die Farbe. Die Größe gilt für den Tooltip, die Vergleichs-Tooltips und angeklickte Links.")
     s.needs(cfgGet("band"))
     s.row("Zeilenabstand", UI.Stepper(f, cfgGet("lineGap"), cfgSet("lineGap"), 2, 8, 1,
         function(v) return ("%d\194\160px"):format(v) end, apply))
     s.needs(nil)
-    s.note("Mehr Luft zwischen den Zeilen, auch unter dem Kopfband; der Tooltip wird etwas höher. Blizzards Abstand "
-        .. "ist 2 px. Ohne Kopfband gilt Blizzards Abstand.")
+    s.note("Mehr Luft zwischen den Zeilen, auch um die Linie unter der Kopfzeile; der Tooltip wird etwas höher. "
+        .. "Blizzards Abstand ist 2 px. Ohne Kopfzeile gilt Blizzards Abstand.")
     s.section("Schrift", "Textschrift für alle Zeilen, die Kopfzeile etwas größer und halbfett")
     s.check("BoroUI-Schrift in Tooltips (Ausschalten wirkt nach /reload)", cfgGet("font"), cfgSet("font"), apply)
     s.fine()
@@ -132,14 +138,20 @@ function P.Build()
         .. "(Qualität, Werte, Voraussetzungen).")
     s.fineEnd()
     s.section("Lebensbalken", "Der Balken am Tooltip einer Einheit")
-    s.row("Lebensbalken", UI.Choice(f, { { "track", "Spur in der Platte" }, { "below", "Unter dem Tooltip" },
+    s.row("Lebensbalken", UI.Choice(f, { { "track", "Linie unter der Kopfzeile" }, { "below", "Unter dem Tooltip" },
         { "off", "Aus" } }, cfgGet("bar"), cfgSet("bar"), apply))
-    s.note("BoroUI ändert nur Aussehen und Platz. Wert und Farbe setzt das Spiel selbst; im Kampf ist der Wert für "
-        .. "Addons geheim.")
+    s.note("Mit Kopfzeile zeigt die 2 px hohe Linie unter dem Namen das Leben; ohne Kopfzeile liegt sie unten in der "
+        .. "Platte. BoroUI ändert nur Aussehen und Platz. Wert und Farbe setzt das Spiel selbst; im Kampf ist der Wert "
+        .. "für Addons geheim.")
     s.check("Leben in Prozent am Tooltip", infoGet("healthText"), infoSet("healthText"), tips)
     s.note("Die Zahl rechnet das Spiel selbst aus und BoroUI zeigt sie nur an; sie folgt der Einheit viermal je "
-        .. "Sekunde. Mit Kopfband steht sie immer rechts im Band; dieser Schalter gilt ohne Kopfband und setzt sie "
-        .. "unter die rechte Ecke des Tooltips. Dort steht sie auch, wenn das Spiel die Breite des Namens nicht freigibt.")
+        .. "Sekunde. Mit Kopfzeile steht sie rechts im Kopf, anstelle der Stufe; ohne Kopfzeile unter der rechten Ecke "
+        .. "des Tooltips. Dort steht sie auch, wenn das Spiel die Breite des Namens nicht freigibt.")
+    s.section("Fuß", "Zeilen, die Addons unter Blizzards eigene Zeilen setzen")
+    s.check("Zeilen anderer Addons absetzen", infoGet("foot"), infoSet("foot"), tips)
+    s.note("Eine feine Linie trennt Blizzards Zeilen von denen, die Addons anfügen (auch BoroUIs eigene: IDs, Besitz, "
+        .. "Ziel). Verschieben oder sortieren kann BoroUI fremde Zeilen nicht; die Linie erscheint einen Wimpernschlag "
+        .. "nach dem Tooltip. Nur am Haupt-Tooltip und an angeklickten Links, nur mit dem Tooltip-Skin.")
 
     s.area("place", "Platz")
     s.section("Wo der Tooltip erscheint", "Gilt für Tooltips ohne eigenen Platz: Einheiten in der Welt, Einheitenfenster, Aktionsleisten")

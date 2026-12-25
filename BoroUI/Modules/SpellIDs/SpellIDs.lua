@@ -21,10 +21,10 @@ end
 local function addID(tooltip, id, kind)
     if not (ns.Config.ready and cfg().tooltips) then return end
     if not plain(id) or type(id) ~= "number" then return end
-    if not usable(tooltip) or type(tooltip.AddLine) ~= "function" then return end
-    local c = ns.Theme.color.dim
-    -- Blizzard shows the tooltip after the post calls, which sizes it to the new line.
-    tooltip:AddLine(("%s: %d"):format(L(LABELS[kind]), id), c[1], c[2], c[3])
+    if not usable(tooltip) or type(tooltip.AddDoubleLine) ~= "function" then return end
+    local d, v = ns.Theme.color.dimmer, ns.Theme.color.dim
+    -- A quiet foot line. Blizzard shows the tooltip after the post calls, which sizes it to the line.
+    tooltip:AddDoubleLine(L(LABELS[kind]), tostring(id), d[1], d[2], d[3], v[1], v[2], v[3])
     M.last = { kind = kind, id = id }
 end
 

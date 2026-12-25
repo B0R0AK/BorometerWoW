@@ -51,6 +51,7 @@ Borometer/                das Addon (wird gezippt)
   Skins/Window.lua        Skin.Window: allgemeiner Fenster-Skin, erkennt Bedienelemente an Vorlagen-Schlüsseln
   Skins/Windows.lua       Liste aller übrigen Fenster (Name, Blizzard-Addon, Optionen), Dialoge
   Skins/Tooltips.lua      Tooltip-Farben (Post-Hook auf SharedTooltip_SetBackdropStyle)
+  Skins/TooltipHead.lua   Kopfzeile der Tooltips: goldene Zahl rechts, Linie in Qualitäts- oder Einheitenfarbe, Lebensbalken als Linie
   Skins/Bags.lua          Taschen, kombiniert und einzeln: Kopfband, Leiste (Menü, Suche, Sortieren), Plätze, Fuß mit freien Plätzen und Geld (Post-Hook auf UpdateItems)
   Skins/EditMode.lua      Blizzards „HUD Edit Mode“, System- und Layout-Dialoge; ohne Hook und ohne Schreibzugriff
   Skins/WorldMap.lua      Weltkarte: Fenster, Navigation, Knöpfe an der Karte; ohne Hook und ohne Schreibzugriff

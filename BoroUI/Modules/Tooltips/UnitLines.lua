@@ -18,9 +18,7 @@ local function nameLine(tooltip, data, unit)
     local fs = index and Tips.Font(tooltip, index)
     if not fs then return end
     if text then fs:SetText(text) end
-    -- With the skin's head band the colour is the line under the name: the name stays light.
-    local skin = ns.TooltipSkin
-    if o.classColor and not (skin and skin.Colored and skin.Colored(tooltip)) then
+    if o.classColor then
         local r, g, b = Tips.ClassColor(unit)
         if r then fs:SetTextColor(r, g, b) end
     end
@@ -34,4 +32,5 @@ Tips.Handle("Unit", function(tooltip, data)
     nameLine(tooltip, data, unit)
     if UL.Guild then UL.Guild(tooltip, data, unit) end
     if UL.Quiet then UL.Quiet(tooltip, data, unit) end
+    if UL.Player then UL.Player(tooltip, data, unit) end
 end)

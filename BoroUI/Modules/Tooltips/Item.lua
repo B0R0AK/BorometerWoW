@@ -50,6 +50,26 @@ Tips.Handle("Item", function(tooltip, data)
     elseif warband > 0 then
         value = ("%d (%s %d)"):format(bags, L("Kriegsmeute"), warband)
     end
-    local g = C.gold
-    Tips.Pair(tooltip, "Im Besitz", value, g[1], g[2], g[3])
+    Tips.Pair(tooltip, "Im Besitz", value)
+end)
+
+-- Kind, binding and item level in the quiet colour. The lines are found by Blizzard's line type,
+-- never by their text; Blizzard colours a line anew whenever it builds the tooltip.
+local QUIET = { "EquipSlot", "ItemBinding", "ItemLevel" }
+Tips.Handle("Item", function(tooltip, data)
+    local types = Enum and Enum.TooltipDataLineType
+    if not Tips.On("quietLines") or not types or not Tips.Usable(tooltip) or type(data.lines) ~= "table" then return end
+    local c = C.dim
+    for _, line in ipairs(data.lines) do
+        local kind, index = line.type, line.lineIndex
+        if plain(kind) and kind ~= nil and plain(index) and type(index) == "number" then
+            for _, name in ipairs(QUIET) do
+                if kind == types[name] then
+                    local left, right = Tips.Font(tooltip, index), Tips.Font(tooltip, index, true)
+                    if left then left:SetTextColor(c[1], c[2], c[3]) end
+                    if right then right:SetTextColor(c[1], c[2], c[3]) end
+                end
+            end
+        end
+    end
 end)
