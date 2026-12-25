@@ -19683,10 +19683,11 @@ test("character window rebuilt: the tabs are pills in the head and stay Blizzard
             CS.Paint()
             assert(own.text.text == UnitPVPName("player") and own.text.w == 0, "a name that fits, with its title")
             bzClean("pills on every page")
-            -- The folded window: the row of words under the window, with Blizzard's title.
+            -- The folded window: the row of words right above the window, with Blizzard's title.
             bzW(win).w = 398
             CS.Paint()
-            assert(CS.RailMode(holder) == "bottom" and bzW(holder).points[1][3] == "BOTTOMLEFT" and bzW(fx.tabs[2]).h == 26, "under the window")
+            local tp = bzW(holder).points[1]
+            assert(CS.RailMode(holder) == "top" and tp[3] == "TOPLEFT" and tp[5] > 0 and bzW(fx.tabs[2]).h == 26, "above the window, not under it")
             assert(theirs.alpha == 1 and own.frame.shown == false, "Blizzard's title again")
             assert(t1.base.ring[1].vcolor[1] ~= Cc.gold[1] and t1.mark.shown and t1.label.tc[1] == Cc.text[1], "the choice as a line there")
             bzW(win).w = nil

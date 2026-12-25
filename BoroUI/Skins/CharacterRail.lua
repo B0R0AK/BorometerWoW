@@ -15,7 +15,7 @@ local CLOSE = 38      -- room of the close button right of the pills
 local TITLE_X, TITLE_GAP = 14, 16  -- left edge of the title, gap to the first pill
 local NAME_MIN = 40   -- with less room than this for the name the tabs go under the window
 
-local rails = setmetatable({}, { __mode = "k" })  -- holder -> "head" | "bottom" while its tabs are words
+local rails = setmetatable({}, { __mode = "k" })  -- holder -> "head" | "top" | "bottom" while its tabs are words
 local levels = setmetatable({}, { __mode = "k" })  -- holder -> its own frame level
 local LIFT = 200  -- frame levels above the window: over every page that fills it
 
@@ -96,6 +96,8 @@ local function words(holder, win, mode)
     holder:ClearAllPoints()
     if pill then
         holder:SetPoint("TOPLEFT", win, "TOPRIGHT", -(total + CLOSE), -3)
+    elseif mode == "top" then
+        holder:SetPoint("TOPLEFT", win, "TOPLEFT", 6, ROW_H + 1)
     else
         holder:SetPoint("TOPLEFT", win, "BOTTOMLEFT", 6, -3)
     end
@@ -154,7 +156,11 @@ function CS.Rail(holder, win)
     -- The rebuilt character window carries its tabs as pills in the head, as long as they fit there.
     local pills = ns.CharacterSlots.Rebuilt() and win == rawget(_G, "CharacterFrame")
     if pills and words(holder, win, "head") then return end
-    if pills or ns.CharacterSlots.Config().tabs == "bottom" then
+    if pills then
+        -- Folded to its left half the head is too narrow: the tabs stand right above it, so they
+        -- stay at the top instead of jumping under the window.
+        words(holder, win, "top")
+    elseif ns.CharacterSlots.Config().tabs == "bottom" then
         words(holder, win, "bottom")
     elseif rails[holder] then
         side(holder, win)
