@@ -5,6 +5,9 @@ local L = ns.L
 -- No Blizzard templates.
 local UI = {}
 ns.UI = UI
+
+-- Runs a control's change. The options addon replaces this with one that also records the step for undo.
+function UI.Edit(_, fn) fn() end
 local Theme = ns.Theme
 local C = Theme.color
 local R = Theme.radius

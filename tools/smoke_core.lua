@@ -132,6 +132,14 @@ test("play without the options: combat, group, raid, target, focus, threat; fram
     assert(loads() == 0 and bare(), "play loads no options")
 end)
 
+test("a button of the core works before the options are loaded", function()
+    local clicked = 0
+    local b = ns.UI.Button(UIParent, "BoroUI", 200, function() clicked = clicked + 1 end)
+    b:GetScript("OnClick")(b, "LeftButton", false)
+    assert(clicked == 1, "the click ran")
+    noErrors("core button")
+end)
+
 test("/boro status, perf, modules, module, version, skins list: without the options", function()
     local lines = ns.StatusReport.Lines()
     local text = table.concat(lines, "\n")
