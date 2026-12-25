@@ -18,7 +18,7 @@ local BUTTONS = { NeedButton = "need", GreedButton = "greed", TransmogButton = "
 -- Side of a roll button, and its place in the row counted from the right.
 local SIDE = 24
 local ROW = { PassButton = 0, GreedButton = 1, NeedButton = 2 }
-local INK = { NeedButton = "pos", GreedButton = "amber", PassButton = "neg" }
+local INK = { NeedButton = "pos", GreedButton = "amber", TransmogButton = "info", PassButton = "neg" }
 
 local function build(f)
     local p = {}
@@ -57,7 +57,7 @@ local function build(f)
             end
             p.boxes[key] = Theme:Plate(b, { radius = R.control, fill = C.well, ring = C.hair })
             if Skin.SignStates(b, sign, 16) then
-                -- Need in green, Greed in amber and Pass in red, so the choice reads at a glance.
+                -- Need in green, Greed in amber, Transmog in blue and Pass in red, so the choice reads at a glance.
                 if INK[key] then Skin.Tint(b:GetNormalTexture(), C[INK[key]]) end
                 -- Blizzard fades a locked button as a whole: no second darkening.
                 Skin.Tint(b:GetDisabledTexture(), C.inkSoft)
