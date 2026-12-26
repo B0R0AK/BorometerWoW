@@ -9,10 +9,12 @@ local Theme = ns.Theme
 local C = Theme.color
 local Mover, Session = ns.Mover, ns.MoverSession
 
-local PAD, GAP, LEAD, ROW, HEIGHT, PILL, MARGIN = 24, 8, 14, 40, 56, 32, 20
+-- Small on purpose: the bar must not cover the screen it helps to arrange.
+local PAD, GAP, LEAD, ROW, HEIGHT, PILL, MARGIN = 14, 5, 10, 28, 34, 22, 20
+local TYPE = Theme.fs.sm  -- size of the words in the bar
 local START_Y = -60  -- below the top edge: an experience bar often sits right at it
-local WIDE, DOTS = 112, 40  -- save and discard, "…"
-local RIGHT = 12 + 134 + 12 + DOTS + GAP + WIDE + GAP + WIDE + 12  -- counter, "…", discard, save
+local WIDE, DOTS = 84, 30  -- save and discard, "…"
+local RIGHT = 12 + 110 + 12 + DOTS + GAP + WIDE + GAP + WIDE + 12  -- counter, "…", discard, save
 local bar, pauseLine, ask
 
 local function options() return ns.Config:Get("moverOptions") end
@@ -121,14 +123,14 @@ local function paintPill(b)
     if b.hot then
         b.plate:SetFill(Theme.grad.hot)
         b.plate:SetRing(C.ctlEdge, hover and 0.7 or 0)
-        Theme:SetRole(b.label, "labelBold", C.inkOnGold, Theme.fs.md)
+        Theme:SetRole(b.label, "labelBold", C.inkOnGold, TYPE)
         return
     end
     b.plate:SetFill(C.ridge, on and 1 or (hover and 0.5 or 0))
     -- bare: no edge while off (the raid tiers share one).
     b.plate:SetRing(hover and C.ctlEdgeHi or (on ~= false and C.ctlEdge or C.hairStrong), on == false and b.bare and 0 or nil)
     local ink = on == false and (hover and C.inkSoft or C.dimmer) or (hover and C.inkHi or C.text)
-    Theme:SetRole(b.label, on and "labelBold" or "label", ink, Theme.fs.md)
+    Theme:SetRole(b.label, on and "labelBold" or "label", ink, TYPE)
 end
 local function setActive(b, on)
     b.active = on and true or false
@@ -136,9 +138,9 @@ local function setActive(b, on)
 end
 -- The label is measured in bold: the row stands still when a pill turns on.
 local function setText(b, text)
-    Theme:SetRole(b.label, "labelBold", C.text, Theme.fs.md)
+    Theme:SetRole(b.label, "labelBold", C.text, TYPE)
     b.label:SetText(text)
-    b:SetWidth(math.floor((b.label:GetStringWidth() or #text * 7) + 0.5) + 24)
+    b:SetWidth(math.floor((b.label:GetStringWidth() or #text * 7) + 0.5) + 16)
     paintPill(b)
 end
 local function newPill(parent, text, onClick, height, radius)
@@ -146,7 +148,7 @@ local function newPill(parent, text, onClick, height, radius)
     b:SetHeight(height or PILL)
     b.plate = Theme:Plate(b, { radius = radius or Theme.radius.pill, fill = C.ridge, ring = C.ctlEdge, keepRing = true,
         grain = false })
-    b.label = Theme:Text(b, Theme.fs.md, C.text, "label")
+    b.label = Theme:Text(b, TYPE, C.text, "label")
     b.label:SetPoint("CENTER")
     b.hot, b.SetActive, b.SetLabel = false, setActive, setText
     b:SetScript("OnEnter", function(self) self.hover = true paintPill(self) end)
@@ -222,11 +224,11 @@ local function build()
     Theme:Plate(bar, { radius = Theme.radius.bar, grad = Theme.grad.bar, ring = C.hairStrong })
 
     -- The title is the grip: drag moves the bar, a double click puts it back.
-    local title = Theme:Display(bar, "section", C.text)
+    local title = Theme:Display(bar, "headline", C.text)
     Theme:SetRole(title, "section", C.text, Theme.fs.xl)
     title:SetPoint("LEFT", bar, "TOPLEFT", PAD, -HEIGHT / 2)
     title:SetText("BOROUI EDIT")
-    bar.titleW = math.max(90, math.floor((title:GetStringWidth() or 100) + 0.5))
+    bar.titleW = math.max(70, math.floor((title:GetStringWidth() or 100) + 0.5))
     local grip = CreateFrame("Button", nil, bar)
     grip:SetPoint("TOPLEFT", 0, 0)
     grip:SetSize(PAD + bar.titleW + 8, HEIGHT)
@@ -285,9 +287,9 @@ local function build()
     bar.moreButton = newPill(bar, "…", function() B.ToggleMore() end)
     bar.moreButton:SetWidth(DOTS)
     bar.moreButton:SetPoint("RIGHT", bar.discard, "LEFT", -GAP, 0)
-    bar.word = Theme:Text(bar, Theme.fs.md, C.dim, "label")
+    bar.word = Theme:Text(bar, TYPE, C.dim, "label")
     bar.word:SetPoint("RIGHT", bar.moreButton, "LEFT", -12, 0)
-    bar.num = Theme:Text(bar, Theme.fs.lg, C.gold, "value")
+    bar.num = Theme:Text(bar, Theme.fs.md, C.gold, "value")
     bar.num:SetPoint("RIGHT", bar.word, "LEFT", -6, 0)
     bar:Hide()
 end

@@ -14192,7 +14192,7 @@ test("edit bar: /boro unlock and the menu open BoroUI's own edit mode with its b
         local at = bar.points[1]
         assert(#bar.points == 1 and at[1] == "TOP" and at[2] == UIParent and at[3] == "TOP" and at[4] == 0 and at[5] == -60,
             "start place below the top edge")
-        assert(bar.rows == 1 and bar.h == 56, "one line")
+        assert(bar.rows == 1 and bar.h == 34, "one line")
         -- Behind "…": what the old panel under Blizzard's window offered.
         assert(ns.EditBar.More() == nil or not ns.EditBar.More():IsShown(), "folded at first")
         tap(bar.moreButton)
@@ -14214,7 +14214,7 @@ test("edit bar: /boro unlock and the menu open BoroUI's own edit mode with its b
         Mover:SetUnlocked(false)
         UIParent.w = 800
         Mover:SetUnlocked(true)
-        assert(bar.w == 760 and bar.rows > 1 and bar.h == 56 + (bar.rows - 1) * 40, "wraps on a narrow screen: " .. tostring(bar.rows))
+        assert(bar.w == 760 and bar.rows > 1 and bar.h == 34 + (bar.rows - 1) * 28, "wraps on a narrow screen: " .. tostring(bar.rows))
         for i, item in ipairs(bar.flow) do
             local x = item.points[1][4]
             assert(item.points[1][2] == bar and x >= 0 and x + item.w <= bar.w, "item " .. i .. " inside the bar")
