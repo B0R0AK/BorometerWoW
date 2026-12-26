@@ -3748,3 +3748,4 @@ T["/boro status - Bericht für Fehlermeldungen zum Kopieren: Version, Client, Au
 T["Empfohlen"] = "Recommended"
 T["Empfohlen für %d × %d: %.2f"] = "Recommended for %d × %d: %.2f"
 T["Sichtbare"] = "Shown"
+T["„Wie Blizzard“ folgt Blizzards Bearbeitungsmodus. Die beiden anderen ordnen nur BoroUIs Knöpfe, im Kampf erst danach."] = "“Like Blizzard” follows Blizzard's Edit Mode. The other two arrange only BoroUI's buttons; in combat once it is over."

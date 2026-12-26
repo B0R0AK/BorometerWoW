@@ -4343,6 +4343,9 @@ test("Aktionsleisten: head with switch and tiles, a tile per bar, a bar picked b
     assert(St.AreaOf("actionbars", "ActionBar5") == "bars" and P.bar == 5, "bar 5 chosen")
     assert(St.AreaOf("actionbars", "ActionBar9") == "bars" and P.bar == 9, "the stance bar is a bar like the others")
     assert(St.AreaOf("actionbars", "ActionBar10") == "bars" and P.bar == 10 and St.AreaOf("actionbars", "Holder_micromenu") == "micro")
+    -- The micro menu's orientation: a row of its own area.
+    assert(ns.L("Ausrichtung") == "Orientation" and P.MICRO_ORIENT[1][1] == ns.Config:Defaults("micromenu").orient
+        and control(f, "micro", "Orientation"), "orientation of the micro menu")
     -- The stance and pet bar have ten buttons at most.
     AB.BarConfig(10).count = 10
     press(control(f, "bars", "Buttons"), "+")
@@ -27722,6 +27725,131 @@ test("own micro menu: secure buttons over Blizzard's invisible ones, states read
     BorometerHolder_micromenu:SetScale(1.2)
     S.runTimers(true)
     assert(bar.scale == 0.96 and bar.points[1][4] == 900 and #bar.points == 1, "the bar follows the holder's scale and place")
+    -- "Ausrichtung": BoroUI's own row or column, whatever the shape of Blizzard's menu.
+    do
+        assert(ns.Config:Defaults("micromenu").orient == "blizzard" and cfg.orient == "blizzard", "standard: like Blizzard")
+        for _, o in ipairs(own) do assert(bzW(o.source)._mouse == nil, "like Blizzard: the mouse of its buttons is not touched") end
+        local cw, holder, H, Mover = bzW(container), BorometerHolder_micromenu, ns.Holder, ns.Mover
+        assert(cw.clamped == nil, "nor its container")
+        function cw:SetClampedToScreen(v) self.clamped = v end
+        rawset(holder, "SetClampedToScreen", function(self, v) self.clamped = v end)
+        local uiW, uiH, held, movers = rawget(UIParent, "GetWidth"), rawget(UIParent, "GetHeight"), H.IsHeld, ns.Config:Get("movers")
+        local place, w0, h0 = movers.Holder_micromenu, holder.w, holder.h
+        function UIParent:GetWidth() return 1600 end
+        function UIParent:GetHeight() return 900 end
+        local fields = bzBack[menu].store
+        fields.childXPadding, fields.childYPadding, fields.layoutFramesGoingRight = -5, -5, true
+        mw.effScale = 1
+        holder.effScale = 1
+        local function at(o) return bar.points[1][4] + o.points[1][4], bar.points[1][5] + o.points[1][5] end
+        local function apply(orient)
+            cfg.orient = orient
+            ns.Skin.ApplyMicroMenu()
+            S.runTimers(true)
+        end
+        -- Blizzard's buttons in a row or a column, its last one with the lower left corner at x, y.
+        local shapes = {
+            row = function(x, y) for i, o in ipairs(own) do bzW(o.source).left, bzW(o.source).bottom = x - (4 - i) * 27, y end end,
+            column = function(x, y) for i, o in ipairs(own) do bzW(o.source).left, bzW(o.source).bottom = x, y + (4 - i) * 35 end end,
+        }
+        local function onGameMenu(what)
+            local x, y = at(own[4])
+            assert(x == bzW(main).left and y == bzW(main).bottom, what .. ": the game menu's button lies on Blizzard's, which asks for the mouse")
+            for _, o in ipairs(own) do
+                assert(o.attr.type == "click" and o.attr.clickbutton == o.source, what .. ": a click is Blizzard's button's click")
+                assert(bzW(o.source)._mouse == false and bzW(o.source).points == nil and bzW(o.source).parent == nil,
+                    what .. ": Blizzard's button stays, without the mouse")
+            end
+        end
+        for _, style in ipairs({ "bar", "buttons", "icons" }) do
+            cfg.style = style
+            for name, shape in pairs(shapes) do
+                shape(1000, 50)
+                apply("horizontal")
+                for i, o in ipairs(own) do
+                    local x, y = at(o)
+                    assert(o.shown and x == 1000 - (4 - i) * 27 and y == 50 and o.w == 32 and o.h == 40, "one row over Blizzard's " .. name)
+                end
+                assert(bar.w == 113 and bar.h == 40, "the bar is as long as the row")
+                onGameMenu("row")
+                apply("vertical")
+                for i, o in ipairs(own) do
+                    local x, y = at(o)
+                    assert(o.shown and x == 1000 and y == 50 + (4 - i) * 35, "one column over Blizzard's " .. name .. ", the first on top")
+                end
+                assert(bar.w == 32 and bar.h == 145 and strip.owner == bar, "the bar is as high as the column")
+                assert((strip.fill.shown ~= false) == (style ~= "icons") and own[2].tile.fill.shown == (style == "buttons"), "the style stays")
+                onGameMenu("column")
+            end
+        end
+        cfg.style = "bar"
+        assert(cw.clamped == nil and holder.w == w0, "without BoroUI's holder only BoroUI's bar changes")
+        -- No holder and no room above: the column hangs down from the game menu's button.
+        shapes.row(1000, 850)
+        apply("vertical")
+        assert(select(2, at(own[1])) == 850 - 3 * 35, "it stays on the screen")
+        onGameMenu("hanging column")
+        -- Blizzard's order "reverse": the game menu comes first there and here.
+        fields.layoutFramesGoingRight = false
+        for i, o in ipairs(own) do bzW(o.source).left, bzW(o.source).bottom = 1000 + (4 - i) * 27, 50 end
+        apply("horizontal")
+        assert(at(own[1]) == 1081, "reversed like Blizzard's")
+        onGameMenu("reversed row")
+        fields.layoutFramesGoingRight = true
+        -- A hidden button leaves no gap.
+        shapes.row(1000, 50)
+        bzW(own[3].source).shown = false
+        apply("vertical")
+        assert(not own[3].shown and bar.h == 110 and select(2, at(own[2])) == 85, "no gap")
+        bzW(own[3].source).shown = true
+        -- Held: the holder takes the size; a place saved by its centre keeps its lower right corner.
+        H.IsHeld = function(_, key) return key == "micromenu" end
+        holder.w, holder.h = 300, 40
+        Mover:Register(holder, "Holder_micromenu", { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 56 }, "Mikromenü")
+        movers.Holder_micromenu = { "CENTER", "CENTER", 100, 200, 2 }
+        apply("vertical")
+        local pos = movers.Holder_micromenu
+        assert(holder.w == 32 and holder.h == 145 and pos[1] == "BOTTOMRIGHT" and pos[2] == "CENTER" and pos[3] == 250 and pos[4] == 180,
+            "the holder has the column's size, its corner stays")
+        assert(holder.points[1][1] == "BOTTOMRIGHT" and holder.points[1][4] == 250, "placed again")
+        assert(holder.clamped == true and cw.clamped == false, "the visible shape stays on the screen, not Blizzard's")
+        apply("horizontal")
+        assert(holder.w == 113 and holder.h == 40 and pos[3] == 250 and pos[4] == 180, "the row, same corner")
+        -- Dragged: the move mode saves the centre again.
+        movers.Holder_micromenu = { "CENTER", "CENTER", 0, 0, 2 }
+        apply("vertical")
+        assert(movers.Holder_micromenu[3] == 56.5 and movers.Holder_micromenu[4] == -20, "the corner of the shape it was dragged in")
+        -- Combat: places and sizes wait.
+        S.inCombat = true
+        apply("horizontal")
+        assert(bar.h == 145 and holder.h == 145 and own[1].points[1][5] == 105, "combat: nothing protected is moved")
+        S.inCombat = false
+        S.fire("PLAYER_REGEN_ENABLED")
+        assert(bar.w == 113 and holder.w == 113 and own[1].points[1][5] == 0, "after combat: the row")
+        -- In a vehicle Blizzard's buttons are the visible ones: they need the mouse, also in combat.
+        S.inCombat = true
+        mw.parent = bz("Frame")
+        UpdateMicroButtons()
+        S.runTimers(true)
+        assert(bzW(main)._mouse == true and mw.alpha == 1, "vehicle: Blizzard's buttons take the mouse")
+        S.inCombat = false
+        mw.parent = container
+        UpdateMicroButtons()
+        S.runTimers(true)
+        S.fire("PLAYER_REGEN_ENABLED")
+        assert(bzW(main)._mouse == false and mw.alpha == 0, "and lose it again")
+        -- Back to "Wie Blizzard": every button on Blizzard's, holder and mouse as before.
+        apply("blizzard")
+        assert(holder.w == 300 and holder.h == 40 and holder.clamped == false and cw.clamped == true, "the holder's own size")
+        assert(movers.Holder_micromenu[3] == 56.5, "same corner")
+        for _, o in ipairs(own) do
+            local x, y = at(o)
+            assert(x == bzW(o.source).left and y == bzW(o.source).bottom and bzW(o.source)._mouse == true, "on Blizzard's button")
+        end
+        H.IsHeld, movers.Holder_micromenu, UIParent.GetWidth, UIParent.GetHeight = held, place, uiW, uiH
+        holder.w, holder.h, holder.effScale = w0, h0, nil
+        rawset(holder, "SetClampedToScreen", nil)
+    end
     -- Vehicle or pet battle: Blizzard moves its menu into that bar; there it is visible and BoroUI's goes.
     mw.parent = bz("Frame")
     UpdateMicroButtons()
