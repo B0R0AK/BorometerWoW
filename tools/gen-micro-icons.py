@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the signs of the micro menu (white, alpha only) as 32-bit TGA. All drawings are our own.
+"""Draws the signs of the micro menu (white with a dark rim) as 32-bit TGA. All drawings are our own.
 
 One family: full shapes on a grid of 24 units, filling about 2 to 22, with slightly round corners.
 Only a few gaps are cut out, none narrower than 2 units (1.5 px where a sign is 18 px large).
@@ -86,16 +86,27 @@ def mirror(points):
     return [(24 - x, y) for x, y in reversed(points)]
 
 
-def character(p):  # a bust: head and shoulders
-    p.dot(12, 7, 5.1)
-    half = [(2.6, 21.8)] + curve((2.6, 19.6), (2.6, 16.2), (6.4, 14.2), (12, 14.2))
+CUT = 1.2  # fine cut-out lines; thinner ones vanish at 18 px
+
+
+def character(p):  # a bust: head, shoulders and a collar
+    p.dot(12, 7.2, 4.8)
+    half = [(2.8, 21.8)] + curve((2.8, 18.6), (4.4, 14.2), (8.4, 13.8), (12, 13.8))
     p.shape(*half, *mirror(half))
+    collar = curve((7.4, 14.8), (9.2, 18), (11, 18.2), (12, 17.6))
+    p.line(*collar, width=CUT, ink=0)
+    p.line(*mirror(collar), width=CUT, ink=0)
+    p.line((12, 17.6), (12, 21.8), width=CUT, ink=0)
 
 
-def spellbook(p):  # an open book: two pages and the fold
+def spellbook(p):  # an open book: two pages with lines of writing
     page = curve((1.2, 4.4), (5, 2.6), (8.6, 3.4), (10.7, 6)) + curve((10.7, 22), (8.6, 19.4), (5, 18.6), (1.2, 20.4))
     p.shape(*page)
     p.shape(*mirror(page))
+    for y in (8.8, 12.2, 15.6):
+        row = curve((3.6, y - 0.8), (5.6, y - 1.4), (7.2, y - 1), (8.4, y - 0.1))
+        p.line(*row, width=CUT, ink=0)
+        p.line(*mirror(row), width=CUT, ink=0)
 
 
 def star(x, y, r, inner):
@@ -103,8 +114,9 @@ def star(x, y, r, inner):
              y - (inner if i % 2 else r) * math.cos(math.radians(i * 36))) for i in range(10)]
 
 
-def talents(p):  # a star
+def talents(p):  # a star with a small star cut out
     p.shape(*star(12, 13, 11.8, 5.5))
+    p.shape(*star(12, 13, 4.6, 2.1), ink=0)
 
 
 def hammer(p, x, y, size=1, ink=255):
@@ -117,6 +129,11 @@ def professions(p):  # a hammer
     hammer(p, 14.6, 9.4)
 
 
+def professions_micro(p):  # the hammer with a band cut into its head
+    hammer(p, 14.6, 9.4)
+    p.line(*turned([(-3.6, -4.6), (-3.6, 4.6)], 14.6, 9.4, 45), width=CUT, ink=0)
+
+
 def achievements(p):  # a cup
     for side in (0, 1):
         handle = curve((8, 5), (1.2, 4.2), (1.2, 12), (9, 12.2))
@@ -125,6 +142,7 @@ def achievements(p):  # a cup
     p.shape(*half, *mirror(half))
     p.shape((10.4, 14), (13.6, 14), (13.6, 19), (10.4, 19))
     p.shape(*box(6.4, 18.2, 17.6, 21.8, 1))
+    p.shape(*star(12, 8.2, 3.6, 1.6), ink=0)
 
 
 def legacy(p):  # a crown, a gap over its band
@@ -132,8 +150,15 @@ def legacy(p):  # a crown, a gap over its band
     p.shape(*box(3.6, 17.5, 20.4, 21.4, 0.8))
 
 
-def quest(p):  # a page with an exclamation mark
+def legacy_micro(p):  # the crown with three stones cut into its band
+    legacy(p)
+    for x in (7.6, 12, 16.4):
+        p.dot(x, 19.45, 0.95, 0)
+
+
+def quest(p):  # a page with a folded corner and an exclamation mark
     p.shape(*([(14.4, 1.8), (20.2, 7.6)] + arc(18.2, 20.2, 2, 0, 90) + arc(5.8, 20.2, 2, 90, 180) + arc(5.8, 3.8, 2, 180, 270)))
+    p.line((14.4, 2.4), (14.4, 7.6), (19.6, 7.6), width=CUT, ink=0)
     p.shape((10.4, 7), (13.6, 7), (13.2, 14), (10.8, 14), ink=0)
     p.dot(12, 17.6, 1.7, 0)
 
@@ -141,20 +166,22 @@ def quest(p):  # a page with an exclamation mark
 def housing(p):  # a house
     p.shape((16.4, 2.4), (19.8, 2.4), (19.8, 10), (16.4, 10))
     p.shape((12, 1.8), (23, 12.4), (20, 12.4), (20, 21.6), (4, 21.6), (4, 12.4), (1, 12.4))
-    p.shape((9.7, 23), (9.7, 14.4), (14.3, 14.4), (14.3, 23), ink=0)
+    p.shape((9.7, 23), (9.7, 15.4), (14.3, 15.4), (14.3, 23), ink=0)
+    p.dot(12, 10.6, 1.7, 0)  # a round window
 
 
 def guild(p):  # a banner on its pole
     p.shape(*box(2, 1.8, 22, 5, 1.4))
     p.shape((4.4, 4), (19.6, 4), (19.6, 22.2), (12, 17.6), (4.4, 22.2))
-    p.shape((12, 6.6), (15.7, 10.9), (12, 15.2), (8.3, 10.9), ink=0)
+    p.shape(*star(12, 11.2, 4, 1.8), ink=0)
 
 
 def groupfinder(p):  # an eye
     half = curve((0.6, 12), (4.4, 6), (7.8, 4), (12, 4))
     p.shape(*half, *mirror(half), *[(x, 24 - y) for x, y in half + mirror(half)][::-1])
     p.dot(12, 12, 5.3, 0)
-    p.dot(12, 12, 2.9)
+    p.dot(12, 12, 3.3)
+    p.dot(13.3, 10.7, 1.1, 0)  # a light in the pupil
 
 
 def collections(p):  # a paw: mounts and pets
@@ -169,7 +196,10 @@ def collections(p):  # a paw: mounts and pets
 def adventures(p):  # a compass
     p.dot(12, 12, 10.2)
     p.shape((18.6, 5.4), (15, 15), (5.4, 18.6), (9, 9), ink=0)
-    p.dot(12, 12, 1.8)
+    p.shape((18.6, 5.4), (14.2, 14.2), (9.8, 9.8))  # the needle's north half stays full
+    p.dot(12, 12, 1.5, 0)
+    for a in (0, 90, 180, 270):  # four marks on the rim
+        p.line(*turned([(0, -9.6), (0, -8.2)], 12, 12, a), width=CUT, ink=0)
 
 
 def helping(p):  # a question mark in a full circle
@@ -181,14 +211,15 @@ def helping(p):  # a question mark in a full circle
 def shop(p):  # a shopping bag, its handle in front
     p.line((7.8, 8), *arc(12, 6.2, 4.2, 180, 360), (16.2, 8), width=2.4)
     p.shape(*([(4, 7.8), (20, 7.8)] + arc(19.6, 19.6, 2.4, 0, 90) + arc(4.4, 19.6, 2.4, 90, 180)))
-    p.line((7.8, 11.4), *arc(12, 12, 4.2, 0, 180)[::-1], (16.2, 11.4), width=2.2, ink=0)
+    p.line((7.8, 11.4), *arc(12, 12, 4.2, 0, 180)[::-1], (16.2, 11.4), width=1.8, ink=0)
 
 
 def gamemenu(p):  # a cogwheel
     p.dot(12, 12, 7.8)
     for i in range(8):
         p.shape(*turned([(-2.4, -7), (-1.7, -10.8), (1.7, -10.8), (2.4, -7)], 12, 12, i * 45))
-    p.dot(12, 12, 3.4, 0)
+    p.dot(12, 12, 4.4, 0)
+    p.dot(12, 12, 2.2)  # the hub
 
 
 def unknown(p):  # four tiles: a button this addon does not know yet
@@ -197,8 +228,8 @@ def unknown(p):  # four tiles: a button this addon does not know yet
             p.shape(*box(x, y, x + 8.3, y + 8.3, 1.8))
 
 
-SHAPES = {"character": character, "professions": professions, "spellbook": spellbook, "talents": talents,
-          "achievements": achievements, "legacy": legacy, "quest": quest, "housing": housing, "guild": guild,
+SHAPES = {"character": character, "professions": professions_micro, "spellbook": spellbook, "talents": talents,
+          "achievements": achievements, "legacy": legacy_micro, "quest": quest, "housing": housing, "guild": guild,
           "groupfinder": groupfinder, "collections": collections, "adventures": adventures, "help": helping,
           "shop": shop, "gamemenu": gamemenu, "unknown": unknown}
 
@@ -222,16 +253,34 @@ def soft(size, inner):
     return Image.fromarray(np.round(255 * (1 - d) ** 2 * (1 + 2 * d)).astype(np.uint8))
 
 
-def save(name, im):
+EDGE, EDGE_ALPHA = 1.1, 0.8  # width (units) and strength of the dark rim around a sign
+
+
+def rim(fn):
+    """The sign's coverage, and the same grown by EDGE: the place of its dark rim."""
+    p = Pen()
+    fn(p)
+    p.soften()
+    grown = p.im.filter(ImageFilter.GaussianBlur(EDGE * p.k * 0.6)).point(lambda v: 255 if v >= 28 else 0)
+    return small(p.im, SIZE), small(grown, SIZE)
+
+
+def save(name, im, grown=None):
+    """White with the sign as alpha. With `grown`: a dark rim around it, so it reads without a plate.
+    The game tints by multiplying, so the white part takes the ink and the rim stays dark."""
     a = np.asarray(im)
     bgra = np.full(a.shape + (4,), 255, np.uint8)
     bgra[..., 3] = a
+    if grown is not None:
+        alpha = np.maximum(a, np.round(np.asarray(grown) * EDGE_ALPHA)).astype(np.uint8)
+        white = np.where(alpha > 0, np.round(255.0 * a / np.maximum(alpha, 1)), 0).astype(np.uint8)
+        bgra[..., 0], bgra[..., 1], bgra[..., 2], bgra[..., 3] = white, white, white, alpha
     header = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, a.shape[1], a.shape[0], 32, 8 | 0x20)
     (out / name).write_bytes(header + bgra.tobytes())
 
 
 if __name__ == "__main__":
     for name, fn in SHAPES.items():
-        save("micro-" + name + ".tga", draw(fn))
+        save("micro-" + name + ".tga", *rim(fn))
     save("micro-glow.tga", soft(64, 0))    # the calm light behind a sign
     save("micro-dot.tga", soft(16, 0.75))  # something new
