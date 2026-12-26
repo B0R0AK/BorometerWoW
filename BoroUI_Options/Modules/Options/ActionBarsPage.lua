@@ -8,6 +8,7 @@ P.AREAS = { { "buttons", "Knöpfe" }, { "texts", "Texte" }, { "bars", "Leisten" 
     { "micro", "Mikromenü und Taschen" } }
 P.area = "buttons"
 P.MICRO = { { "bar", "Eine Leiste" }, { "buttons", "Kacheln" }, { "icons", "Nur Symbole" } }  -- looks of the micro menu
+P.MICRO_ORIENT = { { "blizzard", "Wie Blizzard" }, { "horizontal", "Waagerecht" }, { "vertical", "Senkrecht" } }
 P.bar = 1   -- the bar shown in "Leisten"
 
 -- The bars to choose from: 1 to 8, stance bar, pet bar.
@@ -355,6 +356,10 @@ function P.Build()
     s.needs(function() return ns.ModulesPage.FeatureOn("MicroMenu") end)
     s.row("Stil", UI.Choice(f, P.MICRO,
         cfgGet("micromenu", "style"), cfgSet("micromenu", "style"), micro))
+    s.row("Ausrichtung", UI.Choice(f, P.MICRO_ORIENT,
+        cfgGet("micromenu", "orient"), cfgSet("micromenu", "orient"), micro))
+    s.note("„Wie Blizzard“ folgt Blizzards Bearbeitungsmodus. Die beiden anderen ordnen nur BoroUIs Knöpfe, "
+        .. "im Kampf erst danach.")
     s.check("Erst bei Maus darüber zeigen", cfgGet("micromenu", "fade"), cfgSet("micromenu", "fade"), micro)
     s.check("Porträt am Charakterknopf", cfgGet("micromenu", "portrait"), cfgSet("micromenu", "portrait"), micro)
     s.check("Blizzards Symbole statt BoroUIs Zeichen", cfgGet("micromenu", "blizzard"), cfgSet("micromenu", "blizzard"), micro)

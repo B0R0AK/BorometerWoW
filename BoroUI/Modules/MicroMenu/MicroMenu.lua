@@ -1,9 +1,10 @@
 local _, ns = ...
 
--- BoroUI's own micro menu: own buttons exactly over Blizzard's, which stay where they are, invisible.
+-- BoroUI's own micro menu: own buttons over Blizzard's, which stay where they are, invisible.
 -- A click goes through a secure button (one the game trusts) to Blizzard's button, so Blizzard's own
 -- code opens the window, also in combat, and nothing gets "taint" (the mark the game puts on what
--- addon code touched). Blizzard's menu still decides order, place and size; BoroUI only reads them.
+-- addon code touched). Blizzard's menu decides order, place and size; BoroUI only reads them. The
+-- option "orient" lines BoroUI's buttons up in a row or a column of its own, whatever Blizzard's shape is.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -13,10 +14,14 @@ local L = ns.L
 local M = {}
 ns.MicroMenu = M
 
-ns.Config:Register("micromenu", { style = "bar", fade = false, portrait = false, blizzard = false })
+ns.Config:Register("micromenu", { style = "bar", fade = false, portrait = false, blizzard = false,
+    orient = "blizzard" })  -- or "horizontal", "vertical"
 local function cfg() return ns.Config:Get("micromenu") end
+local function fixed() return cfg().orient == "horizontal" or cfg().orient == "vertical" end
 
 local menu, box, bar, strip, poll, queued, away  -- menu, box: Blizzard's MicroMenu and its container
+local rest       -- the holder's own size { w, h } while it has the size of BoroUI's row or column
+local deaf = false  -- Blizzard's buttons take no mouse
 local buttons = {}  -- own buttons in Blizzard's order; .source is Blizzard's button
 
 local function usable(f)
@@ -87,19 +92,95 @@ local function portraits()
     end
 end
 
+-- A place saved by its centre would slide when the holder changes its size: it becomes the place of
+-- the lower right corner, where Blizzard's menu hangs, in every stored set of places.
+local function pin(holder)
+    local w, h = holder:GetWidth(), holder:GetHeight()
+    local function corner(places)
+        local pos = type(places) == "table" and places.Holder_micromenu
+        if type(pos) == "table" and pos[1] == "CENTER" and type(pos[3]) == "number" and type(pos[4]) == "number" then
+            pos[1], pos[3], pos[4] = "BOTTOMRIGHT", pos[3] + w / 2, pos[4] - h / 2
+        end
+    end
+    corner(ns.Config:Get("movers"))
+    corner(ns.Mover.Snapshot())
+    ns.MoverLayouts.EachStored(corner)
+end
+
+-- The holder (BoroUI's frame that carries Blizzard's menu) gets the size w x h of BoroUI's row or
+-- column, in the menu's units; without a size its own.
+local function fitHolder(w, h)
+    local holder = _G.BorometerHolder_micromenu
+    if not ns.Holder:IsHeld("micromenu") or not (w or rest) then return end
+    if w then
+        rest = rest or { holder:GetWidth(), holder:GetHeight() }
+        pin(holder)
+        local k = menu:GetEffectiveScale() / holder:GetEffectiveScale()
+        w, h = w * k, h * k
+    else
+        w, h, rest = rest[1], rest[2], nil
+    end
+    -- The visible shape stays on the screen, not the shape of Blizzard's invisible menu.
+    holder:SetClampedToScreen(rest ~= nil)
+    box:SetClampedToScreen(rest == nil)
+    if math.abs(holder:GetWidth() - w) + math.abs(holder:GetHeight() - h) < 0.1 then return end
+    holder:SetSize(w, h)
+    ns.Mover:Resized("Holder_micromenu", 0, 0)  -- place and handle again
+end
+
+-- With the menu's scale the bar counts in the menu's units: sizes and offsets are taken as they are.
+local function placeBar(scale, x, y, w, h)
+    bar:SetScale(scale)
+    bar:ClearAllPoints()
+    bar:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x, y)
+    bar:SetSize(w, h)
+end
+
+-- One row or column in Blizzard's order. Blizzard opens the game menu only while the mouse is over
+-- its own button. That button is the last one, so BoroUI's last button lies exactly on it.
+local function lineUp()
+    local list = {}
+    for _, o in ipairs(buttons) do
+        o:SetShown(o.source:IsShown())
+        if o.source:IsShown() then list[#list + 1] = o end
+    end
+    local last = list[#list]
+    if not last then return end
+    local row, w, h = cfg().orient == "horizontal", last.source:GetWidth(), last.source:GetHeight()
+    local step = row and w + (menu.childXPadding or 0) or h + (menu.childYPadding or 0)  -- Blizzard's distances
+    local length = step * (#list - 1)
+    local barW, barH = row and w + length or w, row and h or h + length
+    fitHolder(barW, barH)
+    local x, y, scale, screen = last.source:GetLeft(), last.source:GetBottom(), menu:GetEffectiveScale(), UIParent:GetEffectiveScale()
+    if not (x and y and scale and screen and screen > 0) then return end  -- not laid out yet
+    -- Is the last button at the left or lower end? With Blizzard's "reverse" order it is the other way round.
+    local low = row == (menu.layoutFramesGoingRight == false)
+    -- Without BoroUI's holder the line may leave the screen: then it grows to the other side.
+    local at, size = row and x or y, row and barW or barH
+    local room = (row and UIParent:GetWidth() or UIParent:GetHeight()) * screen / scale
+    local lowFits, highFits = at + size < room + 1, at - length > -1
+    if lowFits ~= highFits then low = lowFits end
+    local from = low and at or at - length
+    placeBar(scale / screen, row and from or x, row and y or from, barW, barH)
+    for i, o in ipairs(list) do
+        local off = step * (low and #list - i or i - 1)
+        o:SetSize(w, h)
+        o:ClearAllPoints()
+        o:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", row and off or 0, row and 0 or off)
+    end
+end
+
 -- BoroUI's buttons take the rectangles of Blizzard's. They are protected (the game blocks moving,
 -- showing and hiding them in combat), so this runs only out of combat.
 local function mirror()
     bar:SetShown(not away)
     if away then return end
+    if fixed() then return lineUp() end
+    fitHolder()
     local left, bottom = menu:GetLeft(), menu:GetBottom()
     local scale, screen = menu:GetEffectiveScale(), UIParent:GetEffectiveScale()
     if not (left and bottom and scale and screen and screen > 0) then return end  -- not laid out yet
-    -- With the menu's scale the bar counts in the menu's units: sizes and offsets are taken as they are.
-    bar:SetScale(scale / screen)
-    bar:ClearAllPoints()
-    bar:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left, bottom)
-    bar:SetSize(menu:GetWidth(), menu:GetHeight())
+    placeBar(scale / screen, left, bottom, menu:GetWidth(), menu:GetHeight())
     for _, o in ipairs(buttons) do
         local b = o.source
         local x, y = b:GetLeft(), b:GetBottom()
@@ -124,12 +205,21 @@ local function alpha()
     if bar:GetAlpha() ~= want then bar:SetAlpha(want) end
 end
 
+-- Blizzard's invisible buttons lie beside BoroUI's row or column: there they must not catch the mouse.
+-- They are ordinary buttons (not protected), so this works in combat too.
+local function mouse()
+    if deaf == (fixed() and not away) then return end
+    deaf = not deaf
+    for _, o in ipairs(buttons) do o.source:EnableMouse(not deaf) end
+end
+
 local function refresh()
     queued = false
     -- In a vehicle or pet battle Blizzard moves its menu into that bar: there it is the visible one.
     away = menu:GetParent() ~= box
     menu:SetAlpha(away and 1 or 0)
     alpha()
+    mouse()
     for _, o in ipairs(buttons) do paint(o) end
     ns.Combat:Defer(mirror)
 end
@@ -247,7 +337,7 @@ local function sources()
     return list
 end
 
--- Style and fading from the settings; nothing here is blocked in combat.
+-- Everything from the settings: the look at once, places after combat.
 function M.Apply()
     if not bar then return end
     strip:SetShown(cfg().style ~= "icons")
@@ -259,6 +349,7 @@ function M.Apply()
         poll = nil
     end
     alpha()
+    queue()
 end
 Skin.ApplyMicroMenu = M.Apply
 
@@ -283,7 +374,7 @@ function M.Start()
     local probe = CreateFrame("Frame", nil, bar)
     probe:SetAllPoints(menu)
     probe:SetScript("OnSizeChanged", queue)
-    -- The holder (BoroUI's frame that carries Blizzard's menu) is moved and scaled by BoroUI.
+    -- The holder is moved and scaled by BoroUI.
     local holder = _G.BorometerHolder_micromenu
     if holder then
         hooksecurefunc(holder, "SetPoint", queue)
@@ -303,7 +394,6 @@ function M.Start()
         end
     end
     M.Apply()
-    queue()
 end
 
 -- The switch "Mikromenü" of the skins turns the menu on; off is Blizzard's menu after /reload.
