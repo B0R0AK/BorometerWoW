@@ -18,23 +18,20 @@ end
 
 -- At max level: the watched reputation (Blizzard's reputation bar is hidden with its manager).
 function M.ShowReputation()
-    local data = C_Reputation and C_Reputation.GetWatchedFactionData and C_Reputation.GetWatchedFactionData()
-    if not data or not data.name then return false end
-    local lo, hi, now = data.currentReactionThreshold, data.nextReactionThreshold, data.currentStanding
-    if not (lo and hi and now) or ns.IsSecret(now) or ns.IsSecret(hi) or ns.IsSecret(lo) then return false end
+    local name, cur, max, reaction = ns.XPData.Watched()
+    if not name then return false end
     W.holder:Show()
     M.mode = "rep"
-    local max, cur = math.max(1, hi - lo), math.max(0, now - lo)
     W.bar:SetMinMaxValues(0, max)
     W.bar:SetValue(math.min(cur, max))
     M.ClearExtras()
     local o = M.cfg()
     local fmt = M.Fmt()
-    local standing = _G["FACTION_STANDING_LABEL" .. tostring(data.reaction)] or ""
+    local standing = _G["FACTION_STANDING_LABEL" .. tostring(reaction)] or ""
     local numbers = ("%s / %s"):format(fmt(cur), fmt(max))
     local percent = ("%.1f" .. NBSP .. "%%"):format(cur / max * 100)
-    texts(data.name, o.show.numbers and ("%s  ·  %s"):format(standing, numbers) or standing,
-        o.show.percent and percent or "", { data.name, standing, numbers, percent })
+    texts(name, o.show.numbers and ("%s  ·  %s"):format(standing, numbers) or standing,
+        o.show.percent and percent or "", { name, standing, numbers, percent })
     return true
 end
 

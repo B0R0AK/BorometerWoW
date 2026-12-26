@@ -15,10 +15,15 @@ local GAP, PADX = 10, 6
 local function cfg() return ns.Config:Get("minimap") end
 local function mod() return ns:GetModule("Minimap") end
 
--- def: key, label, text(def), tip(def, add), click(def, button), events, tick = "fast"|"slow",
--- display, ink(def), places, default, available().
+-- def: key, label, text(def), tip(def, add), click(def, button), wheel(def, delta), events,
+-- tick = "fast"|"slow", display, ink(def), places, default, available().
+-- parts(def): the number and its unit apart, for the info bar; without text both make the text.
 function F.Register(def)
     if def.available and not def.available() then return end
+    def.text = def.text or function()
+        local value, unit = def.parts(def)
+        return value and unit and value .. "\194\160" .. unit or value
+    end
     def.places = def.places or { "off", "head", "foot" }
     F.DEFS[def.key] = def
     F.KEYS[#F.KEYS + 1] = def.key
@@ -102,8 +107,18 @@ end
 local function click(self, button)
     if self.def.click then ns.Debug.Guard("Minimap:Field", self.def.click, self.def, button, self) end
 end
+-- A field with a wheel function listens to the mouse wheel; the others leave it to what is behind.
+-- after: called once the field has reacted.
+local function addWheel(b, after)
+    if not b.def.wheel then return end
+    b:EnableMouseWheel(true)
+    b:SetScript("OnMouseWheel", function(self, delta)
+        ns.Debug.Guard("Minimap:Field", self.def.wheel, self.def, delta)
+        if after then after() end
+    end)
+end
 -- The info bar (Modules/Hud/InfoBar.lua) shows the same fields with buttons of its own.
-F.OnEnter, F.OnLeave, F.OnClick, F.PaintInk = tooltip, leave, click, paintInk
+F.OnEnter, F.OnLeave, F.OnClick, F.AddWheel = tooltip, leave, click, addWheel
 
 local function styleText(b)
     local o = cfg()
@@ -127,6 +142,7 @@ local function button(key)
     b:SetScript("OnEnter", tooltip)
     b:SetScript("OnLeave", leave)
     b:SetScript("OnClick", click)
+    addWheel(b)
     b:Hide()
     buttons[key] = b
     if ns.MinimapPins then ns.MinimapPins.own[b] = true end  -- a badge is no addon pin

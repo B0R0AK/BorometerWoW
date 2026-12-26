@@ -72,7 +72,7 @@ Borometer/                das Addon (wird gezippt)
     WindowMover/          Blizzard-Fenster ziehen und Position merken
     XPBar/                eigener Erfahrungsbalken (ns.Mover)
     Minimap/              Minimap als BoroUI-Karte mit Kopfband (Look.lua, Slots.lua), Addon-Tasche,
-                          Infofelder (Fields.lua, FieldData.lua), Sichtbarkeit, Pin-Filter, Formen
+                          Infofelder (Fields.lua, FieldData.lua, FieldMore.lua), Sichtbarkeit, Pin-Filter, Formen
                           (ShapeArt.lua), Pings, Nordmarke, Zonenkarte andocken (ZoneDock.lua)
     (geplant) History, Breakdown, Live, Optionen, siehe docs/vorhaben/BACKLOG.md
     Options/              im Kern nur: Widgets.lua (ns.UI), DesignKit.lua, Hub.lua (Einstiege), ModulesPage.lua (Modulliste)
@@ -900,6 +900,7 @@ Wunsch: „Vehicle button skinnen und zu BoroUI hinzufügen“ (Bild: `MainMenuB
 
 Vier Teile ohne eigenes Modul, je mit einem Schalter `enabled` (Vorgabe aus) in der eigenen Konfiguration und einer gemeinsamen Seite `hud` (`Modules/Options/HudPage.lua`); die Layout-Vorlagen stehen auf der Seite „Verschieben“ (`ToolsPage.lua`):
 
-- `InfoBar.lua` (`infobar`): die Infofelder der Minimap (`ns.MinimapFields.DEFS`) als eigene Leiste mit eigenen Knöpfen; Mover `InfoBar`.
+- `InfoBar.lua` (`infobar`): die Infofelder der Minimap (`ns.MinimapFields.DEFS`) als eigene Leiste mit eigenen Knöpfen; Mover `InfoBar`. Seit 26.12.2026 dunkle Kacheln (`pitch`, Haarlinie): Zahl groß in Gold, Einheit klein daneben, reiner Text hell. Zahl und Einheit liefert `def.parts` (ohne sie gilt `def.text`; ohne `def.text` setzt `F.Register` den Text der Minimap aus beiden zusammen). `def.wheel` reagiert auf das Mausrad. Schriften über `Look:TextFontChoices`, Umriss über `K.OutlinePicker` (fehlt der Schlüssel, gilt „Schrift und Farben“).
+- `Minimap/FieldMore.lua`: Uhr, Gegenstandsstufe, Erfahrung oder Ruf, Post, Speicher der Addons, Ort, Lautstärke; ab Werk aus. `UpdateAddOnMemoryUsage` läuft höchstens alle 30 s (Tooltip: 10 s) und nie im Kampf; die Lautstärke-CVars schreibt nur Klick oder Mausrad.
 - `LayoutPresets.lua`: schreibt Plätze in `movers` (Flügel, Mitte, Bogen), nur für Elemente in Gebrauch, mit Rückgängig bis zum /reload.
 - `RestMode.lua` (`restmode`): setzt außerhalb des Kampfs die Deckkraft der Mover-Rahmen herab; fasst nur Rahmen mit voller Deckkraft an und stellt nur zurück, was es selbst geändert hat.

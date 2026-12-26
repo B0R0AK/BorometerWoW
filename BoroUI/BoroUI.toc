@@ -283,6 +283,7 @@ Modules\Minimap\Fields.lua
 Modules\Minimap\Difficulty.lua
 Modules\Minimap\FieldData.lua
 Modules\Minimap\FieldSpec.lua
+Modules\Minimap\FieldMore.lua
 Modules\Hud\InfoBar.lua
 Modules\Hud\LayoutPresets.lua
 Modules\Hud\RestMode.lua

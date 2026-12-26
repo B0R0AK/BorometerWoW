@@ -31,7 +31,7 @@ P.MODULES = {
     { "Talents", "Talentfenster", "Talentbäume und Spezialisierung; aus: Blizzards Fenster", "character" },
     { "Chat", "Chat", "Fläche, Schrift, Teile ein- und ausblenden, Eingabe", "chat" },
     { "Tooltips", "Tooltips", "Fläche, Schrift, Lebensbalken, Platz an der Maus oder an fester Stelle", "tooltips" },
-    { "InfoBar", "Infoleiste", "Gold, Taschen, Haltbarkeit und mehr als kleine Marken an einem festen Platz", "hud", "info" },
+    { "InfoBar", "Infoleiste", "Uhr, Gold, Taschen und mehr als kleine dunkle Kacheln an einem festen Platz", "hud", "info" },
     { "RestMode", "Ruhemodus", "Außerhalb des Kampfs werden BoroUIs Teile durchscheinend; nichts verschiebt sich", "hud", "rest" },
     { false, "Händler und Automatik", "Händler, Lehrer, Beute und Gespräch mit NPCs", "comfort" },
     { "LootFrame", "Beutefenster", "BoroUIs eigenes Beutefenster; aus: Blizzards Fenster", "comfort" },

@@ -49,6 +49,7 @@ local function atMax()
     end
     return false
 end
+M.AtMax = atMax
 
 local function vertical() return cfg().orientation == "vertical" end
 M.Vertical = vertical

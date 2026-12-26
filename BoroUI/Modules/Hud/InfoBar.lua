@@ -1,7 +1,8 @@
 local _, ns = ...
 
--- Info bar: the minimap's info fields (gold, bags, durability, ...) as a row or a column of
--- small marks that can stand anywhere. A mark that needs attention gets a coloured edge.
+-- Info bar: the minimap's info fields (clock, gold, bags, ...) as a row or a column of small dark
+-- tiles that can stand anywhere: the number large in gold, its unit small beside it, plain text
+-- light. A tile that needs attention gets a coloured edge and number.
 -- Off until switched on. Updates by event or one slow tick; no OnUpdate.
 local M = {}
 ns.InfoBar = M
@@ -13,10 +14,15 @@ ns.Config:Register("infobar", {
     enabled = false,
     fields = { gold = true, bags = true, durability = true, guild = true, friends = true, fps = true, latency = true },
     plate = true, alpha = 0.85,
-    size = 12, height = 24, space = 6, vertical = false,
+    size = 14, height = 24, space = 6, vertical = false,
+    valueFont = "display", labelFont = "body", labelSize = 11,  -- keys of Look:TextFontChoices
+    -- outline: a key of Look.OUTLINE_LIST; missing: the look's own setting.
+    clockTime = "blizz",    -- blizz (as on the minimap) | local | server
+    clockFormat = "blizz",  -- blizz (as on the minimap) | 24 | 12
 })
 
-local EDGE = 10                 -- from the edge of a mark to its text
+local EDGE = 10                 -- from the edge of a tile to its text
+local GAP = 4                   -- between a number and its unit
 local holder
 local buttons = {}              -- key -> button
 local shown = {}                -- the keys in the bar, in order
@@ -28,17 +34,31 @@ local function cfg() return ns.Config:Get("infobar") end
 -- The fields a player can pick, in the minimap's order.
 function M.Keys() return F.Order() end
 
+-- The number: warning colour, the field's own colour, gold; plain text is light.
+local function paint(b)
+    local def = b.def
+    local ink = b.level == "bad" and C.neg or b.level == "warn" and C.lite
+        or def.ink and def.ink(def) or def.parts and C.gold or C.text
+    b.text:SetTextColor(ink[1], ink[2], ink[3])
+end
+
 local function button(key)
     local b = buttons[key]
     if b then return b end
     b = CreateFrame("Button", nil, holder)
     b.def = F.DEFS[key]
     b.text = b:CreateFontString(nil, "OVERLAY")
-    b.text:SetPoint("CENTER", 0, 0)
-    b.plate = Theme:Plate(b, { radius = Theme.radius.control, grad = Theme.grad.lift2, ring = C.hairStrong, keepRing = true })
+    b.text:SetPoint("LEFT", EDGE, 0)
+    b.unitText = b:CreateFontString(nil, "OVERLAY")
+    b.unitText:SetPoint("RIGHT", -EDGE, 0)
+    b.plate = Theme:Plate(b, { radius = Theme.radius.control, fill = C.pitch, ring = C.hair, keepRing = true })
     b:RegisterForClicks("AnyUp")
     b:SetScript("OnEnter", F.OnEnter)
-    b:SetScript("OnLeave", F.OnLeave)
+    b:SetScript("OnLeave", function(self)
+        F.OnLeave(self)
+        paint(self)
+    end)
+    F.AddWheel(b, function() M.Refresh() end)
     -- A click may change what the field shows (latency: home or world).
     b:SetScript("OnClick", function(self, mouse)
         F.OnClick(self, mouse)
@@ -48,36 +68,37 @@ local function button(key)
     return b
 end
 
--- Writes one field's text; true when its width or visibility changed.
+-- Writes one field's number and unit; true when its width or visibility changed.
 local function draw(key)
     local b = buttons[key]
     local def = b.def
-    local ok, text = pcall(def.text, def)
-    if not ok or type(text) ~= "string" or not ns.IsPlain(text) then text = "" end
-    local has = text ~= ""
+    local ok, value, unit = pcall(def.parts or def.text, def)
+    -- A secret value (a number the game hides in combat) leaves the tile empty.
+    if not ok or type(value) ~= "string" or not ns.IsPlain(value) then value = "" end
+    unit = value ~= "" and unit or ""
+    local has = value ~= ""
     local changed = has ~= b.has
     b.has = has
-    if has and text ~= b.last then
-        b.last = text
-        b.text:SetText(text)
-        local w = F.TextWidth(b.text, text)
+    if has and (value ~= b.last or unit ~= b.lastUnit) then
+        b.last, b.lastUnit = value, unit
+        b.text:SetText(value)
+        b.unitText:SetText(unit)
+        local w = F.TextWidth(b.text, value)
+        if unit ~= "" then w = w + GAP + F.TextWidth(b.unitText, unit) end
         if w ~= b.wide then b.wide, changed = w, true end
     end
-    F.PaintInk(b)
-    -- Attention: the edge and the text take the warning colour.
     local okWarn, level = pcall(def.warn or tostring, def)
     level = okWarn and (level == "bad" or level == "warn") and level or nil
-    local ink = level == "bad" and C.neg or level == "warn" and C.lite or nil
-    if ink then b.text:SetTextColor(ink[1], ink[2], ink[3]) end
     if b.level ~= level then
         b.level = level
-        b.plate:SetRing(ink or C.hairStrong, ink and 1 or nil)
+        b.plate:SetRing(level == "bad" and C.neg or level == "warn" and C.lite or C.hair, level and 1 or nil)
     end
+    paint(b)
     return changed
 end
 function M.Button(key) return buttons[key] end  -- tests
 
--- Places the marks side by side or one under the other (then all as wide as the widest).
+-- Places the tiles side by side or one under the other (then all as wide as the widest).
 local function layout()
     local o = cfg()
     local wide = 0
@@ -153,6 +174,9 @@ local function build()
     M.holder = holder
 end
 
+-- Look:FontPath gives the bold cut for BoroUI's text font; small quiet words take the regular one.
+local function fontFile(key) return key == "body" and Theme.body or ns.Look:FontPath(key) end
+
 function M:Apply()
     local o = cfg()
     ns.Events:UnregisterAll(M)
@@ -175,9 +199,12 @@ function M:Apply()
         if o.fields[key] then
             local b = button(key)
             local def = b.def
-            Theme:SetRole(b.text, "label", C.inkSoft, o.size)
+            Theme:SetRole(b.text, "headline", C.text, o.size)
+            Theme:SetRole(b.unitText, "hint", C.dim, o.labelSize)
+            Theme:ApplyOutline(b.text, fontFile(o.valueFont), o.size, o.outline)
+            Theme:ApplyOutline(b.unitText, fontFile(o.labelFont), o.labelSize, o.outline)
             b.plate:SetShown(o.plate)
-            b.plate:SetFill(Theme.grad.lift2, o.alpha)
+            b.plate:SetFill(C.pitch, o.alpha)
             b.level = false  -- paint the edge again
             b.last, b.wide = nil, nil  -- the font may have changed: measure again
             shown[#shown + 1] = key

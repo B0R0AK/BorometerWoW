@@ -11,6 +11,15 @@ D.Num = num
 -- A plain true; a secret or missing flag counts as false.
 local function flag(v) return ns.IsPlain(v) and v == true end
 
+-- The watched reputation: name, points in this standing, points of the standing, standing (or nil).
+function D.Watched()
+    local r = C_Reputation and C_Reputation.GetWatchedFactionData and C_Reputation.GetWatchedFactionData()
+    if not r or not r.name then return nil end
+    local lo, hi, now = num(r.currentReactionThreshold), num(r.nextReactionThreshold), num(r.currentStanding)
+    if not (lo and hi and now) then return nil end
+    return r.name, math.max(0, now - lo), math.max(1, hi - lo), r.reaction
+end
+
 -- Quest XP, cached: written by D.Scan only (QUEST_LOG_UPDATE is throttled through D.Request).
 D.quest = { done = 0, all = 0, doneN = 0, allN = 0 }
 D.scans = 0

@@ -33363,6 +33363,251 @@ test("info bar: off by default; the chosen fields as marks side by side or stack
     for k, v in pairs(keep) do o.fields[k] = v end
 end)
 
+do
+-- The info bar with exactly these fields; everything back afterwards.
+local function withBar(keys, fn, globals)
+    local IB, o = ns.InfoBar, ns.Config:Get("infobar")
+    local keep, old = ns.Copy(o), {}
+    for k, v in pairs(globals or {}) do old[k] = rawget(_G, k) or false rawset(_G, k, v) end
+    o.enabled = true
+    wipe(o.fields)
+    for _, k in ipairs(keys) do o.fields[k] = true end
+    IB:Apply()
+    local ok, err = pcall(fn, IB, o)
+    for k, v in pairs(old) do rawset(_G, k, v or nil) end
+    wipe(o)
+    for k, v in pairs(keep) do o[k] = v end
+    IB:Apply()
+    if not ok then error(err, 0) end
+end
+local NB = "\194\160"
+local function is(tc, c) return tc[1] == c[1] and tc[2] == c[2] and tc[3] == c[3] end
+-- What a tile shows: "60 fps", or nil while it is hidden.
+local function tile(key)
+    local b = ns.InfoBar.Button(key)
+    if not b.shown then return nil end
+    return b.text.text .. (b.unitText.text ~= "" and " " .. b.unitText.text or "")
+end
+-- The lines of a tile's tooltip.
+local function tip(key)
+    local lines, b = {}, ns.InfoBar.Button(key)
+    local double, line = rawget(GameTooltip, "AddDoubleLine"), rawget(GameTooltip, "AddLine")
+    GameTooltip.AddDoubleLine = function(_, l, r) lines[#lines + 1] = l .. "=" .. r end
+    GameTooltip.AddLine = function(_, l) lines[#lines + 1] = l end
+    b.scripts.OnEnter(b)
+    b.scripts.OnLeave(b)
+    GameTooltip.AddDoubleLine, GameTooltip.AddLine = double, line
+    return table.concat(lines, "|")
+end
+local function click(key, mouse) local b = ns.InfoBar.Button(key) b.scripts.OnClick(b, mouse or "LeftButton") end
+
+test("info bar tiles: number gold and large, unit small and quiet, plain text light, warning colours, fonts", function()
+    local C, Theme = ns.Theme.color, ns.Theme
+    withBar({ "fps", "gold", "bags", "durability", "guild", "friends", "latency", "zone" }, function(IB, o)
+        assert(tile("fps") == "61 fps" and tile("gold") == "123 g" and tile("bags") == "16 bags"
+            and tile("guild") == "7 guild" and tile("friends") == "5 friends" and tile("latency") == "37 ms",
+            "number and unit apart: " .. tostring(tile("bags")))
+        local b, zone = IB.Button("fps"), IB.Button("zone")
+        assert(is(b.text.tc, C.gold) and is(b.unitText.tc, C.dim), "number gold, unit quiet")
+        assert(b.text.font[1] == Theme.display and b.text.font[2] == o.size, "the number in the number font")
+        assert(b.unitText.font[1] == Theme.body and b.unitText.font[2] == o.labelSize, "the unit in the text font")
+        assert(tile("zone") == "Razor Hill" and is(zone.text.tc, C.text), "a place name is light, not gold")
+        assert(is(b.plate.ring[1].vcolor, C.hair) and b.plate.ring[1].vcolor[4] == C.hair[4], "hairline edge")
+        local g = b.plate.fill.gradient
+        assert(g[2].r == C.pitch[1] and g[3].r == C.pitch[1] and g[2].a == o.alpha, "flat dark surface with the chosen opacity")
+        b.scripts.OnEnter(b)
+        b.scripts.OnLeave(b)
+        assert(is(b.text.tc, C.gold), "gold again after the pointer left")
+        -- Warning: edge and number, the unit stays quiet.
+        local free = S.info.free
+        S.info.free = { [0] = 0, 0, 0, 0, 0, 7 }
+        IB.Refresh()
+        local bag = IB.Button("bags")
+        assert(is(bag.text.tc, C.neg) and is(bag.plate.ring[1].vcolor, C.neg) and is(bag.unitText.tc, C.dim), "full bags")
+        S.info.free = free
+        IB.Refresh()
+        assert(is(bag.text.tc, C.gold) and is(bag.plate.ring[1].vcolor, C.hair), "and calm again")
+        -- Fonts, sizes, outline.
+        o.valueFont, o.labelFont, o.size, o.labelSize, o.outline = "friz", "morpheus", 18, 9, "outline"
+        IB:Apply()
+        assert(b.text.font[1]:find("FRIZQT") and b.text.font[2] == 18 and b.text.font[3] == "OUTLINE", "font of the number")
+        assert(b.unitText.font[1]:find("MORPHEUS") and b.unitText.font[2] == 9 and b.unitText.font[3] == "OUTLINE", "font of the unit")
+        o.outline = "none"
+        IB:Apply()
+        assert(b.text.font[3] == "", "outline off")
+        o.plate = false
+        IB:Apply()
+        assert(b.plate.fill.shown == false and b.plate.ring[1].shown == false, "no surface")
+    end)
+end)
+
+test("info bar: a saved profile gets no new tile, a new one starts without the clock too", function()
+    local saved = { enabled = true, size = 12, fields = { gold = true, bags = false } }
+    ns.Config._fill(saved, ns.Config:Defaults("infobar"))
+    assert(saved.size == 12 and saved.fields.bags == false, "the player's values stay")
+    for _, key in ipairs({ "clock", "ilvl", "xp", "mail", "memory", "zone", "volume" }) do
+        assert(ns.MinimapFields.DEFS[key], "registered: " .. key)
+        assert(not saved.fields[key] and ns.MinimapFields.Place(key) == "off", key .. " waits for a click")
+    end
+end)
+
+test("info bar clock: local or server time, 24 or 12 hours, Blizzard's settings only read, clicks", function()
+    local opened = {}
+    withBar({ "clock" }, function(IB, o)
+        local cv = ns.Copy(S.cvars)
+        S.cvars.timeMgrUseMilitaryTime, S.cvars.timeMgrUseLocalTime = "1", "0"
+        IB:Apply()
+        assert(tile("clock") == "09:05" and is(IB.Button("clock").text.tc, ns.Theme.color.text), "server time, light")
+        S.cvars.timeMgrUseLocalTime = "1"
+        IB.Tick()
+        assert(tile("clock") == "21:18", "local time as Blizzard's setting says")
+        o.clockTime, o.clockFormat = "server", "12"
+        IB.Tick()
+        assert(tile("clock") == "9:05 AM", "own choice")
+        o.clockTime = "local"
+        IB.Tick()
+        assert(tile("clock") == "9:18 PM", "evening")
+        assert(tip("clock"):find("Local time=9:18" .. NB .. "PM|Server time=9:05" .. NB .. "AM", 1, true), tip("clock"))
+        assert(S.cvars.timeMgrUseMilitaryTime == "1" and S.cvars.timeMgrUseLocalTime == "1", "never written")
+        click("clock")
+        click("clock", "RightButton")
+        S.inCombat = true
+        click("clock")
+        S.inCombat = false
+        assert(table.concat(opened, ",") == "time,calendar", "clicks: " .. table.concat(opened, ","))
+        S.cvars = cv
+    end, { date = function(f) return f == "%H" and "21" or f == "%M" and "18" or "26" end,
+        GetGameTime = function() return 9, 5 end,
+        ToggleTimeManager = function() opened[#opened + 1] = "time" end,
+        ToggleCalendar = function() opened[#opened + 1] = "calendar" end })
+end)
+
+test("info bar: item level, mail and zone; secret values leave the tile empty", function()
+    local mail, level = false, 60.44
+    withBar({ "ilvl", "mail", "zone" }, function(IB)
+        assert(tile("ilvl") == "60.4 ilvl" and tip("ilvl"):find("Equipped=60.4", 1, true), "one decimal: " .. tostring(tile("ilvl")))
+        level = S.secret("ilvl", "number")
+        IB.Refresh()
+        assert(tile("ilvl") == nil, "secret: empty")
+        assert(tile("mail") == nil, "no mail: no tile")
+        mail = true
+        S.fire("UPDATE_PENDING_MAIL")
+        S.runTimers()
+        assert(tile("mail") == "Mail" and tip("mail") == "Anna|Bert", "senders: " .. tip("mail"))
+        mail = S.secret("mail", "boolean")
+        IB.Refresh()
+        assert(tile("mail") == nil, "secret: empty")
+        assert(tip("zone") == "Durotar|Razor Hill", "zone and sub zone")
+        local sub = S.info.sub
+        S.info.sub = ""
+        S.fire("ZONE_CHANGED")
+        S.runTimers()
+        assert(tile("zone") == "Durotar", "no sub zone: the zone")
+        S.info.sub = sub
+    end, { HasNewMail = function() return mail end, GetLatestThreeSenders = function() return "Anna", "Bert" end,
+        GetAverageItemLevel = function() return 61.9, level, 0 end })
+end)
+
+test("info bar: experience in percent, the watched reputation at the top level", function()
+    local xp, rep = S.xp, C_Reputation
+    S.xp = { cur = 425, max = 1000, rested = 100 }
+    withBar({ "xp" }, function(IB)
+        assert(tile("xp") == "42 %" .. NB .. "XP", "percent: " .. tostring(tile("xp")))
+        assert(tip("xp"):find("425 / 1", 1, true) and tip("xp"):find("Rested=100 (10" .. NB .. "%)", 1, true), tip("xp"))
+        S.xp.cur = S.secret("xp", "number")
+        IB.Refresh()
+        assert(tile("xp") == nil, "secret: empty")
+        S.xp.capped = true
+        C_Reputation = { GetWatchedFactionData = function()
+            return { name = "Orgrimmar", reaction = 5, currentReactionThreshold = 3000, nextReactionThreshold = 9000, currentStanding = 4500 }
+        end }
+        IB.Refresh()
+        assert(tile("xp") == "25 %" .. NB .. "reputation" and tip("xp"):find("Orgrimmar", 1, true), "reputation")
+        C_Reputation = { GetWatchedFactionData = function() end }
+        IB.Refresh()
+        assert(tile("xp") == nil, "nothing watched: empty")
+    end)
+    S.xp, C_Reputation = xp, rep
+end)
+
+test("info bar: addon memory is counted rarely and never in combat, the tooltip lists the ten largest", function()
+    local counted, kb = 0, 1024
+    S.inCombat = true
+    withBar({ "memory" }, function(IB)
+        assert(counted == 0 and tile("memory") == nil, "in combat: not counted, no number yet")
+        S.inCombat = false
+        IB.Refresh()
+        assert(counted == 1 and tile("memory") == "78 MB", "12 addons: " .. tostring(tile("memory")))
+        IB.Refresh()
+        S.clock = S.clock + 11
+        IB.Refresh()
+        assert(counted == 1, "the number waits 30 s")
+        local lines = tip("memory")
+        assert(counted == 2 and lines:find("^Addon12=12.0" .. NB .. "MB|") and lines:find("Addon3=", 1, true)
+            and not lines:find("Addon2=", 1, true) and lines:find("Total=78.0", 1, true), "the ten largest: " .. lines)
+        tip("memory")
+        assert(counted == 2, "again after 10 s at the earliest")
+        S.clock, kb = S.clock + 60, 2048
+        S.inCombat = true
+        IB.Refresh()
+        tip("memory")
+        assert(counted == 2 and tile("memory") == "78 MB", "old number in combat")
+        S.inCombat = false
+        IB.Refresh()
+        assert(counted == 3 and tile("memory") == "156 MB", "counted after the fight")
+        assert(IB.Button("memory").def.click == nil, "no click")
+    end, { UpdateAddOnMemoryUsage = function() counted = counted + 1 end,
+        GetAddOnMemoryUsage = function(i) return i * kb end,
+        C_AddOns = setmetatable({ GetNumAddOns = function() return 12 end, GetAddOnInfo = function(i) return "Addon" .. i end },
+            { __index = C_AddOns }) })
+    S.inCombat = false
+end)
+
+test("info bar: volume by click and mouse wheel, quiet while muted; the map's fields have no wheel", function()
+    local cv = ns.Copy(S.cvars)
+    S.cvars.Sound_EnableAllSound, S.cvars.Sound_MasterVolume = "1", "0.52"
+    withBar({ "volume", "fps" }, function(IB)
+        local b = IB.Button("volume")
+        assert(tile("volume") == "52 %" .. NB .. "vol" and is(b.text.tc, ns.Theme.color.gold), tostring(tile("volume")))
+        b.scripts.OnMouseWheel(b, 1)
+        assert(S.cvars.Sound_MasterVolume == "0.55" and tile("volume") == "55 %" .. NB .. "vol", "one step of 5 % up")
+        for _ = 1, 30 do b.scripts.OnMouseWheel(b, -1) end
+        assert(S.cvars.Sound_MasterVolume == "0.00", "never under zero")
+        click("volume")
+        assert(S.cvars.Sound_EnableAllSound == "0" and tile("volume") == "0 %" .. NB .. "muted"
+            and is(b.text.tc, ns.Theme.color.dimmer), "muted: quiet")
+        click("volume")
+        assert(S.cvars.Sound_EnableAllSound == "1", "sound again")
+        assert(tip("volume"):find("Mouse wheel", 1, true), "the tooltip explains it")
+        assert(IB.Button("fps").scripts.OnMouseWheel == nil, "the wheel passes through the other tiles")
+    end)
+    S.cvars = cv
+end)
+
+test("info bar page: font pickers, clock options only with a clock; the map's fields keep their look", function()
+    local o, F = ns.Config:Get("infobar"), ns.MinimapFields
+    ns.Settings:Open("hud")
+    for _, text in ipairs({ "Schrift der Zahl", "Schrift der Bezeichnung", "Größe der Bezeichnung", "Umriss", "Format",
+        "Uhr", "Lautstärke", "Speicher der Addons" }) do
+        local hit
+        for _, e in ipairs(ns.Settings.BuildIndex()) do if e.key == "hud" and e.text == ns.L(text) then hit = e end end
+        assert(hit, "on the page: " .. text)
+    end
+    BorometerSettings:Hide()
+    assert(o.outline == nil, "outline as in the look until chosen")
+    F.SetPlace("fps", "foot")
+    F.SetPlace("zone", "foot")
+    ns:GetModule("Minimap"):Apply()
+    local b = F.buttons.fps
+    assert(b.text.text == "61" .. NB .. "fps" and b.unitText == nil and b.plate == nil
+        and is(b.text.tc, ns.Theme.color.inkSoft), "one soft text without a tile, as before")
+    assert(F.buttons.zone.text.text == "Razor Hill", "the new fields work at the map too")
+    F.SetPlace("fps", "off")
+    F.SetPlace("zone", "off")
+    ns:GetModule("Minimap"):Apply()
+end)
+end
+
 test("layout presets: Flügel and Mitte move BoroUI's parts to the middle 16:9 area, undo restores", function()
     local LP = ns.LayoutPresets
     local movers = ns.Config:Get("movers")

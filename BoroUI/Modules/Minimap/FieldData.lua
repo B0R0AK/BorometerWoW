@@ -27,6 +27,12 @@ function F.Num(v)
     return nil
 end
 local Num = F.Num
+-- A word beside a number: small in English ("17 bags"), as written in German.
+function F.Unit(word)
+    local text = L(word)
+    return text ~= word and text:lower() or text
+end
+local Unit = F.Unit
 local function big(n)
     return type(BreakUpLargeNumbers) == "function" and BreakUpLargeNumbers(n) or tostring(n)
 end
@@ -35,7 +41,7 @@ end
 F.Register({
     key = "coords", label = "Koordinaten", tick = "quick",
     available = function() return C_Map ~= nil and C_Map.GetBestMapForUnit ~= nil and C_Map.GetPlayerMapPosition ~= nil end,
-    text = function() return ns:GetModule("Minimap").CoordText() end,
+    parts = function() return ns:GetModule("Minimap").CoordText() end,
     hint = "Klick: Weltkarte",
     click = function() ns.OpenMap() end,
 })
@@ -43,9 +49,9 @@ F.Register({
 F.Register({
     key = "fps", label = "Bilder pro Sekunde", tick = "fast",
     available = function() return has("GetFramerate") end,
-    text = function()
+    parts = function()
         local v = Num(GetFramerate())
-        return v and ("%d" .. NB .. "fps"):format(math.floor(v + 0.5)) or nil
+        if v then return ("%d"):format(math.floor(v + 0.5)), "fps" end
     end,
     hint = "Klick: BoroUIs Leistungsbericht im Chat",
     click = function() if ns.Perf and ns.Perf.Command then ns.Perf.Command(nil) end end,
@@ -66,12 +72,12 @@ F.Register({
         if v > 200 then return "warn" end
     end,
     available = function() return has("GetNetStats") end,
-    text = function()
+    parts = function()
         local home, world = latency()
         local kind = cfg().latencyKind
-        if kind == "both" and home and world then return ("%d/%d" .. NB .. "ms"):format(home, world) end
+        if kind == "both" and home and world then return ("%d/%d"):format(home, world), "ms" end
         local v = (kind == "home") and home or world or home
-        return v and ("%d" .. NB .. "ms"):format(v) or nil
+        if v then return ("%d"):format(v), "ms" end
     end,
     tip = function(_, add)
         local home, world = latency()
@@ -97,11 +103,11 @@ end
 F.Register({
     key = "gold", label = "Gold", events = { "PLAYER_MONEY", "PLAYER_ENTERING_WORLD" },
     available = function() return has("GetMoney") end,
-    text = function()
+    parts = function()
         local g, s = money()
         if not g then return nil end
-        if g > 0 then return big(g) .. NB .. "g" end
-        return ("%d" .. NB .. "s"):format(s)
+        if g > 0 then return big(g), "g" end
+        return ("%d"):format(s), "s"
     end,
     tip = function(_, add)
         local g, s, c = money()
@@ -129,6 +135,7 @@ F.Register({
     key = "bags", label = "Freie Taschenplätze", events = { "BAG_UPDATE_DELAYED", "PLAYER_ENTERING_WORLD" },
     available = function() return C_Container ~= nil and C_Container.GetContainerNumFreeSlots ~= nil end,
     text = function() return L("Taschen %d"):format((bags())) end,
+    parts = function() return ("%d"):format((bags())), Unit("Taschen") end,
     ink = function() return bags() == 0 and C.neg or nil end,
     -- For the info bar: "bad" when full, "warn" with a tenth or less left.
     warn = function()
@@ -163,6 +170,10 @@ F.Register({
     text = function()
         local p = durability()
         return p and L("Rüst. %d" .. NB .. "%%"):format(p) or nil
+    end,
+    parts = function()
+        local p = durability()
+        if p then return ("%d"):format(p), "%" end
     end,
     ink = function()
         local p = durability()
@@ -204,6 +215,11 @@ F.Register({
         local s = reset(weekly and "weekly" or "daily")
         return s and (L(weekly and "Woche %s" or "Tag %s")):format(span(s)) or nil
     end,
+    parts = function()
+        local weekly = cfg().resetKind == "weekly"
+        local s = reset(weekly and "weekly" or "daily")
+        if s then return span(s), Unit(weekly and "Woche" or "Tag") end
+    end,
     tip = function(_, add)
         local d, w = reset("daily"), reset("weekly")
         if d then add(L("Tages-Reset in"), span(d)) end
@@ -225,6 +241,10 @@ F.Register({
     text = function()
         local n = Num(C_Calendar.GetNumPendingInvites())
         return n and n > 0 and L("Einladungen %d"):format(n) or nil
+    end,
+    parts = function()
+        local n = Num(C_Calendar.GetNumPendingInvites())
+        if n and n > 0 then return ("%d"):format(n), Unit("Einladungen") end
     end,
     ink = function() return C.lite end,
     tip = function(_, add) add(L("Offene Einladungen im Kalender")) end,
@@ -251,6 +271,10 @@ F.Register({
         local a, b = friends()
         return L("Freunde %d"):format(a + b)
     end,
+    parts = function()
+        local a, b = friends()
+        return ("%d"):format(a + b), Unit("Freunde")
+    end,
     tip = function(_, add)
         local a, b = friends()
         add(L("Charakter"), ("%d"):format(a))
@@ -275,6 +299,10 @@ F.Register({
     text = function()
         local online = guild()
         return online and L("Gilde %d"):format(online) or nil
+    end,
+    parts = function()
+        local online = guild()
+        if online then return ("%d"):format(online), Unit("Gilde") end
     end,
     tip = function(_, add)
         local online, total = guild()
