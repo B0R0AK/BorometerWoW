@@ -36,6 +36,12 @@ S.fire("PLAYER_LOGIN")
 S.demand.BoroUI_Options = { dir = root .. "/BoroUI_Options" }
 assert(ns.Settings == nil and ns.LoadOptions() and ns.Settings, "the options load on demand")
 ns.Debug.Print = print0
+-- Every reason a backup was asked for in this run (checked at the end: each big reset asks).
+local backupReasons, backup0 = {}, ns.Config.Backup
+ns.Config.Backup = function(self, why, ...)
+    backupReasons[why] = true
+    return backup0(self, why, ...)
+end
 -- The debuffs and buffs BoroUI gives a group or raid setting by default, as aura elements (tests
 -- before may have cleared the setting's elements; "elements = nil" also removes these).
 local function groupAuraDefaults(key)
@@ -30819,6 +30825,219 @@ test("Paket C: move tiles select their element; a tile that needs a holder that 
     BorometerSettings:Hide()
 end)
 
+-- A clock the backup tests set themselves.
+local function withClock(fn)
+    local time0, now = time, 1000000
+    time = function() return now end
+    local ok, err = pcall(fn, function(seconds) now = now + seconds end)
+    time = time0
+    if not ok then error(err, 0) end
+end
+
+test("backups: a deep copy with time and reason, five per profile, one a minute per reason, delete", function()
+    local Cfg = ns.Config
+    local name, all0 = Cfg:ProfileName(), BorometerDB.backups
+    BorometerDB.backups = nil
+    Cfg._init()  -- the session's tables are those of the saved profile again
+    withClock(function(pass)
+        local meter = Cfg:Get("meter")
+        assert(#Cfg:Backups() == 0 and BorometerDB.backups == nil, "reading makes nothing")
+        meter.testValue = 1
+        assert(Cfg:Backup("vor: Test", "X"), "made")
+        local b = Cfg:Backups()[1]
+        assert(b.at == 1000000 and b.why == "vor: Test" and b.arg == "X" and b.db == Cfg.DB_VERSION, "time, reason, version")
+        assert(b.p ~= BorometerDB.profiles[name] and b.p.meter ~= meter and b.p.meter.testValue == 1, "a copy of the profile")
+        meter.testValue = 2
+        assert(b.p.meter.testValue == 1, "a later change leaves the backup alone")
+        -- Only the profile: no character names, no other profile.
+        assert(b.p.profileKeys == nil and b.p.profiles == nil and next(BorometerDB.backups, name) == nil, "the profile only")
+        -- The same reason within a minute makes no second one; another reason or a later click does.
+        pass(59)
+        assert(not Cfg:Backup("vor: Test", "X") and #Cfg:Backups() == 1, "quiet for a minute")
+        assert(Cfg:Backup("vor: Test", "Y") and Cfg:Backup("vor: Anderes") and #Cfg:Backups() == 3, "other reasons count")
+        pass(1)
+        assert(Cfg:Backup("vor: Test", "X") and #Cfg:Backups() == 4, "after a minute again")
+        -- At most five: the oldest goes.
+        for i = 1, 4 do
+            pass(60)
+            meter.testValue = 10 + i
+            assert(Cfg:Backup("vor: Test", "X"))
+        end
+        local l = Cfg:Backups()
+        assert(#l == 5 and l[5].p.meter.testValue == 14 and l[1].why == "vor: Test" and l[1].at == 1000060, "five stay, the newest last")
+        -- Delete: only the one asked for; the last one takes the list with it.
+        assert(Cfg:DeleteBackup(2) and #Cfg:Backups() == 4 and Cfg:Backups()[4].p.meter.testValue == 14, "one deleted")
+        assert(not Cfg:DeleteBackup(9), "nothing there")
+        for _ = 1, 4 do Cfg:DeleteBackup(1) end
+        assert(BorometerDB.backups[name] == nil, "an empty list is gone")
+        assert(not Cfg:Backup("vor: Test", nil, "Gibt es nicht"), "no profile, no backup")
+        meter.testValue = nil
+    end)
+    BorometerDB.backups = all0
+end)
+
+test("backups: bringing one back restores the values, backs up the current state first, old ones migrate", function()
+    local Cfg = ns.Config
+    local all0 = BorometerDB.backups
+    BorometerDB.backups = nil
+    withClock(function(pass)
+        -- On a profile nobody uses: the session's tables stay where they are.
+        BorometerDB.profiles.Probe = { meter = { testValue = 1, deep = { a = { 1, 2 } } }, ownframes = { groupGap = 7 } }
+        assert(Cfg:Backup("vor: Test", nil, "Probe"))
+        local p = BorometerDB.profiles.Probe
+        p.meter.testValue, p.meter.deep.a[2], p.extra = 2, 99, { x = 1 }
+        pass(5)
+        assert(not Cfg:RestoreBackup(3, "Probe"), "no such backup")
+        assert(Cfg:RestoreBackup(1, "Probe"), "brought back")
+        local now = BorometerDB.profiles.Probe
+        assert(now ~= p and now.meter.testValue == 1 and now.meter.deep.a[2] == 2 and now.extra == nil, "the values of the backup")
+        local l = Cfg:Backups("Probe")
+        assert(#l == 2 and l[2].why == "vor: Sicherung zurückholen" and l[2].p.meter.testValue == 2 and l[2].p.extra.x == 1,
+            "the state before is backed up")
+        now.meter.testValue = 3
+        assert(l[1].p.meter.testValue == 1, "the profile is a copy, the backup stays")
+        -- A backup from an older BoroUI runs through the migrations like an imported text (4: partyGap).
+        assert(now.ownframes.partyGap == nil, "current backups are taken as they are")
+        l[1].db = 3
+        pass(120)
+        assert(Cfg:RestoreBackup(1, "Probe") and BorometerDB.profiles.Probe.ownframes.partyGap == 7, "migrated")
+        assert(l[1].p.ownframes.partyGap == nil, "the backup itself is not changed")
+        -- Rename takes the backups along, delete drops them.
+        local n = #Cfg:Backups("Probe")
+        assert(Cfg:RenameProfile("Probe", "Probe 2") and #Cfg:Backups("Probe 2") == n and #Cfg:Backups("Probe") == 0, "follow the name")
+        assert(Cfg:DeleteProfile("Probe 2") and BorometerDB.backups["Probe 2"] == nil, "gone with the profile")
+    end)
+    BorometerDB.backups = all0
+end)
+
+test("backups: reset, copy, import and the place reset back up the profile before they change it", function()
+    local Cfg = ns.Config
+    local name, all0 = Cfg:ProfileName(), BorometerDB.backups
+    Cfg._init()
+    local prof = BorometerDB.profiles[name]
+    local store = {}
+    C_EncodingUtil = {
+        SerializeCBOR = function(v) store.k = v return "k" end, DeserializeCBOR = function(k) return store[k] end,
+        CompressString = function(x) return x end, DecompressString = function(x) return x end,
+        EncodeBase64 = function(x) return x end, DecodeBase64 = function(x) return x end,
+    }
+    -- The newest backup after fn: its reason, and the value the profile had before.
+    local function before(why, arg, fn)
+        BorometerDB.backups = nil
+        prof.meter.testValue = 41
+        fn()
+        local l = Cfg:Backups(name)
+        local b = l[#l]
+        assert(b and b.why == why and b.arg == arg, "backup for: " .. why)
+        assert(b.p.meter.testValue == 41, "taken before the change: " .. why)
+        BorometerDB.profiles[name] = prof
+    end
+    before("vor: Profil zurücksetzen", nil, function()
+        S.reloaded = false
+        Cfg:Reset()
+        assert(S.reloaded and BorometerDB.profiles[name] == nil, "reset")
+    end)
+    BorometerDB.profiles.Quelle = { meter = { testValue = 5 } }
+    before("vor: Kopieren von „%s“", "Quelle", function()
+        assert(Cfg:CopyProfile("Quelle") and BorometerDB.profiles[name].meter.testValue == 5, "copied")
+    end)
+    store.k = { v = 2, p = { meter = { testValue = 6 } }, db = Cfg.DB_VERSION }
+    before("vor: Import", nil, function()
+        assert(Cfg:MergeIntoCurrent("BORO2:k") and prof.meter.testValue == 6, "merged")
+    end)
+    assert(not Cfg:MergeIntoCurrent("hello") and #Cfg:Backups(name) == 1, "a refused text backs up nothing")
+    -- Values on top of a profile that exists: that profile is backed up; a new one has nothing to lose.
+    BorometerDB.backups = nil
+    assert(Cfg:ProfileWith("Quelle", { meter = { testValue = 8 } }), "values on top")
+    local q = Cfg:Backups("Quelle")
+    assert(#q == 1 and q[1].why == "vor: Werte übernehmen" and q[1].p.meter.testValue == 5, "the target before")
+    assert(Cfg:ProfileWith("Quelle 2", { meter = { testValue = 9 } }) and #Cfg:Backups("Quelle 2") == 0, "a new profile: none")
+    Cfg:UseProfile(name)
+    BorometerDB.profiles.Quelle, BorometerDB.profiles["Quelle 2"] = nil, nil
+    -- An import into a new profile overwrites nothing.
+    BorometerDB.backups = nil
+    assert(Cfg:ImportProfile("BORO2:k", "Neu importiert") and BorometerDB.backups == nil, "import as new: none")
+    Cfg:UseProfile(name)
+    BorometerDB.profiles["Neu importiert"] = nil
+    local movers = Cfg:Get("movers")
+    local saved = ns.Copy(movers)
+    movers.BackupProbe = { "CENTER", "CENTER", 1, 2, 2 }
+    before("vor: Plätze zurücksetzen", nil, function() ns.Mover:ResetAll() end)
+    local l = Cfg:Backups(name)
+    assert(l[#l].p.movers.BackupProbe and movers.BackupProbe == nil, "the places are in the backup")
+    for id, pos in pairs(saved) do movers[id] = pos end
+    ns.Mover:Reapply()
+    S.runTimers()
+    prof.meter.testValue = nil
+    C_EncodingUtil = nil
+    BorometerDB.backups = all0
+end)
+
+test("Profile: the backups of this profile, newest first; bringing back and deleting ask first", function()
+    local St, P, L, Cfg = ns.Settings, ns.ProfilesPage, ns.L, ns.Config
+    local name, all0 = Cfg:ProfileName(), BorometerDB.backups
+    BorometerDB.backups = nil
+    St:Open("profiles")
+    local f = St.Page("profiles")
+    f.SetArea("this")
+    f:Refresh()
+    local box = P.backups
+    -- Open its card.
+    local open, key = Cfg:Get("settingsopen").open, nil
+    for _, it in ipairs(f.items) do if it.obj == box then key = it.sec.key end end
+    local open0 = open[key]
+    open[key] = true
+    f.Relayout()
+    local empty = box.empty
+    assert(empty:IsShown() and empty.text:find("No backup yet", 1, true) and not (box.rows[1] and box.rows[1]:IsShown()), "an empty list says so")
+    withClock(function(pass)
+        Cfg:Backup("vor: Profil zurücksetzen")
+        pass(3600)
+        Cfg:Backup("vor: Kopieren von „%s“", "Heiler")
+        local h0 = f:GetHeight()
+        f:Refresh()
+        local r1, r2 = box.rows[1], box.rows[2]
+        assert(r1:IsShown() and r2:IsShown() and not empty:IsShown(), "a row per backup")
+        assert(f:GetHeight() > h0, "the card grows with the list")
+        assert(r1.index == 2 and r1.text.text:find('before: copy from "Heiler"', 1, true), "newest first, the reason names the source: " .. r1.text.text)
+        -- The player's local time.
+        assert(r2.text.text:find(os.date("%H:%M", 1000000), 1, true) and r2.text.text:find("before: reset profile", 1, true),
+            "time and reason: " .. r2.text.text)
+        assert(r1.restore:GetWidth() + r1.delete:GetWidth() + 200 <= f.inner, "room for the text")
+        -- Bring back: the first click asks and says what happens, the second restores and reloads.
+        local restore0, got = Cfg.RestoreBackup, nil
+        Cfg.RestoreBackup = function(_, i) got = i return true end
+        S.reloaded = false
+        r2.restore.scripts.OnClick(r2.restore)
+        assert(r2.restore.armed and not got and box.msg.text:find(name, 1, true), "asks and names the profile")
+        leave(r2.restore)
+        assert(not r2.restore.armed and box.msg.text == L("Höchstens fünf je Profil, die älteste fällt weg. Sie bleiben auch nach dem Neuladen."),
+            "called off, the note is back")
+        -- In combat nothing happens.
+        S.inCombat = true
+        r2.restore.scripts.OnClick(r2.restore)
+        r2.restore.scripts.OnClick(r2.restore)
+        assert(not got and not S.reloaded, "not in combat")
+        assert(box.msg.text == L("Im Kampf geht das nicht; nach dem Kampf noch einmal."), "says why")
+        S.inCombat = false
+        r2.restore.scripts.OnClick(r2.restore)
+        r2.restore.scripts.OnClick(r2.restore)
+        assert(got == 1 and S.reloaded, "the older backup is brought back, the interface reloads")
+        Cfg.RestoreBackup = restore0
+        S.reloaded = false
+        -- Delete asks too; the list follows.
+        r1.delete.scripts.OnClick(r1.delete)
+        assert(r1.delete.armed and #Cfg:Backups() == 2, "first click only asks")
+        r1.delete.scripts.OnClick(r1.delete)
+        assert(#Cfg:Backups() == 1 and Cfg:Backups()[1].why == "vor: Profil zurücksetzen", "the newest is gone")
+        assert(box.rows[1]:IsShown() and not box.rows[2]:IsShown() and box.rows[1].index == 1, "one row left")
+    end)
+    BorometerDB.backups = all0
+    open[key] = open0
+    f:Refresh()
+    f.Relayout()
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()
@@ -37031,5 +37250,14 @@ do
     end)
 end
 
+test("backups: every big reset of this run asked for one", function()
+    for _, why in ipairs({ "vor: Profil zurücksetzen", "vor: Kopieren von „%s“", "vor: Import", "vor: Werte übernehmen",
+        "vor: Basisprofil anwenden", "vor: Plätze zurücksetzen", "vor: Anordnung anwenden",
+        "vor: Für diesen Bildschirm anordnen", "vor: Aussehen zurücksetzen", "vor: Meter zurücksetzen",
+        "vor: Textplätze zurücksetzen", "vor: Farben zurücksetzen", "vor: Elemente zurücksetzen",
+        "vor: Fensterplätze löschen", "vor: Sicherung zurückholen" }) do
+        assert(backupReasons[why], "no backup asked for: " .. why)
+    end
+end)
 
 print(("OK %d tests"):format(passed))

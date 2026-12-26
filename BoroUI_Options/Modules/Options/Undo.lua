@@ -319,7 +319,7 @@ function U.Clear()
     U.Paint()
 end
 -- Another profile, or another profile's values in this one: the steps no longer fit.
-for _, name in ipairs({ "UseProfile", "CopyProfile", "MergeIntoCurrent", "ProfileWith", "ImportProfile", "Reset" }) do
+for _, name in ipairs({ "UseProfile", "CopyProfile", "MergeIntoCurrent", "ProfileWith", "ImportProfile", "Reset", "RestoreBackup" }) do
     hooksecurefunc(ns.Config, name, U.Clear)
 end
 

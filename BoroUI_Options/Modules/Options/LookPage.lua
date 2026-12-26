@@ -82,6 +82,7 @@ function P.Build()
     reset = UI.Button(head, "Auf Vorgabe zurücksetzen", 200, function()
         if reset.confirm.Click() then return end
         reset.confirm.Arm(L("Wirklich alles auf die Vorgabe?"), function()
+            ns.Config:Backup("vor: Aussehen zurücksetzen")
             for k, v in pairs(ns.Config:Defaults("look")) do o[k] = v end
             onChange()
         end, L("Schriften, Kontur, Akzentfarbe und Flächen gehen auf BoroUIs Vorgabe zurück."))

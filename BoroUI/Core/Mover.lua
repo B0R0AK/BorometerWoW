@@ -581,6 +581,7 @@ function Mover:Toggle()
 end
 
 function Mover:ResetAll()
+    ns.Config:Backup("vor: Plätze zurücksetzen")
     wipe(ns.Config:Get("movers"))
     for _, entry in pairs(registered) do ns.Combat:Defer(apply, entry) end
     if unlocked then

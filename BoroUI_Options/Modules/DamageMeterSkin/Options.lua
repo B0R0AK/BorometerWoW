@@ -353,6 +353,7 @@ end
 
 -- Back to the registered defaults.
 function Options:Reset()
+    ns.Config:Backup("vor: Meter zurücksetzen")
     wipe(cfg())
     ns.Config:Register("meter", ns.Config:Defaults("meter"))
     -- Without it the next login would take the profile for an old one and lay a look over it.

@@ -117,6 +117,7 @@ function CL.BuildSharedOptions(s, f)
     end
     for _, st in ipairs(CL.STATES) do s.row(st[2], color(st[1])) end
     s.action("Farben der Zauberleisten zurücksetzen", 260, nil, function()
+        ns.Config:Backup("vor: Farben zurücksetzen")
         wipe(cast().colors)
         ap()
     end)

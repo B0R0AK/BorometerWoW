@@ -24,6 +24,7 @@ Core\PerfLog.lua
 Core\StatusReport.lua
 Core\Config.lua
 Core\Profiles.lua
+Core\Backups.lua
 Core\Locale.lua
 Locale\enUS.lua
 Core\Mover.lua

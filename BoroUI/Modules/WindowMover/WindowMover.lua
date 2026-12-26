@@ -98,6 +98,7 @@ local function restoreOpen()
 end
 
 function M:Reset()
+    ns.Config:Backup("vor: Fensterplätze löschen")
     wipe(cfg().pos)
     if UpdateUIPanelPositions and not InCombatLockdown() then UpdateUIPanelPositions() end
 end

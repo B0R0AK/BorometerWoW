@@ -342,6 +342,7 @@ function W.UseRole(role, keep)
         db.profiles[name] = data
     else
         -- Choosing the base profile again sets the role's settings and places again.
+        ns.Config:Backup("vor: Basisprofil anwenden", nil, name)
         merge(db.profiles[name], data)
     end
     local prof = db.profiles[name]

@@ -81,6 +81,7 @@ function Config:SetModuleEnabled(name, enabled)
 end
 
 function Config:Reset()
+    self:Backup("vor: Profil zurücksetzen")
     db.profiles[db.profileKeys[ns.charKey]] = nil
     ReloadUI()
 end

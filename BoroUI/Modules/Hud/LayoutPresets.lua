@@ -72,6 +72,7 @@ function LP.Apply(key)
     local movers = ns.Config:Get("movers")
     local plan, n = LP.Plan(key), 0
     if next(plan) == nil then return 0 end
+    ns.Config:Backup("vor: Anordnung anwenden")
     LP.undo = ns.Copy(movers)
     for id, pos in pairs(plan) do
         movers[id] = pos

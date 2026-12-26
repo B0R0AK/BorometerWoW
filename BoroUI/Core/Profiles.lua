@@ -89,6 +89,7 @@ end
 function Config:CopyProfile(from)
     local src = db().profiles[from]
     if not src or from == self:ProfileName() then return false end
+    self:Backup("vor: Kopieren von „%s“", from)
     db().profiles[self:ProfileName()] = copy(src)
     return true
 end
@@ -101,6 +102,8 @@ function Config:RenameProfile(old, new)
     if db().profiles[new] then return false, "exists" end
     db().profiles[new] = db().profiles[old]
     db().profiles[old] = nil
+    -- Its backups follow.
+    if db().backups then db().backups[new], db().backups[old] = db().backups[old], nil end
     for char, used in pairs(db().profileKeys) do
         if used == old then db().profileKeys[char] = new end
     end
@@ -134,6 +137,8 @@ function Config:DeleteProfile(name)
         end
     end
     db().profiles[name] = nil
+    -- Its backups go with it.
+    if db().backups then db().backups[name] = nil end
     return true
 end
 
@@ -283,6 +288,7 @@ end
 function Config:MergeIntoCurrent(text)
     local p, why = self:DecodeProfile(text)
     if not p then return false, why end
+    self:Backup("vor: Import")
     local cur = db().profiles[self:ProfileName()]
     merge(cur, p)
     return true
@@ -291,6 +297,7 @@ end
 -- A copy of the current profile with these values on top; this character then uses it (after a reload).
 function Config:ProfileWith(name, data)
     if not validName(name) then return false end
+    self:Backup("vor: Werte übernehmen", nil, name)
     db().profiles[name] = db().profiles[name] or copy(db().profiles[self:ProfileName()])
     merge(db().profiles[name], data)
     return self:UseProfile(name)

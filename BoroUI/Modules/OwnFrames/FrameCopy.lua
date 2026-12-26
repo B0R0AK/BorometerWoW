@@ -54,6 +54,7 @@ function OF.PickDesign(name)
 end
 -- Puts every moved text back on the design's own spot.
 function OF.ResetTextPlaces()
+    ns.Config:Backup("vor: Textplätze zurücksetzen")
     eachFrame(function(o)
         if type(o.elements) == "table" then
             for i, k in ipairs(TEXT_KEYS) do

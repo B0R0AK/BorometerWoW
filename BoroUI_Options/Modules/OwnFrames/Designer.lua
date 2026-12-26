@@ -1476,6 +1476,7 @@ end
 
 -- All elements back to the layout's places (undoable).
 function D.ResetAll()
+    ns.Config:Backup("vor: Elemente zurücksetzen")
     local els
     for _, a in ipairs(OF.AURA_ELEMENTS) do
         local def = defaultEntry(a.key)

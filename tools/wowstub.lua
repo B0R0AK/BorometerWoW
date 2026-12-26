@@ -514,6 +514,7 @@ function strsplit(sep, s) local out = {} for p in (s .. sep):gmatch("(.-)" .. se
 function InCombatLockdown() return S.inCombat end
 function GetRealmName() return "Realm" end
 function ReloadUI() S.reloaded = true end
+time, date = os.time, os.date
 function IsInRaid() return S.inRaid and true or false end
 function IsInGroup() return S.inGroup and true or false end
 function debugprofilestop() return os.clock() * 1000 end

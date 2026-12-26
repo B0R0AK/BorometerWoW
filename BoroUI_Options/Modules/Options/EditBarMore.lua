@@ -131,7 +131,10 @@ local function buildMore()
     local arrange
     arrange = row(UI.Button(more, "Für diesen Bildschirm anordnen", wide, function()
         if arrange.confirm.Click() then return end
-        arrange.confirm.Arm(L("Wirklich alle neu anordnen?"), function() ns.Welcome.Arrange() end)
+        arrange.confirm.Arm(L("Wirklich alle neu anordnen?"), function()
+            ns.Config:Backup("vor: Für diesen Bildschirm anordnen")
+            ns.Welcome.Arrange()
+        end)
     end))
     arrange.confirm = ns.DesignKit.Confirm(arrange, "Für diesen Bildschirm anordnen")
     more.arrange = arrange

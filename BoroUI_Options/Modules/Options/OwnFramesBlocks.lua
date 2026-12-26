@@ -325,6 +325,7 @@ function B.General(s, f)
     s.row("Schild", swatch("shieldRGB"))
     s.action("Eigene Farben zurücksetzen", 210, "Schild, Heilabsorption, Heilung, Hintergrund, Balkenrand und Porträtring wieder in BoroUIs Farben",
         function()
+            ns.Config:Backup("vor: Farben zurücksetzen")
             local o = ns.Config:Get("ownframes")
             o.shieldRGB, o.healAbsorbRGB, o.healRGB, o.laneRGB = nil, nil, nil, nil
             if o.lane == "custom" then o.lane = "comb" end

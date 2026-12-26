@@ -1,7 +1,7 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- Settings page "Profile": this profile, switch and copy, base profiles, import and export.
+-- Settings page "Profile": this profile and its backups, switch and copy, base profiles, import and export.
 -- Overwriting and deleting ask with a second click; switching, copying, importing reload.
 local P = {}
 ns.ProfilesPage = P
@@ -138,6 +138,12 @@ local function thisArea(s, f)
         "Wirklich zurücksetzen?", function()
             return L("Noch einmal klicken: alles in „%s“ geht auf die Vorgabe zurück."):format(Cfg:ProfileName() or "")
         end, function() Cfg:Reset() end)
+
+    s.section("Sicherungen", "Vor jedem Zurücksetzen, Kopieren und Import legt BoroUI eine Kopie dieses Profils an")
+    local backups = ns.ProfileBackups.List(s, f)
+    s.custom(backups, 30)
+    backups.msg = s.note("Höchstens fünf je Profil, die älteste fällt weg. Sie bleiben auch nach dem Neuladen.")
+    P.backups = backups  -- tests
 end
 
 local function othersArea(s, f)
