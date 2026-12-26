@@ -1,8 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Look of the move mode: a veil over the world, handles as glass cards, click-through, sizes and
--- key hints.
+-- Look of the move mode: a veil over the world, handles as glass cards, click-through and sizes.
+-- The key help is in Core/MoverKeys.lua.
 local Look = {}
 ns.MoverLook = Look
 local Mover = ns.Mover
@@ -13,7 +13,7 @@ local counted, countAt, countOf  -- the handle picked by clicking through, its p
 local lastX, lastY               -- where the last click was
 
 -- Sizes of the name (keys of Theme.fs): the largest one that fits into the card.
-local STEPS, CARD_PAD = { "xl", "lg", "base" }, 6
+local STEPS, CARD_PAD = { "lg", "base", "sm" }, 6
 
 -- Sets the name to the size that fits into the card; false when even the smallest does not.
 local function fitName(o)
@@ -34,8 +34,25 @@ local function fitName(o)
     return fits
 end
 
--- The name stands in the middle of its card. Where it does not fit, it is a small sign above the
--- card; under it when the screen ends above; inside only when there is no room under it either.
+-- Is this place for a sign on the screen and clear of the signs of all other handles?
+local function free(o, l, b, r)
+    for _, other in pairs(Mover.Overlays() or {}) do
+        if other ~= o and other.signL and other:IsShown() and l < other.signR and r > other.signL
+            and b < other.signB + TAG_H and b + TAG_H > other.signB then return false end
+    end
+    return true
+end
+
+-- Places of a sign, best first: own point, point of the card, distance from it.
+local SPOTS = {
+    { "BOTTOMLEFT", "TOPLEFT", 0, 2 },      -- above
+    { "TOPLEFT", "BOTTOMLEFT", 0, -2 },     -- below
+    { "TOPLEFT", "TOPLEFT", 3, -3 },        -- inside, at the top
+    { "BOTTOMLEFT", "BOTTOMLEFT", 3, 3 },   -- inside, at the bottom
+}
+
+-- The name stands in the middle of its card. Where it does not fit, it is a small sign in the
+-- first of SPOTS that is on the screen and free; when all are taken, in the first on the screen.
 -- With the name in the middle, the count of the stacked handles takes the place of the sign.
 function Look.PlaceTag(o)
     local tag, count = o.tag, o.count
@@ -44,22 +61,35 @@ function Look.PlaceTag(o)
     local box = fits and count or tag
     local top, bottom, left = o:GetTop(), o:GetBottom(), o:GetLeft()
     local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
-    local at = "above"
-    if top and sh and top + TAG_H + 2 > sh then
-        at = (bottom and bottom - TAG_H - 2 >= 0) and "below" or "inside"
-    end
     local width = box:GetWidth() or 0
     if not fits and count:IsShown() then width = width + 4 + (count:GetWidth() or 0) end
-    local x = at == "inside" and 3 or 0
-    if left and sw and left + x + width > sw then x = max(-left, sw - left - width) end
+    -- The selected handle keeps its best place, the others make room for it.
+    local first = not left or Mover.SelectedOverlay() == o
+    local at, x, y
+    for i, spot in ipairs(SPOTS) do
+        local sx, sy = spot[3], nil
+        if left and sw and left + sx + width > sw then sx = max(-left, sw - left - width) end
+        if top and bottom then
+            sy = (spot[2] == "TOPLEFT" and top or bottom) + spot[4] - (spot[1] == "TOPLEFT" and TAG_H or 0)
+        end
+        if i > 2 or not sy or (sy >= 0 and sy + TAG_H <= (sh or sy + TAG_H)) then
+            local good = first or not sy or free(o, left + sx, sy, left + sx + width)
+            if good or not at then at, x, y = i, sx, sy end
+            if good then break end
+        end
+    end
+    -- Where the sign is, for the others; a name in the middle blocks nobody.
+    if left and y and (not fits or count:IsShown()) then
+        o.signL, o.signB, o.signR = left + x, y, left + x + width
+    else
+        o.signL = nil
+    end
     if at == o.tagAt and x == o.tagX and box == o.tagBox then return end
     o.tagAt, o.tagX, o.tagBox = at, x, box
     tag:ClearAllPoints()
     count:ClearAllPoints()
     if fits then tag:SetPoint("CENTER", o, "CENTER", 0, 0) else count:SetPoint("LEFT", tag, "RIGHT", 4, 0) end
-    if at == "inside" then box:SetPoint("TOPLEFT", o, "TOPLEFT", x, -3)
-    elseif at == "below" then box:SetPoint("TOPLEFT", o, "BOTTOMLEFT", x, -2)
-    else box:SetPoint("BOTTOMLEFT", o, "TOPLEFT", x, 2) end
+    box:SetPoint(SPOTS[at][1], o, SPOTS[at][2], x, SPOTS[at][4])
 end
 Mover.PlaceTag = Look.PlaceTag
 
@@ -133,14 +163,27 @@ local function collect(keep)
 end
 
 -- Small handles lie above large ones, the selected one above all: the mouse reaches it.
+-- Then the signs are placed anew: first the selected handle, then the one under the mouse, then
+-- the others from small to large. The signs of the first two lie above everything; the handle
+-- under the mouse itself is not raised, it would cover smaller ones.
 local function shown(o) return o:IsShown() end
-local function order()
+local function setLevel(f, level)
+    if f:GetFrameLevel() ~= level then f:SetFrameLevel(level) end
+end
+local function arrange()
     local n = collect(shown)
-    local sel = Mover.SelectedOverlay()
+    local sel, over = Mover.SelectedOverlay(), Mover.Hovered()
     for i = 1, n do
         local o = list[i]
         local level = BASE_LEVEL + 2 * (o == sel and n + 1 or n - i)
-        if o:GetFrameLevel() ~= level then o:SetFrameLevel(level) end
+        setLevel(o, level)
+        setLevel(o.tag, (o == sel or o == over) and BASE_LEVEL + 2 * n + 4 or level + 1)
+        o.signL = nil
+    end
+    if sel and sel:IsShown() then Look.PlaceTag(sel) end
+    if over and over ~= sel and over:IsShown() then Look.PlaceTag(over) end
+    for i = 1, n do
+        if list[i] ~= sel and list[i] ~= over then Look.PlaceTag(list[i]) end
     end
 end
 
@@ -188,7 +231,7 @@ end
 
 -- While the mouse is over a handle the others step back; the selected one stays full.
 local DIM = 0.4
-function Look.Dim()
+local function dim()
     local over, sel = Mover.Hovered(), Mover.SelectedOverlay()
     for _, o in pairs(Mover.Overlays() or {}) do
         local alpha = (over and o ~= over and o ~= sel) and DIM or 1
@@ -197,6 +240,12 @@ function Look.Dim()
             o:SetAlpha(alpha)
         end
     end
+end
+
+-- After every change of the handles, the selection or the handle under the mouse.
+function Look.Arrange()
+    arrange()
+    dim()
 end
 
 -- A drag is no click: the next click starts anew.
@@ -288,61 +337,11 @@ local function placeVeil()
     if veil then veil:SetShown(on) end
 end
 
--- The keys of the edit mode, said once in a corner of the screen: a key cap, then what it does.
-local HINTS = {
-    { "Ziehen", "Verschieben (Umschalt: ohne Einrasten)" },
-    { "Klick", "Auswählen, Einstellungen daneben" },
-    { "Pfeile", "1 Pixel (Umschalt: 10)" },
-    { "Mausrad", "Durch übereinanderliegende Griffe blättern" },
-    { "H", "Griff ausblenden (Umschalt: alle wieder zeigen)" },
-    { "Esc", "Auswahl aufheben, dann beenden" },
-}
-local HINT_ROW, HINT_PAD = 26, 14
-local hints
-local function buildHints()
-    local T, C = ns.Theme, ns.Theme.color
-    hints = CreateFrame("Frame", nil, UIParent)
-    hints:SetFrameStrata("DIALOG")
-    hints:SetFrameLevel(5)  -- above the veil, below the handles
-    T:Plate(hints, { radius = T.radius.popover, fill = C.pitch, alpha = 0.8, ring = C.hair })
-    hints.caps, hints.lines = {}, {}
-    local capW, lineW = 0, 0
-    for i, row in ipairs(HINTS) do
-        local y = -HINT_PAD - (i - 1) * HINT_ROW
-        local cap = CreateFrame("Frame", nil, hints)
-        T:Plate(cap, { radius = T.radius.control, fill = C.raise, ring = C.hairStrong, keepRing = true })
-        cap.text = T:Text(cap, nil, C.text, "label")
-        cap.text:SetPoint("CENTER")
-        cap.text:SetText(L(row[1]))
-        local w = max(22, (cap.text:GetStringWidth() or 40) + 14)
-        cap:SetSize(w, 20)
-        cap:SetPoint("TOPLEFT", HINT_PAD, y)
-        local line = T:Text(hints, T.fs.base, C.dim, "label")
-        line:SetText(L(row[2]))
-        capW, lineW = max(capW, w), max(lineW, line:GetStringWidth() or 300)
-        hints.caps[i], hints.lines[i] = cap, line
-    end
-    for i, line in ipairs(hints.lines) do
-        line:SetPoint("LEFT", hints, "TOPLEFT", HINT_PAD + capW + 12, -HINT_PAD - (i - 1) * HINT_ROW - 10)
-    end
-    hints:SetSize(HINT_PAD * 2 + capW + 12 + lineW, HINT_PAD * 2 + #HINTS * HINT_ROW - 6)
-    -- A screen corner: the middle belongs to the elements that are being placed.
-    hints:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 16, 16)
-end
-local function placeHints()
-    local on = Mover:IsUnlocked() and not Mover:IsPaused() and not Mover.picking
-    if on and not hints then buildHints() end
-    if hints then hints:SetShown(on) end
-end
-
 Mover.Watch(function()
-    order()
-    Look.Dim()
+    Look.Arrange()
     placeVeil()
-    placeHints()
     Look.Follow()
 end)
 
 function Look.Veil() return veil end        -- tests
-function Look.Hints() return hints end      -- tests
 function Look.Measure() return m end        -- tests

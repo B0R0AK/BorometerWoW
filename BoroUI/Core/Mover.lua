@@ -18,8 +18,9 @@ local MIN_W, MIN_H = 60, 22
 -- Mover.picking: the handles only choose whose settings open (Hub:Pick); nothing moves.
 
 -- hidden: groups of handles switched off (Core/MoverGroups.lua), per profile.
+-- keysOpen: the key help is open (Core/MoverKeys.lua).
 -- bar (set once moved): place of the edit bar, { x, y } from the top middle of the screen.
-ns.Config:Register("moverOptions", { snap = true, grid = false, gridSize = 16, hidden = {} })
+ns.Config:Register("moverOptions", { snap = true, grid = false, gridSize = 16, hidden = {}, keysOpen = false })
 
 -- Settings page of an element, by its id.
 local PAGES = {
@@ -352,7 +353,7 @@ local function createOverlay(entry)
     o:SetScript("OnEnter", function(self)
         hovered = self
         hot(true)
-        ns.MoverLook.Dim()
+        ns.MoverLook.Arrange()
         -- The keys stand once at the edge of the screen; the tooltip only names the element.
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(Mover.picking and ns.Hub.PickTitle(entry) or L(entry.label))
@@ -361,7 +362,7 @@ local function createOverlay(entry)
     o:SetScript("OnLeave", function(self)
         if hovered == self then hovered = nil end
         hot(false)
-        ns.MoverLook.Dim()
+        ns.MoverLook.Arrange()
         GameTooltip:Hide()
     end)
     -- The wheel walks through the handles under the mouse, like clicking the same spot again.

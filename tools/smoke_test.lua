@@ -14447,7 +14447,7 @@ test("edit session: combat pauses it: handles, bar, hints and keys go, changes, 
         assert(Mover:IsUnlocked() and Mover:IsPaused(), "paused, not ended")
         assert(not x.dragging and not Snap.IsDragging(), "the drag is ended cleanly")
         for id, h in pairs(Mover.Overlays()) do assert(not h:IsShown(), "handle away: " .. id) end
-        assert(not bar:IsShown() and not Look.Hints():IsShown() and not Q.IsOpen(), "bar, hints and quick settings away")
+        assert(not bar:IsShown() and not Look.HintPill():IsShown() and not Q.IsOpen(), "bar, hints and quick settings away")
         assert(not Look.Veil():IsShown(), "and the veil: the world is bright in a fight")
         assert(keyboard == false and not keys:IsShown(), "the keyboard is free")
         local line = ns.EditBar.PauseLine()
@@ -14468,7 +14468,7 @@ test("edit session: combat pauses it: handles, bar, hints and keys go, changes, 
         S.fire("PLAYER_REGEN_ENABLED")
         S.runTimers(true)
         assert(Mover:IsUnlocked() and not Mover:IsPaused(), "goes on")
-        assert(Look.Veil():IsShown() and bar:IsShown() and Look.Hints():IsShown() and not line:IsShown() and keyboard == true and keys:IsShown(), "bar, hints and keys are back")
+        assert(Look.Veil():IsShown() and bar:IsShown() and Look.HintPill():IsShown() and not line:IsShown() and keyboard == true and keys:IsShown(), "bar, hints and keys are back")
         assert(o:IsShown() and x:IsShown() and Mover.SelectedOverlay() == o and o.look.state == "selected", "handles and selection are back")
         assert(Q.IsOpen() and Q.Current() == o, "and the quick settings that were open")
         assert(Session.Count() == count and bar.num.text == tostring(count), "the changes still count")
@@ -32352,17 +32352,20 @@ do
                 return #a.tag.points == 1 and p[1] == "CENTER" and p[2] == a and a.look.plate.fill.shown == false and a.tagLabel.font[2] == fs[step]
             end
             size(600, 100)
-            assert(middle("xl"), "a large card: the largest step, no sign behind it")
-            size(count * fs.lg + 13, 100)
-            assert(middle("lg"), "narrower: one step down")
+            assert(middle("lg"), "a large card: the largest step, no sign behind it")
+            size(count * fs.base + 13, 100)
+            assert(middle("base"), "narrower: one step down")
+            size(count * fs.sm + 12.1, 100)
+            assert(middle("sm"), "narrower still: the smallest step")
             size(600, 22)
-            assert(middle("base"), "a flat card: the smallest step")
+            assert(middle("base"), "a flat card: one step down")
             size(60, 200)
-            assert(a.tag.points[1][1] == "BOTTOMLEFT" and a.tag.points[1][3] == "TOPLEFT" and a.look.plate.fill.shown, "too narrow: a sign above")
+            assert(a.tag.points[1][1] == "BOTTOMLEFT" and a.tag.points[1][3] == "TOPLEFT" and a.look.plate.fill.shown
+                and a.tagLabel.font[2] == fs.sm, "too narrow: a small sign above")
             -- With the name in the middle the count of stacked handles stands where the sign would.
             size(600, 100)
             local n = a.count.points[1]
-            assert(middle("xl") and n[1] == "BOTTOMLEFT" and n[2] == a and n[3] == "TOPLEFT", "the count above the card")
+            assert(middle("lg") and n[1] == "BOTTOMLEFT" and n[2] == a and n[3] == "TOPLEFT", "the count above the card")
             size(60, 200)
             assert(a.count.points[1][2] == a.tag, "beside the sign otherwise")
         end)
@@ -32373,6 +32376,7 @@ do
     test("edit mode: a dark veil below the handles and above everything else, without a mouse", function()
         screen(function(a)
             local veil = ns.MoverLook.Veil()
+            if not (ns.MoverLook.Hints() and ns.MoverLook.Hints().shown) then ns.MoverLook.HintPill().scripts.OnClick() end
             local C = ns.Theme.color
             assert(veil.shown and veil.parent == UIParent and veil.strata == "DIALOG" and veil._mouse == nil, "shows and takes no mouse")
             assert(veil:GetFrameLevel() < ns.MoverLook.Hints():GetFrameLevel() and ns.MoverLook.Hints():GetFrameLevel() < a:GetFrameLevel(), "veil, hints, handles")
@@ -32380,6 +32384,63 @@ do
             assert(veil.scripts.OnUpdate == nil)
         end)
         assert(not ns.MoverLook.Veil().shown, "gone with the edit mode")
+        ns.Config:Get("moverOptions").keysOpen = false
+    end)
+
+    -- Owner, 26.12.2026: signs lay on top of each other.
+    test("move mode: signs make room for each other; the selected handle and the one under the mouse come first", function()
+        S.stringWidth = function(fs) return #(fs.text or "") * fs.font[2] * 0.5 end
+        local ok, err = pcall(screen, function(a, b, c)
+            local Mover, Look = ns.Mover, ns.MoverLook
+            local function spot(o)
+                local p = o.tag.points[1]
+                return (p[1] == "TOPLEFT" and "under " or "over ") .. p[3]
+            end
+            local ABOVE, BELOW, INSIDE, LOW = "over TOPLEFT", "under BOTTOMLEFT", "under TOPLEFT", "over BOTTOMLEFT"
+            -- Too narrow for their names, on the same spot; a is the smallest, c the largest.
+            solid(a, 300, 300, 30, 100)
+            solid(b, 300, 300, 31, 100)
+            solid(c, 300, 300, 32, 100)
+            Look.Arrange()
+            assert(spot(a) == ABOVE and spot(b) == BELOW and spot(c) == INSIDE, "above, under, inside: " .. spot(a) .. spot(b) .. spot(c))
+            -- The one under the mouse takes the best place, and its sign lies above all handles.
+            c:GetScript("OnEnter")(c)
+            assert(spot(c) == ABOVE and spot(a) == BELOW and spot(b) == INSIDE, "under the mouse: first")
+            assert(c.tag:GetFrameLevel() > a.tag:GetFrameLevel() and c:GetFrameLevel() < a:GetFrameLevel(), "only its sign is raised")
+            -- The selected one goes before it.
+            Mover.Select(b)
+            assert(spot(b) == ABOVE and spot(c) == BELOW and spot(a) == INSIDE, "selected, under the mouse, the rest")
+            assert(b.tag:GetFrameLevel() > a.tag:GetFrameLevel() and b.tag:GetFrameLevel() > c:GetFrameLevel(), "above the others")
+            c:GetScript("OnLeave")(c)
+            assert(spot(b) == ABOVE and spot(a) == BELOW and spot(c) == INSIDE, "the mouse is gone")
+            -- While b is dragged only its own sign is placed; it stays at its best place.
+            solid(b, 600, 300, 31, 100)
+            Mover.PlaceTag(b)
+            assert(spot(b) == ABOVE and spot(a) == BELOW, "the others wait")
+            Look.Arrange()
+            assert(spot(a) == ABOVE and spot(c) == BELOW, "afterwards they move up")
+            -- No room under the card: the bottom of the inside is the last place.
+            Mover.Select(nil)
+            solid(a, 300, 0, 30, 100)
+            solid(b, 300, 0, 31, 100)
+            solid(c, 300, 0, 32, 100)
+            Look.Arrange()
+            assert(spot(a) == ABOVE and spot(b) == INSIDE and spot(c) == LOW, "screen edge: inside, top and bottom")
+            -- Everything taken: the sign stays at its best place.
+            solid(b, 300, 0, 31, 30)
+            solid(a, 300, 0, 30, 30)
+            solid(c, 300, 0, 32, 30)
+            Look.Arrange()
+            assert(spot(a) == ABOVE and spot(b) == INSIDE and spot(c) == ABOVE, "all taken: as without the others")
+            -- A name in the middle blocks nobody.
+            solid(a, 300, 300, 30, 100)
+            solid(b, 600, 600, 31, 100)
+            solid(c, 200, 350, 600, 100)
+            Look.Arrange()
+            assert(c.look.plate.fill.shown == false and spot(a) == ABOVE, "names in the middle do not count")
+        end)
+        S.stringWidth = nil
+        if not ok then error(err, 0) end
     end)
 
     test("edit bar: the raid switch shows one tier at a time and leaves every place alone; quiet pills without gold", function()
@@ -32611,8 +32672,20 @@ do
 
     test("move mode: the key hints stand once at the edge, the tooltip of a handle only names it", function()
         local Look = ns.MoverLook
+        local mo = ns.Config:Get("moverOptions")
+        local function toggle() local p = Look.HintPill() p.scripts.OnClick(p) end
+        assert(ns.Config:Defaults("moverOptions").keysOpen == false and not mo.keysOpen, "folded from the start")
         assert(not (Look.Hints() and Look.Hints().shown), "no hints outside the move mode")
         screen(function(a)
+            local pill = Look.HintPill()
+            assert(pill.shown and pill.text.text == "? " .. ns.L("Tasten") and not (Look.Hints() and Look.Hints().shown), "folded: only the pill")
+            assert(pill.points[1][1] == "BOTTOMLEFT" and pill.points[1][2] == UIParent and pill:GetFrameLevel() > a:GetFrameLevel()
+                and pill:GetFrameLevel() < BorometerEditBar:GetFrameLevel(), "in the corner, above the handles, below the bar")
+            toggle()
+            assert(mo.keysOpen == true and Look.Hints().shown, "a click opens the list")
+            toggle()
+            assert(mo.keysOpen == false and not Look.Hints().shown and pill.shown, "the next one folds it")
+            toggle()
             local hints = Look.Hints()
             assert(hints and hints.shown and #hints.lines == 6 and #hints.caps == 6, "six keys")
             assert(hints.caps[1].text.text == ns.L("Ziehen") and hints.lines[1].text == ns.L("Verschieben (Umschalt: ohne Einrasten)")
@@ -32629,13 +32702,13 @@ do
             assert(title == ns.L(a.entry.label) and lines == 0, "tooltip: the name, no key lines")
             -- Picking moves nothing: no hints.
             ns.Hub:Pick()
-            assert(not hints.shown, "no key hints while picking")
+            assert(not hints.shown and not pill.shown, "no key hints while picking")
             ns.Hub:EndPick()
             if BorometerSettings then BorometerSettings:Hide() end
             ns.Mover:SetUnlocked(true)
-            assert(hints.shown)
+            assert(hints.shown, "open again: the state is kept")
         end)
-        assert(not Look.Hints().shown, "gone with the move mode")
+        assert(not Look.Hints().shown and not Look.HintPill().shown, "gone with the move mode")
         -- Blizzard's Edit Mode: BoroUI's handles stay away, and so do the hints.
         EventRegistry:Trigger("EditMode.Enter")
         assert(not Look.Hints().shown, "no hints in Blizzard's Edit Mode")
@@ -32644,6 +32717,7 @@ do
         local hints = Look.Hints()
         assert(hints.shown and hints.points[1][1] == "BOTTOMLEFT" and hints.points[1][2] == UIParent, "in the corner with the bar open")
         assert(BorometerEditBar:GetFrameLevel() > ns.Mover._overlay("XPBar"):GetFrameLevel(), "the bar stays above the handles")
+        toggle()
         ns.Mover:SetUnlocked(false)
     end)
 end
