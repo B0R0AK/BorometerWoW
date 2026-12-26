@@ -14161,12 +14161,30 @@ test("edit bar: /boro unlock and the menu open BoroUI's own edit mode with its b
         assert(bar.parent == UIParent and bar.strata == "DIALOG", "BoroUI's own frame")
         assert(bar:GetFrameLevel() > Mover._overlay("XPBar"):GetFrameLevel(), "above the handles")
         assert(bar.scripts.OnUpdate == nil, "no OnUpdate")
+        -- "Only shown": the handle of an element that shows nothing goes, and comes back with the switch.
+        do
+            local xp, xo = ns.XPBar and Mover._overlay("XPBar")
+            xo = xp
+            local frame = xo.entry.frame
+            local was = frame:IsShown()
+            assert(xo:IsShown() and bar.onlyShown.checked == false, "off by default: every handle")
+            frame:Hide()
+            bar.onlyShown.scripts.OnClick(bar.onlyShown)
+            assert(bar.onlyShown.checked == true and not xo:IsShown(), "a hidden element loses its handle")
+            frame:Show()
+            Mover.RefreshHandles()
+            assert(xo:IsShown(), "shown again: the handle is back")
+            frame:Hide()
+            bar.onlyShown.scripts.OnClick(bar.onlyShown)
+            assert(bar.onlyShown.checked == false and xo:IsShown(), "switched off: the handle of the hidden element too")
+            frame:SetShown(was)
+        end
         -- From the left: title, a pill per group, grid and snapping; right: count, "…", discard, save.
         for _, g in ipairs(ns.MoverGroups.LIST) do
             local pill = bar.groups[g.key]
             assert(pill and pill.label.text == ns.L(g.label) and pill.active == true, "pill of the group " .. g.key)
         end
-        assert(#bar.flow == #ns.MoverGroups.LIST + 3 and bar.raid and bar.grid and bar.snap, "then the raid tier, grid and snapping")
+        assert(#bar.flow == #ns.MoverGroups.LIST + 4 and bar.raid and bar.grid and bar.snap and bar.onlyShown, "then the raid tier, grid, snapping and only shown")
         assert(bar.save.hot == true and bar.discard.hot == false and bar.moreButton.hot == false, "only Speichern is the hot button")
         assert(bar.save.label.text == ns.L("Speichern") and bar.discard.label.text == ns.L("Verwerfen"))
         assert(bar.word.text == ns.L("Keine Änderungen") and bar.num.text == "", "nothing changed yet")

@@ -20,7 +20,7 @@ local MIN_W, MIN_H = 60, 22
 -- hidden: groups of handles switched off (Core/MoverGroups.lua), per profile.
 -- keysOpen: the key help is open (Core/MoverKeys.lua).
 -- bar (set once moved): place of the edit bar, { x, y } from the top middle of the screen.
-ns.Config:Register("moverOptions", { snap = true, grid = false, gridSize = 16, hidden = {}, keysOpen = false })
+ns.Config:Register("moverOptions", { snap = true, grid = false, gridSize = 16, hidden = {}, keysOpen = false, shownOnly = false })
 
 -- Settings page of an element, by its id.
 local PAGES = {
@@ -468,6 +468,10 @@ function Mover:SetUnlocked(state)
         k:Show()
         ns.Events:Register("GLOBAL_MOUSE_DOWN", keys, onGlobalMouseDown)
         ns.MoverSnap.Collect()  -- Blizzard's frames to snap to, once per visit
+        -- Modules show their previews on entering; "only shown" looks again once they are up.
+        if ns.Config:Get("moverOptions").shownOnly then
+            C_Timer.After(0, function() if unlocked then Mover.RefreshHandles() end end)
+        end
     else
         endDrags()
         k:Hide()
@@ -516,6 +520,8 @@ function Mover.Hovered() return hovered end
 -- Which elements get a handle; a hidden handle takes no mouse and is no snap target.
 local function wanted(entry)
     if entry.inactive or tucked[entry.id] then return false end
+    -- "Only shown": an element that shows nothing right now (no pet, no boss) gets no handle.
+    if ns.Config:Get("moverOptions").shownOnly and not entry.frame:IsVisible() then return false end
     if not Mover.picking and Mover.Hides and Mover.Hides(entry.id) then return false end
     if Mover.Unused and Mover.Unused(entry.id) then return false end
     -- Aside: a raid tier other than the one being edited (Modules/OwnFrames/RaidLayout.lua).

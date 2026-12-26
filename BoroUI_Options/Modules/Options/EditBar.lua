@@ -269,6 +269,9 @@ local function build()
     bar.flow[#bar.flow + 1] = bar.raid
     bar.flow[#bar.flow + 1] = bar.grid
     bar.flow[#bar.flow + 1] = bar.snap
+    -- Hides the handles of elements that show nothing right now.
+    bar.onlyShown = switchPill("Sichtbare", "shownOnly", Mover.RefreshHandles)
+    bar.flow[#bar.flow + 1] = bar.onlyShown
 
     -- Right: save (the one hot button), discard, "…", the count of changed places.
     bar.save = newPill(bar, L("Speichern"), function() leave(false) end)
@@ -326,6 +329,7 @@ function B.Refresh()
         layout()
         bar.grid:Refresh()
         bar.snap:Refresh()
+        bar.onlyShown:Refresh()
         bar:Show()
     end
     for key, pill in pairs(bar.groups) do pill:SetActive(ns.MoverGroups.IsShown(key)) end

@@ -3747,3 +3747,4 @@ T["Zu flach für das Design „Rund“: der Balken ist dort %s hoch."] = "Too lo
 T["/boro status - Bericht für Fehlermeldungen zum Kopieren: Version, Client, Auflösung, Module, Einstellungen, andere Addons, letzte Fehler; ohne Namen"] = "/boro status - report for bug reports, to copy: version, client, resolution, modules, settings, other addons, last errors; without names"
 T["Empfohlen"] = "Recommended"
 T["Empfohlen für %d × %d: %.2f"] = "Recommended for %d × %d: %.2f"
+T["Sichtbare"] = "Shown"
