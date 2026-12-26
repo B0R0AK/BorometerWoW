@@ -96,6 +96,14 @@ local function buildMore()
     end))
     reset.confirm = ns.DesignKit.Confirm(reset, "Plätze zurücksetzen")
     more.reset = reset
+    -- Every element to its default place, moved apart for this screen; "Verwerfen" takes it back.
+    local arrange
+    arrange = row(UI.Button(more, "Für diesen Bildschirm anordnen", wide, function()
+        if arrange.confirm.Click() then return end
+        arrange.confirm.Arm(L("Wirklich alle neu anordnen?"), function() ns.Welcome.Arrange() end)
+    end))
+    arrange.confirm = ns.DesignKit.Confirm(arrange, "Für diesen Bildschirm anordnen")
+    more.arrange = arrange
     local function settings(page)
         return function()
             Session.Leave(function()

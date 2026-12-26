@@ -14,7 +14,7 @@ ADDONS = ["BoroUI", "BoroUI_Options"]
 # Core files that name a table of BoroUI_Options: inside ns.WithOptions, or after a test for nil.
 # A new file here means a new way from the core into the options; keep it going through the loader.
 OPTIONS_CALLERS = {
-    "Core/Mover.lua", "Core/MoverSnap.lua", "Core/Slash.lua", "Modules/DamageMeterSkin/DetailsLook.lua",
+    "Core/Mover.lua", "Core/MoverFit.lua", "Core/MoverSnap.lua", "Core/Slash.lua", "Modules/DamageMeterSkin/DetailsLook.lua",
     "Modules/Options/Hub.lua", "Modules/Options/Widgets.lua", "Modules/OwnFrames/AuraRoles.lua",
     "Modules/RaidControl/Card.lua", "Modules/Skins/Skins.lua", "Modules/XPBar/Tooltip.lua",
 }

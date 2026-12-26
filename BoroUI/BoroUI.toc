@@ -34,6 +34,7 @@ Core\EditLayout.lua
 Core\EditAnchors.lua
 Core\MoverSnap.lua
 Core\MoverGroups.lua
+Core\MoverFit.lua
 Core\Holder.lua
 Core\EditBoxes.lua
 Core\Skin.lua
