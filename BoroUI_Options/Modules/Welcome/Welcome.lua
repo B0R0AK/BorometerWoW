@@ -216,6 +216,8 @@ function W.Places(role, w, h)
     return out
 end
 W.ORDER = { "healer", "dps", "tank" }
+-- The owner's screen (3840 x 1600) in UIParent's units: the places of all roles are made for it.
+W.SCREEN = { w = 2842, h = 1184 }
 
 local copy = ns.Copy
 
@@ -283,6 +285,27 @@ function W.ProfileName(role)
     return p and L(p.name) or nil
 end
 
+-- The role whose base profile runs in this session, or nil. A profile chosen a moment ago
+-- only runs after the reload.
+function W.ProfileRole()
+    local movers = ns.Config:Get("movers")
+    for _, role in ipairs(W.ORDER) do
+        local p = BorometerDB.profiles[W.ProfileName(role)]
+        if type(p) == "table" and p.movers == movers then return role end
+    end
+end
+
+-- "Für diesen Bildschirm anordnen": every element to its default place, in a base profile to
+-- the role's place, moved apart where this screen is too narrow (Core/MoverFit.lua).
+-- only: nothing happens unless the profile in use is the base profile of that role.
+function W.Arrange(only)
+    local role = W.ProfileRole()
+    if only and only ~= role then return end
+    local places = role and W.Places(role, UIParent:GetWidth() or 1920, UIParent:GetHeight() or 1080)
+    if not places then return ns.MoverFit.Arrange() end
+    ns.MoverFit.Arrange(places, { places = W.Places(role, W.SCREEN.w, W.SCREEN.h), w = W.SCREEN.w, h = W.SCREEN.h })
+end
+
 -- The role's group auras as aura elements of the party setting and of every raid tier.
 function W.GroupAuras(p, data)
     local GA = ns.OwnFramesModule and ns.OwnFramesModule.GroupAuras
@@ -329,6 +352,10 @@ function W.UseRole(role, keep)
     local bossAuras = type(boss) == "table" and type(boss.elements) == "table" and boss.elements.debuffs
     if data.ownframes.frames.boss.bossAuras == false and type(bossAuras) == "table" then bossAuras.show = true end
     prof.movers = type(prof.movers) == "table" and prof.movers or {}
+    -- On a narrower screen than the places are made for they are moved apart after the reload
+    -- (Core/MoverFit.lua): only then the frames have the sizes of this profile.
+    BorometerDB.arrangeMovers = BorometerDB.arrangeMovers or {}
+    BorometerDB.arrangeMovers[ns.charKey] = places and (UIParent:GetWidth() or 1920) < W.SCREEN.w and role or nil
     -- The start profile places the tracker itself (top right, the minimap sits at the bottom).
     local tracker = not p.fromStart and W.TrackerPlace()
     if tracker then

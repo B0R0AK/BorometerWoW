@@ -41,12 +41,14 @@ local function relScale(frame)
     if not fs or not us or us == 0 then return 1 end
     return fs / us
 end
+Mover.RelScale = relScale
 
 -- Where a point lies in a rectangle: 0 left or top, 0.5 middle, 1 right or bottom.
 local function fractions(point)
     return point:find("LEFT") and 0 or (point:find("RIGHT") and 1 or 0.5),
         point:find("TOP") and 0 or (point:find("BOTTOM") and 1 or 0.5)
 end
+Mover.Fractions = fractions
 
 -- From the element's centre to the centre of its area (Mover:SetArea), in the element's units.
 local function areaShift(entry)
@@ -66,8 +68,13 @@ local function apply(entry)
     elseif pos then
         frame:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
     else
-        frame:SetPoint(unpack(entry.default))
+        -- entry.fit: the default place on a narrow screen (Core/MoverFit.lua).
+        frame:SetPoint(unpack(entry.fit or entry.default))
     end
+end
+-- An element without a saved place goes to its default place again.
+function Mover.ApplyDefault(entry)
+    if not ns.Config:Get("movers")[entry.id] then ns.Combat:Defer(apply, entry) end
 end
 
 -- New scale for an element that keeps its centre on screen. Out of combat (ns.Combat:Defer).
@@ -120,6 +127,7 @@ function Mover:Register(frame, id, default, label)
     Mover.pendingInactive[id] = nil
     registered[id] = entry
     ns.Combat:Defer(apply, entry)
+    if Mover.Refit then Mover.Refit() end
 end
 
 -- fn runs every frame while the element is dragged in the move mode, and only then.
@@ -549,8 +557,10 @@ function Mover:SetActive(id, on)
         Mover.pendingInactive[id] = not on or nil
         return
     end
+    local was = entry.inactive
     entry.inactive = not on or nil
     if overlays then refreshOne(id, entry, on) end
+    if was ~= entry.inactive and Mover.Refit then Mover.Refit() end
 end
 
 -- /boro unlock: into the edit mode, or out of it (asks when places were changed).

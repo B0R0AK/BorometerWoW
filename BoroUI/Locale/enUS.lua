@@ -1701,6 +1701,8 @@ T["Karte und Tracker"] = "Map and tracker"
 T["Sonstiges"] = "Other"
 T["BoroUI-Einstellungen öffnen"] = "Open BoroUI settings"
 T["Plätze zurücksetzen"] = "Reset places"
+T["Für diesen Bildschirm anordnen"] = "Arrange for this screen"
+T["Wirklich alle neu anordnen?"] = "Really arrange all anew?"
 -- Blizzard's meter settings on the meter page (02.12.2026)
 T["/boro meterlayout - Blizzards Meter-Einstellungen im aktiven Edit-Mode-Layout auflisten (Fehlersuche)"] = "/boro meterlayout - list Blizzard's meter settings in the active Edit Mode layout (for bug reports)"
 T["Aus Blizzards Edit-Mode-Layout: Balkenhöhe, Abstand, Text, Zahlen"] = "From Blizzard's Edit Mode layout: bar height, spacing, text, numbers"

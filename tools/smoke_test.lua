@@ -36193,4 +36193,395 @@ test("heads, bars and power colours come from one place each", function()
     if not ok then error(err, 0) end
 end)
 
+-- Default places on a narrow screen (Core/MoverFit.lua) ---------------------------------------
+do
+    local Mover, Fit, W, Session = ns.Mover, ns.MoverFit, ns.Welcome, ns.MoverSession
+    local function fr(point)
+        return point:find("LEFT") and 0 or (point:find("RIGHT") and 1 or 0.5),
+            point:find("TOP") and 0 or (point:find("BOTTOM") and 1 or 0.5)
+    end
+    -- The rectangle of an element at pos = { point, relPoint, x, y }, from the bottom left corner.
+    -- A saved place is that of the element's area; the element sits in the area's top left corner.
+    local function box(e, pos, saved, w, h)
+        local s = Mover.RelScale(e.frame)
+        local fw, fh = (e.frame:GetWidth() or 0) * s, (e.frame:GetHeight() or 0) * s
+        local aw, ah = fw, fh
+        if saved and e.areaW then aw, ah = e.areaW * s, e.areaH * s end
+        local px, py = fr(pos[1])
+        local rx, ry = fr(pos[2])
+        local l = rx * w + pos[3] * s - px * aw
+        local t = (1 - ry) * h + pos[4] * s + py * ah
+        return { id = e.id, l = l, r = l + fw, t = t, b = t - fh }
+    end
+    local function hit(a, b) return a.l < b.r - 0.5 and b.l < a.r - 0.5 and a.b < b.t - 0.5 and b.b < a.t - 0.5 end
+    -- Never on screen together: the party hides in a raid, one raid tier at a time.
+    local function apart(a, b)
+        return (a == "Unit_party" or a:find("^Unit_raid")) and (b == "Unit_party" or b:find("^Unit_raid")) and true
+    end
+    -- Every element in use where it stands with the saved places `set` (else at its default place,
+    -- fitted or raw), and the pairs that overlap.
+    local function layout(set, fitted, w, h)
+        local list, pairsHit = {}, {}
+        Mover.Each(function(id, e)
+            local d = fitted and e.fit or e.default
+            if set and set[id] then
+                list[#list + 1] = box(e, set[id], true, w, h)
+            else
+                list[#list + 1] = box(e, { d[1], d[3], d[4], d[5] }, false, w, h)
+            end
+        end)
+        for i, a in ipairs(list) do
+            for j = i + 1, #list do
+                local b = list[j]
+                if hit(a, b) and not apart(a.id, b.id) then pairsHit[a.id < b.id and a.id .. "|" .. b.id or b.id .. "|" .. a.id] = true end
+            end
+        end
+        return list, pairsHit
+    end
+    local function count(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
+    -- No pair overlaps that does not on the reference screen, and all of it is on the screen.
+    local function assertFits(what, list, pairsHit, ref, w, h)
+        for _, b in ipairs(list) do
+            assert(b.l >= -0.5 and b.r <= w + 0.5 and b.b >= -0.5 and b.t <= h + 0.5, ("%s: %s on the screen"):format(what, b.id))
+        end
+        for key in pairs(pairsHit) do assert(ref[key], ("%s: %s lie on each other"):format(what, key)) end
+    end
+    local gw, gh = rawget(UIParent, "GetWidth"), rawget(UIParent, "GetHeight")
+    local function screen(w, h)
+        function UIParent:GetWidth() return w end
+        function UIParent:GetHeight() return h end
+    end
+    local function restore()
+        UIParent.GetWidth, UIParent.GetHeight = gw, gh
+        Fit.Defaults(true)
+        S.runTimers()
+    end
+    local function guarded(fn)
+        local ok, err = pcall(fn)
+        restore()
+        if not ok then error(err, 0) end
+    end
+    local function points()
+        local out = {}
+        Mover.Each(function(id, e)
+            local p = e.frame.points and e.frame.points[1]
+            out[id] = p and table.concat({ tostring(p[1]), tostring(p[3]), tostring(p[4]), tostring(p[5]) }, " ") or ""
+        end)
+        return out
+    end
+    local REF = Fit.REFERENCE_WIDTH
+    local H = 768
+
+    test("mover fit: from the reference width on every default place is as before", function()
+        guarded(function()
+            assert(REF == 1820, "the narrowest 21:9 screen at a height of 768")
+            local movers = ns.Config:Get("movers")
+            local keep = ns.Copy(movers)
+            wipe(movers)
+            Mover:Reapply()
+            S.runTimers()
+            local before = points()
+            assert(count(before) > 10, "elements are registered")
+            for _, w in ipairs({ REF, 1843, 2842 }) do
+                screen(w, H)
+                Fit.Defaults(true)
+                S.runTimers()
+                assert(not Fit.narrow, w .. ": not narrow")
+                local now = points()
+                Mover.Each(function(id, e)
+                    assert(e.fit == nil, w .. ": no fitted place for " .. id)
+                    assert(now[id] == before[id], w .. ": " .. id .. " stands as before")
+                    local d, p = e.default, e.frame.points[1]
+                    assert(p[1] == d[1] and p[3] == d[3] and p[4] == d[4] and p[5] == d[5], id .. " at its default place")
+                end)
+                -- The button there is "Plätze zurücksetzen": nothing is saved.
+                if not W.ProfileRole() then
+                    movers.XPBar = { "CENTER", "CENTER", 12, 34, 2 }
+                    Fit.Arrange()
+                    assert(next(movers) == nil, w .. ": arranging saves nothing on a wide screen")
+                end
+            end
+            for id, pos in pairs(keep) do movers[id] = pos end
+            Mover:Reapply()
+        end)
+    end)
+
+    test("mover fit: on 16:9, 16:10 and 4:3 no default places lie on each other that do not on 21:9", function()
+        guarded(function()
+            local movers = ns.Config:Get("movers")
+            local keep = ns.Copy(movers)
+            wipe(movers)
+            local moved = 0
+            for _, w in ipairs({ 1365, 1228, 1024 }) do
+                screen(w, H)
+                local _, ref = layout(nil, false, REF, H)
+                local _, raw = layout(nil, false, w, H)
+                Fit.Defaults(true)
+                S.runTimers()
+                assert(Fit.narrow, w .. ": narrow")
+                local list, now = layout(nil, true, w, H)
+                assertFits("defaults at " .. w, list, now, ref, w, H)
+                local new = 0
+                for key in pairs(raw) do if not ref[key] then new = new + 1 end end
+                Mover.Each(function(id, e)
+                    if e.fit then
+                        moved = moved + 1
+                        -- The element stands there, and nothing is saved for it.
+                        local p = e.frame.points[1]
+                        assert(p[1] == e.fit[1] and p[3] == e.fit[3] and p[4] == e.fit[4] and p[5] == e.fit[5], id .. " at its fitted place")
+                        assert(e.fit[1] == e.default[1] and e.fit[3] == e.default[3], id .. " keeps its anchor")
+                    end
+                end)
+                assert(next(movers) == nil, "a fitted default place is not a saved one")
+                if w == 1024 then assert(new > 0 and moved > 0, "4:3: the raw default places do lie on each other") end
+            end
+            for id, pos in pairs(keep) do movers[id] = pos end
+            Mover:Reapply()
+        end)
+    end)
+
+    test("mover fit: a saved place stays; only an element never moved follows the screen", function()
+        guarded(function()
+            local movers = ns.Config:Get("movers")
+            local keep = ns.Copy(movers)
+            wipe(movers)
+            screen(1024, H)
+            Fit.Defaults(true)
+            S.runTimers()
+            local id, entry
+            Mover.Each(function(i, e) if e.fit and (not id or i < id) then id, entry = i, e end end)
+            assert(id, "an element is moved at 4:3")
+            local d = entry.default
+            movers[id] = { d[1], d[3], d[4], d[5], 2 }
+            Mover:Reapply()
+            Fit.Defaults(true)
+            S.runTimers()
+            local p = entry.frame.points[1]
+            assert(#entry.frame.points == 1 and p[3] == d[3] and p[4] == d[4] and p[5] == d[5], "the saved place holds")
+            assert(movers[id][3] == d[4] and movers[id][4] == d[5] and count(movers) == 1, "and nothing else is saved")
+            -- "Position zurücksetzen": back to the place for this screen.
+            Mover:ResetOne(id)
+            S.runTimers()
+            p = entry.frame.points[1]
+            assert(movers[id] == nil and p[4] == entry.fit[4] and p[5] == entry.fit[5], "a reset goes to the fitted place")
+            -- A later change of the resolution moves nothing by itself.
+            local before = points()
+            screen(1365, H)
+            Fit.Defaults()
+            S.runTimers()
+            local now = points()
+            for i, at in pairs(before) do assert(now[i] == at, i .. " stays when the resolution changes") end
+            for i, pos in pairs(keep) do movers[i] = pos end
+            Mover:Reapply()
+        end)
+    end)
+
+    test("mover fit: an element that registers later gets its place for the screen too", function()
+        guarded(function()
+            local movers = ns.Config:Get("movers")
+            local keep = ns.Copy(movers)
+            wipe(movers)
+            screen(1024, H)
+            Fit.Defaults(true)
+            S.runTimers()
+            local player
+            Mover.Each(function(id, e) if id == "Unit_player" then player = e end end)
+            local at = player.frame.points[1]
+            local late = CreateFrame("Frame", nil, UIParent)
+            late:SetSize(100, 30)
+            -- From the left edge: on the player frame at 4:3, far from it on 21:9.
+            Mover:Register(late, "FitLate", { "LEFT", "LEFT", 150, -180 }, "Late")
+            assert(late.points[1][4] == 150 and late.points[1][5] == -180, "at once at its raw default place")
+            S.runTimers(true)
+            local entry
+            Mover.Each(function(id, e) if id == "FitLate" then entry = e end end)
+            assert(entry.fit and (late.points[1][4] ~= 150 or late.points[1][5] ~= -180), "one frame later beside the player frame")
+            assert(player.frame.points[1] == at or (player.frame.points[1][4] == at[4] and player.frame.points[1][5] == at[5]),
+                "the unit frame keeps its place")
+            local list, now = layout(nil, true, 1024, H)
+            local _, ref = layout(nil, false, REF, H)
+            assertFits("with the late element", list, now, ref, 1024, H)
+            -- In combat the places are worked out after the fight.
+            Mover:SetActive("FitLate", false)
+            S.runTimers(true)
+            S.inCombat = true
+            Mover:SetActive("FitLate", true)
+            S.runTimers(true)
+            local waiting = ns.Combat:Pending()
+            S.inCombat = false
+            S.fire("PLAYER_REGEN_ENABLED")
+            assert(waiting >= 1 and ns.Combat:Pending() == 0, "combat: worked out afterwards")
+            Mover:SetActive("FitLate", false)
+            for id, pos in pairs(keep) do movers[id] = pos end
+            Mover:Reapply()
+        end)
+    end)
+
+    test("mover fit: 'Für diesen Bildschirm anordnen' asks, arranges all, can be discarded, waits in combat", function()
+        guarded(function()
+            assert(not W.ProfileRole(), "no base profile in use")
+            local movers = ns.Config:Get("movers")
+            local keep = ns.Copy(movers)
+            wipe(movers)
+            screen(1024, H)
+            Fit.Defaults(true)
+            S.runTimers()
+            -- Two elements dragged onto each other, as a profile made on a wide screen has them.
+            local ids = {}
+            Mover.Each(function(id) ids[#ids + 1] = id end)
+            table.sort(ids)
+            for _, id in ipairs(ids) do movers[id] = { "CENTER", "CENTER", 0, 0, 2 } end
+            Mover:Reapply()
+            Mover:SetUnlocked(true)
+            local bar = ns.EditBar.Frame()
+            if not (ns.EditBar.More() and ns.EditBar.More():IsShown()) then tap(bar.moreButton) end
+            local more = ns.EditBar.More()
+            assert(more.arrange and more.arrange.label.text == ns.L("Für diesen Bildschirm anordnen"), "the button in the fold-out")
+            tap(more.arrange)
+            assert(more.arrange.armed and movers[ids[1]][3] == 0 and count(movers) == #ids, "the first click only asks")
+            tap(more.arrange)
+            S.runTimers()
+            local _, ref = layout(nil, false, REF, H)
+            local list, now = layout(movers, true, 1024, H)
+            assertFits("arranged at 1024", list, now, ref, 1024, H)
+            assert(count(movers) == #ids and movers[ids[1]][3] ~= 0 or movers[ids[1]][4] ~= 0 or movers[ids[2]][3] ~= 0
+                or movers[ids[2]][4] ~= 0, "every place is saved, away from the middle")
+            Mover.Each(function(id, e)
+                local pos, p = movers[id], e.frame.points[1]
+                if not pos then
+                    local d = e.fit or e.default
+                    assert(p[1] == d[1] and p[4] == d[4] and p[5] == d[5], id .. " at its default place")
+                elseif not e.areaW then
+                    assert(p[1] == pos[1] and p[3] == pos[2] and p[4] == pos[3] and p[5] == pos[4], id .. " at its arranged place")
+                end
+            end)
+            assert(Session.Count() > 0, "arranging counts as changes of the visit")
+            Session.Discard()
+            S.runTimers()
+            assert(not Mover:IsUnlocked() and count(movers) == #ids and movers[ids[1]][3] == 0 and movers[ids[1]][4] == 0,
+                "Verwerfen takes it back")
+            -- In combat nothing moves; it runs when the fight ends.
+            S.inCombat = true
+            Fit.Arrange()
+            assert(count(movers) == #ids and movers[ids[1]][3] == 0, "combat: waits")
+            S.inCombat = false
+            S.fire("PLAYER_REGEN_ENABLED")
+            S.runTimers()
+            list, now = layout(movers, true, 1024, H)
+            assertFits("arranged after combat", list, now, ref, 1024, H)
+            assert(movers[ids[1]][1] ~= "CENTER" or movers[ids[2]][1] ~= "CENTER", "combat over: arranged")
+            wipe(movers)
+            for id, pos in pairs(keep) do movers[id] = pos end
+            Mover:Reapply()
+        end)
+    end)
+
+    test("mover fit: a base profile chosen on a narrow screen is arranged once after the reload", function()
+        local saved = ns.Config:ProfileName()
+        local made = {}
+        -- The holders earlier tests made are not part of the game: out of use here.
+        local zoo = {}
+        Mover.Each(function(id)
+            if id:find("test") or id == "TestLayout" or id == "Holder_fitplain" then zoo[#zoo + 1] = id end
+        end)
+        for _, id in ipairs(zoo) do Mover:SetActive(id, false) end
+        guarded(function()
+            local SW, SH = W.SCREEN.w, W.SCREEN.h
+            assert(SW == 2842 and SH == 1184, "the screen the roles' places are made for")
+            BorometerDB.arrangeMovers = nil
+            for _, role in ipairs({ "dps", "healer" }) do
+                local name = W.ProfileName(role)
+                made[name] = BorometerDB.profiles[name] and ns.Copy(BorometerDB.profiles[name]) or false
+                -- Chosen for the first time on each screen.
+                local function fresh()
+                    ns.Config:UseProfile(saved)
+                    ns.Config._init()
+                    BorometerDB.profiles[name] = nil
+                end
+                -- The reload after the choice: the chosen profile runs.
+                local function reload()
+                    ns.Config._init()
+                    Mover:Reapply()
+                    S.runTimers()
+                end
+                fresh()
+                -- On the owner's screen: the places as they are, nothing waits.
+                screen(SW, SH)
+                Fit.Defaults(true)
+                W.UseRole(role)
+                assert(W.ProfileRole() ~= role, "the chosen profile only runs after the reload")
+                reload()
+                assert(W.ProfileRole() == role and BorometerDB.arrangeMovers[ns.charKey] == nil, role .. ": nothing to arrange at home")
+                local movers = ns.Config:Get("movers")
+                local own = W.Places(role, SW, SH)
+                local _, ref = layout(own, true, SW, SH)
+                W.Arrange()
+                for id, pos in pairs(own) do
+                    assert(movers[id] and movers[id][3] == pos[3] and movers[id][4] == pos[4], role .. ": " .. id .. " as the owner placed it")
+                end
+                assert(count(movers) == count(own), role .. ": nothing else saved at home")
+                for _, w in ipairs({ 1365, 1228, 1024 }) do
+                    fresh()
+                    screen(w, H)
+                    Fit.Defaults(true)
+                    W.UseRole(role)
+                    reload()
+                    movers = ns.Config:Get("movers")
+                    assert(BorometerDB.arrangeMovers[ns.charKey] == role, role .. ": waits for the reload")
+                    local raw = W.Places(role, w, H)
+                    assert(movers.Unit_player[3] == raw.Unit_player[3], "until then the places are the role's")
+                    local _, rawPairs = layout(movers, true, w, H)
+                    local before = 0
+                    for key in pairs(rawPairs) do if not ref[key] then before = before + 1 end end
+                    assert(before > 0, role .. ": the role's places lie on each other at " .. w)
+                    -- After the reload, once the world is entered.
+                    Fit.Pending()
+                    S.runTimers()
+                    assert(BorometerDB.arrangeMovers[ns.charKey] == nil, "once")
+                    local list, now = layout(movers, true, w, H)
+                    if w > 1024 then
+                        assertFits(role .. " at " .. w, list, now, ref, w, H)
+                    else
+                        -- 4:3 has no room for all of a layout made for 21:9 (the healer's loot window
+                        -- finds no free spot beside the three raid tiers): what finds none stays where
+                        -- it is. All of it is on the screen, and fewer pairs overlap.
+                        assertFits(role .. " at " .. w, list, {}, ref, w, H)
+                        local left = 0
+                        for key in pairs(now) do if not ref[key] then left = left + 1 end end
+                        assert(left < before, ("%s at %d: %d pairs overlap, %d before"):format(role, w, left, before))
+                    end
+                    local again = ns.Copy(movers)
+                    Fit.Pending()
+                    S.runTimers()
+                    for id, pos in pairs(again) do assert(movers[id][3] == pos[3] and movers[id][4] == pos[4], "not a second time") end
+                end
+            end
+            -- The profile in use is another one by then: its places are left alone.
+            screen(1024, H)
+            ns.Config:UseProfile(saved)
+            ns.Config._init()
+            BorometerDB.profiles[W.ProfileName("dps")] = nil
+            W.UseRole("dps")
+            assert(BorometerDB.arrangeMovers[ns.charKey] == "dps")
+            ns.Config:UseProfile(saved)
+            local movers = ns.Config:Get("movers")
+            movers.XPBar = { "CENTER", "CENTER", 12, 34, 2 }
+            local n = count(movers)
+            Fit.Pending()
+            S.runTimers()
+            assert(movers.XPBar[3] == 12 and count(movers) == n and BorometerDB.arrangeMovers[ns.charKey] == nil,
+                "another profile is not arranged")
+            movers.XPBar = nil
+        end)
+        ns.Config:UseProfile(saved)
+        ns.Config._init()
+        for name, old in pairs(made) do BorometerDB.profiles[name] = old or nil end
+        BorometerDB.arrangeMovers = nil
+        for _, id in ipairs(zoo) do Mover:SetActive(id, true) end
+        Mover:Reapply()
+        S.runTimers()
+    end)
+end
+
+
 print(("OK %d tests"):format(passed))
