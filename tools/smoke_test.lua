@@ -14182,27 +14182,30 @@ test("edit bar: /boro unlock and the menu open BoroUI's own edit mode with its b
             assert(bar.onlyShown.checked == false and xo:IsShown(), "switched off: the handle of the hidden element too")
             frame:SetShown(was)
         end
-        -- From the left: title, a pill per group, grid and snapping; right: count, "…", discard, save.
-        for _, g in ipairs(ns.MoverGroups.LIST) do
-            local pill = bar.groups[g.key]
-            assert(pill and pill.label.text == ns.L(g.label) and pill.active == true, "pill of the group " .. g.key)
-        end
-        assert(#bar.flow == #ns.MoverGroups.LIST + 4 and bar.raid and bar.grid and bar.snap and bar.onlyShown, "then the raid tier, grid, snapping and only shown")
+        -- From the left: title, one pill for the groups, one for the raid size, the switches; right: number, "…", discard, save.
+        local total = #ns.MoverGroups.LIST
+        assert(bar.groups.label.text == ("%s %d/%d"):format(ns.L("Gruppen"), total, total) and bar.groups.active == true, "one pill counts the groups")
+        assert(#bar.flow == 5 and bar.flow[1] == bar.groups and bar.flow[2] == bar.raid and bar.flow[3] == bar.grid
+            and bar.flow[4] == bar.snap and bar.flow[5] == bar.onlyShown, "then the raid size, grid, snapping and only shown")
         assert(bar.save.hot == true and bar.discard.hot == false and bar.moreButton.hot == false, "only Speichern is the hot button")
         assert(bar.save.label.text == ns.L("Speichern") and bar.discard.label.text == ns.L("Verwerfen"))
-        assert(bar.word.text == ns.L("Keine Änderungen") and bar.num.text == "", "nothing changed yet")
+        assert(not bar.count:IsShown() and bar.num.text == "", "nothing changed yet: no number")
         -- Start place: top middle, 60 below the edge. One line on a wide screen.
         local at = bar.points[1]
         assert(#bar.points == 1 and at[1] == "TOP" and at[2] == UIParent and at[3] == "TOP" and at[4] == 0 and at[5] == -60,
             "start place below the top edge")
         assert(bar.rows == 1 and bar.h == 34, "one line")
+        assert(bar.raid:IsShown() and bar.w < 620, "a third of the screen at most: " .. bar.w)
+        local last = bar.onlyShown
+        assert(last.points[1][4] + last.w <= bar.w - 12 - bar.save.w - 5 - bar.discard.w - 5 - bar.moreButton.w - bar.count.w,
+            "the switches end before the number")
         -- Behind "…": what the old panel under Blizzard's window offered.
         assert(ns.EditBar.More() == nil or not ns.EditBar.More():IsShown(), "folded at first")
         tap(bar.moreButton)
         local more = ns.EditBar.More()
         assert(more:IsShown() and more.parent == bar, "\"…\" folds out")
-        assert(more.perLayout and more.step and more.x and more.y and more.all and more.none and more.reset and more.open
-            and more.meter and more.blizzard and more.blizzardNow, "places per layout, grid size, typed place, all, none, reset, settings, meter, Edit Mode")
+        assert(more.perLayout and more.step and more.x and more.y and more.reset and more.open
+            and more.meter and more.blizzard and more.blizzardNow, "places per layout, grid size, typed place, reset, settings, meter, Edit Mode")
         assert(more.perLayout.label.text == ns.L("Plätze je Layout"))
         tap(bar.moreButton)
         assert(not more:IsShown(), "and in again")
@@ -14215,9 +14218,9 @@ test("edit bar: /boro unlock and the menu open BoroUI's own edit mode with its b
         assert(Mover:IsUnlocked() and bar:IsShown(), "and never closes it")
         -- A narrow screen: the switches wrap, nothing leaves the bar.
         Mover:SetUnlocked(false)
-        UIParent.w = 800
+        UIParent.w = 500
         Mover:SetUnlocked(true)
-        assert(bar.w == 760 and bar.rows > 1 and bar.h == 34 + (bar.rows - 1) * 28, "wraps on a narrow screen: " .. tostring(bar.rows))
+        assert(bar.w == 460 and bar.rows > 1 and bar.h == 34 + (bar.rows - 1) * 28, "wraps on a narrow screen: " .. tostring(bar.rows))
         for i, item in ipairs(bar.flow) do
             local x = item.points[1][4]
             assert(item.points[1][2] == bar and x >= 0 and x + item.w <= bar.w, "item " .. i .. " inside the bar")
@@ -14252,7 +14255,7 @@ test("edit bar: dragged by its title, the place is remembered; a double click pu
     end)
 end)
 
-test("edit bar: group pills hide handles for real and the profile remembers; all, none and reset behind \"…\"", function()
+test("edit bar: the list of groups hides handles for real and the profile remembers; all and none in the list, reset behind \"…\"", function()
     editVisit(function(Mover)
         local G = ns.MoverGroups
         assert(G.Of("Unit_player") == "unit" and G.Of("Unit_classpower") == "unit" and G.Of("CastBar_target") == "cast"
@@ -14268,27 +14271,63 @@ test("edit bar: group pills hide handles for real and the profile remembers; all
         local frame = unit.entry.frame
         local frameShown, framePoints = frame.shown, frame.points
         Mover.Select(unit)
-        tap(bar.groups.unit)
+        assert(not (bar.groupList and bar.groupList:IsShown()), "the list is closed at first")
+        tap(bar.groups)
+        local list = bar.groupList
+        assert(list:IsShown() and list.parent == bar, "a click opens the list")
+        for _, g in ipairs(G.LIST) do
+            local row = list.rows[g.key]
+            assert(row.label.text == ns.L(g.label) and row.checked == true, "row of the group " .. g.key)
+        end
+        local function count(n) return bar.groups.label.text == ("%s %d/%d"):format(ns.L("Gruppen"), n, #G.LIST) end
+        tap(list.rows.unit)
+        assert(list:IsShown(), "the list stays open")
         assert(not unit.shown and xp.shown, "unit frame handles are gone, the rest stays")
         assert(Mover.SelectedOverlay() == nil, "a hidden handle is not the selection")
         assert(frame.shown == frameShown and frame.points == framePoints, "the element itself is untouched")
         assert(hidden.unit == true and ns.Config:Get("moverOptions").hidden == hidden, "kept in the profile")
-        assert(bar.groups.unit.active == false and bar.groups.other.active == true, "the pills show it")
+        assert(list.rows.unit.checked == false and list.rows.other.checked == true, "the rows show it")
+        assert(count(#G.LIST - 1) and bar.groups.active == false, "the pill counts and is dim")
         for id, o in pairs(Mover.Overlays()) do
             if G.Of(id) == "unit" then assert(not o:IsShown(), id .. " still shows") end
         end
         -- Remembered over the next visit of BoroUI's own mode.
         Mover:SetUnlocked(false)
         Mover:SetUnlocked(true)
-        assert(not unit.shown and xp.shown and bar.groups.unit.active == false, "remembered")
+        assert(not unit.shown and xp.shown and list.rows.unit.checked == false and count(#G.LIST - 1), "remembered")
+        assert(not list:IsShown(), "the next visit starts with the list closed")
         -- None and All.
-        if not (ns.EditBar.More() and ns.EditBar.More():IsShown()) then tap(bar.moreButton) end
-        local more = ns.EditBar.More()
-        tap(more.none)
+        tap(bar.groups)
+        tap(list.none)
         for id, o in pairs(Mover.Overlays()) do assert(not o:IsShown(), id .. " shows after 'Keine'") end
-        assert(bar.groups.other.active == false)
-        tap(more.all)
-        assert(unit.shown and xp.shown and next(hidden) == nil and bar.groups.unit.active == true, "'Alle' brings them back")
+        assert(list.rows.other.checked == false and count(0))
+        tap(list.all)
+        assert(unit.shown and xp.shown and next(hidden) == nil and list.rows.unit.checked == true and count(#G.LIST)
+            and bar.groups.active == true, "'Alle' brings them back")
+        -- Closing: a click beside it, Escape, the pill, the fold-out behind "…".
+        list.mouseOver = true
+        S.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+        assert(list:IsShown(), "a click in the list keeps it")
+        list.mouseOver = nil
+        S.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+        assert(not list:IsShown(), "a click beside it closes")
+        tap(bar.groups)
+        local propagated
+        function list:SetPropagateKeyboardInput(v) propagated = v end
+        list:GetScript("OnKeyDown")(list, "W")
+        assert(list:IsShown() and propagated == true, "other keys go to the game")
+        list:GetScript("OnKeyDown")(list, "ESCAPE")
+        assert(not list:IsShown() and propagated == false and Mover:IsUnlocked(), "Escape closes only the list")
+        list.SetPropagateKeyboardInput = nil
+        tap(bar.groups)
+        tap(bar.groups)
+        assert(not list:IsShown(), "so does the pill")
+        tap(bar.groups)
+        tap(bar.moreButton)
+        local more = ns.EditBar.More()
+        assert(more:IsShown() and not list:IsShown(), "only one of the two is open")
+        tap(bar.groups)
+        assert(list:IsShown() and not more:IsShown(), "and the other way round")
         -- Reset asks once more.
         local movers = ns.Config:Get("movers")
         movers.XPBar = { "CENTER", "CENTER", 12, 34, 2 }
@@ -14309,10 +14348,21 @@ test("edit session: the bar counts changed places; Speichern keeps them, Verwerf
         assert(Mover.Snapshot().XPBar[3] == 5 and Mover.Snapshot() ~= movers, "the places at the start are copied")
         move("XPBar", 100, 50)
         assert(movers.XPBar[3] == 100 and movers.XPBar[4] == 50, "a change is in the saved places at once (it survives a reload)")
-        assert(Session.Count() == 1 and bar.num.text == "1" and bar.word.text == ns.L("Änderung"), "one change")
-        assert(bar.num.tc[1] == ns.Theme.color.gold[1] and bar.word.tc[1] ~= ns.Theme.color.gold[1], "only the number is gold")
+        assert(Session.Count() == 1 and bar.num.text == "1" and bar.count:IsShown(), "one change")
+        assert(bar.num.tc[1] == ns.Theme.color.gold[1], "the number is gold")
+        local head
+        local oldText = GameTooltip.SetText
+        GameTooltip.SetText = function(_, t) head = t end
+        local function hover()
+            for _, h in ipairs(bar.count.hooks) do if h[1] == "OnEnter" then h[2](bar.count) end end
+            return head
+        end
+        local one = hover()
         move("QuestTracker", -200, 0)
-        assert(Session.Count() == 2 and bar.num.text == "2" and bar.word.text == ns.L("Änderungen"), "two changes")
+        assert(Session.Count() == 2 and bar.num.text == "2", "two changes")
+        local two = hover()
+        GameTooltip.SetText = oldText
+        assert(one == "1 " .. ns.L("Änderung") and two == "2 " .. ns.L("Änderungen"), "the tooltip says what the number counts")
         move("XPBar", 5, 6)
         assert(Session.Count() == 1 and bar.num.text == "1", "moved back to its start: no change")
         -- Verwerfen: every place as at the start, and out.
@@ -14496,7 +14546,7 @@ test("edit session: combat pauses it: handles, bar, hints and keys go, changes, 
         for id, h in pairs(Mover.Overlays()) do
             if G.Of(id) == "cast" then assert(not h:IsShown(), "group still off: " .. id) end
         end
-        assert(bar.groups.cast.active == false)
+        assert(bar.groups.active == false and not ns.MoverGroups.IsShown("cast"))
         G.SetShown("cast", true)
         -- Verwerfen after the pause still knows the start.
         Session.Discard()
@@ -32602,7 +32652,7 @@ do
         if not ok then error(err, 0) end
     end)
 
-    test("edit bar: the raid switch shows one tier at a time and leaves every place alone; quiet pills without gold", function()
+    test("edit bar: the raid pill goes round the tiers, shows one at a time and leaves every place alone; quiet pills without gold", function()
         screen(function()
             local Mover, G, C = ns.Mover, ns.MoverGroups, ns.Theme.color
             local R = ns.OwnFramesModule.Raid
@@ -32615,13 +32665,19 @@ do
                 for _, t in ipairs(R.Tiers()) do
                     if shown("Unit_" .. t.id) ~= (t.id == id) then return false end
                 end
-                for _, b in ipairs(w.buttons) do if b.active ~= (b.tier == id) then return false end end
-                return true
+                return w.label.text == R.Label(id)
             end
-            assert(w.shown and #w.buttons == 3 and w.buttons[2].label.text == "21\226\128\14730", "a button per tier")
+            assert(w.shown and #R.Tiers() == 3 and w.label.text == "Raid 1\226\128\14720", "one pill names the tier")
             assert(one("raid20"), "no raid: 1-20")
-            local b40 = w.buttons[3]
-            b40.scripts.OnClick(b40)
+            local width = w.w
+            w.scripts.OnClick(w)
+            assert(one("raid30"), "a click: the next tier")
+            w.scripts.OnClick(w)
+            assert(one("raid40"), "and the next")
+            w.scripts.OnClick(w)
+            assert(one("raid20") and w.w == width, "and round again, as wide as before")
+            w.scripts.OnClick(w)
+            w.scripts.OnClick(w)
             assert(one("raid40") and Mover.SelectedOverlay() == Mover._overlay("Unit_raid40"), "the other tier, selected")
             assert(movers.Unit_raid30[3] == 7 and movers.Unit_raid40[3] == 9 and movers.Unit_raid40[4] == 10
                 and ns.MoverSession.Count() == 2, "switching writes no place")
@@ -32635,7 +32691,8 @@ do
             assert(one("raid20"), "the choice is forgotten on leaving")
             -- Pills: on is filled, off is only an edge; neither is gold.
             local bar = BorometerEditBar
-            local pill = bar.groups.cast
+            local pill = bar.snap
+            if not pill.active then pill.scripts.OnClick(pill) end
             assert(pill.active and pill.plate.flat.a == 1 and pill.label.tc[1] == C.text[1], "on: filled and bright")
             pill.scripts.OnClick(pill)
             assert(not pill.active and pill.plate.flat.a == 0 and pill.label.tc[1] == C.dimmer[1], "off: empty and dim")

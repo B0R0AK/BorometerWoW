@@ -1,7 +1,7 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- Edit bar, second part: the fold-out behind "…", the way into Blizzard's Edit Mode and
+-- Edit bar, second part: the list of groups, the fold-out behind "…", the way into Blizzard's Edit Mode and
 -- BoroUI's button beside Blizzard's Edit Mode window.
 local B = ns.EditBar
 local Theme = ns.Theme
@@ -21,6 +21,45 @@ function B.BlizzardButton(parent, width, text, pending)
     b:HookScript("PreClick", function() B.pending = pending end)
     b:HookScript("PostClick", function() B.pending = nil end)
     return b
+end
+
+-- The list below the pill "Gruppen": a switch per group of handles, then all and none.
+function B.BuildGroupList()
+    local UI, G, bar = ns.UI, ns.MoverGroups, B.Frame()
+    local list = CreateFrame("Frame", nil, bar)
+    list:SetFrameLevel(bar:GetFrameLevel() + 10)
+    list:SetPoint("TOPLEFT", bar.groups, "BOTTOMLEFT", 0, -12)
+    list:SetClampedToScreen(true)
+    list:EnableMouse(true)
+    Theme:Plate(list, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
+    list.rows = {}
+    local y = -PAD
+    for _, g in ipairs(G.LIST) do
+        local row = UI.Check(list, 176, g.label, function() return G.IsShown(g.key) end,
+            function(on) G.SetShown(g.key, on) end)
+        row:SetPoint("TOPLEFT", PAD, y)
+        list.rows[g.key] = row
+        y = y - 24
+    end
+    list.all = UI.Button(list, "Alle", 85, function() G.SetAll(true) end)
+    list.all:SetPoint("TOPLEFT", PAD, y - 6)
+    list.none = UI.Button(list, "Keine", 85, function() G.SetAll(false) end)
+    list.none:SetPoint("LEFT", list.all, "RIGHT", 6, 0)
+    list:SetSize(176 + 2 * PAD, -y + 6 + 24 + PAD)
+    -- A click beside the list or Escape closes it; every other key goes on to the game.
+    local function outside()
+        if not (list:IsMouseOver() or bar.groups:IsMouseOver()) then list:Hide() end
+    end
+    list:Hide()
+    list:SetScript("OnShow", function() ns.Events:Register("GLOBAL_MOUSE_DOWN", list, outside) end)
+    list:SetScript("OnHide", function() ns.Events:Unregister("GLOBAL_MOUSE_DOWN", list) end)
+    list:EnableKeyboard(true)
+    list:SetScript("OnKeyDown", function(self, key)
+        local escape = key == "ESCAPE"
+        if not InCombatLockdown() then self:SetPropagateKeyboardInput(not escape) end
+        if escape then self:Hide() end
+    end)
+    return list
 end
 
 local function buildMore()
@@ -79,14 +118,6 @@ local function buildMore()
     end
     Mover.onChange()
 
-    label("Griffe zeigen")
-    local G = ns.MoverGroups
-    more.all = UI.Button(more, "Alle", 70, function() G.SetAll(true) end)
-    more.all:SetPoint("TOPLEFT", more, "TOPLEFT", 150, y)
-    more.none = UI.Button(more, "Keine", 70, function() G.SetAll(false) end)
-    more.none:SetPoint("LEFT", more.all, "RIGHT", 6, 0)
-    y = y - ROW
-
     local wide = WIDTH - 2 * PAD
     -- Reset asks with a second click.
     local reset
@@ -124,6 +155,8 @@ end
 
 function B.ToggleMore()
     if not more then buildMore() end
+    local list = B.Frame().groupList
+    if list then list:Hide() end
     more:SetShown(not more:IsShown())
     B.Refresh()
 end
