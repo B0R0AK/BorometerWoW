@@ -66,7 +66,7 @@ function P.Sections(s, f)
     end, { edit = true }))
     -- Quick picks beside the number; as its child they fold and fade with it.
     local quick = CreateFrame("Frame", nil, scale)
-    quick:SetSize(208, 26)
+    quick:SetSize(280, 26)
     quick:SetPoint("LEFT", scale, "RIGHT", 12, 0)
     local function pick(label, w, factor)
         return UI.Button(quick, label, w, function()
@@ -74,12 +74,19 @@ function P.Sections(s, f)
             if v then setFixed(v) end
         end)
     end
-    quick.one, quick.two = pick("Pixelgenau", 110, 1), pick("Doppelt", 90, 2)
+    quick.one, quick.two = pick("Pixelgenau", 96, 1), pick("Doppelt", 72, 2)
+    -- A scale that reads well on this screen; BoroUI only sets it on this click.
+    quick.best = UI.Button(quick, "Empfohlen", 96, function()
+        local v = ns.UIScale and ns.UIScale.Recommended()
+        if v then setFixed(v) end
+    end)
     quick.one:SetPoint("LEFT", 0, 0)
     quick.two:SetPoint("LEFT", quick.one, "RIGHT", 8, 0)
+    quick.best:SetPoint("LEFT", quick.two, "RIGHT", 8, 0)
     function quick:SetEnabled(on)
         self.one:SetEnabled(on, true)
         self.two:SetEnabled(on, true)
+        self.best:SetEnabled(on, true)
     end
     s.enable(quick)
     s.search("Pixelgenau", scale)
@@ -88,8 +95,15 @@ function P.Sections(s, f)
         local one, two = P.PixelScale(1), P.PixelScale(2)
         self.one:SetShown(one ~= nil)
         self.two:SetShown(two ~= nil)
-        self.hint:SetText(one and (two and L("Linien ein bzw. zwei Bildschirmpixel breit: %.2f, %.2f"):format(one, two)
-            or L("Linien genau ein Bildschirmpixel breit: %.2f"):format(one)) or "")
+        local best = ns.UIScale and ns.UIScale.Recommended()
+        self.best:SetShown(best ~= nil)
+        local text = one and (two and L("Linien ein bzw. zwei Bildschirmpixel breit: %.2f, %.2f"):format(one, two)
+            or L("Linien genau ein Bildschirmpixel breit: %.2f"):format(one)) or ""
+        if best then
+            local w, h = GetPhysicalScreenSize()
+            text = text .. (text ~= "" and " · " or "") .. L("Empfohlen für %d × %d: %.2f"):format(w, h, best)
+        end
+        self.hint:SetText(text)
     end
     s.watch(quick)
     P.quick = quick  -- tests

@@ -38,6 +38,18 @@ end
 
 M.PixelPerfect = pixelPerfect
 
+-- A scale that reads well on this screen: the pixel perfect one, enlarged by the smallest of these
+-- steps that brings it to 0.6 or more (1080p: 0.71, 1440p: 0.67, 2160p: 0.71). nil without a screen size.
+local STEPS = { 1, 1.25, 1.5, 2, 3 }
+function M.Recommended()
+    local pp = pixelPerfect()
+    if not pp then return nil end
+    for _, step in ipairs(STEPS) do
+        if pp * step >= 0.6 then return math.min(MAX, math.floor(pp * step * 100 + 0.5) / 100) end
+    end
+    return MAX
+end
+
 function M:Target()
     local cfg = ns.Config:Get("uiscale")
     if cfg.mode == "auto" then

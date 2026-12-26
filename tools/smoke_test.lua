@@ -15031,6 +15031,19 @@ test("Allgemein: cards by the thing set, reload only after a change of language,
     assert(P.quick.one:IsShown() and not P.quick.two:IsShown(), "1080p: twice would pass 1")
     P.quick.one.scripts.OnClick(P.quick.one)
     assert(math.abs(u.value - 768 / 1080) < 1e-6, "pixel perfect")
+    -- The recommended scale: readable on every screen, set only by the click.
+    for h, want in pairs({ [1080] = 0.71, [1440] = 0.67, [1600] = 0.6, [2160] = 0.71 }) do
+        S.screenHeight = h
+        f:Refresh()
+        assert(ns.UIScale.Recommended() == want and P.quick.best:IsShown(), "recommended at " .. h)
+        assert(P.quick.hint.text:find(("%.2f"):format(want), 1, true), "the hint names it")
+        assert(u.value ~= want, "not set without the click")
+        P.quick.best.scripts.OnClick(P.quick.best)
+        assert(u.mode == "fixed" and u.value == want, "the click sets it")
+        u.value = 0.5
+    end
+    S.screenHeight = 1080
+    f:Refresh()
     -- The picks stand beside the number, inside the card.
     local num
     for _, it in ipairs(f.items) do if it.obj == P.quick.parent then num = it end end
