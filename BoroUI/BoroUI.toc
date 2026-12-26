@@ -29,6 +29,7 @@ Locale\enUS.lua
 Core\Mover.lua
 Core\MoverSession.lua
 Core\MoverLook.lua
+Core\MoverKeys.lua
 Core\MoverLayouts.lua
 Core\EditLayout.lua
 Core\EditAnchors.lua
