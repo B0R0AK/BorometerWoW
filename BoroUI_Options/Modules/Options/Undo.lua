@@ -361,7 +361,7 @@ function U.Build(window, parent)
     buttons = { button(parent, "Rückgängig", function() return undo end, U.Undo),
         button(parent, "Wiederholen", function() return redo end, U.Redo) }
     U.buttons = buttons  -- tests
-    -- Ctrl+Z and Ctrl+Y while the window is open; every other key goes on to the game. Whether a key
+    -- Ctrl+Z, Ctrl+Y and Ctrl+F (search) while the window is open; every other key goes on to the game. Whether a key
     -- goes on cannot be changed in combat (combat lockdown): the keys are the game's before it starts.
     local function listen()
         window:SetPropagateKeyboardInput(true)
@@ -369,7 +369,7 @@ function U.Build(window, parent)
     end
     window:SetScript("OnKeyDown", function(self, key)
         if InCombatLockdown() then return end
-        local act = IsControlKeyDown() and not GetCurrentKeyBoardFocus() and (key == "Z" and U.Undo or key == "Y" and U.Redo)
+        local act = IsControlKeyDown() and not GetCurrentKeyBoardFocus() and (key == "Z" and U.Undo or key == "Y" and U.Redo or key == "F" and ns.Settings.FocusSearch)
         self:SetPropagateKeyboardInput(not (act and act()))
     end)
     if not InCombatLockdown() then listen() end

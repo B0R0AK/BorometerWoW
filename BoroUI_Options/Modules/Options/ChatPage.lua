@@ -78,7 +78,7 @@ function P.Build()
     s.row("Größe", UI.Stepper(f, cfgGet("size"), cfgSet("size"), 0, 24, 1, function(v)
         return v == 0 and ns.L("Wie im Reiter-Menü") or ("%d pt"):format(v)
     end, chat))
-    s.note("Schriftart und Kontur kommen aus „Schrift und Farben“. Größe „Wie im Reiter-Menü“: Blizzards Größe je Fenster "
+    s.note("Schriftart und Kontur kommen aus „Aussehen für alles“. Größe „Wie im Reiter-Menü“: Blizzards Größe je Fenster "
         .. "(Rechtsklick auf den Reiter → Schriftgröße).")
     s.fineEnd()
     s.needs(nil)

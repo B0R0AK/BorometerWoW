@@ -1,7 +1,7 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- Settings page "Fenster und Skins": skins of Blizzard's and other addons' windows. Areas: Aussehen,
+-- Settings page "Blizzards Fenster": skins of Blizzard's and other addons' windows. Areas: Aussehen,
 -- Blizzards Fenster, Andere Addons. Merchants and gossip: ComfortPage.lua.
 local P = {}
 ns.WindowsPage = P

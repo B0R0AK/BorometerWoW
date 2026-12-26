@@ -134,7 +134,7 @@ function P.Build()
     s.row("Schriftgröße", UI.Stepper(f, cfgGet("size"), cfgSet("size"), 10, 18, 1,
         function(v) return ("%d pt"):format(v) end, apply))
     s.note("Die Größe gilt für die Fließzeilen; die Kopfzeile ist 2 pt größer, Kleingedrucktes 2 pt kleiner. Die Kontur "
-        .. "kommt aus „Schrift und Farben“. Die Farben der Zeilen bleiben Blizzards: sie tragen Bedeutung "
+        .. "kommt aus „Aussehen für alles“. Die Farben der Zeilen bleiben Blizzards: sie tragen Bedeutung "
         .. "(Qualität, Werte, Voraussetzungen).")
     s.fineEnd()
     s.section("Lebensbalken", "Der Balken am Tooltip einer Einheit")

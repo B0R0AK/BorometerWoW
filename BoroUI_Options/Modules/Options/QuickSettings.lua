@@ -49,7 +49,16 @@ local function castDesigner(key)
     end)
 end
 
--- Rows per element id (pattern -> function(id, captures) -> title, rows).
+-- The designer of a window's cast bar, for windows that have one.
+local function withCast(rows, key)
+    local CL = ns.CastLayout
+    local ck = key and CL and CL.Norm(key)
+    if ck and CL.LABELS[ck] and ns.CastBarModule and ns.CastBarModule.IsOn(ck) then rows[#rows + 1] = castDesigner(ck) end
+    return rows
+end
+
+-- Rows per element id (pattern -> function(id, captures) -> title, rows). Elements whose page has a
+-- section "Größe und Platz" take that section's rows instead (SizeRows.lua).
 local KINDS = {
     -- Raid blocks: the tier of this place, or the tier in use.
     { "^Unit_(raid.*)$", function(_, key)
@@ -87,18 +96,13 @@ local KINDS = {
         local function g(k) return function() return o[k] end end
         local function s(k) return function(v) o[k] = v end end
         local function apply() OF:ApplyChanged() end
-        local rows = {
+        return withCast({
             -- Same limits as the unit frame page.
             stepper("Breite", g("width"), s("width"), 40, 600, 1, px, apply),
             stepper("Lebensbalken", g("health"), s("health"), 6, 120, 1, px, apply),
             stepper("Kraftbalken", g("power"), s("power"), 0, 40, 1, px, apply),
             stepper("Größe dieses Fensters", function() return o.scale or 1 end, s("scale"), 0.5, 2, 0.05, pct, apply),
-        }
-        -- Frames with a cast bar: its designer.
-        local CL = ns.CastLayout
-        local ck = CL and CL.Norm(key)
-        if ck and CL.LABELS[ck] and ns.CastBarModule and ns.CastBarModule.IsOn(ck) then rows[#rows + 1] = castDesigner(ck) end
-        return rows
+        }, key)
     end },
     -- Free cast bars.
     { "^CastBar_(.+)$", function(_, key)
@@ -205,6 +209,8 @@ local KINDS = {
 }
 
 function Q.RowsFor(id)
+    local ok, rows = pcall(ns.SizeRows.For, id)
+    if ok and rows then return withCast(rows, id:match("^Unit_(%l+)")) end
     for _, k in ipairs(KINDS) do
         local cap = { id:match(k[1]) }
         if #cap > 0 or id:match(k[1]) then
