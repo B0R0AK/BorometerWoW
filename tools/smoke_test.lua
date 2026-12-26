@@ -37590,6 +37590,137 @@ test("unit frame page: every old setting has its row, the drawing leads to the s
     end)
 end)
 
+test("unit frame page: the head shows the real frame, follows every change, fits it in and can be clicked", function()
+    fresh(function()
+        local OF, CL, D = ns.OwnFramesModule, ns.CastLayout, ns.OwnFramesModule.Designer
+        local o, castO = ns.Config:Get("ownframes"), CL.Config()
+        local keep, errors = ns.Copy(o), #ns.Debug.errors
+        local v, draws
+        local ok, err = xpcall(function()
+            local f = open("ownframes", "target")
+            v = f.head.preview
+            local fig, other = v.figures[1], v.figures[2]
+            local function stage() return fig.frames[fig.key] end
+            local function change(fn)
+                fn()
+                f:Refresh()
+                S.runTimers()
+            end
+            local function near(a, b) return math.abs(a - b) < 0.01 end
+            -- One frame per pick, built like the real one, with the window's name.
+            for _, k in ipairs({ "player", "target", "tot", "focus", "pet", "boss" }) do
+                f.SetArea(k)
+                local s, g = stage(), OF.Geometry(k)
+                assert(fig.key == k and s.stage and s.shown and s.w == g.w and s.h == g.h, k .. ": its frame")
+                assert(s.name.text == ns.L(ns.OwnFramesPage.NAMES[k]), k .. ": a neutral name")
+                assert(not s.protected and not other.holder.shown, k .. ": alone, not protected")
+                for n, x in pairs(fig.frames) do assert(x.shown == (n == k), n .. " hidden at " .. k) end
+            end
+            f.SetArea("target")
+            local s = stage()
+            -- Design, size and health texture.
+            for _, name in ipairs({ "flat", "portrait", "round" }) do
+                change(function() o.style = name end)
+                assert(s.portrait.shown == (name ~= "flat") and v.parts.portrait.shown == (name ~= "flat"), name)
+                assert(s.h == OF.Geometry("target").h, name .. ": height")
+            end
+            change(function() o.style = "flat" o.frames.target.width, o.frames.target.health = 260, 31 end)
+            assert(s.w == 260 and s.health.h == 31, "width and height")
+            assert(near(v.parts.health.w, OF.Geometry("target").barW * fig.scale), "the button is as wide as the bar")
+            -- Several changes: one drawing, in the next frame; scrolling draws nothing.
+            local draw = D.Stage.Draw
+            draws = 0
+            D.Stage.Draw = function(...) draws = draws + 1 return draw(...) end
+            o.frames.target.width = 250
+            f:Refresh()
+            f:Refresh()
+            OF:ApplyChanged()
+            assert(draws == 0 and s.w == 260, "waits")
+            S.runTimers()
+            assert(draws == 1 and s.w == 250, "drawn once: " .. draws)
+            f.onScroll()
+            S.runTimers()
+            assert(draws == 1, "scrolling")
+            D.Stage.Draw = draw
+            -- Cast bar and Blizzard's aura row, as far as they are on.
+            change(function()
+                castO.target = true
+                CL.Place("target").mode, CL.Place("target").side = "attached", "below"
+                o.auras.target, o.auras.size, o.frames.target.elements = true, 22, nil
+            end)
+            local function icons() local n = 0 for _, t in ipairs(s.tiles) do if t.shown then n = n + 1 end end return n end
+            assert(s.sampleCast.shown and v.parts.cast.shown and icons() == 6 and s.tiles[1].w == 22, "cast bar and auras")
+            assert(s.tiles[1].points[1][5] < -s.h - CL.Layout("target").height, "auras under the cast bar")
+            change(function() CL.Place("target").mode = "free" CL.Place("target").width = 300 end)
+            assert(s.sampleCast.shown and s.sampleCast.w == 300, "a free bar stands under the frame")
+            change(function() castO.target, o.auras.target = false, false end)
+            assert(not s.sampleCast.shown and not v.parts.cast.shown and icons() == 0 and not v.parts.auras.shown, "both off")
+            -- In the middle; too large a frame is scaled down, never cut.
+            local function box()
+                local p = fig.holder.points[1]
+                return p[2] + fig.left * fig.scale, p[2] + fig.right * fig.scale, -p[3] - fig.top * fig.scale, -p[3] - fig.bottom * fig.scale
+            end
+            local l, r, t, b = box()
+            assert(near(l, v.wide - r) and v.small.text == "" and near(fig.scale, OF.ScaleOf(o.frames.target)), "centred, as large as in the game")
+            change(function() o.frames.target.width, o.frames.target.health = 900, 200 end)
+            l, r, t, b = box()
+            assert(l >= 0 and r <= v.wide and t >= 0 and b <= ns.UnitPreview.H and near(l, v.wide - r), "fits")
+            assert(fig.scale < OF.ScaleOf(o.frames.target) and v.small.text:find("%%"), "and says so")
+            change(function() o.frames.target.width, o.frames.target.health = 230, 24 end)
+            -- "Für alle": two, side by side.
+            f.SetArea("general")
+            assert(fig.key == "player" and other.key == "target" and other.holder.shown, "player and target")
+            assert(other.holder.points[1][2] + other.left * other.scale > fig.holder.points[1][2] + fig.right * fig.scale, "side by side")
+            -- The parts lead to their sections and light up under the mouse.
+            f.SetArea("focus")
+            change(function() castO.focus, o.auras.focus, o.style = true, true, "portrait" end)
+            for part, section in pairs({ health = "Leben", power = "Kraft", portrait = "Porträt", cast = "Zauberleiste", auras = "Auren",
+                name = "Texte", text = "Texte" }) do
+                fire(v.parts[part], "OnEnter")
+                assert(GameTooltip.text and v.parts[part].over, part .. ": its name")
+                fire(v.parts[part], "OnLeave")
+                fire(v.parts[part], "OnClick")
+                assert(f.here.key == section, part .. " leads to " .. section)
+            end
+            -- Switched off: pale, with a sentence.
+            f.SetArea("pet")
+            assert(fig.holder.alpha == 1)
+            change(function() o.pet = false end)
+            assert(fig.holder.alpha < 1 and v.caption.text == ns.L("Dieses Fenster ist ausgeschaltet."), "pale")
+            change(function() o.pet = true end)
+            assert(fig.holder.alpha == 1 and v.caption.text ~= ns.L("Dieses Fenster ist ausgeschaltet."), "back")
+            local on = ns.ModulesPage.FeatureOn
+            ns.ModulesPage.FeatureOn = function(n) return n ~= "OwnFrames" and on(n) end
+            f:Refresh()
+            S.runTimers()
+            ns.ModulesPage.FeatureOn = on
+            assert(fig.holder.alpha < 1, "module off")
+            -- The strip has no preview: nothing is drawn.
+            ns.SettingsWindow.SetSmall(true)
+            assert(not v.shown, "hidden in the strip")
+            ns.SettingsWindow.SetSmall(false)
+            assert(v.shown)
+            -- The designer keeps its own window, frames and state.
+            D.Open("player")
+            D.Stage.Set("low")
+            local mine = D.Stage.Frame()
+            f.SetArea("target")
+            assert(D.Current() == "player" and D.Stage.state == "low" and D.Stage.Frame() == mine and mine.shown, "the designer is untouched")
+            assert(mine.name.text ~= ns.L("Ziel") and mine ~= fig.frames.player, "frames of its own")
+            D.Stage.Set("full")
+            D._state():Hide()
+            f.SetArea("player")
+        end, debug.traceback)
+        for k in pairs(o) do o[k] = nil end
+        for k, x in pairs(keep) do o[k] = x end
+        OF:Apply()
+        ns.CastBarModule:Apply()
+        S.runTimers()
+        assert(ok, err)
+        assert(#ns.Debug.errors == errors, ns.Debug.errors[#ns.Debug.errors] and ns.Debug.errors[#ns.Debug.errors].text)
+    end)
+end)
+
 test("info bar page: the table switches bar and minimap and changes the order by dragging", function()
     fresh(function()
         local f = open("hud")

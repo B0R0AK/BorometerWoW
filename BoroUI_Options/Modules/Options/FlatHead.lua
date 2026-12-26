@@ -31,7 +31,8 @@ local function tooltip(b, title, text)
 end
 
 -- o.title; o.switch = { label, get, set, hint, reload }; o.buttons = { { id, "Text", width,
--- onClick, "Satz" } }; o.copy = { choices(), run(from) }; o.preview(head, f) gives a frame.
+-- onClick, "Satz" } }; o.copy = { choices(), run(from) }; o.preview(head, f) gives a frame with
+-- Fit(width), which returns its height, and Paint().
 -- s, f: the sheet of the page (FlatSheet.lua).
 function H.Attach(s, f, o)
     local UI = ns.UI
@@ -160,12 +161,16 @@ function H.Attach(s, f, o)
         jump:SetSize(H.JUMP_W, 18 + n * 23 + 24)
         f.here = here
     end
-    local function paint()
+    local function follow()
         jump:Paint()
         if head.part:IsShown() then head.part:Refresh() end
-        if head.preview and head.preview.Paint then head.preview:Paint() end
     end
-    f.onCount, f.onLayout, f.onScroll = paint, paint, paint
+    -- Values changed: the preview too. Scrolling changes none.
+    local function paint()
+        follow()
+        if head.preview then head.preview:Paint() end
+    end
+    f.onCount, f.onLayout, f.onScroll = paint, paint, follow
     local onArea = o.onArea
     f.onArea = function(key)
         if onArea then onArea(key) end

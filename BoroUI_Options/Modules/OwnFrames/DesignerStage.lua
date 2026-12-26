@@ -18,7 +18,8 @@ local HP, POWER = 12300, 4200
 -- State, label, filled part of the health bar.
 S.STATES = { { "full", "Voll", 1 }, { "low", "Wenig Leben", 0.18 }, { "aggro", "Aggro", 0.7 }, { "cast", "Zaubert", 1 },
     { "dead", "Tot", 0 }, { "offline", "Offline", 1 } }
-local HEALTH = {}
+-- "sample": the preview of the settings page. Some health is missing, so the empty lane shows too.
+local HEALTH = { sample = 0.8 }
 for _, st in ipairs(S.STATES) do HEALTH[st[1]] = st[3] end
 -- Sample icons of the aura blocks.
 local ICONS = {
@@ -46,6 +47,17 @@ function S.Frame() return frames[D.Current()] end
 -- Where the design puts a text of the frame ({ x, y }), nil while unknown.
 local spots, spotsOf = {}, nil
 function S.Spot(key) return spotsOf == D.Current() and spots[key] or nil end
+
+-- The settings page (UnitPreview.lua) draws with the same functions, on its own frames. set:
+-- frames, spots, name, castAt (the place of a cast bar that stands free). Afterwards the
+-- designer has its own window, frames and state back.
+local loan
+function S.Borrow(key, set, fn, ...)
+    local f0, p0, of0, state0 = frames, spots, spotsOf, S.state
+    frames, spots, spotsOf, S.state, loan = set.frames, set.spots, key, "sample", set
+    D.With(key, fn, ...)
+    frames, spots, spotsOf, S.state, loan = f0, p0, of0, state0, nil
+end
 
 -- States ----------------------------------------------------------------------------------------
 local NEVER_OFFLINE = { player = true, pet = true, boss = true }
@@ -78,6 +90,7 @@ local function healthText(mode, hp)
 end
 
 local function nameText(key)
+    if loan then return loan.name end
     local n = key == "player" and UnitName("player")
     return plain(n) and n or L("Name")
 end
@@ -231,6 +244,38 @@ local function tile(f, i)
     return t
 end
 
+-- The row of Blizzard's auras under target and focus: x, y, width, icon size. Nil when it is off or
+-- when a block of the designer takes over.
+local ROW, ROW_GAP = 6, 3
+function S.BlizzardAuras(key, g)
+    local o = cfg().auras
+    if not (key == "target" or key == "focus") or not o[key] then return nil end
+    for _, el in ipairs(OF.AURA_ELEMENTS) do
+        if G.entry(el.key) and G.shown(el.key) then return nil end
+    end
+    -- Under the cast bar when that hangs under the frame.
+    local x, cy, _, ch = D.CastPlace(key, g)
+    local y = x and CL.Place(key).side == "below" and cy - ch or -g.h
+    local size = o.size or 21
+    return 0, y - 3, ROW * (size + ROW_GAP) - ROW_GAP, size
+end
+local function paintBlizzardAuras(f, g, n)
+    local x, y, _, size = S.BlizzardAuras(f.key, g)
+    if not x then return n end
+    for i = 0, ROW - 1 do
+        n = n + 1
+        local t, art = tile(f, n), i < 3 and ICONS.buffs or ICONS.debuffs
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", f, "TOPLEFT", x + i * (size + ROW_GAP), y)
+        t:SetSize(size, size)
+        t.icon:SetTexture("Interface\\Icons\\" .. art[i % 3 + 1])
+        t.count:Hide()
+        t.time:Hide()
+        t:Show()
+    end
+    return n
+end
+
 -- Draws one block; n icons are used so far. Returns the new count.
 local function paintAuras(f, key, n)
     if not (G.present(key) and G.shown(key)) then return n end
@@ -263,7 +308,8 @@ end
 local function paintCast(f, g)
     local key = CL.Norm(f.key)
     local x, y, w, h = D.CastPlace(f.key, g)
-    local on = x ~= nil and S.state == "cast"
+    if loan and loan.castAt then x, y, w, h = unpack(loan.castAt) end
+    local on = x ~= nil and (S.state == "cast" or loan ~= nil)
     if f.sampleCast then f.sampleCast:SetShown(on) end
     if not on then return end
     local c = f.sampleCast
@@ -272,7 +318,8 @@ local function paintCast(f, g)
         f.sampleCast = c
     end
     local lay = CL.Layout(key)
-    local veil = CL.Place(key).side == "veil"
+    local p = CL.Place(key)
+    local veil = p.mode ~= "free" and p.side == "veil"
     -- "Lichtkante": the cast runs over the health bar itself.
     if veil then x, y, w, h = g.barX, g.barY, g.barW, g.health end
     c:ClearAllPoints()
@@ -310,7 +357,7 @@ local function measure(f)
             local y = t - ft
             -- Design "Rund": the name stands 3 above the health bar.
             if key == "name" and g.round then y = g.barY + 3 + h end
-            spots[key] = { math.floor(l - fl + 0.5), math.floor(y + 0.5) }
+            spots[key] = { math.floor(l - fl + 0.5), math.floor(y + 0.5), w, h }
         end
     end
 end
@@ -342,6 +389,7 @@ function S.Draw(g, scale)
     for _, b in ipairs(OF.BAR_ELEMENTS) do ns.Debug.Guard("Designer", paintBar, f, b.key) end
     local n = 0
     for _, key in ipairs({ "debuffs", "buffs", "private" }) do n = paintAuras(f, key, n) end
+    if loan then n = paintBlizzardAuras(f, g, n) end
     for i = n + 1, #f.tiles do f.tiles[i]:Hide() end
     ns.Debug.Guard("Designer", paintCast, f, g)
 end
