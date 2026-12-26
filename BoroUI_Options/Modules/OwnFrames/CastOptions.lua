@@ -32,7 +32,8 @@ local function barKeys()
     return out
 end
 
--- Card for one window's bar; key: a bar key or a getter.
+-- Card for one window's bar; key: a bar key or a getter. opts.flat: on a flat page, whose picker
+-- chooses the window; the rows of the player's bar show with it only.
 function CL.BuildBarCard(s, f, key, opts)
     opts = opts or {}
     local UI = ns.UI
@@ -44,18 +45,20 @@ function CL.BuildBarCard(s, f, key, opts)
     s.peers(peers)
     s.check("Zauberleiste zeigen", function() return cast()[k()] end, function(v) cast()[k()] = v end, ap)
     s.peers(nil)
-    if k() == "player" and not opts.choose then
+    if opts.flat then s.only({ "player" }) end
+    if opts.flat or k() == "player" and not opts.choose then
         s.fine()
         s.check("Blizzards Zauberleiste ausblenden", function() return cast().hideBlizzardPlayer end,
             function(v) cast().hideBlizzardPlayer = v end, ap)
         s.check("Weichen, wenn ein anderes Addon die Zauberleiste ersetzt", function() return cast().yield ~= false end,
             function(v) cast().yield = v end, ap)
         s.fineEnd()
-        if ns.CastBarModule.Replaced() then
+        if opts.flat then s.only(opts.flat) end
+        if ns.CastBarModule.Replaced() and not opts.flat then
             s.note("Gerade ersetzt ein anderes Addon Blizzards Zauberleiste. BoroUIs Leiste für den Spieler ist deshalb aus.")
         end
     end
-    s.needs(function() return cast()[k()] and true or false end)
+    s.needs(function() return cast()[k()] and true or false end, "Zauberleiste zeigen")
     s.peers(peers)
     s.row("Platz", UI.Choice(f, CL.PLACE_CHOICES, function() return CL.PlaceChoice(k()) end,
         function(v) CL.SetPlaceChoice(k(), v) end, ap))

@@ -60,7 +60,7 @@ function P.Build()
         o.lineSize = math.max(9, math.min(16, o.lineSize + d))
     end, 10, 17, 0.5, pt, apply))
     s.note("Die Zahl ist die Größe der Questtitel; Überschrift und Ziele wachsen mit. Schriftart und Kontur kommen aus "
-        .. "„Schrift und Farben“.")
+        .. "„Aussehen für alles“.")
     s.action("Platz und Größe …", 190, "Breite und höchste Höhe stehen neben dem Tracker im Bearbeitungsmodus",
         function() ns.BlizzardPage.MoveOne("QuestTracker") end)
     s.note("Eine längere Liste scrollt mit dem Mausrad; eine schmale Spur am rechten Rand zeigt, dass es weitergeht. "

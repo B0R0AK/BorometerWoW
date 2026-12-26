@@ -1,32 +1,21 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- Settings pages "Einheitenfenster" (one area per window), "Gruppe und Raid" and "Zauberleisten".
+-- Settings pages "Gruppe und Raid" and "Zauberleisten", and what the page "Spieler, Ziel, Fokus"
+-- (UnitPage.lua) shares with them.
 local P = {}
 ns.OwnFramesPage = P
-local Theme = ns.Theme
-local C = Theme.color
 
-P.AREAS = {
-    { "general", "Allgemein" }, { "player", "Spieler" }, { "target", "Ziel und Fokus" }, { "pet", "Begleiter" },
-    { "boss", "Boss" },
-}
 P.GROUP_AREAS = { { "party", "Gruppe" }, { "raid", "Raid" }, { "auras", "Auren der Gruppe" }, { "raidauras", "Auren im Raid" } }
-P.area, P.groupArea = "general", "party"
-local targetKey = "target"   -- the window shown in "Ziel und Fokus"
-local castKey = "target"     -- its cast bar (the target of target has none)
+P.groupArea = "party"
+local castKey = "target"     -- the bar shown in "Zauberleisten an Ziel und Fokus"
 local raidTier, setTier      -- getter and setter of the tier chosen in "Raid" (RaidOptions.lua)
-local NAMES = { player = "Spieler", target = "Ziel", tot = "Ziel des Ziels", focus = "Fokus", pet = "Begleiter",
+P.NAMES = { player = "Spieler", target = "Ziel", tot = "Ziel des Ziels", focus = "Fokus", pet = "Begleiter",
     party = "Gruppe", boss = "Boss" }
-
--- Designer buttons, whole texts (translated as one).
-local OPEN = { player = "Designer für Spieler öffnen", target = "Designer für Ziel öffnen",
-    tot = "Designer für Ziel des Ziels öffnen", focus = "Designer für Fokus öffnen", pet = "Designer für Begleiter öffnen",
-    party = "Designer für Gruppe öffnen", boss = "Designer für Boss öffnen" }
 
 -- Mover ids to areas.
 local AREA_OF = { { "^Unit_player$", "player" }, { "^Unit_classpower$", "player" },
-    { "^Unit_target$", "target" }, { "^Unit_tot$", "target" }, { "^Unit_focus$", "target" }, { "^Unit_pet$", "pet" },
+    { "^Unit_target$", "target" }, { "^Unit_tot$", "tot" }, { "^Unit_focus$", "focus" }, { "^Unit_pet$", "pet" },
     { "^Unit_party", "party" }, { "^Unit_raid", "raid" }, { "^Unit_boss", "boss" }, { "^RaidControl$", "party" } }
 function P.AreaOf(id)
     if type(id) ~= "string" then return nil end
@@ -35,20 +24,17 @@ end
 
 -- The mover the tile "Fenster verschieben" selects for an area.
 function P.MoverOf(area)
-    if area == "target" then return "Unit_" .. targetKey end
-    if area == "pet" or area == "party" or area == "boss" then return "Unit_" .. area end
     if area == "raid" then
         local tier = raidTier and raidTier()
         return "Unit_" .. (tier or "raid")
     end
-    return "Unit_player"
+    return "Unit_" .. (P.NAMES[area] and area or "player")
 end
 
 -- The frame each area's designer opens with (nil: the one shown last).
 local function areaFrame(area)
-    if area == "target" then return targetKey end
     if area == "raid" then return raidTier and raidTier() or nil end
-    if area == "player" or area == "pet" or area == "party" or area == "boss" then return area end
+    if P.NAMES[area] then return area end
 end
 P.AreaFrame = areaFrame  -- tests
 
@@ -58,34 +44,37 @@ function P.OpenDesigner(key)
     if D then D.Open(key) end
 end
 
--- Lead line of a window's area.
-local function lead(s, key, text)
-    s.bare()
-    return s.action(OPEN[key], 250, text, function() P.OpenDesigner(key) end)
-end
-
 -- Place of the class resources; shared with the quick settings (QuickSettings.lua).
 P.CLASSPOWER_POS = { "Platz", { { "below", "Unter dem Spielerfenster" }, { "above", "Über dem Spielerfenster" },
     { "free", "Frei" } } }
 
--- One state with the switch in the list of modules (ModulesPage.FEATURES).
-local function featureOn() return ns.ModulesPage.FeatureOn("OwnFrames") end
 local function og(k) return function() return ns.Config:Get("ownframes")[k] end end
 local function os_(k) return function(v) ns.Config:Get("ownframes")[k] = v end end
 local px = function(v) return ("%d\194\160px"):format(v) end
 
--- Head of both pages with unit frames: designer, preview, move; get() names the open area.
+-- Everything that shows whether the preview runs: calls its SetOn(on, "An" or "Aus").
 local previews = {}
-local function sheet(page, areas, get, set, switch)
+function P.WatchPreview(button)
+    local OF = ns.OwnFramesModule
+    previews[#previews + 1] = button
+    OF.onPreview = function()
+        local shown = OF.IsPreview and OF.IsPreview() and true or false
+        for _, t in ipairs(previews) do t:SetOn(shown, shown and "An" or "Aus") end
+    end
+    OF.onPreview()
+end
+
+-- Head of the group page: designer, preview, move; get() names the open area.
+local function sheet(page, areas, get, set)
     local OF = ns.OwnFramesModule
     local s, f
     local function designerText()
         local k = areaFrame(get())
-        local name = k and (NAMES[k] or (OF.Raid and OF.Raid.IsTier(k) and "Raid")) or nil
+        local name = k and (P.NAMES[k] or (OF.Raid and OF.Raid.IsTier(k) and "Raid")) or nil
         f.tiles.designer.text:SetText(name and L("Texte, Symbole und Auren für „%s“ frei anordnen"):format(L(name))
             or L("Texte, Symbole und Auren je Fenster frei anordnen"))
     end
-    s, f = ns.PageHead.Sheet({ page = page, areas = areas, get = get, set = set, switch = switch, onArea = designerText,
+    s, f = ns.PageHead.Sheet({ page = page, areas = areas, get = get, set = set, onArea = designerText,
         tiles = {
             { "designer", "Designer", "Texte, Symbole und Auren je Fenster frei anordnen",
                 function() P.OpenDesigner(areaFrame(get())) end, hot = true },
@@ -94,112 +83,8 @@ local function sheet(page, areas, get, set, switch)
             { "move", "Fenster verschieben", "Fenster, Zauberleisten und Ressourcen an ihren Platz ziehen",
                 function() ns.BlizzardPage.MoveOne(P.MoverOf(get())) end },
         } })
-    -- Every preview tile shows the same state.
-    previews[#previews + 1] = f.tiles.preview
-    OF.onPreview = function()
-        local shown = OF.IsPreview and OF.IsPreview() and true or false
-        for _, t in ipairs(previews) do t:SetOn(shown, shown and "An" or "Aus") end
-    end
-    OF.onPreview()
-    return s, f, designerText
-end
-
--- The way to the page with the look of Blizzard's own unit frames.
-local function blizzardLink(s)
-    s.bare()
-    s.action("Blizzards Fenster einstellen", 220, "Rand, Balken, Texte und Platz von Blizzards Fenstern; zu sehen, solange BoroUIs eigene aus sind",
-        function() ns.Settings:Open("unitframes") end)
-end
-
-function P.Build()
-    local UI = ns.UI
-    local OF = ns.OwnFramesModule
-    local B = ns.OwnFramesBlocks
-    local s, f, designerText = sheet("ownframes", P.AREAS, function() return P.area end, function(k) P.area = k end,
-        { label = "Eigene Einheitenfenster (Blizzards aus)", get = featureOn,
-            set = function(v) ns.ModulesPage.SetFeature("OwnFrames", v) end,
-            hint = "Spieler, Ziel, Fokus, Begleiter, Gruppe, Raid und Boss. Ein- und Ausschalten wirkt nach /reload." })
-    local function apply() OF:ApplyChanged() s.refresh() end
-
-    -- Allgemein.
-    s.area("general", "Allgemein")
-    B.General(s, f)
-    B.DispelGlow(s, f)
-    B.BuffTint(s, f)
-    B.DesignerOnly(s, f, function() P.OpenDesigner(areaFrame(P.area)) end)
-    OF.AuraRolesLink(s)
-    blizzardLink(s)
-
-    -- Spieler.
-    s.area("player", "Spieler")
-    lead(s, "player", "Texte, Symbole und Auren des Spielerfensters frei anordnen")
-    B.FrameBlock(s, f, "player")
-    s.sub("Kraftbalken")
-    s.check("Kosten des Zaubers am Kraftbalken des Spielers zeigen", og("manaCost"), os_("manaCost"), apply)
-    -- Class resources and totems under the player frame.
-    s.section("Klassenressourcen", "Blizzards Leisten (Combopunkte, Runen, Heilige Kraft, Totems …) am Spielerfenster")
-    local function cpApply() if OF.ClassPower then OF.ClassPower.Apply() end s.refresh() end
-    s.check("Klassenressourcen und Totems zeigen", og("classPower"), os_("classPower"), cpApply)
-    s.needs(function() return ns.Config:Get("ownframes").classPower ~= false end)
-    -- "Frei": a place of its own in the move mode.
-    s.row(P.CLASSPOWER_POS[1], UI.Choice(f, P.CLASSPOWER_POS[2], og("classPowerPos"), os_("classPowerPos"), cpApply))
-    s.note("„Frei“: die Leisten bekommen im Bearbeitungsmodus einen eigenen Platz, z. B. zwischen Spieler- und Zielfenster.")
-    -- Forever only: there Blizzard has the combo points on its target frame.
-    if rawget(_G, "ComboFrame") then
-        s.row("Combopunkte", UI.Choice(f, { { "segments", "Segmente am Ziel" }, { "dots", "Punkte am Ziel" },
-            { "row", "Reihe am Spieler" } }, og("comboAt"), os_("comboAt"), cpApply))
-        s.note("Segmente und Punkte sitzen außen am Porträtring des Zielfensters (Design „Rund“). In einem anderen Design: eine Reihe an der Stelle der Klassenressourcen.")
-    end
-
-    -- Ziel und Fokus.
-    s.area("target", "Ziel und Fokus")
-    s.bare()
-    s.row("Fenster", UI.Choice(f, { { "target", "Ziel" }, { "tot", "Ziel des Ziels" }, { "focus", "Fokus" } },
-        function() return targetKey end, function(v) targetKey = v end, function() s.refresh() designerText() end))
-    local tfDesigner = s.action(OPEN.target, 250, "Texte und Anordnung darunter gelten für das gewählte Fenster",
-        function() P.OpenDesigner(targetKey) end)
-    function tfDesigner:Refresh() self.label:SetText(L(OPEN[targetKey])) end
-    s.watch(tfDesigner)
-    B.FrameBlock(s, f, function() return targetKey end)
-    s.section("Auren an Ziel und Fokus", "Blizzards Aurenanzeige unter BoroUIs Fenster; Anzahl und Reihen wie bei Blizzard")
-    local function ag(k) return function() return ns.Config:Get("ownframes").auras[k] end end
-    local function as(k) return function(v) ns.Config:Get("ownframes").auras[k] = v end end
-    s.check("Am Ziel zeigen", ag("target"), as("target"), apply)
-    s.check("Am Fokus zeigen", ag("focus"), as("focus"), apply)
-    s.needs(function() return ag("target")() or ag("focus")() end)
-    s.row("Symbolgröße", UI.Stepper(f, ag("size"), as("size"), 14, 40, 1, px, apply))
-
-    -- Begleiter.
-    s.area("pet", "Begleiter")
-    lead(s, "pet", "Texte, Symbole und Auren des Begleiterfensters frei anordnen")
-    s.check("Begleiterfenster zeigen (wirkt nach /reload)", og("pet"), os_("pet"))
-    B.FrameBlock(s, f, "pet")
-
-    -- Boss.
-    s.area("boss", "Boss")
-    lead(s, "boss", "Texte, Symbole und Auren der Bossfenster frei anordnen; alle fünf teilen sich eine Einstellung")
-    s.section("Bossfenster", "Ein- und Ausschalten wirkt nach /reload")
-    s.check("Bossfenster zeigen (1–5)", og("boss"), os_("boss"))
-    s.needs(og("boss"))
-    s.row("Abstand der Bossfenster", UI.Stepper(f, og("groupGap"), os_("groupGap"), 0, 60, 1, px, apply, { edit = true }))
-    B.FrameBlock(s, f, "boss")
-    -- Debuffs beside the boss frames.
-    if OF.BuildBossAuraOptions then OF.BuildBossAuraOptions(s, f) end
-
-    -- With BoroUI's frames off the page is closed, and that is when Blizzard's frames show: this
-    -- area without a chip keeps the link in reach then.
-    s.area("blizzard", nil, { free = true })
-    blizzardLink(s)
-    f.searchItems[#f.searchItems] = nil  -- the search has the same line under "Allgemein"
-    local onGate = f.onGate
-    f.onGate = function(gated)
-        if not gated and f.area == "blizzard" then
-            f.area = "general"
-            f.onArea("general")
-        end
-        onGate(gated)
-    end
-    return ns.PageHead.Finish(s, f, P.area)
+    P.WatchPreview(f.tiles.preview)
+    return s, f
 end
 
 -- Page "Gruppe und Raid".
@@ -212,7 +97,9 @@ function P.BuildGroup()
 
     -- Gruppe.
     s.area("party", "Gruppe")
-    lead(s, "party", "Texte, Symbole und Auren der Gruppenfenster frei anordnen; alle vier teilen sich eine Einstellung")
+    s.bare()
+    s.action("Designer für Gruppe öffnen", 250, "Texte, Symbole und Auren der Gruppenfenster frei anordnen; alle vier teilen sich eine Einstellung",
+        function() P.OpenDesigner("party") end)
     s.section("Gruppenfenster", "Ein- und Ausschalten wirkt nach /reload")
     s.check("Gruppenfenster zeigen (ich und 1–4)", og("party"), os_("party"))
     s.needs(og("party"))

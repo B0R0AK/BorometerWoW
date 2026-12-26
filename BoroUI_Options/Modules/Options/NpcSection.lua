@@ -1,6 +1,6 @@
 local ns = BoroUI_NS
 
--- Cards of the page "Händler und Automatik": helpers at merchant, trainer, loot and gossip windows.
+-- Cards of the page "Komfort": helpers at merchant, trainer, loot and gossip windows.
 local O = {}
 ns.NpcOptions = O
 

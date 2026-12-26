@@ -9,9 +9,9 @@ local Theme = ns.Theme
 local C = Theme.color
 local R = Theme.radius
 
--- Window size and padding.
+-- Padding; the window's size is SettingsWindow.lua's. PAGE: width of a page with cards.
 -- RAIL: width of the sidebar with its gap.
-local W, H, PAD = 918, 700, 20
+local PAGE, PAD = 666, 20
 local RAIL, TITLE, STATUS, GAP, HEAD = 190, 38, 26, 8, 66
 local frame, title, hint, scroll, body, current
 local navs, built = {}, {}
@@ -19,7 +19,7 @@ local navs, built = {}, {}
 -- Pages: key, label, hint, builder (returns the page frame).
 local PAGES
 
--- Open state of the cards, per profile.
+-- Open state of the cards, and size, place and view of the window (SettingsWindow.lua), per profile.
 ns.Config:Register("settingsopen", { open = {} })
 
 -- Section cards: content CARD_PX inside, labels in one column, controls at LABEL_W.
@@ -498,7 +498,7 @@ local function sheet(width, opts)
 end
 Settings.Sheet = sheet
 
-local CONTENT_W = W - RAIL - GAP - PAD * 2 - 14
+local CONTENT_W = PAGE
 
 -- Pages in groups; the keys are what slash commands and movers open. toggle: the page's line in the
 -- sidebar has a switch, for the page's module (true) or for one skin (its name).
@@ -508,19 +508,15 @@ PAGES = {
         function() return ns.OverviewPage and ns.OverviewPage.Build() end },
     { "profiles", "Profile", "Profil je Charakter, wechseln, kopieren, Basisprofile, Import und Export",
         function() return ns.ProfilesPage and ns.ProfilesPage.Build() end },
-    { header = "Aussehen", icon = "look" },
     -- moved: areas that became pages of their own; old links still find them.
-    { "look", "Schrift und Farben", "Schrift, Kontur, Akzentfarbe, Flächen und Ränder",
+    { "look", "Aussehen für alles", "Schrift, Kontur, Akzentfarbe, Flächen und Ränder",
         function() return ns.LookPage and ns.LookPage.Build() end, moved = { general = { "general" } } },
-    { "windows", "Fenster und Skins", "Blizzards Fenster und die anderer Addons mit BoroUI-Skin",
-        function() return ns.WindowsPage and ns.WindowsPage.Build() end, module = "Skins", toggle = true, addons = {} },
-    { "character", "Charakter und Talente", "Charakterfenster, Betrachten-Fenster und Talentfenster",
-        function() return ns.CharacterOptions and ns.CharacterOptions.Page() end, module = "Skins", addons = {} },
-    { header = "Fenster und Leisten", icon = "bars" },
-    -- moved: areas that became pages of their own; old links still find them.
-    { "ownframes", "Einheitenfenster", "BoroUIs Einheitenfenster: Spieler, Ziel, Fokus, Begleiter, Boss",
+    { header = "Auf dem Bildschirm", icon = "bars" },
+    { "ownframes", "Spieler, Ziel, Fokus", "BoroUIs Einheitenfenster: Spieler, Ziel, Fokus, Begleiter, Boss",
         function() return ns.OwnFramesPage and ns.OwnFramesPage.Build() end,
         module = "OwnFrames", toggle = true, addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" },
+        -- gateLink: a page worth opening while the module is off.
+        gateLink = { "Blizzards Fenster einstellen", "unitframes" },
         moved = { party = { "groupframes", "party" }, raid = { "groupframes", "raid" }, cast = { "castbars" } },
         areaOf = function(id) return ns.OwnFramesPage and ns.OwnFramesPage.AreaOf(id) end },
     { "groupframes", "Gruppe und Raid", "Gruppenfenster, Raidfenster je Raidgröße, ihre Auren und die Raid-Steuerung",
@@ -530,15 +526,15 @@ PAGES = {
     { "castbars", "Zauberleisten", "Zauberleisten an BoroUIs Einheitenfenstern: zeigen, Platz und Aussehen",
         function() return ns.OwnFramesPage and ns.OwnFramesPage.BuildCast() end,
         module = "CastBar", toggle = true, addons = {} },
-    { "auras", "Buffs und Debuffs", "Eigene Fenster: Raster, Zeit, Sortierung, Filter",
-        function() return ns.AurasPage and ns.AurasPage.Build() end,
-        module = "PlayerAuras", toggle = true, addons = { "ElvUI" }, areaOf = function(id) return ns.AurasPage and ns.AurasPage.AreaOf(id) end },
     { "actionbars", "Aktionsleisten", "Aussehen der Knöpfe, Texte, Raster, Sichtbarkeit",
         function() return ns.ActionBarsPage and ns.ActionBarsPage.Build() end,
         -- headSwitch: "Leisten anordnen" is the module's switch; the skin parts work without it.
         module = "ActionBars", headSwitch = true, addons = { "Bartender4", "Dominos", "ElvUI" },
         moved = { special = { "actionbars", "buttons" } },
         areaOf = function(id) return ns.ActionBarsPage and ns.ActionBarsPage.AreaOf(id) end },
+    { "auras", "Buffs und Debuffs", "Eigene Fenster: Raster, Zeit, Sortierung, Filter",
+        function() return ns.AurasPage and ns.AurasPage.Build() end,
+        module = "PlayerAuras", toggle = true, addons = { "ElvUI" }, areaOf = function(id) return ns.AurasPage and ns.AurasPage.AreaOf(id) end },
     { "cooldowns", "Abklingzeiten", "Blizzards Cooldown Manager: Symbole, Balken, Schrift",
         function() return ns.CooldownsPage and ns.CooldownsPage.Build() end, module = "Skins", toggle = "CooldownManager", addons = {},
         moved = { swing = { "swing" } } },
@@ -550,15 +546,6 @@ PAGES = {
         function() return ns.MeterOptions and ns.MeterOptions:Frame() end ,
         module = "DamageMeterSkin", toggle = true, addons = {},
         areaOf = function(id) return ns.MeterOptions and ns.MeterOptions.AreaOf(id) end },
-    { "xpbar", "Erfahrungsbalken", "Balken, Text, Inhalt und Verhalten", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end,
-        module = "XPBar", toggle = true, addons = {}, areaOf = function(id) return ns.XPBarOptions and ns.XPBarOptions.AreaOf(id) end },
-    -- Blizzard's own unit frames: no line in the sidebar, opened from the page "Einheitenfenster"
-    -- (under). headSwitch: no gate when the module is off, the holders work anyway.
-    { "unitframes", "Blizzard-Einheitenfenster", "Spieler, Ziel und Fokus von Blizzard, wenn BoroUIs eigene aus sind",
-        function() return ns.UnitFrameOptions and ns.UnitFrameOptions.Build() end,
-        module = "UnitFrames", headSwitch = true, under = "ownframes", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" },
-        areaOf = function(id) return ns.UnitFrameOptions and ns.UnitFrameOptions.AreaOf(id) end },
-    { header = "Karte und Quests", icon = "compass" },
     { "minimap", "Minimap", "Form und Größe, Kopfleiste, Knöpfe, Infofelder, Zoom, Verhalten",
         function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end,
         module = "Minimap", toggle = true, addons = { "SexyMap", "BasicMinimap", "ElvUI" },
@@ -566,27 +553,45 @@ PAGES = {
         takenBy = function() local m = ns:GetModule("Minimap") return m and m.OtherAddon and m.OtherAddon() end,
         anyway = function() local m = ns:GetModule("Minimap") if m and m.ShowBeside then m.ShowBeside() end end,
         areaOf = function(id) return ns.MinimapOptions and ns.MinimapOptions.AreaOf(id) end },
-    { "worldmap", "Weltkarte", "Dungeon-Eingänge und Wege in andere Gebiete",
-        function() return ns.WorldMapPage and ns.WorldMapPage.Build() end, module = "MapExtras", toggle = true, addons = {} },
     { "questtracker", "Quest-Tracker", "Eigener Tracker und Blizzards Tracker",
         function() return ns.QuestTrackerPage and ns.QuestTrackerPage.Build() end,
         module = "QuestTracker", toggle = true, addons = { "Questie", "!KalielsTracker", "KalielsTracker" },
         areaOf = function(id) return ns.QuestTrackerPage and ns.QuestTrackerPage.AreaOf(id) end },
-    { header = "Chat und Hilfen", icon = "window" },
-    { "chat", "Chat", "Fläche, Schrift, Teile ein- und ausblenden, Eingabe",
-        function() return ns.ChatPage and ns.ChatPage.Build() end, module = "Skins", toggle = "Chat", addons = {},
-        areaOf = function(id) return ns.ChatPage and ns.ChatPage.AreaOf(id) end },
+    -- toggle as a table: a switch that works at once, without a module.
+    { "hud", "Infoleiste", "Gold, Taschen, Uhr und mehr in einer Leiste, die überall stehen kann",
+        function() return ns.HudPage and ns.HudPage.Build() end, moved = { layout = { "move", "move" }, rest = { "rest" } },
+        toggle = { get = function() return ns.Config:Get("infobar").enabled end,
+            set = function(on) ns.Config:Get("infobar").enabled = on ns.InfoBar:Apply() end },
+        areaOf = function(id) return ns.HudPage and ns.HudPage.AreaOf(id) end },
+    { "xpbar", "Erfahrungsbalken", "Balken, Text, Inhalt und Verhalten", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end,
+        module = "XPBar", toggle = true, addons = {}, areaOf = function(id) return ns.XPBarOptions and ns.XPBarOptions.AreaOf(id) end },
     { "tooltips", "Tooltips", "Fläche, Schrift, Lebensbalken, Platz an der Maus oder an fester Stelle",
         function() return ns.TooltipsPage and ns.TooltipsPage.Build() end, module = "Skins", toggle = "Tooltips", addons = {},
         areaOf = function(id) return ns.TooltipsPage and ns.TooltipsPage.AreaOf(id) end },
-    -- No module gate: both parts have their own switch on the page.
-    { "hud", "Infoleiste und Ruhe", "Gold, Taschen und mehr in einer Leiste; Ruhemodus außerhalb des Kampfs",
-        function() return ns.HudPage and ns.HudPage.Build() end, moved = { layout = { "move", "move" } },
-        areaOf = function(id) return ns.HudPage and ns.HudPage.AreaOf(id) end },
-    -- No module gate: the helpers at merchants and NPCs have none.
-    { "comfort", "Händler und Automatik", "Händler, Lehrer, Beute und Gespräch mit NPCs",
-        function() return ns.ComfortPage and ns.ComfortPage.Build() end },
+    { "chat", "Chat", "Fläche, Schrift, Teile ein- und ausblenden, Eingabe",
+        function() return ns.ChatPage and ns.ChatPage.Build() end, module = "Skins", toggle = "Chat", addons = {},
+        areaOf = function(id) return ns.ChatPage and ns.ChatPage.AreaOf(id) end },
+    -- Blizzard's own unit frames: no line in the sidebar, opened from the page "Spieler, Ziel, Fokus"
+    -- (under). headSwitch: no gate when the module is off, the holders work anyway.
+    { "unitframes", "Blizzard-Einheitenfenster", "Spieler, Ziel und Fokus von Blizzard, wenn BoroUIs eigene aus sind",
+        function() return ns.UnitFrameOptions and ns.UnitFrameOptions.Build() end,
+        module = "UnitFrames", headSwitch = true, under = "ownframes", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" },
+        areaOf = function(id) return ns.UnitFrameOptions and ns.UnitFrameOptions.AreaOf(id) end },
+    { header = "Fenster und Karte", icon = "window" },
+    { "windows", "Blizzards Fenster", "Blizzards Fenster und die anderer Addons mit BoroUI-Skin",
+        function() return ns.WindowsPage and ns.WindowsPage.Build() end, module = "Skins", toggle = true, addons = {} },
+    { "character", "Charakter und Talente", "Charakterfenster, Betrachten-Fenster und Talentfenster",
+        function() return ns.CharacterOptions and ns.CharacterOptions.Page() end, module = "Skins", addons = {} },
+    { "worldmap", "Weltkarte", "Dungeon-Eingänge und Wege in andere Gebiete",
+        function() return ns.WorldMapPage and ns.WorldMapPage.Build() end, module = "MapExtras", toggle = true, addons = {} },
     { header = "System", icon = "gear" },
+    -- No module gate: the helpers at merchants and NPCs have none.
+    { "comfort", "Komfort", "Händler, Lehrer, Beute und Gespräch mit NPCs",
+        function() return ns.ComfortPage and ns.ComfortPage.Build() end },
+    { "rest", "Ruhemodus", "Außerhalb des Kampfs werden BoroUIs Teile durchscheinend",
+        function() return ns.HudPage and ns.HudPage.BuildRest() end,
+        toggle = { get = function() return ns.Config:Get("restmode").enabled end,
+            set = function(on) ns.Config:Get("restmode").enabled = on ns.RestMode:Apply() end } },
     { "general", "Allgemein", "Sprache, Skalierung der Oberfläche, Größe dieses Fensters",
         function() return ns.GeneralPage and ns.GeneralPage.Build() end },
     { "move", "Verschieben", "Rahmen verschieben, Layout-Vorlagen, Blizzards Teile platzieren, Fenster ziehen",
@@ -689,10 +694,12 @@ local function setModule(name, on)
 end
 -- The switch in the sidebar: a skin counts as on only while the module "Skins" is on too.
 local function toggleOn(p)
+    if type(p.toggle) == "table" then return p.toggle.get() and true or false end
     if p.toggle == true then return moduleOn(p.module) end
     return moduleOn("Skins") and ns.Skin:IsEnabled(p.toggle)
 end
 local function setToggle(p, on)
+    if type(p.toggle) == "table" then return p.toggle.set(on) end
     if p.toggle == true then return setModule(p.module, on) end
     ns.Skin:SetEnabled(p.toggle, on)
     if on then setModule("Skins", true) end
@@ -703,7 +710,7 @@ Settings.toggleStart = toggleStart  -- tests
 -- A switch in the sidebar differs from then: the change waits for a reload.
 function Settings.TogglePending()
     for _, p in ipairs(PAGES) do
-        if toggleStart[p[1]] ~= nil and toggleOn(p) ~= toggleStart[p[1]] then return true end
+        if toggleStart[p[1]] ~= nil and type(p.toggle) ~= "table" and toggleOn(p) ~= toggleStart[p[1]] then return true end
     end
     return false
 end
@@ -735,7 +742,9 @@ local function showGate(p, reason, addon, free)
         gate.text:SetWordWrap(true)
         gate.a = ns.UI.Button(gate, "", 260, function() if gate.onA then gate.onA() end end)
         gate.b = ns.UI.Button(gate, "", 200, function() if gate.onB then gate.onB() end end)
+        gate.link = ns.UI.Button(gate, "", 300, function() Settings:Open(gate.linkTo) end)
         built.__gate = gate
+        Settings.gate = gate  -- tests
     end
     local label = L(p[2])
     if reason == "off" then
@@ -763,10 +772,18 @@ local function showGate(p, reason, addon, free)
     gate.b:ClearAllPoints()
     gate.b:SetPoint("LEFT", gate.a, "RIGHT", 8, 0)
     local gh = 40 + th + 16 + 24 + 16
+    local to = p.gateLink
+    gate.link:SetShown(to ~= nil)
+    if to then
+        gate.linkTo = to[2]
+        gate.link.label:SetText(L(to[1]))
+        gate.link:SetPoint("TOPLEFT", gate.a, "BOTTOMLEFT", 0, -8)
+        gh = gh + 32
+    end
     gate:SetHeight(gh)
     gate:SetPoint("TOPLEFT", 0, -2)
     gate:Show()
-    body:SetHeight(th + 120)
+    body:SetHeight(gh + 10)
     scroll:SetVerticalScroll(0)
     return gh
 end
@@ -788,6 +805,61 @@ end
 Settings.RefreshNav = refreshNav  -- the overview has the same switches
 
 local showGroup  -- below, with the sidebar
+local flat  -- the open page while it is a flat one (FlatSheet.lua)
+function Settings.IsFlat() return flat ~= nil end
+function Settings.Body() return body end
+
+-- Fits sidebar, head and page to the window's size and mode. sizing: the player is dragging its corner.
+function Settings.Fit(sizing)
+    if not frame then return end
+    local Win = ns.SettingsWindow
+    local small = Win.IsSmall()
+    if not sizing then Win.Place(flat ~= nil) end
+    Settings.PaintBar(small, flat ~= nil)
+    local left, pad = small and GAP or RAIL, small and 12 or PAD
+    Settings.surface:ClearAllPoints()
+    Settings.surface:SetPoint("TOPLEFT", frame, "TOPLEFT", left, -TITLE)
+    Settings.surface:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -GAP, STATUS)
+    local room = Win.w - left - GAP - pad * 2
+    local headH, side = HEAD + 12, 0
+    title:SetShown(not flat)
+    hint:SetShown(not flat)
+    if flat then
+        flat.head:ClearAllPoints()
+        flat.head:SetPoint("TOPLEFT", Settings.surface, "TOPLEFT", pad, 0)
+        headH = flat.head:Fit(room, small)
+        side = small and 0 or ns.FlatHead.JUMP_W + 16
+    end
+    scroll:ClearAllPoints()
+    scroll:SetPoint("TOPLEFT", Settings.surface, "TOPLEFT", pad, -headH)
+    scroll:SetPoint("BOTTOMRIGHT", Settings.surface, "BOTTOMRIGHT", -pad - 6 - side, 10)
+    body:SetWidth(flat and room - 8 - side or CONTENT_W)
+    if flat then flat.SetSheetWidth(room - 8 - side, small) end
+end
+
+-- Scrolling, also for the rows and lists of a flat page.
+function Settings.Scroll() return scroll and scroll:GetVerticalScroll() or 0 end
+local function scrolled()
+    local handler = scroll:GetScript("OnScrollRangeChanged")
+    if handler then handler(scroll) end
+    if flat and flat.onScroll then flat.onScroll() end
+end
+function Settings.Wheel(delta)
+    if not scroll then return end
+    Settings.wheelAt = GetTime()
+    local range = scroll:GetVerticalScrollRange() or 0
+    scroll:SetVerticalScroll(math.max(0, math.min(range, Settings.Scroll() - delta * 40)))
+    if flat then flat.marked = nil end
+    scrolled()
+end
+-- y: from the top of the page; obj, if given, lights up.
+local lightUp  -- below, with the search
+function Settings.ScrollTo(y, obj)
+    if scroll.UpdateScrollChildRect then scroll:UpdateScrollChildRect() end
+    scroll:SetVerticalScroll(math.max(0, math.min(scroll:GetVerticalScrollRange() or 0, y)))
+    scrolled()
+    if obj then lightUp(obj) end
+end
 local function showPage(key)
     local p = page(key) or PAGES[2]
     current = p[1]
@@ -796,12 +868,17 @@ local function showPage(key)
     if showGroup then showGroup(p.group, p[1]) end
     title:SetText(Theme.Upper(L(p[2])))
     hint:SetText(L(p[3]))
-    for _, f in pairs(built) do f:Hide() end
+    for _, f in pairs(built) do
+        f:Hide()
+        if f.head and f.flat then f.head:Hide() end
+    end
+    flat = nil
     local reason, addon = gateReason(p)
     if reason then
         -- Areas that work without the module stay reachable under the card.
         local ok, f = pcall(ensurePage, p)
         f = ok and f and f.SetGated and f.HasFree() and f or nil
+        Settings.Fit()
         local gh = showGate(p, reason, addon, f ~= nil)
         if not f then return end
         f.SetGated(true)
@@ -822,6 +899,12 @@ local function showPage(key)
         f:SetPoint("TOPLEFT", 0, 0)
     end
     f:Show()
+    if f.flat then
+        flat = f
+        f.marked = nil
+        f.head:Show()
+    end
+    Settings.Fit()
     if f.Refresh then f:Refresh() end
     if f.embedded and f.OnPage then f:OnPage() end
     local h = (f:GetHeight() or 0) - (f.embedded and not f.keepHead and 46 or 0)
@@ -993,7 +1076,7 @@ function Settings:Search(query)
 end
 
 local flash
-local function lightUp(obj)
+lightUp = function(obj)
     if not flash then
         flash = CreateFrame("Frame", nil, body)
         flash.plate = Theme:Plate(flash, { radius = R.nest, fill = C.pickWash, ring = C.gold })
@@ -1030,15 +1113,15 @@ function Settings:GoTo(e)
     local f = built[e.key]
     if not (f and e.obj) then return end
     if f.RevealObj then f.RevealObj(e.obj) end
-    local bt, ot = body:GetTop(), e.obj:GetTop()
+    local obj = f.CellOf and f.CellOf(e.obj) or e.obj
+    local bt, ot = body:GetTop(), obj:GetTop()
     if bt and ot then
         if scroll.UpdateScrollChildRect then scroll:UpdateScrollChildRect() end
         local range = scroll:GetVerticalScrollRange() or 0
         scroll:SetVerticalScroll(math.max(0, math.min(range, bt - ot - 40)))
-        local handler = scroll:GetScript("OnScrollRangeChanged")
-        if handler then handler(scroll) end
+        scrolled()
     end
-    lightUp(e.obj)
+    lightUp(obj)
 end
 
 local function buildSearch(side)
@@ -1231,29 +1314,12 @@ end
 local function build()
     local UI = ns.UI
     frame = CreateFrame("Frame", "BorometerSettings", UIParent)
-    frame:SetSize(W, H)
-    frame:SetPoint("CENTER")
     frame:SetScale(ns.ElementScale and ns.ElementScale("settings") or 1)
     -- Above Edit Mode's panel and the move handles.
     frame:SetFrameStrata("FULLSCREEN")
     -- Not clamped: clamping held the scrolled content still at larger UI scales.
     frame:SetClampedToScreen(false)
-    frame:SetMovable(true)
     frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        -- Keeps the head on screen.
-        local top, left = self:GetTop(), self:GetLeft()
-        local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
-        if top and left and sw and sh then
-            local x = math.max(-W + 120, math.min(sw - 120, left))
-            local y = math.max(80, math.min(sh, top))
-            self:ClearAllPoints()
-            self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
-        end
-    end)
     frame:Hide()
     frame:SetScript("OnHide", function()
         local OF = ns.OwnFramesModule
@@ -1262,6 +1328,10 @@ local function build()
     if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "BorometerSettings") end
     -- Ground: pitch.
     Theme:Plate(frame, { radius = R.surface, fill = C.pitch, ring = C.hairStrong, keepRing = true, lit = true })
+
+    -- Size, place and dragging.
+    ns.SettingsWindow.Setup(frame)
+    ns.SettingsWindow.Place(false)
 
     -- Content surface.
     local surface = CreateFrame("Frame", nil, frame)
@@ -1276,45 +1346,7 @@ local function build()
     over:SetAllPoints(frame)
     over:SetFrameLevel(frame:GetFrameLevel() + 3)
 
-    -- Title bar: word mark, undo, redo, search, pick, reload, Edit Mode, close.
-    local side = CreateFrame("Frame", nil, frame)
-    side:SetAllPoints(frame)
-    side:SetFrameLevel(frame:GetFrameLevel() + 3)
-    local word = Theme:Display(side, "wordmark", C.dim)
-    word:SetPoint("LEFT", frame, "TOPLEFT", 16, -TITLE / 2)
-    word:SetText("BoroUI")
-    local search = buildSearch(side)
-    search:SetPoint("TOP", frame, "TOP", -40, -(TITLE - 24) / 2)
-    local undoButton, redoButton = ns.MenuUndo.Build(frame, over)
-    redoButton:SetPoint("RIGHT", search, "LEFT", -8, 0)
-    undoButton:SetPoint("RIGHT", redoButton, "LEFT", -6, 0)
-    local pick = UI.Button(over, "Im Spiel anklicken …", 132, function() ns.Hub:Pick() end)
-    pick:SetPoint("LEFT", search, "RIGHT", 8, 0)
-    pick:HookScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:SetText(L("Im Spiel anklicken …"))
-        Theme:TipLine(GameTooltip, L("Menü schließen und ein Fenster, eine Leiste oder die Karte anklicken; die Einstellungen öffnen sich an der passenden Stelle"), true)
-        GameTooltip:Show()
-    end)
-    pick:HookScript("OnLeave", function() GameTooltip:Hide() end)
-    Settings.pick = pick  -- tests
-    local close = UI.Glyph(over, "×", function() frame:Hide() end)
-    close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -(TITLE - 24) / 2)
-    -- BoroUI's own edit mode; Blizzard's is reached from its bar ("…").
-    local edit = UI.Button(over, "Bearbeiten", 96, function() if ns.Hub then ns.Hub:ToggleMovers() end end)
-    Settings.edit = edit  -- tests
-    edit:SetPoint("RIGHT", close, "LEFT", -8, 0)
-    reloadButton = UI.Button(over, "Neu laden", 88, ReloadUI)
-    reloadButton:SetPoint("RIGHT", edit, "LEFT", -6, 0)
-    Settings.reload = reloadButton  -- tests
-
-    -- Status bar: profile and help left, build right.
-    local foot = Theme:Text(side, nil, C.dimmer, "hint")
-    foot:SetPoint("LEFT", frame, "BOTTOMLEFT", 16, STATUS / 2 + 1)
-    foot:SetText(L("/boro help · /rl"))
-    local buildText = Theme:Text(side, nil, C.dimmer, "hint")
-    buildText:SetPoint("RIGHT", frame, "BOTTOMRIGHT", -GAP - 6, STATUS / 2 + 1)
-    buildText:SetText(L("Build %s"):format(ns.build or "?"))
+    reloadButton = Settings.BuildBar(frame, over, buildSearch, STATUS, TITLE)
 
     -- Surface head: page title and hint.
     title = Theme:Display(over, "section", C.text)
@@ -1332,6 +1364,7 @@ local function build()
     bar:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", RAIL - GAP, STATUS)
     bar:SetFrameLevel(frame:GetFrameLevel() + 3)
     Theme:Plate(bar, { radius = R.surface, fill = C.comb, ring = false })
+    Settings.bar = bar
     local rails, folded = {}, {}
     local function layoutBar()
         local y, lastSingle = -8, false
@@ -1381,8 +1414,6 @@ local function build()
 
     -- Scrolling body with a thin thumb.
     scroll = CreateFrame("ScrollFrame", nil, frame)
-    scroll:SetPoint("TOPLEFT", surface, "TOPLEFT", PAD, -HEAD - 12)
-    scroll:SetPoint("BOTTOMRIGHT", surface, "BOTTOMRIGHT", -PAD - 6, 10)
     scroll:SetFrameLevel(frame:GetFrameLevel() + 3)
     body = CreateFrame("Frame", nil, scroll)
     body:SetSize(CONTENT_W, 1)
@@ -1411,11 +1442,7 @@ local function build()
         thumb:SetPoint("TOPRIGHT", scroll, "TOPRIGHT", 10, -pos)
         thumb:SetHeight(hgt)
     end
-    scroll:SetScript("OnMouseWheel", function(self, delta)
-        local range = self:GetVerticalScrollRange() or 0
-        self:SetVerticalScroll(math.max(0, math.min(range, (self:GetVerticalScroll() or 0) - delta * 40)))
-        placeThumb()
-    end)
+    scroll:SetScript("OnMouseWheel", function(_, delta) Settings.Wheel(delta) end)
     scroll:SetScript("OnScrollRangeChanged", placeThumb)
     thumb:Hide()
 end

@@ -351,8 +351,10 @@ function UI.Stepper(parent, get, set, min, max, step, fmt, onChange, opts)
     local row = CreateFrame("Frame", nil, parent)
     row:SetSize(opts and opts.edit and 132 or 120, 24)
     local value
-    local function commit(v)
-        v = math.floor(v / step + 0.5) * step
+    -- by: a finer step than the row's own (the mouse wheel with Shift).
+    local function commit(v, by)
+        by = by or step
+        v = math.floor(v / by + 0.5) * by
         UI.Edit(row, function()
             set(math.min(max, math.max(min, v)))
             row:Refresh()
@@ -411,8 +413,9 @@ function UI.Stepper(parent, get, set, min, max, step, fmt, onChange, opts)
             Theme:SetRole(value, "labelBold", ink)
         end
     end
-    row.Commit = commit  -- tests
+    row.Commit = commit
     row.get, row.set, row.onChange = get, set, onChange  -- ApplyAll.lua
+    row.min, row.max, row.step, row.fmt, row.value = min, max, step, fmt, value  -- FlatRow.lua
     return row
 end
 
@@ -560,6 +563,7 @@ function UI.ColorSwatch(parent, get, set, onChange, active)
             if onChange then onChange() end
         end, session)
     end
+    b.source = { get = get, set = set, onChange = onChange }  -- FlatRow.lua
     -- The hover paints the ring: the gold ring of the active swatch comes back.
     b:HookScript("OnLeave", function() b:Refresh() end)
     b:SetScript("OnClick", function()
@@ -652,6 +656,7 @@ function UI.Dropdown(parent, width, choices, get, set, onChange, font)
         for _, c in ipairs(list()) do if c[1] == v then label = L(c[2]) end end
         fs:SetText(label)
     end
+    b.source = { get = get, set = set, onChange = onChange }  -- FlatRow.lua
     local ROWS, ROW_H = 12, 22
     b:SetScript("OnClick", function(self)
         local p = popupFrame()

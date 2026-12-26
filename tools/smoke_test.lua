@@ -21,6 +21,14 @@ end
 
 local region, fireHooks, portraitFrame = dofile(root .. "/tools/smoke_env.lua")
 
+-- Whether a settings row belongs to an area. A flat page (FlatSheet.lua) has the picked window
+-- there: the row must exist for it.
+function S.inArea(f, it, area)
+    if not f.flat then return it.sec ~= nil and it.sec.area == area end
+    local only = it.cell and it.cell.only
+    return only == nil or only[area] == true
+end
+
 -- boot ----------------------------------------------------------------------
 -- Every error a module or skin raises at boot goes through Debug.Print; collect them.
 local bootErrors, print0 = {}, ns.Debug.Print
@@ -4096,7 +4104,16 @@ test("settings search: finds rows, switches, sections and pages, opens and unfol
     if page0 then page0.SetArea("boss") end
     St:GoTo(found)
     assert(St.Page("ownframes").area == "general", "its area shown")
-    assert(ns.Config:Get("settingsopen").open["general/Schilde und Heilung"] == true, "its section unfolded")
+    -- A page with folding cards: the hit's card unfolds.
+    local card
+    for _, e in ipairs(St:Search("grid size")) do if e.key == "move" then card = e end end
+    St:Open("move")
+    local sec
+    for _, it in ipairs(St.Page("move").searchItems) do if it.obj == card.obj then sec = it.sec end end
+    if sec.open then sec.btn.scripts.OnClick() end
+    assert(not sec.open, "the card is closed")
+    St:GoTo(card)
+    assert(sec.open and ns.Config:Get("settingsopen").open[sec.key] == true, "its section unfolded")
     local page
     for _, e in ipairs(St:Search("profiles")) do if e.isPage then page = e end end
     assert(page and page.key == "profiles", "page found")
@@ -4110,7 +4127,7 @@ test("settings search: finds rows, switches, sections and pages, opens and unfol
     assert(#some == St.MAX_HITS and total > #some, "the list is cut, the count of all hits comes with it")
     St.searchBox:SetText("minimap")
     St.searchBox.scripts.OnEnterPressed(St.searchBox)
-    ns.Config:Get("settingsopen").open["general/Schilde und Heilung"] = nil
+    ns.Config:Get("settingsopen").open[sec.key] = nil
 end)
 
 test("Boro Frames: head with action tiles, areas by window, chips, search opens the area", function()
@@ -4118,20 +4135,19 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     local P = ns.OwnFramesPage
     local entry
     for _, p in ipairs(St.PAGES) do if p[1] == "ownframes" then entry = p end end
-    assert(entry and entry[2] == "Einheitenfenster" and ns.L(entry[2]) == "Unit frames", "tab named like everywhere else (Paket C)")
+    assert(entry and entry[2] == "Spieler, Ziel, Fokus" and ns.L(entry[2]) == "Player, target, focus", "the page is named for its windows")
     St:Open("ownframes")
     local f = St.Page("ownframes")
-    -- Head: three tiles, the designer is the one hot button, the preview shows its state.
-    assert(f.tiles.designer.hot and not f.tiles.preview.hot and not f.tiles.move.hot, "one hot tile")
-    assert(f.tiles.designer.title.text == "Designer" and f.tiles.move.title.text == "Move windows")
+    -- Head: buttons for the preview in the game (it shows its state) and for moving; the designer
+    -- is reached from the drawing.
+    local show = f.head.buttons.preview
+    assert(show and f.head.buttons.move and f.head.preview.designer and f.switch, "preview, move, designer, main switch")
     OF.SetPreview(true)
-    assert(f.tiles.preview.state.text == "On", "preview on: " .. tostring(f.tiles.preview.state.text))
+    assert(show.label.text == ns.L("Vorschau beenden"), "preview on: " .. tostring(show.label.text))
     OF.SetPreview(false)
-    assert(f.tiles.preview.state.text == "Off", "preview off")
-    -- Areas by window: one chip each, only the chosen area's cards show.
-    -- One area more than chips: the link to Blizzard's frames, reachable while the page is closed.
-    assert(#f.chips.chips == #P.AREAS and #f.areas == #P.AREAS + 1 and f.areas[#f.areas].key == "blizzard"
-        and f.freeAreas.blizzard, "a chip per area")
+    assert(show.label.text == ns.L("Im Spiel zeigen"), "preview off")
+    -- One chip per window and one for what holds for all.
+    assert(#f.head.chips.chips == #P.AREAS and #f.areas == #P.AREAS and #P.AREAS == 7, "a chip per window")
     for _, a in ipairs(P.AREAS) do assert(a[1] ~= "party" and a[1] ~= "raid" and a[1] ~= "cast", "moved to pages of their own") end
     -- Group and raid: a page of their own with the same head; old links to the area lead there.
     St:Open("ownframes", "raid")
@@ -4141,7 +4157,7 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     assert(f.tiles.designer.hot and f.tiles.preview and f.tiles.move and not f.switch, "same tiles, no second main switch")
     assert(#f.chips.chips == 4 and #f.areas == 4, "four areas: group, raid and the auras of each")
     OF.SetPreview(true)
-    assert(f.tiles.preview.state.text == "On" and uf.tiles.preview.state.text == "On", "both preview tiles show one state")
+    assert(f.tiles.preview.state.text == "On" and show.label.text == ns.L("Vorschau beenden"), "both pages show one state")
     OF.SetPreview(false)
     for _, c in ipairs(f.chips.chips) do
         if c.key == "party" then c.scripts.OnClick(c) end
@@ -4171,21 +4187,25 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     assert(not titles["Colour by debuffs"] and not auras["Colour by debuffs"] and not raidAuras["Colour by debuffs"],
         "debuff colouring holds for every window: not on this page")
     local general = {}
-    for _, sec in ipairs(uf.sections) do
-        if sec.area == "general" and sec.head then general[sec.head.searchText] = true end
+    for _, it in ipairs(uf.items) do
+        if S.inArea(uf, it, "general") then general[it.obj.text or it.obj.undoText or 0] = true end
     end
-    assert(general["Colour by debuffs"] and general["Only in the designer"], "general holds Only in the designer and the debuff colouring")
+    assert(general["Colour by debuffs"] and general[ns.L("Nur im Designer …")], "general holds Only in the designer and the debuff colouring")
     assert(general["Colour by a buff"] and not titles["Colour by a buff"], "one card for the buff colouring, for all frames")
-    -- Every window area but general, raid and cast bars has its own size card and designer.
-    for _, a in ipairs({ "player", "target", "pet", "party", "boss" }) do
-        local size, lead = false, false
-        for _, sec in ipairs(a == "party" and f.sections or uf.sections) do
-            if sec.area == a and sec.key == a .. "/Texte und Anordnung" then size = true end
-            if sec.area == a and sec.bare then lead = true end
-        end
-        assert(size and lead, a .. ": text card and designer line")
-        assert(P.AreaFrame(a) ~= nil, a .. ": designer frame")
+    -- Every window has its texts; the group's card stands on its own page with a designer line.
+    for _, a in ipairs({ "player", "target", "tot", "focus", "pet", "boss" }) do
+        uf.SetArea(a)
+        local found
+        for _, sec in ipairs(uf.sections) do if sec.key == "Texte" then found = sec end end
+        assert(found.visible and found.n.rows >= 6, a .. ": its texts")
+        assert(P.AreaFrame(a) == a, a .. ": designer frame")
     end
+    local size, lead = false, false
+    for _, sec in ipairs(f.sections) do
+        if sec.area == "party" and sec.key == "party/Texte und Anordnung" then size = true end
+        if sec.area == "party" and sec.bare then lead = true end
+    end
+    assert(size and lead and P.AreaFrame("party") ~= nil, "party: text card and designer line")
     -- The designer opens with the area's window, also the shared party setting.
     P.OpenDesigner("party")
     assert(OF.Designer.Current() == "party", "designer on the group")
@@ -4202,17 +4222,17 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     assert(f.area == "party" and hit.obj.shown, "search opened the group area")
     hit = nil
     f = uf
-    for _, e in ipairs(St:Search("show pet frame (takes")) do if e.key == "ownframes" then hit = e end end
+    for _, e in ipairs(St:Search("show pet frame")) do if e.key == "ownframes" then hit = e end end
     St:GoTo(hit)
     assert(f.area == "pet", "pet area")
     -- The same label in two areas: one hit each.
     local names = 0
     for _, e in ipairs(St:Search("name")) do if e.key == "ownframes" and e.text == "Name" then names = names + 1 end end
-    assert(names >= 2, "the name's switch found in several areas")
+    assert(names == 1, "one switch for the name, whatever window is picked")
     -- Opening the page for a mover: its area.
     St:Open("ownframes", "boss")
     assert(f.area == "boss", "opened on the boss area")
-    assert(P.AreaOf("Unit_party") == "party" and P.AreaOf("Unit_focus") == "target" and P.AreaOf("Unit_raid30") == "raid")
+    assert(P.AreaOf("Unit_party") == "party" and P.AreaOf("Unit_focus") == "focus" and P.AreaOf("Unit_tot") == "tot" and P.AreaOf("Unit_raid30") == "raid")
     -- Cast bars: a page of their own, one card for what all share and one per window.
     St:Open("ownframes", "cast")
     local cb = St.Page("castbars")
@@ -4223,8 +4243,14 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
         "Zauberleiste des Begleiters", "Zauberleisten der Bosse" }) do
         assert(cards[ns.L(t)], "card " .. t)
     end
+    -- The picked window's own bar stands with the window as well, under the same keys.
+    uf.SetArea("tot")
     for _, sec in ipairs(uf.sections) do
-        assert(not (sec.head and sec.head.searchText == ns.L("Zauberleiste")), "no cast bar card left on the unit frames' page")
+        if sec.key == "Zauberleiste" then assert(not sec.visible, "the target of target has no cast bar") end
+    end
+    uf.SetArea("target")
+    for _, sec in ipairs(uf.sections) do
+        if sec.key == "Zauberleiste" then assert(sec.visible and sec.n.rows >= 4, "the target has one") end
     end
     f.SetArea("general")
     BorometerSettings:Hide()
@@ -9866,11 +9892,11 @@ test("settings overhaul: groups, moved settings on their new pages, section card
             assert(p.group, "page in a group: " .. p[1])
         end
     end
-    assert(groups == 6, "six groups")
+    assert(groups == 4, "four groups")
     -- Design revision 02.12.2026: a rail of symbols, the group's pages as a row of switches.
     St:Open("minimap")
-    assert(#St.GROUPS == 6 and St.rails["Start"] and St.rails["Fenster und Leisten"], "one head per group")
-    assert(St.rails["Fenster und Leisten"].icon.texture:find("nav%-bars"), "the group's symbol")
+    assert(#St.GROUPS == 4 and St.rails["Start"] and St.rails["Auf dem Bildschirm"], "one head per group")
+    assert(St.rails["Auf dem Bildschirm"].icon.texture:find("nav%-bars"), "the group's symbol")
     assert(St.surface, "content on its own surface")
     St:Open("meter")
     BorometerSettings:Hide()
@@ -15357,7 +15383,10 @@ test("overview: a tile per part with sentence, state and a way to its page; the 
     -- Every line of the sidebar with a switch has a tile.
     for key, nav in pairs(St.navs) do
         local p = St.PageEntry(key)
-        if nav.toggle then assert(f.tiles[p.toggle == true and p.module or p.toggle], "tile for " .. key) end
+        -- A page with a switch of its own form (info bar, rest mode): the tile that leads to it.
+        local name = p.toggle == true and p.module or p.toggle
+        if type(name) == "table" then for _, m in ipairs(P.MODULES) do if m[4] == key then name = m[1] end end end
+        if nav.toggle then assert(f.tiles[name], "tile for " .. key) end
     end
     -- A switch: "after /reload" on the tile, a notice below, the reload in the title bar glows; back: nothing waits.
     -- Earlier tests switched parts and the look: the state at login is the one now.
@@ -15450,12 +15479,12 @@ end
 local function same(c, d) return c and d and c[1] == d[1] and c[2] == d[2] and c[3] == d[3] end
 local function rowOf(f, area, label)
     for i, it in ipairs(f.items) do
-        if it.sec and it.sec.area == area and it.obj.text == ns.L(label) and f.items[i + 1] then return f.items[i + 1].obj, it.obj end
+        if S.inArea(f, it, area) and it.obj.text == ns.L(label) and f.items[i + 1] then return f.items[i + 1].obj, it.obj end
     end
 end
 local function checkOf(f, area, label)
     for _, it in ipairs(f.items) do
-        if it.sec and it.sec.area == area and it.obj.label and it.obj.label.text == ns.L(label) and it.obj.SetEnabled then
+        if S.inArea(f, it, area) and it.obj.label and it.obj.label.text == ns.L(label) and it.obj.SetEnabled then
             return it.obj
         end
     end
@@ -15481,18 +15510,20 @@ test("unit frames: debuff colouring under \"Allgemein\", the group page leads th
     BorometerSettings:Hide()
 end)
 
-test("unit frames off: the closed page keeps the link to Blizzard's frames, opened again it shows \"Allgemein\"", function()
+test("unit frames off: the closed page has a button to Blizzard's frames", function()
     local St, MP = ns.Settings, ns.ModulesPage
     St:Open("ownframes", "general")
     local f = St.Page("ownframes")
     local was = MP.FeatureOn("OwnFrames")
     MP.SetFeature("OwnFrames", false)
     St:Open("ownframes")
-    local link = checkOf(f, "blizzard", "Blizzards Fenster einstellen")
-    assert(f.gated and f.area == "blizzard" and link and link:IsShown(), "closed: the link shows")
+    local link = St.gate.link
+    assert(not f:IsShown() and not f.head:IsShown() and St.gate:IsShown() and link:IsShown() and link.label.text == ns.L("Blizzards Fenster einstellen"), "closed: the link shows")
+    link.scripts.OnClick(link)
+    assert(St.Page("unitframes"):IsShown(), "it opens their page")
     MP.SetFeature("OwnFrames", was)
     St:Open("ownframes")
-    assert(not f.gated and f.area == "general", "open again: the first area")
+    assert(f:IsShown() and f.head:IsShown() and f.area == "general" and not St.gate:IsShown(), "open again: the window picked before")
     BorometerSettings:Hide()
 end)
 
@@ -15564,6 +15595,7 @@ local function pick(row, value)
 end
 -- The value a choice shows as chosen.
 local function chosen(row)
+    if row.dropdown then return row.get() end
     for _, b in ipairs(row.items) do if b.active then return b.value end end
 end
 
@@ -15605,6 +15637,7 @@ test("unit frames: joined choices read and write the old keys", function()
     f:Refresh()
     assert(chosen(state) == nil and o.statusAway, "only AFK and DND: kept, no step lit")
     -- Health text of one window: the old switch reads as "Aus".
+    f.SetArea("pet")
     local text, pet = rowOf(f, "pet", "Lebenstext"), OF.FrameConfig("pet")
     pet.showHealth, pet.text = false, nil
     f:Refresh()
@@ -15698,15 +15731,21 @@ test("unit frames: one card colours all windows by a buff", function()
     BorometerSettings:Hide()
 end)
 
-test("unit frames and cast bars: sizes left the pages, a button leads to each", function()
+test("unit frames: sizes stand on the page under the old keys; cast bars and raid tiers lead to them", function()
     local St, OF = ns.Settings, ns.OwnFramesModule
     St:Open("ownframes", "general")
     local f, g, c = St.Page("ownframes"), St.Page("groupframes"), St.Page("castbars")
-    for _, a in ipairs({ "player", "target", "pet", "boss" }) do
-        assert(not rowOf(f, a, "Breite") and not rowOf(f, a, "Lebensfarbe") and checkOf(f, a, "Größe im Designer …"), a)
+    for _, a in ipairs({ "player", "target", "tot", "focus", "pet", "boss" }) do
+        f.SetArea(a)
+        local wide, o = rowOf(f, a, "Breite"), OF.FrameConfig(a)
+        local was = o.width
+        assert(wide.get() == was, a .. ": shows its own width")
+        wide.set(was + 7)
+        assert(OF.FrameConfig(a).width == was + 7, a .. ": writes the old key")
+        wide.set(was)
+        assert(not rowOf(f, a, "Lebensfarbe"), a .. ": what holds for all stands under Für alle")
     end
-    local open = checkOf(f, "boss", "Größe im Designer …")
-    open.scripts.OnClick(open)
+    f.head.preview.designer.scripts.OnClick(f.head.preview.designer)
     assert(OF.Designer.Current() == "boss", "the designer opens with that window")
     OF.Designer._state():Hide()
     -- The raid tiers are the exception: their tile size stands on the tier card as well.
@@ -18977,7 +19016,7 @@ test("Weltkarte page: look of the signs and the way to the skin's switch", funct
     assert(o.entranceNames == false, "names off")
     names.obj.scripts.OnClick(names.obj)
     assert(o.entranceNames == true, "names on again")
-    local link = hitOn("worldmap", 'To "Window skins"')
+    local link = hitOn("worldmap", ns.L("Zu „Blizzards Fenster“"))
     assert(link, "the skin's switch is on Fenster und Skins; the page leads there")
     link.obj.scripts.OnClick(link.obj)
     assert(ns.Settings.Page("windows"), "opens Fenster und Skins")
@@ -20240,7 +20279,7 @@ test("cooldowns page: looks, own label and Blizzard's swing timer rows", functio
     for _, g in ipairs(St.GROUPS) do
         for _, p in ipairs(g.pages) do if p[1] == "cooldowns" then found = g.name end end
     end
-    assert(found == "Fenster und Leisten", "the page stands with the fight displays")
+    assert(found == "Auf dem Bildschirm", "the page stands with the fight displays")
     -- The old area leads to the page "Swingtimer".
     St:Open("cooldowns", "swing")
     local f = St.Page("swing")
@@ -30661,14 +30700,12 @@ test("Paket C: sidebar groups and pages, Komfort, /boro <page> [area], help in o
         for _, p in ipairs(g.pages) do keys[#keys + 1] = p[1] end
         names[g.name] = table.concat(keys, ",")
     end
-    -- Six groups; what was an area of another page (Allgemein, Charakterfenster, Swingtimer) is a page.
-    assert(names.Start == "overview,profiles", "Start: " .. tostring(names.Start))
-    assert(names.Aussehen == "look,windows,character", "Aussehen: " .. tostring(names.Aussehen))
-    assert(names["Fenster und Leisten"] == "ownframes,groupframes,castbars,auras,actionbars,cooldowns,swing,meter,xpbar,unitframes",
-        "Fenster und Leisten: " .. tostring(names["Fenster und Leisten"]))
-    assert(names["Karte und Quests"] == "minimap,worldmap,questtracker", "Karte und Quests: " .. tostring(names["Karte und Quests"]))
-    assert(names["Chat und Hilfen"] == "chat,tooltips,hud,comfort", "Chat und Hilfen: " .. tostring(names["Chat und Hilfen"]))
-    assert(names.System == "general,move,tools", "System: " .. tostring(names.System))
+    -- Four groups; every element on the screen has one line.
+    assert(names.Start == "overview,profiles,look", "Start: " .. tostring(names.Start))
+    assert(names["Auf dem Bildschirm"] == "ownframes,groupframes,castbars,actionbars,auras,cooldowns,swing,meter,minimap,questtracker,hud,xpbar,tooltips,chat,unitframes",
+        "Auf dem Bildschirm: " .. tostring(names["Auf dem Bildschirm"]))
+    assert(names["Fenster und Karte"] == "windows,character,worldmap", "Fenster: " .. tostring(names["Fenster und Karte"]))
+    assert(names.System == "comfort,rest,general,move,tools", "System: " .. tostring(names.System))
     assert(not names.Kampf and not names["Oberfläche"], "the old groups are gone")
     -- Old links to the areas find the new pages.
     local page, area = St.Resolve("look", "general")
@@ -30739,7 +30776,8 @@ test("Paket C: search finds area names and choice values, at most twelve hits; d
         end
         assert(hit, "designer term found: " .. term)
         St:GoTo(hit)
-        assert(St.Page("ownframes").area == "general" and hit.obj:IsShown(), "it leads to the card: " .. term)
+        -- "Porträt" is a section of the page now; the search leads there.
+        assert(hit.obj:IsShown() and (hit.obj.undoText == ns.L("Nur im Designer …") or term == "Porträt"), "it leads to the designer's button: " .. term)
     end
     -- The tray's scale has no row any more; a saved value still counts.
     assert(not hitOn("general", ns.L("Addon-Tasche")) and not hitOn("minimap", ns.L("Größe des ganzen Fensters")), "no row")
@@ -32370,14 +32408,14 @@ test("settings: the sidebar lists every page; a group folds, the open page's gro
     assert(St.navs.ownframes.active and St.navs.ownframes.on.fill.shown, "the open page is raised")
     assert(St.navs.overview.shown and St.rails["Start"].shown, "the overview in the group Start")
     assert(St.navs.character.shown and St.navs.general.shown, "the pages that were areas have lines of their own")
-    assert(St.navs.minimap.shown and St.rails["Karte und Quests"].sign.text == "–", "groups start open")
-    St:Open("minimap")
-    St.rails["Fenster und Leisten"]:GetScript("OnClick")()
-    assert(not St.navs.ownframes.shown and St.rails["Fenster und Leisten"].sign.text == "+", "a click folds the group")
-    local below = St.rails["Karte und Quests"].points[1][5]
+    assert(St.navs.minimap.shown and St.rails["Auf dem Bildschirm"].sign.text == "–", "groups start open")
+    St:Open("windows")
+    St.rails["Auf dem Bildschirm"]:GetScript("OnClick")()
+    assert(not St.navs.ownframes.shown and St.rails["Auf dem Bildschirm"].sign.text == "+", "a click folds the group")
+    local below = St.rails["Fenster und Karte"].points[1][5]
     St:Open("ownframes")
     assert(St.navs.ownframes.shown and St.navs.ownframes.active, "opening a page unfolds its group")
-    assert(St.rails["Karte und Quests"].points[1][5] < below, "the group below moves down again")
+    assert(St.rails["Fenster und Karte"].points[1][5] < below, "the group below moves down again")
     -- The whole list fits the sidebar.
     local low = 0
     for _, b in pairs(St.navs) do if b.shown then low = math.min(low, b.points[1][5]) end end
@@ -33722,12 +33760,14 @@ test("rest mode: BoroUI's parts fade out of combat; combat, a target or the mous
     UnitExists = exists
 end)
 
-test("Info bar and rest: one page with an area for each, switches found by the search, the presets on 'Verschieben'", function()
+test("Info bar and rest: a page each, switches found by the search, the presets on 'Verschieben'", function()
     local St, P = ns.Settings, ns.HudPage
     St:Open("hud")
     local f = St.Page("hud")
-    assert(#f.chips.chips == 2 and #f.tiles == 1, "two areas, one move tile")
-    for text, key in pairs({ ["Infoleiste zeigen"] = "hud", ["Ruhemodus einschalten"] = "hud", ["Flügel"] = "move",
+    assert(f.flat and f.head.buttons.move and f.switch and not f.head.chips, "a flat page with a switch and a move button")
+    St:Open("hud", "rest")
+    assert(St.Page("rest"):IsShown() and not f:IsShown(), "the old area opens the rest mode's page")
+    for text, key in pairs({ ["Infoleiste zeigen"] = "hud", ["Ruhemodus einschalten"] = "rest", ["Flügel"] = "move",
         ["Rückgängig"] = "move" }) do
         local hit
         for _, e in ipairs(St.BuildIndex()) do if e.key == key and e.text == ns.L(text) then hit = e end end
@@ -33904,7 +33944,7 @@ local function rowOf(key, area, german)
     ns.Settings:Open(key, area)
     local f = ns.Settings.Page(key)
     for i, it in ipairs(f.items) do
-        if it.sec and it.sec.area == area and it.obj.text == ns.L(german) then return f.items[i + 1].obj, f end
+        if S.inArea(f, it, area) and it.obj.text == ns.L(german) then return f.items[i + 1].obj, f end
     end
     error(german .. " not on " .. key .. "/" .. area)
 end
@@ -34013,7 +34053,7 @@ test("one row for several settings: every step writes the old keys, a saved stat
     steps(ns.Config:Get("infobar"), "hud", "info", "Hintergrund", { { "off", { plate = false } },
         { "light", { plate = true, alpha = 0.45 } }, { "strong", { plate = true, alpha = 0.85 } } },
         { plate = true, alpha = 0.3 }, "light")
-    steps(ns.Config:Get("restmode"), "hud", "rest", "Zurückholen bei", { { "combat", { target = false, mouse = false } },
+    steps(ns.Config:Get("restmode"), "rest", nil, "Zurückholen bei", { { "combat", { target = false, mouse = false } },
         { "target", { target = true, mouse = false } }, { "mouse", { target = true, mouse = true } } },
         { target = false, mouse = true }, nil)
     -- The chat's fade: a saved time without a step stays.
@@ -34109,7 +34149,7 @@ test("pick mode: a click on a handle opens its page and area, nothing moves, Esc
         assert(not ns.QuickSettings.IsOpen() and Mover.SelectedOverlay() == nil, "no quick settings, no selection")
     end
     assert(ns.ActionBarsPage.bar == 3, "the bar clicked is the one shown")
-    assert(Hub.PickTitle({ id = "Unit_target", label = "Ziel" }) == ns.L("Einheitenfenster") .. " › " .. ns.L("Ziel"), "name and page")
+    assert(Hub.PickTitle({ id = "Unit_target", label = "Ziel" }) == ns.L("Spieler, Ziel, Fokus") .. " › " .. ns.L("Ziel"), "name and page")
 
     -- Dragging and arrow keys do nothing.
     Settings:Open("chat")
@@ -34276,7 +34316,7 @@ end)
 
 test("apply to all: texts of a unit frame go to the other single windows", function()
     kept("ownframes", function(o)
-        local OF, card = ns.OwnFramesModule, "player/Texte und Anordnung"
+        local OF, card = ns.OwnFramesModule, "Texte"
         local others = { "target", "tot", "focus", "pet", "boss" }
         open("ownframes", "ownframes", "player")
         local mine = OF.FrameConfig("player")
@@ -34305,7 +34345,7 @@ test("apply to all: texts of a unit frame go to the other single windows", funct
         assert(o.frames.boss.layout == "reverse", "the others are")
         o.frames.pet = pet
         -- Rows of the page itself and the group's card have none.
-        without("ownframes", "player/Texte und Anordnung", "Kosten des Zaubers am Kraftbalken des Spielers zeigen")
+        without("ownframes", "Kraft", "Kosten des Zaubers am Kraftbalken des Spielers zeigen")
         open("ownframes", "groupframes", "party")
         for _, it in ipairs(ns.Settings.Page("groupframes").items) do
             assert(not (it.obj.control and it.sec.title == ns.L("Texte und Anordnung")), "none on the group's texts")
@@ -35525,7 +35565,7 @@ test("aura roles: the card marks the role, one click is one undo step, opening s
             St:Open(page[1], page[2])
             local link
             for _, it in ipairs(St.Page(page[1]).items) do
-                if it.sec and it.sec.area == page[2] and it.obj.undoText == ns.L("Aurenfilter nach Rolle …") then link = it.obj end
+                if S.inArea(St.Page(page[1]), it, page[2]) and it.obj.undoText == ns.L("Aurenfilter nach Rolle …") then link = it.obj end
             end
             assert(link and link:IsShown(), page[2] .. ": the link")
             link.scripts.OnClick(link)
@@ -37031,5 +37071,378 @@ do
     end)
 end
 
+-- Flat settings pages (26.12.2026): window, rows, the two sample pages.
+do
+local St, UI = ns.Settings, ns.UI
+local function fire(w, name, ...)
+    if w.scripts[name] then w.scripts[name](w, ...) end
+    for _, h in ipairs(w.hooks) do if h[1] == name then h[2](w, ...) end end
+end
+local function open(key, area)
+    St:Open(key, area)
+    return St.Page(key)
+end
+local function cellOf(f, german, section)
+    for _, c in ipairs(f.cells) do
+        if c.name == ns.L(german) and (c.only == nil or c.only[f.area]) and (not section or c.sec.key == section) then return c end
+    end
+    error("no row " .. german)
+end
+local function sectionOf(f, key)
+    for _, sec in ipairs(f.sections) do if sec.key == key then return sec end end
+end
+-- Runs fn with the window as at the first opening; afterwards everything is back.
+local function fresh(fn)
+    local o = ns.Config:Get("settingsopen")
+    local keep = ns.Copy(o)
+    for _, k in ipairs({ "all", "small", "w", "h", "x", "y", "smallX", "smallY" }) do o[k] = nil end
+    ns.MenuUndo.Clear()
+    S.clock = S.clock + 5
+    local ok, err = pcall(fn, o)
+    for _, k in ipairs({ "all", "small", "w", "h", "x", "y", "smallX", "smallY" }) do o[k] = keep[k] end
+    S.shift = nil
+    St.Fit()
+    BorometerSettings:Hide()
+    if not ok then error(err, 0) end
+end
+
+test("settings window: dragged larger inside its limits, size and place are kept; the strip and back", function()
+    fresh(function(o)
+        local W = ns.SettingsWindow
+        local f = open("ownframes", "player")
+        assert(BorometerSettings.w == W.WIDTH and BorometerSettings.h == W.HEIGHT, "first size")
+        local bounds, sized
+        BorometerSettings.SetResizeBounds = function(_, ...) bounds = { ... } end
+        BorometerSettings.StartSizing = function(_, at) sized = at end
+        fire(W.grip, "OnMouseDown", "LeftButton")
+        assert(sized == "BOTTOMRIGHT" and bounds[1] <= W.MIN_W and bounds[3] <= W.MAX_W, "the engine sizes it, with limits")
+        BorometerSettings:SetSize(1300, 800)
+        fire(W.grip, "OnMouseUp", "LeftButton")
+        assert(o.w == 1300 and o.h == 800 and not W.sizing, "kept: " .. tostring(o.w))
+        assert(f.sheetW > 700, "the page uses the room: " .. f.sheetW)
+        BorometerSettings:Hide()
+        open("ownframes")
+        assert(BorometerSettings.w == math.min(1300, UIParent:GetWidth() or 1920), "opens in that size")
+        o.w, o.h = 9000, 10
+        St.Fit()
+        assert(BorometerSettings.w <= W.MAX_W and BorometerSettings.h == W.MIN_H, "a stored size outside the limits is brought back")
+        -- The strip: no sidebar, one section, a list to change it.
+        o.w, o.h = nil, nil
+        f.smallSec = nil  -- an earlier test built the page twice and left a section of the other one
+        St.small.scripts.OnClick(St.small)
+        assert(o.small and BorometerSettings.w == W.SMALL_W and not St.bar.shown and not St.level.shown, "narrow, without the sidebar")
+        local seen = 0
+        for _, sec in ipairs(f.sections) do if sec.visible then seen = seen + 1 end end
+        assert(seen == 1 and f.head.part.shown and not f.head.jump.shown, "one section: " .. seen)
+        f.ShowSection("Texte")
+        assert(sectionOf(f, "Texte").visible and not sectionOf(f, "Größe und Platz").visible, "another one")
+        for _, c in ipairs(f.cells) do if c.shown then assert(c.w <= W.SMALL_W, "fits: " .. tostring(c.name)) end end
+        St.small.scripts.OnClick(St.small)
+        assert(not o.small and BorometerSettings.w == W.WIDTH and St.bar.shown and sectionOf(f, "Größe und Platz").visible, "whole again")
+        -- An older page keeps the width its cards need.
+        St.small.scripts.OnClick(St.small)
+        open("chat")
+        assert(BorometerSettings.w == W.SMALL_OLD_W, "a page with cards")
+        St.small.scripts.OnClick(St.small)
+    end)
+end)
+
+test("flat page: simple and everything, the line for more, the search switches over", function()
+    fresh(function(o)
+        local f = open("ownframes", "general")
+        local row, sec = cellOf(f, "Hintergrund"), sectionOf(f, "Leben")
+        assert(not row.shown and sec.moreLink.shown and sec.n.hidden > 0, "simple: hidden, but announced")
+        assert(sec.moreLink.text == ns.L("+ %d weitere in „Alles“"):format(sec.n.hidden), sec.moreLink.text)
+        sec.moreLink.scripts.OnClick(sec.moreLink)
+        assert(o.all == true and row.shown and not sec.moreLink.shown, "a click shows everything")
+        ns.SettingsWindow.SetAll(false)
+        assert(not row.shown, "simple again")
+        local hit
+        for _, e in ipairs(St:Search(ns.L("Hintergrund"))) do if e.key == "ownframes" then hit = e end end
+        f.SetArea("player")
+        St:GoTo(hit)
+        assert(o.all and f.area == "general" and row.shown, "the search opens window and view")
+        -- A page with cards always shows everything.
+        open("chat")
+        assert(St.level.disabled, "no choice there")
+        open("ownframes")
+        assert(not St.level.disabled)
+        -- Ctrl+F: only while the window is open, and nothing else is caught.
+        local focused
+        St.searchBox.SetFocus = function() focused = true end
+        St.FocusSearch()
+        St.searchBox.SetFocus = nil
+        assert(focused, "into the search")
+        for _, w in ipairs({ "player", "target", "tot", "focus", "pet", "boss" }) do
+            ns.SettingsWindow.SetAll(false)
+            f.SetArea(w)
+            local n = 0
+            for _, c in ipairs(f.cells) do if c.shown and not c.isSub then n = n + 1 end end
+            assert(n >= 10 and n <= 26, w .. ": a short page, " .. n)
+        end
+    end)
+end)
+
+test("flat page: the list of sections scrolls, marks and counts; a section leads to what holds for all", function()
+    fresh(function()
+        local f = open("ownframes", "player")
+        local o = ns.OwnFramesModule.FrameConfig("player")
+        local was = o.textSize
+        local cell = cellOf(f, "Schriftgröße")
+        cell.src.set(0)
+        f:Refresh()
+        local sec, before = sectionOf(f, "Texte"), sectionOf(f, "Texte").changed
+        cell.control.Commit(17)
+        assert(o.textSize == 17 and cell.changed and cell.mark.shown and sec.changed == before + 1, "marked and counted")
+        local entry
+        for _, b in ipairs(f.head.jump.rows) do if b.sec == sec then entry = b end end
+        assert(entry.n.text == tostring(sec.changed) and entry.n.tc[1] == ns.Theme.color.gold[1], "a golden number in the list")
+        local y
+        local to = St.ScrollTo
+        St.ScrollTo = function(v, obj) y = v to(v, obj) end
+        entry.scripts.OnClick(entry)
+        St.ScrollTo = to
+        assert(y and math.abs(y - (-sec.y - 4)) < 1 and f.here == sec and entry.active, "scrolls there and marks it")
+        local life = sectionOf(f, "Leben")
+        assert(life.sharedLink.shown, "what holds for all windows is announced")
+        life.sharedLink.scripts.OnClick(life.sharedLink)
+        assert(f.area == "general" and f.here == life, "and opened")
+        o.textSize = was
+        f.SetArea("player")
+    end)
+end)
+
+test("flat row: mark, right click back to the default, undo; the whole page back in one step", function()
+    fresh(function(so)
+        local U = ns.MenuUndo
+        local f = open("ownframes", "target")
+        local o = ns.OwnFramesModule.FrameConfig("target")
+        local keep = ns.Copy(o)
+        local cell = cellOf(f, "Breite")
+        f.ResetRows(f.head.reset)
+        local first = ns.Config:Defaults("ownframes")
+        assert(not cell.changed and not cell.mark.shown, "a default has no mark")
+        local width = o.width
+        cell.control.Commit(width + 11)
+        assert(cell.changed and cell.mark.shown, "changed: a mark")
+        U.Clear()
+        S.clock = S.clock + 5
+        fire(cell, "OnMouseUp", "LeftButton")
+        assert(o.width == width + 11, "a left click does nothing")
+        fire(cell, "OnMouseUp", "RightButton")
+        assert(o.width == width and not cell.changed and U.Count() == 1, "the default, one step")
+        U.Undo()
+        assert(o.width == width + 11, "undone")
+        assert(first == ns.Config:Defaults("ownframes"), "the defaults are not touched")
+        -- Two rows, one step.
+        o.layout = "center"
+        f:Refresh()
+        U.Clear()
+        S.clock = S.clock + 5
+        f.ResetRows(f.head.reset)
+        assert(o.width == width and o.layout ~= "center" and U.Count() == 1, "the page back in one step")
+        U.Clear()
+        for k in pairs(o) do o[k] = nil end
+        for k, v in pairs(keep) do o[k] = v end
+        ns.OwnFramesModule:ApplyChanged()
+        assert(so.all == nil)
+    end)
+end)
+
+test("flat row: mouse wheel, fine steps, typing, scrolling goes first", function()
+    fresh(function()
+        local f = open("ownframes", "focus")
+        local o = ns.OwnFramesModule.FrameConfig("focus")
+        local width, scale = o.width, o.scale
+        local c, s = cellOf(f, "Breite").control, cellOf(f, "Größe dieses Fensters").control
+        local hot = c.input or c.hot
+        S.clock = S.clock + 5
+        fire(hot, "OnMouseWheel", 1)
+        assert(o.width == width + 5, "a long way in larger steps: " .. o.width)
+        S.shift = true
+        fire(hot, "OnMouseWheel", -1)
+        assert(o.width == width + 4, "Shift: one")
+        S.shift = nil
+        -- While the page scrolls, the number under the mouse stays.
+        fire(f, "OnMouseWheel", -1)
+        fire(hot, "OnMouseWheel", 1)
+        assert(o.width == width + 4, "still scrolling")
+        S.clock = S.clock + 1
+        fire(hot, "OnMouseWheel", 1)
+        assert(o.width == width + 9, "after a moment the number again")
+        -- A double click types a number; a percentage is typed as one.
+        o.scale = 1
+        f:Refresh()
+        if s.hot then
+            fire(s.hot, "OnDoubleClick")
+            assert(s.typeBox.shown and s.typeBox.text == "100", "typed over: " .. tostring(s.typeBox.text))
+            s.typeBox.text = "85"
+            s.typeBox.scripts.OnEnterPressed(s.typeBox)
+            assert(math.abs(o.scale - 0.85) < 0.001, "85 percent: " .. tostring(o.scale))
+        end
+        o.width, o.scale = width, scale
+        ns.OwnFramesModule:ApplyChanged()
+        f:Refresh()
+    end)
+end)
+
+test("flat row: a row that needs another one says so; reload plate; no mark without a clear default", function()
+    fresh(function()
+        local f = open("hud")
+        local o = ns.Config:Get("infobar")
+        local was = o.enabled
+        o.enabled = false
+        f:Refresh()
+        local cell = cellOf(f, "Höhe der Kacheln")
+        local lines, add = {}, GameTooltip.AddLine
+        GameTooltip.AddLine = function(_, text) lines[#lines + 1] = text end
+        fire(cell, "OnEnter")
+        GameTooltip.AddLine = add
+        assert(cell.off and cell.control.disabled and table.concat(lines, "|"):find(ns.L("Infoleiste zeigen"), 1, true), "dim, and the tooltip names it")
+        o.enabled = true
+        f:Refresh()
+        assert(not cell.off and not cell.control.disabled, "on: it works")
+        o.enabled = was
+        ns.InfoBar:Apply()
+        local uf = open("ownframes", "pet")
+        assert(cellOf(uf, "Begleiterfenster zeigen").plate, "a plate for what needs a reload")
+        -- A getter that fails has no default and so no mark.
+        local ok = ns.FlatRow.Default(function() error("x") end)
+        assert(not ok and ns.Config:Get("infobar") == o, "Config:Get is back after an error")
+    end)
+end)
+
+test("unit frame page: every old setting has its row, the drawing leads to the sections", function()
+    fresh(function()
+        ns.SettingsWindow.SetAll(true)
+        local f = open("ownframes")
+        local o = ns.Config:Get("ownframes")
+        -- Which keys the rows read: every getter runs over a table that notes them.
+        local read = {}
+        local get = ns.Config.Get
+        ns.Config.Get = function(self, section)
+            local real = get(self, section)
+            if section ~= "ownframes" then return real end
+            return setmetatable({}, { __index = function(_, k) read[k] = true return real[k] end, __newindex = real })
+        end
+        local ok, err = pcall(function()
+            for _, a in ipairs(f.areas) do
+                f.SetArea(a.key)
+                for _, c in ipairs(f.cells) do if c.src and (c.only == nil or c.only[a.key]) then c.src.get() end end
+            end
+        end)
+        ns.Config.Get = get
+        assert(ok, err)
+        for _, k in ipairs({ "allScale", "shadow", "pet", "boss", "colorMode", "barTexture", "healPrediction", "lane", "laneRGB", "shieldRGB",
+            "healAbsorbRGB", "healRGB", "powerColor", "manaCost", "classPower", "classPowerPos", "text", "nameColor", "statusText",
+            "barEnds", "barEdge", "ringEdge", "auras", "threat", "threatPulse", "threatEnemy", "threatRound", "tooltip", "statusIcons",
+            "targetBorder", "groupGap", "frames" }) do
+            assert(read[k], "no row reads ownframes." .. k)
+            assert(o ~= nil)
+        end
+        -- The drawing.
+        f.SetArea("target")
+        local v = f.head.preview
+        assert(v.shown and v.parts.health.shown and v.parts.auras.shown, "health and auras of the target")
+        v.parts.auras.scripts.OnClick(v.parts.auras)
+        assert(f.here.key == "Auren", "a click leads to the section")
+        f.SetArea("tot")
+        assert(not v.parts.cast.shown and not v.parts.auras.shown, "the target of target has neither")
+        -- Copying from another window.
+        local OF = ns.OwnFramesModule
+        local from, to = OF.FrameConfig("player"), OF.FrameConfig("tot")
+        local keep = ns.Copy(to)
+        f.head.copy.scripts.OnClick(f.head.copy)
+        local line = BorometerDropdownList.rows[1]
+        line.scripts.OnClick(line)
+        assert(to.width == from.width and to.health == from.health, "the player's values")
+        o.frames.tot = keep
+        OF:Apply()
+        f.SetArea("player")
+    end)
+end)
+
+test("info bar page: the table switches bar and minimap and changes the order by dragging", function()
+    fresh(function()
+        local f = open("hud")
+        local t, F = f.fieldTable, ns.MinimapFields
+        local bar, mm = ns.Config:Get("infobar"), ns.Config:Get("minimap")
+        local keepBar, keepMap = ns.Copy(bar), ns.Copy(mm)
+        bar.enabled = true
+        f:Refresh()
+        local order = F.Order()
+        assert(#t.rows == #order and t.rows[1].key == order[1], "a line per field")
+        local r = t.rows[1]
+        local on = bar.fields[r.key] == true
+        r.bar.scripts.OnClick(r.bar)
+        assert((bar.fields[r.key] == true) == not on, "the switch of the bar writes its old key")
+        for _, row in ipairs(t.rows) do
+            local place = F.Place(row.key)
+            row.map.scripts.OnClick(row.map)
+            assert((F.Place(row.key) ~= "off") == (place == "off"), row.key .. ": the switch of the minimap")
+            row.map.scripts.OnClick(row.map)
+            assert((F.Place(row.key) ~= "off") == (place ~= "off"), row.key .. ": and back")
+            if place ~= "off" then assert(F.Place(row.key) == place, "the place it had") end
+        end
+        -- Dragged from the first to the third line.
+        ns.MenuUndo.Clear()
+        S.clock = S.clock + 5
+        local scale, at = t.GetEffectiveScale, S.cursor
+        t.top = 500
+        t.GetTop = function() return 500 end
+        t.GetEffectiveScale = function() return 1 end
+        S.cursor = { 0, 500 - 24 - 28 * 2 - 10 }
+        fire(r.grip, "OnDragStart")
+        assert(t.dragging == r, "the line hangs on the pointer")
+        fire(r.grip, "OnDragStop")
+        t.GetTop, t.GetEffectiveScale, S.cursor = nil, scale, at
+        local now = F.Order()
+        assert(now[3] == order[1] and now[1] == order[2] and t.rows[3].key == order[1], "third now")
+        assert(ns.MenuUndo.Count() == 1 and ns.MenuUndo.Undo() and F.Order()[1] == order[1], "one step to undo")
+        t:MoveTo(order[1], 99)
+        assert(F.Order()[#order] == order[1], "dropped below the list: last")
+        for k in pairs(bar) do bar[k] = keepBar[k] end
+        for k in pairs(mm) do mm[k] = keepMap[k] end
+        for k, v in pairs(keepMap) do mm[k] = v end
+        ns.InfoBar:Apply()
+        F.Apply()
+        -- Every setting of the bar has its place.
+        local names = {}
+        for _, c in ipairs(f.cells) do if c.name then names[c.name] = true end end
+        for _, n in ipairs({ "Höhe der Kacheln", "Abstand der Kacheln", "Richtung", "Schrift der Zahl", "Größe der Zahl",
+            "Schrift der Bezeichnung", "Größe der Bezeichnung", "Umriss", "Hintergrund", "Zeit", "Format" }) do
+            assert(names[ns.L(n)], "missing: " .. n)
+        end
+    end)
+end)
+
+test("quick settings: the rows of 'Größe und Platz' come from the page's list", function()
+    local Q = ns.QuickSettings
+    local function labels(id)
+        local out = {}
+        for _, r in ipairs(Q.RowsFor(id)) do if r.kind ~= "button" then out[#out + 1] = r.label end end
+        return table.concat(out, ",")
+    end
+    local f = open("ownframes")
+    for _, k in ipairs({ "player", "target", "tot", "focus", "pet", "boss" }) do
+        f.SetArea(k)
+        local want = {}
+        for _, c in ipairs(f.cells) do
+            if c.sec.key == "Größe und Platz" and (c.only == nil or c.only[k]) and c.control.step then want[#want + 1] = c.name end
+        end
+        local got = {}
+        for _, r in ipairs(Q.RowsFor("Unit_" .. k)) do if r.kind == "stepper" then got[#got + 1] = ns.L(r.label) end end
+        assert(#got >= 4 and table.concat(got, ",") == table.concat(want, ","), k .. ": " .. table.concat(got, ",") .. " / " .. table.concat(want, ","))
+    end
+    assert(labels("InfoBar") == "Höhe der Kacheln,Abstand der Kacheln,Richtung", labels("InfoBar"))
+    assert(labels("Minimap") ~= "", "the others keep their lists")
+    Q.Open({ entry = { id = "InfoBar", label = "Infoleiste" }, GetLeft = function() return 100 end, GetRight = function() return 200 end,
+        GetTop = function() return 300 end, GetBottom = function() return 260 end, GetEffectiveScale = function() return 1 end })
+    assert(Q.IsOpen(), "opens beside the bar")
+    BorometerQuickSettings:Hide()
+    f.SetArea("player")
+    BorometerSettings:Hide()
+end)
+end
 
 print(("OK %d tests"):format(passed))
