@@ -56,7 +56,6 @@ Modules\Options\ProfilesPage.lua
 Modules\Options\ToolsPage.lua
 Modules\Options\AurasPage.lua
 Modules\Options\ActionBarsPreview.lua
-Modules\Options\ActionBarsPlan.lua
 Modules\Options\ActionBarsPage.lua
 Modules\Options\MicroPage.lua
 Modules\Options\WorldMapPage.lua

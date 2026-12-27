@@ -4357,34 +4357,30 @@ end)
 test("Aktionsleisten: head with switch and tiles, a tile per bar, a bar picked by tile or mover", function()
     local St, P = ns.Settings, ns.ActionBarsPage
     local AB, V = ns.ActionBarsModule, ns.ActionBarVisibility
-    local f = pageCheck("actionbars", P, "bars", { "Your bars", "Chosen bar" })
-    assert(f.tiles.move and f.tiles.editmode, "move and Edit Mode tiles")
-    assert(f.tiles.editmode.template == "SecureActionButtonTemplate" and f.tiles.editmode.macro, "Edit Mode by its own command")
-    assert(f.tiles.editmode.title.text == "Open Edit Mode")
-    -- The plan: a box per bar, stance and pet bar too; a click picks the bar.
-    local plan
-    for _, it in ipairs(f.items) do if it.obj.pieces then plan = it.obj end end
-    assert(plan and #plan.pieces == 10 and plan.pieces[9].text.text == "Stance" and plan.pieces[10].text.text == "Pet", "ten tiles")
-    local last = plan.pieces[10]
-    assert(plan.w <= f.inner and last.points[1][4] + last.w <= plan.w, "the row fits the card")
-    assert(plan.pieces[1].w >= 30 and last.w == plan.pieces[1].w * 2, "tiles wide enough to read, words get double room")
+    local f = pageCheck("actionbars", P, "2", { "Size and place", "Texts", "Behaviour" })
+    assert(f.head.buttons.move, "a move button")
+    assert(P.editTile.template == "SecureActionButtonTemplate" and P.editTile.macro, "Edit Mode by its own command")
+    assert(P.editTile.title.text == "Open Edit Mode")
+    -- The picks: a chip per bar, stance and pet bar too, and one for all.
+    local chips = f.head.chips.chips
+    assert(#chips == 11 and chips[9].searchText == "Stance" and chips[10].searchText == "Pet" and chips[11].key == "general", "eleven chips")
     -- The arrangements are four buttons, not a list that shows no value.
     local presets
     for _, it in ipairs(f.items) do if it.obj.buttons and #it.obj.buttons == 4 then presets = it.obj end end
     assert(presets and presets.buttons[4].points[1][4] + presets.buttons[4]:GetWidth() <= f.inner, "four buttons inside the card")
-    plan.pieces[3].scripts.OnClick(plan.pieces[3])
+    chips[3].scripts.OnClick(chips[3])
     assert(P.bar == 3, "bar 3 picked")
     local size0, other = AB.BarConfig(3).size, AB.BarConfig(1).size
-    assert(press(control(f, "bars", "Size"), "+"), "size stepper")
+    assert(press(control(f, "3", "Button size"), "+"), "size stepper")
     assert(AB.BarConfig(3).size == size0 + 1 and AB.BarConfig(1).size == other, "size of bar 3 only")
     AB.BarConfig(3).size = size0
-    -- Movers: every bar opens "Leisten" with that bar, the micro menu its own area.
-    assert(St.AreaOf("actionbars", "ActionBar5") == "bars" and P.bar == 5, "bar 5 chosen")
-    assert(St.AreaOf("actionbars", "ActionBar9") == "bars" and P.bar == 9, "the stance bar is a bar like the others")
-    assert(St.AreaOf("actionbars", "ActionBar10") == "bars" and P.bar == 10)
+    -- Movers: every bar opens its own pick.
+    assert(St.AreaOf("actionbars", "ActionBar5") == "5" and St.AreaOf("actionbars", "ActionBar9") == "9", "the stance bar is a bar like the others")
+    St:Open("actionbars", St.AreaOf("actionbars", "ActionBar10"))
+    assert(P.bar == 10 and f.area == "10", "the pet bar chosen")
     -- The stance and pet bar have ten buttons at most.
     AB.BarConfig(10).count = 10
-    press(control(f, "bars", "Buttons"), "+")
+    press(control(f, "10", "Buttons"), "+")
     assert(AB.BarConfig(10).count == 10, "no eleventh pet button")
     -- The pet bar is left to Blizzard until switched on.
     assert(AB.BarConfig(10).enabled == false and AB.BarConfig(9).enabled == true, "pet bar off by default")
@@ -4412,8 +4408,8 @@ test("Aktionsleisten: head with switch and tiles, a tile per bar, a bar picked b
     local hit
     for _, e in ipairs(St:Search(ns.L("Makronamen zeigen"))) do if e.key == "actionbars" then hit = e end end
     St:GoTo(hit)
-    assert(f.area == "texts" and hit.obj:IsShown(), "search opened Texte")
-    P.bar = 1
+    assert(f.area == "general" and hit.obj:IsShown(), "search opened Texte")
+    f.SetArea("1")
     BorometerSettings:Hide()
 end)
 
@@ -12210,7 +12206,7 @@ test("edit mode companions: quick settings beside an element, BoroUI's own grid 
     assert(ns.QuickSettings.IsOpen(), "quick settings open on right click")
     local rows = ns.QuickSettings.RowsFor("QuestTracker")
     assert(#rows == 5, "quest tracker rows: width, height, opacity, layout, density")
-    assert(#ns.QuickSettings.RowsFor("ActionBar1") == 5, "action bar rows")
+    assert(#ns.QuickSettings.RowsFor("ActionBar1") == 6, "action bar rows: buttons, per row, size, gap, direction, opacity")
     local urows = ns.QuickSettings.RowsFor("Unit_player")
     assert(#urows == 5 and urows[5].kind == "button", "unit frame rows, the cast bar designer last")
     assert(#ns.QuickSettings.RowsFor("Unit_tot") == 4, "no cast bar at the target of target")
@@ -15809,9 +15805,9 @@ test("action bars: rows of one bar without effect are dimmed, its texts stay; on
     MP.SetFeature("ActionBars", false)
     o.cdFlash = false
     f:Refresh()
-    assert(rowOf(f, "bars", "Zeigen").disabled and not checkOf(f, "bars", "Makroname").disabled, "texts work without the arrangement")
+    assert(rowOf(f, "1", "Zeigen").disabled and not checkOf(f, "1", "Makroname").disabled, "texts work without the arrangement")
     -- The flash: switch and shortest cooldown in one choice.
-    local P, row = ns.ActionBarsPage, rowOf(f, "buttons", "Blitz am Ende")
+    local P, row = ns.ActionBarsPage, rowOf(f, "general", "Blitz am Ende")
     local function pick(v) for _, seg in ipairs(row.items) do if seg.value == v then seg.scripts.OnClick(seg) end end end
     assert(P.Flash() == "off")
     pick("always")
@@ -15827,7 +15823,7 @@ test("action bars: rows of one bar without effect are dimmed, its texts stay; on
     assert(#ns.ActionTextSkin.PLACES == 4 and rowOf(f, "texts", "Platz"), "four places")
     local places = 0
     for _, it in ipairs(f.items) do
-        if it.sec and it.sec.area == "texts" and it.obj.text == ns.L("Platz") then places = places + 1 end
+        if S.inArea(f, it, "texts") and it.obj.text == ns.L("Platz") then places = places + 1 end
     end
     assert(places == 3, "key, count and cooldown: " .. places)
     MP.SetFeature("ActionBars", on)
@@ -34381,7 +34377,7 @@ test("pick mode: a click on a handle opens its page and area, nothing moves, Esc
     Settings:Open("general")
     assert(not Settings.pick.hot, "no gold button")
     for i, e in ipairs({ { "Unit_player", "ownframes", "player" }, { "Unit_target", "ownframes", "target" },
-        { "Minimap", "minimap", "shape" }, { "ActionBar3", "actionbars", "bars" }, { "NoPageElement", "move" } }) do
+        { "Minimap", "minimap", "shape" }, { "ActionBar3", "actionbars", "3" }, { "NoPageElement", "move" } }) do
         pick()
         click(handle(e[1]), i % 2 == 0 and "RightButton" or "LeftButton")
         ended()
@@ -34710,11 +34706,11 @@ end)
 
 test("apply to all: action bars, with the smaller limit of stance and pet bar", function()
     kept("actionbars", function(o)
-        local AB, P, card = ns.ActionBarsModule, ns.ActionBarsPage, "bars/Gewählte Leiste"
+        local AB, P, card = ns.ActionBarsModule, ns.ActionBarsPage, "Größe und Platz"
         local bar, on, layout, laid = P.bar, ns.ModulesPage.FeatureOn, AB.Layout, 0
         ns.ModulesPage.FeatureOn = function(k) return k == "ActionBars" or on(k) end
         P.bar = 2
-        open("actionbars", "actionbars", "bars")
+        open("actionbars", "actionbars", "2")
         local function fill(field, mine, theirs)
             for i = 1, 10 do AB.BarConfig(i)[field] = theirs end
             AB.BarConfig(2)[field] = mine
@@ -34735,20 +34731,20 @@ test("apply to all: action bars, with the smaller limit of stance and pet bar", 
         assert(laid > 0, "every bar is laid out")
         AB.Layout = layout
         click("actionbars", "actionbars", card, "Je Reihe", want("columns", 11, 10))
-        click("actionbars", "actionbars", card, "Größe", want("size", 44))
-        click("actionbars", "actionbars", card, "Tastenbelegung", want("hotkey", false))
-        click("actionbars", "actionbars", card, "Hintergrund hinter der Leiste", want("plate", true))
+        click("actionbars", "actionbars", card, "Knopfgröße", want("size", 44))
+        click("actionbars", "actionbars", "Texte", "Tastenbelegung", want("hotkey", false), 2)  -- 1: the head of that name under "Für alle"
+        click("actionbars", "actionbars", "Verhalten", "Hintergrund hinter der Leiste", want("plate", true))
         local gone = o.bars[7]
         o.bars[7] = nil
         AB.BarConfig(2).size = 45
-        local b = button("actionbars", card, "Größe")
+        local b = button("actionbars", card, "Knopfgröße")
         b.scripts.OnClick(b)
         assert(o.bars[8].size == 45 and (o.bars[7] == nil or o.bars[7].size ~= 45), "a missing bar is not written")
         o.bars[7] = gone
-        without("actionbars", card, "Mit dieser Leiste einblenden")
-        without("actionbars", card, "Diese Leiste anordnen (aus: Blizzards Platz nach /reload)")
-        without("actionbars", card, "Übertragen auf")
-        without("actionbars", "buttons/Aussehen der Knöpfe", "Rand")
+        without("actionbars", "Verhalten", "Mit dieser Leiste einblenden")
+        without("actionbars", card, "Diese Leiste anordnen")
+        without("actionbars", "Verhalten", "Übertragen auf")
+        without("actionbars", "Knöpfe", "Rand")
         P.bar, ns.ModulesPage.FeatureOn = bar, on
     end)
 end)
@@ -35333,12 +35329,11 @@ test("cogwheel: apply to all and undo work on a row behind it", function()
     S.clock = S.clock + 5
     local control, all
     for _, it in ipairs(f.items) do
-        local g = it.fine
-        if g and g.names[1] == ns.L("Deckkraft außerhalb Kampf") then
-            if rawget(it.obj, "Commit") then control = it.obj end
-            if it.obj.control then all = it.obj end
-        end
+        local mine = it.obj.undoName == ns.L("Deckkraft außerhalb Kampf")
+        if mine and rawget(it.obj, "Commit") then control = it.obj end
+        if it.obj.control and it.obj.control.undoName == ns.L("Deckkraft außerhalb Kampf") then all = it.obj end
     end
+    assert(f.CellOf(control).more, "a row of \"Alles\"")
     f.RevealObj(control)
     assert(control and all and all.control == control and all:IsShown(), "the row with its button")
     local was = control.get()
@@ -35347,7 +35342,6 @@ test("cogwheel: apply to all and undo work on a row behind it", function()
     assert(U.Undo() and control.get() == was, "back")
     assert(select(2, U.Count()) == 1)
     U.Clear()
-    for _, g in ipairs(f.fines) do if g.open then click(g.button) end end
     BorometerSettings:Hide()
 end)
 end
@@ -37719,7 +37713,7 @@ local function readBy(f)
             local v, p = t[k], path .. "." .. tostring(k):gsub("^raid%d+b*$", "raid"):gsub("^%d+$", "#")
             read[p] = true
             -- A list is handed out as it is: Lua 5.1 cannot walk a stand-in for one.
-            return type(v) == "table" and v[1] == nil and watch(v, p) or v
+            return type(v) == "table" and (v[1] == nil or p:find("%.bars$")) and watch(v, p) or v
         end })  -- no writes: they stay in the stand-in
     end
     local Get, was = ns.Config.Get, f.area
@@ -37860,6 +37854,30 @@ test("micro menu page: every old setting has its row", function()
     short(f, 8, 12)
     quickRows(f, "Holder_micromenu")
     assert(#f.areas == 0 and f.sections[3].key == "Taschenleiste", "the bag bar has its section")
+    BorometerSettings:Hide()
+end)
+
+test("action bar page: every old setting has its row", function()
+    local AB = ns.ActionBarsModule
+    for i = 1, 10 do AB.BarConfig(i) end
+    local on = ns.Config:IsModuleEnabled("ActionBars")
+    ns.Config:SetModuleEnabled("ActionBars", true)
+    local f = everyKey("actionbars", {
+        actionbars = "takeover frame empty rangeTint procGlow readyGlow cdDesaturate cdFlash extraArt shortKeys "
+            .. "showHotkey hotkeySize hotkeyPos showCount countSize countPos showMacroName nameSize cdSize cdPos",
+        ["actionbars.bars.#"] = "enabled count columns size spacing grow alpha alphaOOC show with plate hotkey macro counts",
+        hide = "endCaps",
+    })
+    order(f, "Größe und Platz", "Verhalten")
+    short(f, 10, 22)
+    quickRows(f, "ActionBar4", "4")
+    -- The older areas lead to their sections.
+    for old, want in pairs({ buttons = "Knöpfe", texts = "Texte" }) do
+        St:Open("actionbars", old)
+        assert(f.area == "general" and f.places[old][2] == want, old)
+    end
+    ns.Config:SetModuleEnabled("ActionBars", on)
+    f.SetArea("1")
     BorometerSettings:Hide()
 end)
 end

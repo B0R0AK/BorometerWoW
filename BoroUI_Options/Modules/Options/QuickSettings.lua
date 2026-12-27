@@ -70,25 +70,6 @@ local KINDS = {
                 function() if OF and OF.ClassPower then OF.ClassPower.Apply() end end),
         }
     end },
-    { "^ActionBar(%d+)$", function(_, i)
-        local AB = ns:GetModule("ActionBars")
-        i = tonumber(i)
-        if not (AB and AB.BarConfig and i) then return end
-        local o = AB.BarConfig(i)
-        local function g(k) return function() return o[k] end end
-        local function s(k) return function(v) o[k] = v end end
-        local function apply() AB:Layout(i) end
-        local P = ns.ActionBarsPage
-        local lim, most = P.LIMITS, P.Most(i)
-        local function num(v) return ("%d"):format(v) end
-        return {
-            shared(lim.count, g("count"), s("count"), num, apply, most),
-            shared(lim.columns, g("columns"), s("columns"), num, apply, most),
-            shared(lim.size, g("size"), s("size"), px, apply),
-            shared(lim.spacing, g("spacing"), s("spacing"), px, apply),
-            shared(lim.alpha, g("alpha"), s("alpha"), pct, apply),
-        }
-    end },
     { "^Minimap$", function()
         local o = ns.Config:Get("minimap")
         local function g(k) return function() return o[k] end end

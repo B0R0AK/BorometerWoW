@@ -138,6 +138,31 @@ function R.Holder(key)
         needs = "Von BoroUI platziert", when = function() return ns.BlizzardPage.HolderOn(key) and true or false end } }
 end
 
+-- i: a bar's number or a function giving it. Stance and pet bar have ten buttons, the others twelve.
+function R.ActionBar(i)
+    local AB = ns.ActionBarsModule
+    local function bar() return type(i) == "function" and i() or tonumber(i) end
+    local function o() return AB.BarConfig(bar()) end
+    local function on() return ns.ModulesPage.FeatureOn("ActionBars") and o().enabled and true or false end
+    local function row(field, label, min, max, step, fmt, more)
+        return { kind = "stepper", label = label, min = min, max = max, step = step, fmt = fmt, more = more,
+            get = function() return o()[field] end, set = function(v)
+                o()[field] = (field == "count" or field == "columns") and math.min(v, AB.Most(bar())) or v
+            end, apply = function() AB:Layout(bar()) end, when = on, needs = "Diese Leiste anordnen" }
+    end
+    local most = type(i) == "function" and 12 or AB.Most(bar())
+    return {
+        row("count", "Knöpfe", 1, most, 1, tostring),
+        row("columns", "Je Reihe", 1, most, 1, tostring),
+        row("size", "Knopfgröße", 20, 64, 1, px),
+        row("spacing", "Abstand der Knöpfe", 0, 16, 1, px),
+        { kind = "choice", label = "Wachsen nach", choices = AB.GROWS, more = true, when = on, needs = "Diese Leiste anordnen",
+            get = function() return o().grow or "right_down" end, set = function(v) o().grow = v end,
+            apply = function() AB:Layout(bar()) end },
+        row("alpha", "Deckkraft im Kampf", 0.1, 1, 0.05, pct),
+    }
+end
+
 -- Element of the edit mode -> its rows, nil for one that has no list here yet.
 local LISTS = {
     { "^Unit_(player)$", R.Unit }, { "^Unit_(target)$", R.Unit }, { "^Unit_(tot)$", R.Unit },
@@ -147,6 +172,7 @@ local LISTS = {
     { "^CastBar_(%l+)$", R.CastBar },
     { "^PlayerAuras_(%l+)$", R.PlayerAuras },
     { "^Holder_(.+)$", R.Holder },
+    { "^ActionBar(%d+)$", R.ActionBar },
 }
 function R.For(id)
     for _, e in ipairs(LISTS) do

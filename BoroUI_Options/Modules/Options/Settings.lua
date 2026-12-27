@@ -529,7 +529,7 @@ PAGES = {
         areaOf = function(id) return ns.OwnFramesPage and ns.OwnFramesPage.CastAreaOf(id) end },
     { "actionbars", "Aktionsleisten", "Aussehen der Knöpfe, Texte, Raster, Sichtbarkeit",
         function() return ns.ActionBarsPage and ns.ActionBarsPage.Build() end,
-        -- headSwitch: "Leisten anordnen" is the module's switch; the skin parts work without it.
+        -- headSwitch: "Leisten von BoroUI anordnen" is the module's switch; the skin parts work without it.
         module = "ActionBars", headSwitch = true, addons = { "Bartender4", "Dominos", "ElvUI" },
         moved = { special = { "actionbars", "buttons" }, micro = { "micromenu" } },
         areaOf = function(id) return ns.ActionBarsPage and ns.ActionBarsPage.AreaOf(id) end },
