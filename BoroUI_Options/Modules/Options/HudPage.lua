@@ -1,8 +1,8 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- Settings pages "Infoleiste" (a flat page) and "Ruhemodus". Both parts are off until the player
--- switches them on.
+-- Settings page "Infoleiste" and the section "Ruhemodus" of the page "Komfort". Both parts are off
+-- until the player switches them on.
 local P = {}
 ns.HudPage = P
 
@@ -97,17 +97,15 @@ function P.Build()
     return s.finish()
 end
 
-function P.BuildRest()
+-- The section "Ruhemodus" of the page "Komfort".
+function P.Rest(s, f)
     local UI = ns.UI
-    local s, f = ns.PageHead.Sheet({ page = "rest" })
+    local ON = "Ruhemodus einschalten"
     local g, st, apply, on = kit("restmode", ns.RestMode, s)
     s.section("Ruhemodus", "Außerhalb des Kampfs werden BoroUIs Teile durchscheinend; nichts verschiebt sich")
-    s.check("Ruhemodus einschalten", g("enabled"), st("enabled"), function() apply() ns.Settings.RefreshNav() end)
-    s.needs(on)
-    s.fine()
-    s.row("Wartezeit", UI.Stepper(f, g("delay"), st("delay"), 0, 30, 1, sec, apply))
-    s.check("Auch Blizzards Chatfenster", g("chat"), st("chat"), apply)
-    s.fineEnd()
+    s.check(ON, g("enabled"), st("enabled"), apply)
+    s.note("Außerhalb des Kampfs werden BoroUIs Teile durchscheinend; nichts verschiebt sich")
+    s.needs(on, ON)
     s.row("Deckkraft in Ruhe", UI.Stepper(f, g("alpha"), st("alpha"), 0.1, 0.9, 0.05, pct, apply))
     local function rest() return ns.Config:Get("restmode") end
     s.row("Zurückholen bei", UI.Choice(f, { { "combat", "Kampf" }, { "target", "Auch Ziel" },
@@ -118,5 +116,8 @@ function P.BuildRest()
     end, function(v) rest().target, rest().mouse = v ~= "combat", v == "mouse" end, apply))
     s.note("Der Kampf holt immer alles zurück. Teile, die schon selbst ausgeblendet oder durchscheinend sind, "
         .. "fasst der Ruhemodus nicht an.")
-    return ns.PageHead.Finish(s, f, nil)
+    s.more(true)
+    s.row("Wartezeit", UI.Stepper(f, g("delay"), st("delay"), 0, 30, 1, sec, apply))
+    s.check("Auch Blizzards Chatfenster", g("chat"), st("chat"), apply)
+    s.more(false)
 end

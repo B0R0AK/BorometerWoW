@@ -563,7 +563,7 @@ function UI.ColorSwatch(parent, get, set, onChange, active)
             if onChange then onChange() end
         end, session)
     end
-    b.source = { get = get, set = set, onChange = onChange }  -- FlatRow.lua
+    b.source = { get = get, set = set, onChange = onChange, choices = choices, font = font, width = width }  -- FlatRow.lua, SearchList.lua
     -- The hover paints the ring: the gold ring of the active swatch comes back.
     b:HookScript("OnLeave", function() b:Refresh() end)
     b:SetScript("OnClick", function()

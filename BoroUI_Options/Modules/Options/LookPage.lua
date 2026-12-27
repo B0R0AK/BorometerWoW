@@ -1,18 +1,19 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- Settings page "Aussehen": fonts, outline, accent, surfaces. Applied at login, so changes
--- show after /reload; a sample shows them now. Second area: language and scale (GeneralPage.lua).
+-- Settings page "Aussehen für alles": theme, fonts, accent, surfaces, and the look of Blizzard's
+-- windows with BoroUI's skin. BoroUI's own look is applied at login, so changes show after /reload;
+-- the sample in the head shows them now.
 local P = {}
 ns.LookPage = P
 
-P.area = "look"
-
-local function cfgGet(key) return function() return ns.Config:Get("look")[key] end end
-local function cfgSet(key) return function(v) ns.Config:Get("look")[key] = v end end
+local function from(section, key) return function() return ns.Config:Get(section)[key] end end
+local function to(section, key) return function(v) ns.Config:Get(section)[key] = v end end
+local function cfgGet(key) return from("look", key) end
+local function cfgSet(key) return to("look", key) end
 local pct = ns.Theme.Pct
 
-local PREVIEW_W, PREVIEW_H, SIDE_X, HEAD_H = 372, 140, 392, 160
+local PREVIEW_W, PREVIEW_H = 372, 140
 
 -- Something differs from what is in use since login.
 function P.Pending()
@@ -41,111 +42,163 @@ function P.TestData()
     }
 end
 
-function P.Build()
-    local UI, Head, Look, K = ns.UI, ns.PageHead, ns.Look, ns.DesignKit
+-- The sample, and beside it whether something waits for a reload.
+local function sample(head)
     local Theme = ns.Theme
     local C = Theme.color
-    local o = ns.Config:Get("look")
-    if not Look.inUse then
-        P.start = {}
-        for k, v in pairs(o) do P.start[k] = v end
+    local box = CreateFrame("Frame", nil, head)
+    local pv = ns.LookPreview.Build(box, PREVIEW_W, PREVIEW_H)
+    pv:SetPoint("TOPLEFT", 0, 0)
+    local function text(ink, y)
+        local fs = Theme:Text(box, nil, ink, "hint")
+        fs:SetPoint("TOPLEFT", pv, "TOPRIGHT", 20, y)
+        fs:SetPoint("RIGHT", 0, 0)
+        fs:SetJustifyH("LEFT")
+        fs:SetWordWrap(true)
+        return fs
     end
-    local s, f = Head.Sheet({ page = "look" })
-    local function onChange() s.refresh() end
-    s.area("look", "Schrift und Flächen")
-
-    -- Sample and state.
-    s.bare()
-    local width = ns.Settings.PAGE_W
-    local head = CreateFrame("Frame", nil, f)
-    head:SetSize(width, HEAD_H)
-    local pv = ns.LookPreview.Build(head, PREVIEW_W, PREVIEW_H)
-    pv:SetPoint("TOPLEFT", head, "TOPLEFT", 0, 0)
-    local sideW = width - SIDE_X
-    local cap = Theme:Text(head, nil, C.text, "labelBold")
-    cap:SetPoint("TOPLEFT", head, "TOPLEFT", SIDE_X, -4)
-    cap:SetText(L("Vorschau"))
-    local expl = Theme:Text(head, nil, C.dimmer, "hint")
-    expl:SetPoint("TOPLEFT", cap, "BOTTOMLEFT", 0, -4)
-    expl:SetWidth(sideW)
-    expl:SetJustifyH("LEFT")
-    expl:SetWordWrap(true)
-    expl:SetText(L("So sieht BoroUI mit diesen Werten aus. Die ganze Oberfläche folgt nach /reload."))
-    local state = Theme:Text(head, nil, C.inkSoft, "label")
-    state:SetPoint("TOPLEFT", head, "TOPLEFT", SIDE_X, -58)
-    state:SetWidth(sideW)
-    state:SetJustifyH("LEFT")
-    state:SetWordWrap(true)
-    local reload = UI.Button(head, "Neu laden", 120, ReloadUI)
-    reload:SetPoint("TOPLEFT", head, "TOPLEFT", SIDE_X, -98)
-    local reset
-    reset = UI.Button(head, "Auf Vorgabe zurücksetzen", 200, function()
-        if reset.confirm.Click() then return end
-        reset.confirm.Arm(L("Wirklich alles auf die Vorgabe?"), function()
-            ns.Config:Backup("vor: Aussehen zurücksetzen")
-            for k, v in pairs(ns.Config:Defaults("look")) do o[k] = v end
-            onChange()
-        end, L("Schriften, Kontur, Akzentfarbe und Flächen gehen auf BoroUIs Vorgabe zurück."))
-    end)
-    reset:SetPoint("TOPLEFT", head, "TOPLEFT", SIDE_X, -128)
-    reset.confirm = K.Confirm(reset, "Auf Vorgabe zurücksetzen", 6, state)
-    function head:Refresh()
-        pv:Refresh(o)
-        if reset.armed then return end
+    text(C.dimmer, -4):SetText(L("So sieht BoroUI mit diesen Werten aus. Die ganze Oberfläche folgt nach /reload."))
+    local state = text(C.inkSoft, -58)
+    P.reload = ns.UI.Button(box, "Neu laden", 120, ReloadUI)
+    P.reload:SetPoint("BOTTOMLEFT", pv, "BOTTOMRIGHT", 20, 0)
+    function box:Refresh()
+        pv:Refresh(ns.Config:Get("look"))
         local waiting = P.Pending()
-        -- Hot only while a change waits.
-        reload:SetHot(waiting)
+        P.reload:SetHot(waiting)  -- hot only while a change waits
         state:SetText(L(waiting and "Änderungen warten auf /reload." or "Alles wirkt schon."))
     end
-    s.custom(head, HEAD_H + 6)
-    s.search("Vorschau", head, "So sieht BoroUI mit diesen Werten aus. Die ganze Oberfläche folgt nach /reload.")
-    s.search("Auf Vorgabe zurücksetzen", reset)
-    P.preview, P.reload, P.reset, P.state = pv, reload, reset, state  -- tests
+    function box:Fit(w)
+        self:SetSize(w, PREVIEW_H)
+        return PREVIEW_H
+    end
+    P.preview, P.state = pv, state  -- tests
+    return box
+end
 
-    s.section("Schrift", "Eigene Schriften anderer Addons erscheinen hier, wenn LibSharedMedia geladen ist")
-    local function fontOf(key) return Look.FaceFile(key, "body") end
+local function theme(s, f, changed)
+    local UI, Look, K = ns.UI, ns.Look, ns.DesignKit
+    s.section("Thema", "Karten, Fenster und Knöpfe von BoroUI")
+    local surfaces = {}
+    for _, e in ipairs(Look.SURFACES) do surfaces[#surfaces + 1] = { e[1], e[2] } end
+    s.row("Farbthema", UI.Choice(f, surfaces, cfgGet("surface"), cfgSet("surface"), changed))
+    s.note("Die Grundfarbe aller Flächen. Schrift und Akzentfarbe bleiben.")
+    s.more(true)
+    -- With a backup, and also what no row shows.
+    P.reset = s.action("Auf Vorgabe zurücksetzen", 200, "Schriften, Kontur, Akzentfarbe und Flächen gehen auf BoroUIs Vorgabe zurück.", function()
+        if P.reset.confirm.Click() then return end
+        P.reset.confirm.Arm(L("Wirklich alles auf die Vorgabe?"), function()
+            ns.Config:Backup("vor: Aussehen zurücksetzen")
+            local o = ns.Config:Get("look")
+            for k, v in pairs(ns.Config:Defaults("look")) do o[k] = v end
+            changed()
+        end)
+    end)
+    P.reset.confirm = K.Confirm(P.reset, "Auf Vorgabe zurücksetzen", 6)
+    s.more(false)
+end
+
+local function fonts(s, f, changed)
+    local UI, Look = ns.UI, ns.Look
+    s.section("Schriften", "Eigene Schriften anderer Addons erscheinen hier, wenn LibSharedMedia geladen ist")
     s.row("Überschriften und Zahlen", UI.Dropdown(f, 240, function() return Look:FontChoices() end,
-        cfgGet("display"), cfgSet("display"), onChange, function(k) return Look.FaceFile(k, "display") end))
-    s.fine()
-    s.check("Schadenszahlen über Gegnern in der Schrift für Zahlen", cfgGet("damageFont"), cfgSet("damageFont"), onChange)
-    s.note("Wirkt erst nach dem Ausloggen zur Charakterauswahl und neuem Einloggen; Neuladen reicht nicht. "
-        .. "Farbe und Bewegung der Zahlen bestimmt das Spiel.")
-    s.fineEnd()
+        cfgGet("display"), cfgSet("display"), changed, function(k) return Look.FaceFile(k, "display") end))
+    s.note("Eigene Schriften anderer Addons erscheinen hier, wenn LibSharedMedia geladen ist")
     s.row("Text", UI.Dropdown(f, 240, function() return Look:FontChoices() end, cfgGet("body"), cfgSet("body"),
-        onChange, fontOf))
-    s.row("Schriftgröße", UI.Stepper(f, cfgGet("scale"), cfgSet("scale"), 0.8, 1.4, 0.05, pct, onChange))
-
-    -- Outline list.
-    s.section("Kontur der Schrift", "Für alle BoroUI-Texte; Slug ist Blizzards schärferer Schriftrenderer")
+        changed, function(k) return Look.FaceFile(k, "body") end))
+    s.row("Schriftgröße", UI.Stepper(f, cfgGet("scale"), cfgSet("scale"), 0.8, 1.4, 0.05, pct, changed))
     s.row("Kontur", UI.Dropdown(f, 240, function()
         local out = { { "role", "Wie im Design" } }
         for _, c in ipairs(Look:OutlineChoices()) do out[#out + 1] = c end
         return out
-    end, cfgGet("outline"), cfgSet("outline"), onChange))
+    end, cfgGet("outline"), cfgSet("outline"), changed))
     s.note("„Wie im Design“: Zahlen mit Kontur, Überschriften und Text mit schmalem Schatten. Über heller Welt hilft "
         .. "eine Kontur oder ein dicker Schatten.")
-    s.fine()
-    s.check("Auch Blizzards Schriften (Fenster, Tooltips, Chat)", cfgGet("outlineBlizzard"), cfgSet("outlineBlizzard"),
-        onChange)
-    s.fineEnd()
+    s.note("Für alle BoroUI-Texte; Slug ist Blizzards schärferer Schriftrenderer")
+    s.more(true)
+    s.check("Kontur auch für Blizzards Schriften", cfgGet("outlineBlizzard"), cfgSet("outlineBlizzard"), changed)
+    s.note("Auch Blizzards Schriften (Fenster, Tooltips, Chat)")
+    s.check("Schadenszahlen in der Schrift für Zahlen", cfgGet("damageFont"), cfgSet("damageFont"), changed)
+    s.note("Schadenszahlen über Gegnern in der Schrift für Zahlen")
+    s.note("Wirkt erst nach dem Ausloggen zur Charakterauswahl und neuem Einloggen; Neuladen reicht nicht. "
+        .. "Farbe und Bewegung der Zahlen bestimmt das Spiel.")
+    s.more(false)
+end
 
-    s.section("Akzentfarbe", "Gold auf Zahlen, Auswahl und dem heißen Knopf")
+local function colours(s, f, changed)
     local choices = {}
-    for _, a in ipairs(Look.ACCENTS) do choices[#choices + 1] = { a[1], a[2] } end
-    s.row("Farbe", UI.Choice(f, choices, cfgGet("accent"), cfgSet("accent"), onChange))
+    for _, a in ipairs(ns.Look.ACCENTS) do choices[#choices + 1] = { a[1], a[2] } end
+    s.section("Farben", "Gold auf Zahlen, Auswahl und dem heißen Knopf")
+    s.row("Akzentfarbe", ns.UI.Choice(f, choices, cfgGet("accent"), cfgSet("accent"), changed))
+    s.note("Gold auf Zahlen, Auswahl und dem heißen Knopf")
     s.note("„Klasse“ nimmt die Farbe deiner Klasse, auf jedem Charakter seine.")
+end
 
-    s.section("Flächen und Ränder", "Karten, Fenster und Knöpfe von BoroUI")
-    local surfaces = {}
-    for _, e in ipairs(Look.SURFACES) do surfaces[#surfaces + 1] = { e[1], e[2] } end
-    s.row("Farbthema", UI.Choice(f, surfaces, cfgGet("surface"), cfgSet("surface"), onChange))
-    s.note("Die Grundfarbe aller Flächen. Schrift und Akzentfarbe bleiben.")
-    s.fine()
-    s.row("Deckkraft", UI.Stepper(f, cfgGet("alpha"), cfgSet("alpha"), 0.4, 1, 0.05, pct, onChange))
-    s.fineEnd()
+local function surfaces(s, f, changed)
+    local UI = ns.UI
+    s.section("Flächen und Ecken", "Flächen und Ränder von Karten, Fenstern und Knöpfen")
     s.row("Ecken", UI.Choice(f, { { "round", "Rund" }, { "soft", "Leicht rund" }, { "square", "Eckig" } },
-        cfgGet("corners"), cfgSet("corners"), onChange))
-    s.check("Rand um Flächen", cfgGet("rings"), cfgSet("rings"), onChange)
+        cfgGet("corners"), cfgSet("corners"), changed))
+    s.check("Rand um Flächen", cfgGet("rings"), cfgSet("rings"), changed)
+    s.more(true)
+    s.row("Deckkraft", UI.Stepper(f, cfgGet("alpha"), cfgSet("alpha"), 0.4, 1, 0.05, pct, changed))
+    s.more(false)
+end
 
-    return Head.Finish(s, f, "look")
+-- The look of Blizzard's windows with BoroUI's skin (the switch per window: page "Blizzards Fenster").
+local function windows(s, f)
+    local UI, Skin = ns.UI, ns.Skin
+    local ON = "Fenster mit BoroUI-Skin"
+    local function apply() Skin.ApplyAllLooks() s.refresh() end
+    local function on() return ns.Config:IsModuleEnabled("Skins") end
+    s.section("Blizzards Fenster", "Fläche, Rand und Titel jedes Fensters mit BoroUI-Skin")
+    s.needs(on, ON)
+    s.row("Deckkraft der Fenster", UI.Stepper(f, from("skinLook", "alpha"), to("skinLook", "alpha"), 0.3, 1, 0.05, pct, apply))
+    s.note("Alle Blizzard-Fenster")
+    s.row("Rand der Fenster", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } },
+        from("skinLook", "border"), to("skinLook", "border"), apply))
+    s.note("Alle Blizzard-Fenster")
+    s.check("Questtexte dunkel mit heller Schrift", from("skinLook", "questDark"), to("skinLook", "questDark"),
+        function() Skin.ApplyQuestDark() end)
+    s.note("Quest- und Gesprächsfenster: dunkel statt Pergament. Questtext, Gespräche mit NPCs, Bücher und Briefe.")
+    s.note("Nutzt Blizzards Barrierefreiheits-Einstellung „Questtext-Kontrast“; ausgeschaltet kehrt dein alter Wert zurück. "
+        .. "Fenster, die schon offen waren, zeigen den Hintergrund nach /reload richtig.")
+    s.more(true)
+    s.check("Questtexte in BoroUI-Schrift", from("skinLook", "questFont"), to("skinLook", "questFont"),
+        function() Skin.ApplyQuestFonts() end)
+    s.note("BoroUI-Schrift in Questtexten (Ausschalten wirkt nach /reload)")
+    s.check("Qualität als Strich unter dem Symbol", from("skinLook", "qualityStroke"), to("skinLook", "qualityStroke"))
+    s.note("Gegenstände: ein Strich in der Farbe der Qualität statt eines farbigen Randes. Gilt in Taschen, Bank, Händler, Post und Beute.")
+    s.reload()
+    -- Only old profiles hold values per window; such a window does not follow this page until they are cleared.
+    local function per() return ns.Config:Get("skinLook").per end
+    if next(per()) then
+        P.clearOwn = s.action("Eigene Werte löschen", 170, "Fenster mit eigener Deckkraft, eigenem Rand oder Titel folgen wieder dieser Karte",
+            function()
+                wipe(per())
+                apply()
+            end)
+        s.enable(P.clearOwn, function() return on() and next(per()) ~= nil end)
+    end
+    s.more(false)
+    s.needs(nil)
+    s.action("Fenster einzeln schalten …", 200, "Welche Fenster den BoroUI-Skin tragen: Seite „Blizzards Fenster“",
+        function() ns.Settings:Open("windows", "blizzard") end)
+end
+
+function P.Build()
+    if not ns.Look.inUse then P.start = ns.Copy(ns.Config:Get("look")) end
+    local s, f = ns.FlatSheet.Sheet({ parent = ns.Settings.Body() })
+    local function changed()
+        s.refresh()
+        ns.Settings.RefreshNav()  -- "Neu laden" in the title bar
+    end
+    theme(s, f, changed)
+    fonts(s, f, changed)
+    colours(s, f, changed)
+    surfaces(s, f, changed)
+    windows(s, f)
+    local head = ns.FlatHead.Attach(s, f, { title = "Aussehen für alles", preview = sample })
+    s.watch(head.preview)
+    s.search("Vorschau", head.preview, "So sieht BoroUI mit diesen Werten aus. Die ganze Oberfläche folgt nach /reload.")
+    return s.finish()
 end

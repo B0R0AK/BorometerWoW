@@ -41,6 +41,7 @@ Modules\Minimap\Options.lua
 Modules\UnitFrames\Options.lua
 Modules\Options\Settings.lua
 Modules\Options\SettingsWindow.lua
+Modules\Options\SearchList.lua
 Modules\Options\HeadBar.lua
 Modules\Options\PageHead.lua
 Modules\Options\FlatRow.lua
@@ -67,6 +68,7 @@ Modules\Options\CharacterSection.lua
 Modules\Options\NpcSection.lua
 Modules\Options\ComfortPage.lua
 Modules\Options\HudPage.lua
+Modules\Options\ChangedList.lua
 Modules\Options\OverviewPage.lua
 Modules\Options\WindowsPage.lua
 Modules\Options\BlizzardPage.lua

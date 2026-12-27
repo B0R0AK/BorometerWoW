@@ -26,10 +26,11 @@ local fresh = setmetatable({}, { __index = function(t, section)
 end })
 function F.Default(get)
     local Config = ns.Config
-    local real = Config.Get
+    local real, enabled = Config.Get, Config.IsModuleEnabled
     Config.Get = function(_, section) return fresh[section] end
+    Config.IsModuleEnabled = function() return true end  -- a new profile has every module on
     local ok, v = pcall(get)  -- an error must not leave the copies in place
-    Config.Get = real
+    Config.Get, Config.IsModuleEnabled = real, enabled
     return ok, v
 end
 
@@ -78,6 +79,29 @@ local function tip(cell)
     GameTooltip:SetText(cell.name or "")
     for _, text in ipairs(lines) do Theme:TipLine(GameTooltip, text, true) end
     GameTooltip:Show()
+end
+
+-- Stands in for the sentence beside a button of the older sheet: here it is the row's tooltip, and it
+-- changes under the pointer (the question of a button that asks first).
+function F.HintText(cell)
+    return {
+        GetText = function() return cell.help or "" end,
+        SetText = function(_, text)
+            cell.help = text ~= "" and text or nil
+            if GameTooltip:IsOwned(cell) then tip(cell) end
+        end,
+    }
+end
+
+-- The value of a row in words, for the list of changed settings.
+function F.ValueText(cell)
+    local c, v = cell.control, cell.src.get()
+    if c.box and type(v) == "boolean" then return L(v and "An" or "Aus") end
+    if c.fmt then return c.fmt(v) end
+    local list = c.source and c.source.choices or c.choices
+    if type(list) == "function" then list = list() end
+    for _, e in ipairs(list or {}) do if e[1] == v then return L(tostring(e[2])) end end
+    return type(v) == "table" and L("eigene") or tostring(v)
 end
 
 -- The wheel ---------------------------------------------------------------------------------
@@ -193,6 +217,7 @@ function F.Fill(cell, control, label)
         control.label:SetJustifyH("LEFT")
         control.label:SetWordWrap(false)
         cell.switch = true
+        control.note:Hide()  -- "nach /reload" would lie under the box; the row has its plate
         cell.label = control.label
     end
     cell.natural = control:GetWidth()
@@ -204,7 +229,7 @@ local function extra(control) return control.swatch and control.swatch:GetWidth(
 
 -- Wide cells take the whole line: a control with a swatch, a long switch.
 function F.IsWide(cell)
-    if cell.full then return true end
+    if cell.full or cell.wide then return true end
     if cell.switch then return #cell.name > 46 end
     return cell.control ~= nil and cell.control.swatch ~= nil
 end
