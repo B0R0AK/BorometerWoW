@@ -507,9 +507,11 @@ PAGES = {
     { "overview", "Übersicht", "Alle Teile von BoroUI mit Stand und Schalter, und was auf dich wartet",
         function() return ns.OverviewPage and ns.OverviewPage.Build() end },
     { "profiles", "Profile", "Profil je Charakter, wechseln, kopieren, Basisprofile, Import und Export",
-        function() return ns.ProfilesPage and ns.ProfilesPage.Build() end },
-    -- moved: areas that became pages of their own; old links still find them.
-    { "look", "Aussehen für alles", "Schrift, Kontur, Akzentfarbe, Flächen und Ränder",
+        function() return ns.ProfilesPage and ns.ProfilesPage.Build() end,
+        moved = { this = { "profiles", "Dieses Profil" }, others = { "profiles", "Wechseln und kopieren" },
+            base = { "profiles", "Basisprofile" }, share = { "profiles", "Import und Export" } } },
+    -- moved: areas that became sections or pages of their own; old links still find them.
+    { "look", "Aussehen für alles", "Thema, Schriften, Akzentfarbe, Flächen und das Aussehen von Blizzards Fenstern",
         function() return ns.LookPage and ns.LookPage.Build() end, moved = { general = { "general" } } },
     { header = "Auf dem Bildschirm", icon = "bars" },
     { "ownframes", "Spieler, Ziel, Fokus", "BoroUIs Einheitenfenster: Spieler, Ziel, Fokus, Begleiter, Boss",
@@ -559,7 +561,7 @@ PAGES = {
         areaOf = function(id) return ns.QuestTrackerPage and ns.QuestTrackerPage.AreaOf(id) end },
     -- toggle as a table: a switch that works at once, without a module.
     { "hud", "Infoleiste", "Gold, Taschen, Uhr und mehr in einer Leiste, die überall stehen kann",
-        function() return ns.HudPage and ns.HudPage.Build() end, moved = { layout = { "move", "move" }, rest = { "rest" } },
+        function() return ns.HudPage and ns.HudPage.Build() end, moved = { layout = { "general", "Layout-Vorlagen" }, rest = { "comfort", "Ruhemodus" } },
         toggle = { get = function() return ns.Config:Get("infobar").enabled end,
             set = function(on) ns.Config:Get("infobar").enabled = on ns.InfoBar:Apply() end },
         areaOf = function(id) return ns.HudPage and ns.HudPage.AreaOf(id) end },
@@ -579,25 +581,19 @@ PAGES = {
         areaOf = function(id) return ns.UnitFrameOptions and ns.UnitFrameOptions.AreaOf(id) end },
     { header = "Fenster und Karte", icon = "window" },
     { "windows", "Blizzards Fenster", "Blizzards Fenster und die anderer Addons mit BoroUI-Skin",
-        function() return ns.WindowsPage and ns.WindowsPage.Build() end, module = "Skins", toggle = true, addons = {} },
+        function() return ns.WindowsPage and ns.WindowsPage.Build() end, module = "Skins", toggle = true, addons = {},
+        moved = { look = { "look", "Blizzards Fenster" } } },
     { "character", "Charakter und Talente", "Charakterfenster, Betrachten-Fenster und Talentfenster",
         function() return ns.CharacterOptions and ns.CharacterOptions.Page() end, module = "Skins", addons = {} },
     { "worldmap", "Weltkarte", "Dungeon-Eingänge und Wege in andere Gebiete",
         function() return ns.WorldMapPage and ns.WorldMapPage.Build() end, module = "MapExtras", toggle = true, addons = {} },
     { header = "System", icon = "gear" },
     -- No module gate: the helpers at merchants and NPCs have none.
-    { "comfort", "Komfort", "Händler, Lehrer, Beute und Gespräch mit NPCs",
+    { "comfort", "Komfort", "Händler, Beute, Lehrer, Gespräch mit NPCs und der Ruhemodus",
         function() return ns.ComfortPage and ns.ComfortPage.Build() end },
-    { "rest", "Ruhemodus", "Außerhalb des Kampfs werden BoroUIs Teile durchscheinend",
-        function() return ns.HudPage and ns.HudPage.BuildRest() end,
-        toggle = { get = function() return ns.Config:Get("restmode").enabled end,
-            set = function(on) ns.Config:Get("restmode").enabled = on ns.RestMode:Apply() end } },
-    { "general", "Allgemein", "Sprache, Skalierung der Oberfläche, Größe dieses Fensters",
-        function() return ns.GeneralPage and ns.GeneralPage.Build() end },
-    { "move", "Verschieben", "Rahmen verschieben, Layout-Vorlagen, Blizzards Teile platzieren, Fenster ziehen",
-        function() return ns.ToolsPage and ns.ToolsPage.BuildMove() end },
-    { "tools", "Befehle und Diagnose", "Zauber-IDs, Befehle, Diagnose",
-        function() return ns.ToolsPage and ns.ToolsPage.Build() end, moved = { move = { "move" }, modules = { "overview" } } },
+    { "general", "Allgemein", "Skalierung, Sprache, Bearbeitungsmodus, Blizzards Teile, Befehle und Diagnose",
+        function() return ns.GeneralPage and ns.GeneralPage.Build() end,
+        areaOf = function(id) return id:find("^Holder_") and "Blizzards Teile" or "Bearbeitungsmodus" end },
 }
 -- The group of each page.
 local GROUPS = {}
@@ -617,16 +613,20 @@ Settings.GROUPS = GROUPS  -- tests
 Settings.PAGES = PAGES  -- tests
 Settings.PAGE_W = CONTENT_W  -- width of a page; UI.Foldify makes its cards this wide
 
--- Old page keys that became an area of another page.
+-- Old page keys that became an area or a section of another page; areas: where its areas went.
 local ALIASES = {
     modules = { "overview" },           -- the list of modules became the overview's tiles
     skins = { "windows", "blizzard" },  -- the skin switches
     blizzard = { "actionbars", "micro" },  -- hidden Blizzard parts
     holders = { "actionbars", "micro" },   -- the page "Blizzard-Rahmen" was shared out (05.12.2026)
+    move = { "general", "Bearbeitungsmodus" },
+    tools = { "general", "Befehle", areas = { move = { "general", "Bearbeitungsmodus" }, modules = { "overview" } } },
+    rest = { "comfort", "Ruhemodus" },
 }
 Settings.ALIASES = ALIASES
 local function resolve(key, area)
     local a = key and ALIASES[key]
+    if a and a.areas and a.areas[area] then return a.areas[area][1], a.areas[area][2], true end
     if a then return a[1], a[2] end
     -- An area that became a page of its own.
     for _, p in ipairs(PAGES) do
@@ -650,7 +650,7 @@ function Settings.AreaOf(key, id)
     return area or select(2, resolve(key))
 end
 
--- Builds a page on first use.
+-- Builds a page on first use, hidden.
 local function ensurePage(p)
     local f = built[p[1]]
     if f then return f end
@@ -661,6 +661,7 @@ local function ensurePage(p)
     f:Hide()
     return f
 end
+Settings.EnsurePage = ensurePage
 
 -- Gate: instead of a page a card says why (module off, another addon), with the way out.
 local shownAnyway = {}
@@ -713,6 +714,10 @@ function Settings.TogglePending()
         if toggleStart[p[1]] ~= nil and type(p.toggle) ~= "table" and toggleOn(p) ~= toggleStart[p[1]] then return true end
     end
     return false
+end
+-- Something changed that works only after a reload: a switch, the look, the language.
+function Settings.Waits()
+    return Settings.TogglePending() or ns.ModulesPage.Pending() or ns.LookPage.Pending() or ns.GeneralPage.Pending()
 end
 local function gateReason(p)
     if shownAnyway[p[1]] then return nil end
@@ -799,7 +804,7 @@ local function refreshNav()
         end
     end
     -- Hot while a switch waits for the reload.
-    if reloadButton then reloadButton:SetHot(Settings.TogglePending() or ns.ModulesPage.Pending()) end
+    if reloadButton then reloadButton:SetHot(Settings.Waits()) end
 end
 
 Settings.RefreshNav = refreshNav  -- the overview has the same switches
@@ -861,6 +866,7 @@ function Settings.ScrollTo(y, obj)
     if obj then lightUp(obj) end
 end
 local function showPage(key)
+    if Settings.searchResults then Settings.searchResults:Hide() end
     local p = page(key) or PAGES[2]
     current = p[1]
     refreshNav()
@@ -919,13 +925,14 @@ function Settings.Current() return current and page(current) end
 function Settings.Follow()
     if not (frame and current) then return end
     refreshNav()
+    if Settings.searchResults:IsShown() then Settings.searchResults:Refresh() end
     local f = built[current]
     if (gateReason(page(current)) ~= nil) ~= (gate ~= nil and gate:IsShown()) then showPage(current)
     elseif f and f.Refresh then f:Refresh() end
 end
 
 -- Search: the index is built once, on the first search (every page built hidden, labels
--- collected). A hit opens page and section, scrolls and lights the item.
+-- collected). SearchList.lua shows the hits. A hit opens page and section, scrolls and lights the item.
 local index
 local function collect(obj, out, depth)
     if depth > 7 or not obj then return end
@@ -968,7 +975,8 @@ local function buildIndex()
                         same.hint = (same.hint or "") .. " " .. (it.hint or "")
                     elseif t and #t > 1 and not seen[id] then
                         seen[id] = true
-                        local e = { key = p[1], page = where, text = t, hint = it.hint, obj = it.obj, area = it.areaKey }
+                        local e = { key = p[1], page = where, text = t, hint = it.hint, obj = it.obj, area = it.areaKey,
+                            f = f.flat and f or nil, sec = card }
                         index[#index + 1] = e
                         if it.areaKey then areaHit[t .. "\0" .. where] = e end
                     end
@@ -980,7 +988,7 @@ local function buildIndex()
 end
 Settings.BuildIndex = buildIndex  -- tests
 
--- Rows of the result list; 12 of 37 px still end above the window's foot.
+-- Rows of the result list (SearchList.lua); more would pass the window's foot.
 Settings.MAX_HITS = 12
 
 -- Lower case; Lua's own lower leaves the German capitals Ä, Ö, Ü as they are.
@@ -1023,8 +1031,9 @@ end
 
 -- Hits: whole words first, then starts of words, then anywhere; pages before items.
 -- Several words: each must stand in the label, its hint or the page's name ("chat schrift").
+-- skip: how many hits to leave out, for the next part of a long list.
 -- Second return: how many entries matched in all.
-function Settings:Search(query)
+function Settings:Search(query, skip)
     query = low(query or ""):gsub("^%s+", ""):gsub("%s+$", "")
     if #query < 2 then return {}, 0 end
     if not index then buildIndex() end
@@ -1071,7 +1080,8 @@ function Settings:Search(query)
         return a.entry.text < b.entry.text
     end)
     local out = {}
-    for i = 1, math.min(Settings.MAX_HITS, #hits) do out[i] = hits[i].entry end
+    skip = skip or 0
+    for i = skip + 1, math.min(skip + Settings.MAX_HITS, #hits) do out[#out + 1] = hits[i].entry end
     return out, #hits
 end
 
@@ -1114,6 +1124,7 @@ function Settings:GoTo(e)
     if not (f and e.obj) then return end
     if f.RevealObj then f.RevealObj(e.obj) end
     local obj = f.CellOf and f.CellOf(e.obj) or e.obj
+    if obj.full and not obj.isSub then obj = e.obj end  -- one tile or line, not the whole block
     local bt, ot = body:GetTop(), obj:GetTop()
     if bt and ot then
         if scroll.UpdateScrollChildRect then scroll:UpdateScrollChildRect() end
@@ -1122,84 +1133,6 @@ function Settings:GoTo(e)
         scrolled()
     end
     lightUp(obj)
-end
-
-local function buildSearch(side)
-    local UI = ns.UI
-    local box = UI.Input(side, 240, "Einstellung suchen")
-    local results = CreateFrame("Frame", nil, frame)
-    results:SetWidth(380)
-    results:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -4)
-    results:SetFrameLevel(frame:GetFrameLevel() + 30)
-    Theme:Plate(results, { radius = R.popover, grad = Theme.grad.lift2, ring = C.hairStrong, lit = true })
-    results:Hide()
-    local rows = {}
-    local none = Theme:Text(results, nil, C.dim, "label")
-    none:SetPoint("TOPLEFT", 12, -10)
-    none:SetText(L("Nichts gefunden"))
-    -- Under the last row: how many more there are, so the player narrows the search.
-    local more = Theme:Text(results, nil, C.dim, "label")
-    more:SetPoint("BOTTOMLEFT", 12, 8)
-    local hits = {}
-    local function row(i)
-        if rows[i] then return rows[i] end
-        local b = CreateFrame("Button", nil, results)
-        b:SetSize(364, 36)
-        b:SetPoint("TOPLEFT", 8, -6 - (i - 1) * 37)
-        local wash = Theme:Plate(b, { radius = R.nest, fill = C.pickWash, ring = false })
-        wash:SetShown(false)
-        b.t = Theme:Text(b, nil, C.text, "labelBold")
-        b.t:SetPoint("TOPLEFT", 8, -4)
-        b.t:SetWidth(348)
-        b.t:SetJustifyH("LEFT")
-        b.p = Theme:Text(b, nil, C.dim, "hint")
-        b.p:SetPoint("TOPLEFT", b.t, "BOTTOMLEFT", 0, -2)
-        b.p:SetWidth(348)
-        b.p:SetJustifyH("LEFT")
-        b:SetScript("OnEnter", function() wash:SetShown(true) end)
-        b:SetScript("OnLeave", function() wash:SetShown(false) end)
-        b:SetScript("OnClick", function()
-            box:ClearFocus()
-            results:Hide()
-            Settings:GoTo(b.entry)
-        end)
-        rows[i] = b
-        return b
-    end
-    local function show()
-        local total
-        hits, total = Settings:Search(box:GetText())
-        local rest = (total or 0) - #hits
-        more:SetShown(rest > 0)
-        if rest > 0 then more:SetText(L("%d weitere Treffer: genauer suchen, auch mit zwei Wörtern"):format(rest)) end
-        local q = box:GetText() or ""
-        if #q:gsub("%s", "") < 2 then results:Hide() return end
-        for i, e in ipairs(hits) do
-            local b = row(i)
-            b.entry = e
-            b.t:SetText(e.text)
-            b.p:SetText(e.isPage and L("Seite") or e.page)
-            b:Show()
-        end
-        for i = #hits + 1, #rows do rows[i]:Hide() end
-        none:SetShown(#hits == 0)
-        results:SetHeight(math.max(36, #hits * 37 + 12 + (rest > 0 and 22 or 0)))
-        results:Show()
-    end
-    box:HookScript("OnTextChanged", show)
-    box:SetScript("OnEnterPressed", function(self)
-        self:ClearFocus()
-        results:Hide()
-        if hits[1] then Settings:GoTo(hits[1]) end
-    end)
-    box:SetScript("OnEscapePressed", function(self)
-        self:SetText("")
-        self:ClearFocus()
-        results:Hide()
-    end)
-    frame:HookScript("OnHide", function() results:Hide() end)
-    Settings.searchBox, Settings.searchResults = box, results
-    return box
 end
 
 -- Sidebar row of a page: quiet text, the open page on a gold field. icon: a group's symbol.
@@ -1346,7 +1279,7 @@ local function build()
     over:SetAllPoints(frame)
     over:SetFrameLevel(frame:GetFrameLevel() + 3)
 
-    reloadButton = Settings.BuildBar(frame, over, buildSearch, STATUS, TITLE)
+    reloadButton = Settings.BuildBar(frame, over, Settings.BuildSearch, STATUS, TITLE)
 
     -- Surface head: page title and hint.
     title = Theme:Display(over, "section", C.text)
@@ -1459,6 +1392,7 @@ function Settings:Open(key, area)
     if f and f.SetArea then
         f.SetArea(area)
         scroll:SetVerticalScroll(0)
+        if f.flat then f.ShowSection(area) end  -- ignored when the area is a window, not a section
     end
 end
 
@@ -1467,13 +1401,14 @@ end
 function Settings.OpenPage(key, area)
     if type(key) ~= "string" or not page(key) then return false end
     if ALIASES[key] then
-        Settings:Open(key)
+        Settings:Open(resolve(key, area))
         return true
     end
     local k, a, moved = resolve(key, area)
     if moved then key, area = k, a end
     Settings:Open(key)
     local f = built[current]
+    if moved and area and f and f.flat then f.ShowSection(area) end
     if area and f and f.SetArea and f.areas then
         for _, a in ipairs(f.areas) do
             if a.key == area then

@@ -1,14 +1,11 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- Settings page "Profile": this profile and its backups, switch and copy, base profiles, import and export.
+-- Settings page "Profile": this profile, its backups, switch and copy, base profiles, import and export.
 -- Overwriting and deleting ask with a second click; switching, copying, importing reload.
 local P = {}
 ns.ProfilesPage = P
 
-P.AREAS = { { "this", "Dieses Profil" }, { "others", "Wechseln und kopieren" }, { "base", "Basisprofile" },
-    { "share", "Import und Export" } }
-P.area = "this"
 P.other = nil  -- the profile picked under "Wechseln und kopieren"
 
 local REASONS = { name = "Bitte einen Namen angeben (höchstens 40 Zeichen).",
@@ -56,117 +53,105 @@ end
 
 -- A button that asks first.
 local function guarded(s, label, w, hint, question, warning, action)
-    local K = ns.DesignKit
     local b
     b = s.action(label, w, hint, function()
         if b.confirm.Click() then return end
-        b.confirm.Arm(L(question), action, type(warning) == "function" and warning() or L(warning))
+        b.confirm.Arm(L(question), action, warning())
     end)
-    b.confirm = K.Confirm(b, label, 6, b.hintText)
+    b.confirm = ns.DesignKit.Confirm(b, label, 6, b.hintText)
     return b
 end
 
 -- A row that shows a value.
 local function valueRow(s, f, label, ink, text)
-    local Theme = ns.Theme
     local box = CreateFrame("Frame", nil, f)
-    box:SetSize(s.inner - s.labelW, 22)
-    box.fs = Theme:Text(box, nil, ink, ink == Theme.color.inkHi and "labelBold" or "label")
-    box.fs:SetPoint("LEFT", 0, 0)
-    box.fs:SetPoint("RIGHT", 0, 0)
-    box.fs:SetJustifyH("LEFT")
+    box:SetSize(ns.FlatRow.ROOM, 22)
+    box.fs = ns.Theme:Text(box, nil, ink, ink == ns.Theme.color.inkHi and "labelBold" or "label")
+    box.fs:SetAllPoints(box)
+    box.fs:SetJustifyH("RIGHT")
+    box.fs:SetWordWrap(false)
     function box:Refresh() self.fs:SetText(text()) end
-    s.row(label, box, 26)
+    s.row(label, box)
     return box
 end
 
--- A name field with buttons beside it.
-local function nameBar(s, f, placeholder, buttons)
-    local UI = ns.UI
-    local bar = CreateFrame("Frame", nil, f)
-    bar:SetSize(s.inner - s.labelW, 26)
-    bar.input = UI.Input(bar, 200, placeholder)
-    bar.input:SetPoint("LEFT", 0, 0)
-    local prev = bar.input
-    bar.buttons = {}
-    for _, b in ipairs(buttons) do
-        local btn = UI.Button(bar, b[1], b[2], function() b[3](bar.input) end)
-        btn:SetPoint("LEFT", prev, "RIGHT", 8, 0)
-        bar.buttons[#bar.buttons + 1] = btn
-        s.search(b[1], btn)
-        prev = btn
+-- A line "Genutzt von: …" over the whole width; the list of characters may be long.
+local function usersLine(s, name, none)
+    local line = s.text("")
+    function line:Refresh()
+        local n = name()
+        self:SetText(n and L("Genutzt von: %s"):format(usersText(n)) or L(none))
     end
-    return bar
+    s.watch(line)
+    return line
 end
 
-local function thisArea(s, f)
-    local UI, Cfg, Theme = ns.UI, ns.Config, ns.Theme
-    local C = Theme.color
-    s.area("this", "Dieses Profil")
+-- Says below the buttons how it went.
+local function answer(msg, ok, why, done)
+    msg:SetText(L(ok and done or REASONS[why] or why or ""))
+    return ok
+end
+
+local function thisProfile(s, f)
+    local UI, Cfg = ns.UI, ns.Config
+    local C = ns.Theme.color
     s.section("Dieses Profil", "Jeder Charakter nutzt ein Profil; darin stehen alle Einstellungen und Plätze")
     P.thisName = valueRow(s, f, "Name", C.inkHi, function() return Cfg:ProfileName() or "" end)
-    valueRow(s, f, "Genutzt von", C.inkSoft, function() return usersText(Cfg:ProfileName()) end)
-    local msg
-    local rename = nameBar(s, f, "Neuer Name", { { "Umbenennen", 120, function(input)
-        local n = input:GetText()
-        local ok, why = Cfg:RenameProfile(Cfg:ProfileName(), n)
-        if ok then
-            input:SetText("")
-            s.refresh()
-            msg:SetText(L("Umbenannt."))
-        else msg:SetText(L(REASONS[why] or why or "")) end
-    end } })
-    s.row("Umbenennen in", rename)
-    msg = s.note("")
-    P.thisMsg, P.rename = msg, rename  -- tests
-
-    s.section("Neues Profil", "Dieser Charakter wechselt dorthin; die Oberfläche lädt neu")
-    local newName = UI.Input(f, 200, "z. B. Heiler")
-    s.row("Name", newName)
-    local newMsg
-    local function create(asCopy)
-        local n = newName:GetText()
-        if not Cfg.ValidProfileName(n) then newMsg:SetText(L(REASONS.name)) return end
-        if Cfg:NewProfile(n, asCopy) then UI.AskReload(SWITCHED) else newMsg:SetText(L(REASONS.exists)) end
-    end
-    s.action("Leer anlegen", 170, "Ein neues Profil mit BoroUIs Vorgaben", function() create(false) end)
-    s.action("Als Kopie anlegen", 170, "Mit allen Einstellungen und Plätzen dieses Profils", function() create(true) end)
-    newMsg = s.note("")
-
-    s.section("Zurücksetzen", "Dieses Profil auf BoroUIs Vorgaben")
     P.resetBtn = guarded(s, "Profil zurücksetzen", 170, "Alle Einstellungen und Plätze dieses Profils gehen verloren; lädt sofort neu.",
         "Wirklich zurücksetzen?", function()
             return L("Noch einmal klicken: alles in „%s“ geht auf die Vorgabe zurück."):format(Cfg:ProfileName() or "")
         end, function() Cfg:Reset() end)
+    P.thisUsers = usersLine(s, function() return Cfg:ProfileName() end)
+    local msg
+    local newName = s.row("Neues Profil", UI.Input(f, 160, "z. B. Heiler"))
+    s.note("Dieser Charakter wechselt dorthin; die Oberfläche lädt neu")
+    local function create(asCopy)
+        local n = newName:GetText()
+        if not Cfg.ValidProfileName(n) then answer(msg, false, "name")
+        elseif Cfg:NewProfile(n, asCopy) then UI.AskReload(SWITCHED)
+        else answer(msg, false, "exists") end
+    end
+    s.action("Als Kopie anlegen", 170, "Mit allen Einstellungen und Plätzen dieses Profils", function() create(true) end)
+    s.action("Leer anlegen", 170, "Ein neues Profil mit BoroUIs Vorgaben", function() create(false) end)
+    s.more(true)
+    local input = s.row("Umbenennen in", UI.Input(f, 160, "Neuer Name"))
+    local rename = s.action("Umbenennen", 120, "Gibt diesem Profil den Namen aus dem Feld „Umbenennen in“", function()
+        local ok, why = Cfg:RenameProfile(Cfg:ProfileName(), input:GetText())
+        if ok then
+            input:SetText("")
+            s.refresh()
+        end
+        answer(msg, ok, why, "Umbenannt.")
+    end)
+    s.more(false)
+    msg = s.text("")
+    P.thisMsg, P.rename = msg, { input = input, button = rename }  -- tests
 
     s.section("Sicherungen", "Vor jedem Zurücksetzen, Kopieren und Import legt BoroUI eine Kopie dieses Profils an")
     local backups = ns.ProfileBackups.List(s, f)
     s.custom(backups, 30)
-    backups.msg = s.note("Höchstens fünf je Profil, die älteste fällt weg. Sie bleiben auch nach dem Neuladen.")
+    backups.msg = s.text("Höchstens fünf je Profil, die älteste fällt weg. Sie bleiben auch nach dem Neuladen.")
     P.backups = backups  -- tests
 end
 
-local function othersArea(s, f)
-    local UI, Cfg, Theme = ns.UI, ns.Config, ns.Theme
-    local C = Theme.color
-    s.area("others", "Wechseln und kopieren")
-    s.section("Anderes Profil", "Ein Profil wählen, dann wechseln, hierher kopieren, umbenennen oder löschen")
+local function otherProfiles(s, f)
+    local UI, Cfg = ns.UI, ns.Config
+    s.section("Wechseln und kopieren", "Ein Profil wählen, dann wechseln, hierher kopieren, umbenennen oder löschen")
     local msg
-    local pick = s.row("Profil", UI.Dropdown(f, 240, function()
+    P.pick = s.row("Anderes Profil", UI.Dropdown(f, 240, function()
         local out = {}
         for _, n in ipairs(others()) do out[#out + 1] = { n, n } end
         if #out == 0 then out[1] = { "-", "(kein anderes Profil)" } end
         return out
     end, function() return pickedOther() or "-" end, function(v) if v ~= "-" then P.other = v end end,
         function() s.refresh() end))
-    P.otherUsers = valueRow(s, f, "Genutzt von", C.inkSoft, function()
-        local n = pickedOther()
-        return n and usersText(n) or L("Noch kein anderes Profil: leg unter „Dieses Profil“ eines an oder wähl ein Basisprofil.")
-    end)
+    s.note("Ein Profil wählen, dann wechseln, hierher kopieren, umbenennen oder löschen")
+    s.mark(nil)
+    P.otherUsers = usersLine(s, pickedOther, "Noch kein anderes Profil: leg unter „Dieses Profil“ eines an oder wähl ein Basisprofil.")
     s.action("Zu diesem Profil wechseln", 200, "Dieser Charakter nutzt dann das gewählte Profil; lädt neu", function()
         local n = pickedOther()
-        if not n then msg:SetText(L(REASONS.missing)) return end
-        if Cfg:UseProfile(n) then UI.AskReload(SWITCHED) end
+        if not n then answer(msg, false, "missing")
+        elseif Cfg:UseProfile(n) then UI.AskReload(SWITCHED) end
     end)
     P.copyBtn = guarded(s, "Hierher kopieren", 200, "Die Einstellungen des gewählten Profils ersetzen die von diesem; lädt neu",
         "Wirklich hierher kopieren?", function()
@@ -175,51 +160,47 @@ local function othersArea(s, f)
         end, function()
             local n = pickedOther()
             -- At once, without "later": the session still writes into the table that was just replaced.
-            if n and Cfg:CopyProfile(n) then ReloadUI() else msg:SetText(L(REASONS.missing)) end
+            if n and Cfg:CopyProfile(n) then ReloadUI() else answer(msg, false, "missing") end
         end)
-    local bar = nameBar(s, f, "Neuer Name", {
-        { "Umbenennen", 110, function(input)
-            local n = pickedOther()
-            if not n then msg:SetText(L(REASONS.missing)) return end
-            local ok, why = Cfg:RenameProfile(n, input:GetText())
+    s.more(true)
+    local input = s.row("Neuer Name", UI.Input(f, 160, "Neuer Name"))
+    s.note("Für „Umbenennen“ und „Kopie anlegen“")
+    local function named(label, hint, method, done)
+        return s.action(label, 170, hint, function()
+            local n, name = pickedOther(), input:GetText()
+            if not n then answer(msg, false, "missing") return end
+            local ok, why = Cfg[method](Cfg, n, name)
             if ok then
-                P.other = input:GetText()
+                if method == "RenameProfile" then P.other = name end
                 input:SetText("")
                 s.refresh()
-                msg:SetText(L("Umbenannt."))
-            else msg:SetText(L(REASONS[why] or why or "")) end
-        end },
-        { "Kopie anlegen", 120, function(input)
-            local n = pickedOther()
-            if not n then msg:SetText(L(REASONS.missing)) return end
-            local ok, why = Cfg:DuplicateProfile(n, input:GetText())
-            if ok then
-                input:SetText("")
-                s.refresh()
-                msg:SetText(L("Kopie angelegt."))
-            else msg:SetText(L(REASONS[why] or why or "")) end
-        end },
-    })
-    s.row("Neuer Name", bar)
+            end
+            answer(msg, ok, why, done)
+        end)
+    end
+    P.otherRename = named("Umbenennen", "Gibt dem gewählten Profil den neuen Namen", "RenameProfile", "Umbenannt.")
+    P.otherCopy = named("Kopie anlegen", "Legt das gewählte Profil ein zweites Mal unter dem neuen Namen an", "DuplicateProfile", "Kopie angelegt.")
     P.deleteBtn = guarded(s, "Profil löschen", 200, "Geht nur bei Profilen, die kein Charakter nutzt",
         "Wirklich löschen?", function()
             return L("Noch einmal klicken: „%s“ ist danach weg, mit allen Einstellungen und Plätzen."):format(pickedOther() or "")
         end, function()
             local n = pickedOther()
-            if not n then msg:SetText(L(REASONS.missing)) return end
+            if not n then answer(msg, false, "missing") return end
             local ok, why = Cfg:DeleteProfile(n)
             if ok then
                 P.other = nil
                 s.refresh()
-                msg:SetText(L("Gelöscht."))
-            else msg:SetText(L(REASONS[why or "used"])) end
+            end
+            answer(msg, ok, why or "used", "Gelöscht.")
         end)
-    msg = s.note("")
-    P.othersMsg, P.pick, P.nameBar = msg, pick, bar  -- tests
+    s.more(false)
+    msg = s.text("")
+    P.othersMsg, P.otherName = msg, input  -- tests
 
     -- A profile per specialization of this character.
-    s.section("Profil je Spezialisierung", "Beim Wechsel der Spezialisierung bietet BoroUI an, mit dem gewählten Profil neu zu laden")
-    valueRow(s, f, "Gerade aktiv", C.inkSoft, function()
+    s.more(true)
+    s.sub("Profil je Spezialisierung")
+    valueRow(s, f, "Gerade aktiv", ns.Theme.color.inkSoft, function()
         local slot = ns.Spec.Slot()
         return slot and L("Spezialisierung %d"):format(slot) or L("Unbekannt")
     end)
@@ -235,17 +216,19 @@ local function othersArea(s, f)
             ns.SpecProfile.Follow()
             s.refresh()
         end))
+        s.mark(nil)
+        s.note("Beim Wechsel der Spezialisierung bietet BoroUI an, mit dem gewählten Profil neu zu laden")
+        s.note("Die Zuordnung gilt nur für diesen Charakter. Ein Profil wirkt erst nach /reload, darum fragt BoroUI nach dem Wechsel der Spezialisierung nach, statt mitten im Spiel umzubauen. Wechselst du das Profil von Hand, gilt es auch für die gerade aktive Spezialisierung. Welche Zauber auf den Leisten liegen, tauscht das Spiel selbst.")
     end
-    s.note("Die Zuordnung gilt nur für diesen Charakter. Ein Profil wirkt erst nach /reload, darum fragt BoroUI nach dem Wechsel der Spezialisierung nach, statt mitten im Spiel umzubauen. Wechselst du das Profil von Hand, gilt es auch für die gerade aktive Spezialisierung. Welche Zauber auf den Leisten liegen, tauscht das Spiel selbst.")
+    s.more(false)
 end
 
 -- Base profiles: a tile per role; the first click asks.
-local function baseArea(s, f)
+local function baseProfiles(s, f)
     local UI, W, K = ns.UI, ns.Welcome, ns.DesignKit
-    s.area("base", "Basisprofile")
     s.section("Basisprofile", "Fertige Profile je Rolle; alle Charaktere mit derselben Rolle teilen sie")
     if not W then
-        s.note("Die Basisprofile fehlen in dieser Version.")
+        s.text("Die Basisprofile fehlen in dieser Version.")
         return
     end
     local GAP, TH = 10, 76
@@ -278,8 +261,8 @@ local function baseArea(s, f)
             else tile:SetOn(false, "") end
         end
     end
-    s.custom(row, TH + 10)
-    warn = s.note("Was das Basisprofil nicht nennt, bleibt, wie du es geändert hast. Erst der zweite Klick wählt; dann lädt die Oberfläche neu.")
+    s.custom(row, TH + 6)
+    warn = s.text("Was das Basisprofil nicht nennt, bleibt, wie du es geändert hast. Erst der zweite Klick wählt; dann lädt die Oberfläche neu.")
     for _, tile in pairs(row.tiles) do
         local c = K.Confirm(tile, W.PRESETS[tile.role].title, 6, warn)
         local disarm = c.Disarm
@@ -293,23 +276,34 @@ local function baseArea(s, f)
         if W.Open then W.Open() end
     end)
     P.baseTiles, P.baseWarn = row.tiles, warn  -- tests
-
-    s.section("HUD ohne Platten", "Chat, Quest-Tracker und Minimap ohne Fläche, schmale Leisten, als eigenes Profil")
-    s.action("Testprofil anlegen und laden", 240, "Kopiert dein Profil nach „Ruhig“ und lädt die Oberfläche neu", function()
+    s.more(true)
+    s.sub("HUD ohne Platten")
+    s.action("Testprofil anlegen und laden", 240, "Chat, Quest-Tracker und Minimap ohne Fläche, schmale Leisten, als eigenes Profil", function()
         if InCombatLockdown() then return end
         if ns.Config:ProfileWith(ns.LookPage.TEST_NAME, ns.LookPage.TestData()) then ReloadUI() end
     end)
+    s.note("Kopiert dein Profil nach „Ruhig“ und lädt die Oberfläche neu")
     s.note("Dein jetziges Profil bleibt, wie es ist. Zurück geht es unter „Wechseln und kopieren“: dort dein altes Profil wählen.")
+    s.more(false)
 end
 
-local function shareArea(s, f)
+local function share(s, f)
     local UI, Cfg = ns.UI, ns.Config
-    s.area("share", "Import und Export")
-    s.section("Export", "Kurz wie im Edit Mode: nur, was von der Vorgabe abweicht")
+    local function field()
+        local area = UI.TextArea(f, s.inner, 70)
+        area.minWidth = 0
+        function area:FitWidth(w)
+            self:SetWidth(w)
+            self.box:SetWidth(w - 16)
+        end
+        return area
+    end
+    s.section("Import und Export", "Kurz wie im Edit Mode: nur, was von der Vorgabe abweicht")
     local scope = "all"
     s.row("Bereich", UI.Dropdown(f, 240, Cfg.EXPORT_SCOPES, function() return scope end, function(v) scope = v end))
-    local out = UI.TextArea(f, s.inner, 70)
-    local outMsg
+    s.note("Kurz wie im Edit Mode: nur, was von der Vorgabe abweicht")
+    s.mark(nil)
+    local out, outMsg = field(), nil
     s.action("Text erzeugen", 150, "Danach ins Feld klicken und Strg+C drücken", function()
         local ok, str, why = pcall(Cfg.ExportProfile, Cfg, scope)
         if not ok then outMsg:SetText(L("Export fehlgeschlagen: ") .. tostring(str)) return end
@@ -318,38 +312,37 @@ local function shareArea(s, f)
         out.box:SetFocus()
         outMsg:SetText(L("Text erzeugt (%d Zeichen)."):format(#str))
     end)
-    s.custom(out, 80)
-    outMsg = s.note("")
+    s.custom(out, 78)
+    outMsg = s.text("")
 
-    s.section("Import", "Den Text eines BoroUI-Profils einfügen (Strg+V)")
-    local inp = UI.TextArea(f, s.inner, 70)
-    s.custom(inp, 80)
-    local iname = s.row("Name", UI.Input(f, 200, "z. B. Von Freund"))
+    s.sub("Import")
+    s.text("Den Text eines BoroUI-Profils einfügen (Strg+V)")
+    local inp = field()
+    s.custom(inp, 78)
+    local name = s.row("Name", UI.Input(f, 160, "z. B. Von Freund"))
     local inMsg
     s.action("Als neues Profil anlegen", 200, "Dieser Charakter wechselt dorthin; lädt neu", function()
-        local ok, why = Cfg:ImportProfile(inp.box:GetText(), iname:GetText())
-        if ok then UI.AskReload(SWITCHED) else inMsg:SetText(L(REASONS[why] or why or "")) end
+        local ok, why = Cfg:ImportProfile(inp.box:GetText(), name:GetText())
+        if ok then UI.AskReload(SWITCHED) else answer(inMsg, false, why) end
     end)
     P.mergeBtn = guarded(s, "In dieses Profil übernehmen", 200, "Ändert nur, was der Text enthält; der Rest bleibt",
         "Wirklich übernehmen?", function()
             return L("Noch einmal klicken: was der Text enthält, ersetzt die Werte in „%s“."):format(Cfg:ProfileName() or "")
         end, function()
             local ok, why = Cfg:MergeIntoCurrent(inp.box:GetText())
-            if ok then UI.AskReload("Die Werte sind übernommen. Damit sie wirken, muss die Oberfläche neu geladen werden.") else inMsg:SetText(L(REASONS[why] or why or "")) end
+            if ok then UI.AskReload("Die Werte sind übernommen. Damit sie wirken, muss die Oberfläche neu geladen werden.")
+            else answer(inMsg, false, why) end
         end)
-    inMsg = s.note("")
+    inMsg = s.text("")
     P.exportArea, P.importArea, P.exportMsg, P.importMsg = out, inp, outMsg, inMsg  -- tests
 end
 
 function P.Build()
-    local Head = ns.PageHead
-    local s, f = Head.Sheet({
-        page = "profiles", areas = P.AREAS,
-        get = function() return P.area end, set = function(k) P.area = k end,
-    })
-    thisArea(s, f)
-    othersArea(s, f)
-    baseArea(s, f)
-    shareArea(s, f)
-    return Head.Finish(s, f, P.area)
+    local s, f = ns.FlatSheet.Sheet({ parent = ns.Settings.Body() })
+    thisProfile(s, f)
+    otherProfiles(s, f)
+    baseProfiles(s, f)
+    share(s, f)
+    ns.FlatHead.Attach(s, f, { title = "Profile", reset = false })
+    return s.finish()
 end

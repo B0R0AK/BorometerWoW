@@ -11,15 +11,17 @@ function B.List(s, f)
     local ROW, count, rows = 30, 0, {}
     local box = CreateFrame("Frame", nil, f)
     box:SetSize(s.inner, ROW)
+    box.minWidth = 440
     local empty = Theme:Text(box, nil, Theme.color.dimmer, "hint")
     empty:SetPoint("LEFT", 0, 0)
     empty:SetText(L("Noch keine Sicherung. Die erste entsteht vor dem nächsten Zurücksetzen, Kopieren oder Import."))
     local function row(i)
         if rows[i] then return rows[i] end
         local r = CreateFrame("Frame", nil, box)
-        r:SetSize(s.inner, ROW - 4)
+        r:SetHeight(ROW - 4)
         r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
-        r.delete = UI.Button(r, "Löschen", 150, function()
+        r:SetPoint("RIGHT", box, "RIGHT", 0, 0)
+        r.delete = UI.Button(r, "Löschen", 120, function()
             if r.delete.confirm.Click() then return end
             r.delete.confirm.Arm(L("Wirklich löschen?"), function()
                 Cfg:DeleteBackup(r.index)
@@ -28,7 +30,7 @@ function B.List(s, f)
         end)
         r.delete:SetPoint("RIGHT", 0, 0)
         r.delete.confirm = K.Confirm(r.delete, "Löschen", 6)
-        r.restore = UI.Button(r, "Zurückholen", 170, function()
+        r.restore = UI.Button(r, "Zurückholen", 156, function()
             if r.restore.confirm.Click() then return end
             r.restore.confirm.Arm(L("Wirklich zurückholen?"), function()
                 -- Like the base profiles: not in combat (combat lockdown: the game locks its frames).
@@ -66,6 +68,7 @@ function B.List(s, f)
         self:SetHeight(self:DynHeight())
         if count ~= was and f.Relayout then f.Relayout() end
     end
+    function box:FitWidth(w) self:SetWidth(w) end
     function box:DynHeight() return math.max(1, count) * ROW end
     box.rows, box.empty = rows, empty  -- tests
     return box
