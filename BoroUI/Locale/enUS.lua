@@ -3586,7 +3586,6 @@ T["Buffs, Debuffs und hervorgehobene Buffs"] = "Buffs, debuffs and highlighted b
 T["Raidstufen"] = "Raid tiers"
 T["Textausrichtung"] = "Text alignment"
 T["Auf alle anwenden"] = "Apply to all"
-T["Feinheiten"] = "Details"
 T["%s ohne %s"] = "%s without %s"
 T["%s (ausgeblendet)"] = "%s (hidden)"
 T["„Ausblenden“ nimmt die Auren eines Filters aus dem ganzen Block, egal was sonst gezeigt wird."] = "\"Hide\" takes the auras of a filter out of the whole block, whatever else is shown."

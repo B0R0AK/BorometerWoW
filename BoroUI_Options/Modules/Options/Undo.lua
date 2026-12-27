@@ -74,7 +74,7 @@ local function changesSince(before)
     return out
 end
 
--- Which control: its name and its place in the window. undoName and undoSec come from the sheet (Settings.lua).
+-- Which control: its name and its place in the window. undoName and undoSec come from the sheet (FlatSheet.lua).
 local function label(control)
     local full = control.undoLabel
     if type(full) == "function" then full = full() end
