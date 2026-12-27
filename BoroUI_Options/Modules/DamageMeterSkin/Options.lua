@@ -96,8 +96,12 @@ local function buildTexts(s, f, onChange)
     s.section("Texte")
     s.only(ALL)
     -- One size for both texts of a row; shows the names' size.
-    s.row("Schriftgröße der Zeilen", UI.Stepper(f, getter("nameSize"),
-        function(v) cfg().nameSize, cfg().valueSize = v, v end, 9, 20, 0.5, pt, onChange))
+    local function setLines(v) cfg().nameSize, cfg().valueSize = v, v end
+    -- Only texts: row height and width are Blizzard's settings, which undo cannot put back.
+    s.steps(ns.SizeSteps.Of({ values = function() return ns.SizeSteps.VALUES.meter end, apply = onChange, parts = {
+        { "lines", { label = "Schriftgröße der Zeilen", get = getter("nameSize"), set = setLines, fmt = pt } },
+        { "title", { label = "Schriftgröße des Titels", get = getter("titleSize"), set = setter("titleSize"), fmt = pt } } } }))
+    s.row("Schriftgröße der Zeilen", UI.Stepper(f, getter("nameSize"), setLines, 9, 20, 0.5, pt, onChange))
     s.note("Schrift, Kontur und Größe je Text stehen im Zeilen-Designer")
     s.only(nil)
     s.row("Schriftgröße des Titels", UI.Stepper(f, winGet("titleSize"), winSet("titleSize"), 11, 21, 0.5, pt, onChange))

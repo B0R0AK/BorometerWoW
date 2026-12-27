@@ -3,7 +3,7 @@ local L = ns.L
 
 -- A flat settings page: open sections one under the other, rows of equal width in two columns.
 -- It has the same functions as the older sheet with folding cards (Settings.lua), so the builders
--- of a page work with either. More than there: s.only, s.more, s.reload, s.rows, s.join, s.text, s.wide,
+-- of a page work with either. More than there: s.only, s.more, s.reload, s.rows, s.steps, s.join, s.text, s.wide,
 -- s.mark, s.also. Moving about on the page: FlatNav.lua.
 local S = {}
 ns.FlatSheet = S
@@ -233,6 +233,14 @@ function S.Sheet(opts)
             last.redraw = r.apply
             pred, reason, only = nil, nil, before
         end
+    end
+
+    -- The ready sizes of a list (SizeSteps.lua). They repeat the rows below: no mark "changed" of their own.
+    function api.steps(o)
+        pred, reason = o.when, o.needs and L(o.needs) or nil
+        api.row(o.label, ns.SizeSteps.Control(f, o, o.apply))
+        last.wide, last.src = true, nil
+        pred, reason = nil, nil
     end
 
     -- What holds for the next rows -------------------------------------------------------

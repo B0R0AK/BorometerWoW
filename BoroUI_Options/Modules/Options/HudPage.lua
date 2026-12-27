@@ -39,7 +39,9 @@ function P.Build()
     local function bar() return ns.Config:Get("infobar") end
 
     s.section("Größe und Platz")
-    s.rows(ns.SizeRows.InfoBar())
+    local size = ns.SizeRows.InfoBar()
+    s.steps(size.steps)
+    s.rows(size)
 
     s.section("Felder", "Was in der Leiste steht")
     local fields = ns.FieldTable.Build(f, on, P.SetField, function() apply() ns.MinimapOptions.Apply() end)

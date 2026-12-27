@@ -652,7 +652,8 @@ function UI.Dropdown(parent, width, choices, get, set, onChange, font)
     local function list() return type(choices) == "function" and choices() or choices end
     if type(choices) == "table" then b.choices = choices end  -- the settings search reads the values
     function b:Refresh()
-        local v, label = get(), tostring(get())
+        local v = get()
+        local label = v == nil and L("Eigene Werte") or tostring(v)  -- nil: no entry fits the stored values
         for _, c in ipairs(list()) do if c[1] == v then label = L(c[2]) end end
         fs:SetText(label)
     end
