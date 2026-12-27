@@ -17,7 +17,9 @@ local function build()
     local UI, L = ns.UI, ns.L
     local s, f = ns.FlatSheet.Sheet({ parent = ns.Settings.Body(), places = PLACES })
     s.section("Größe und Platz")
-    s.rows(ns.SizeRows.XPBar())
+    local size = ns.SizeRows.XPBar()
+    s.steps(size.steps)
+    s.rows(size)
 
     s.section("Aussehen")
     s.row("Farbe", UI.Choice(f, { { "glut", "Glut" }, { "class", "Klasse" }, { "classic", "Klassisch" } },

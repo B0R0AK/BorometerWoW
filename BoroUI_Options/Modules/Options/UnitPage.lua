@@ -25,6 +25,9 @@ local ROUND = "Design „Rund“"
 local function sizeAndPlace(s, f, apply)
     local UI, OF = ns.UI, ns.OwnFramesModule
     s.section("Größe und Platz")
+    local rows = ns.SizeRows.Unit(key)
+    s.only(WINDOWS)
+    s.steps(rows.steps)
     s.only(ALL)
     s.row("Design", UI.Choice(f, OF.DesignChoices("player"), OF.DesignName, OF.PickDesign, apply))
     s.note("Im Designer verschobene Texte gehören zu dem Design, in dem du sie verschoben hast; ein anderes Design zeigt seine eigenen Plätze.")
@@ -39,7 +42,7 @@ local function sizeAndPlace(s, f, apply)
     s.check("Bossfenster zeigen (1–5)", get("boss"), set("boss"))
     s.reload()
     s.only(WINDOWS)
-    s.rows(ns.SizeRows.Unit(key))
+    s.rows(rows)
 end
 
 local function health(s, f, apply)

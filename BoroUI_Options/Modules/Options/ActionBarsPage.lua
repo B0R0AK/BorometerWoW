@@ -68,12 +68,16 @@ local function barRows(s, f, i)
     local function on() return arranging() and AB.BarConfig(i()).enabled and true or false end
     s.only(KEYS)
     s.section("Größe und Platz")
+    local rows = ns.SizeRows.ActionBar(i)
+    s.peers(peers)
+    s.steps(rows.steps)
+    s.peers(nil)
     s.needs(arranging, OWN)
     s.check(THIS, g("enabled"), st("enabled"), function() AB:Layout(i()) s.refresh() end)
     s.reload()
     s.note("Aus: Blizzards Platz. Leiste 1 ist die Hauptleiste mit Seitenwechsel; Leisten 2–8 erscheinen nur, wenn sie in Blizzards Edit Mode eingeschaltet sind.")
     s.peers(peers)
-    s.rows(ns.SizeRows.ActionBar(i))
+    s.rows(rows)
     s.section("Texte")  -- they belong to the look and work without the arrangement
     s.peers(peers)
     local function isOn(k) return function() return AB.BarConfig(i())[k] ~= false end end

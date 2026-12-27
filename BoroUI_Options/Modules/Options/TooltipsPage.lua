@@ -29,7 +29,9 @@ local function look(s, f)
     local UI = ns.UI
     s.area("place", "Platz")
     s.section("Größe und Platz")
-    s.rows(ns.SizeRows.Tooltip())
+    local size = ns.SizeRows.Tooltip()
+    s.steps(size.steps)
+    s.rows(size)
     s.row("Platz", UI.Choice(f, { { "blizzard", "Wie Blizzard" }, { "mouse", "An der Maus" },
         { "fixed", "An fester Stelle" } }, cfgGet("anchor"), cfgSet("anchor"), apply))
     s.also("Wo der Tooltip erscheint")

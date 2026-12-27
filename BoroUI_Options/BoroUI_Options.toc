@@ -16,6 +16,7 @@ Modules\Options\Undo.lua
 Modules\Options\ApplyAll.lua
 Modules\Options\Tiles.lua
 Modules\Options\DesignBench.lua
+Modules\Options\SizeSteps.lua
 Modules\Options\SizeRows.lua
 Modules\Options\QuickSettings.lua
 Modules\DamageMeterSkin\LayoutOptions.lua

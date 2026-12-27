@@ -33,6 +33,7 @@ local function look(s, f)
     local opacity = table.remove(size)
     s.area("look", "Aussehen")
     s.section("Größe und Platz")
+    s.steps(size.steps)
     s.rows(size)
 
     s.section("Hintergrund", "Die Karte hinter den Quests, oder nur hinter dem Kopf")

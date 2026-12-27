@@ -54,6 +54,8 @@ function CL.BuildBarCard(s, f, key, opts)
     local function cast() return CL.Config() end
     local function ap() apply(s) end
     s.section(opts.page and "Größe und Platz" or "Zauberleiste")
+    local rows = opts.page and ns.SizeRows.CastBar(k)
+    if rows then s.steps(rows.steps) end
     s.peers(peers)
     s.check("Zauberleiste zeigen", function() return cast()[k()] end, function(v) cast()[k()] = v end, ap)
     s.peers(nil)
@@ -66,8 +68,8 @@ function CL.BuildBarCard(s, f, key, opts)
     end
     s.needs(function() return cast()[k()] and true or false end, "Zauberleiste zeigen")
     s.peers(peers)
-    if opts.page then
-        s.rows(ns.SizeRows.CastBar(k))
+    if rows then
+        s.rows(rows)
         s.needs(function() return cast()[k()] and true or false end, "Zauberleiste zeigen")
     else
         s.row("Platz", UI.Choice(f, CL.PLACE_CHOICES, function() return CL.PlaceChoice(k()) end,

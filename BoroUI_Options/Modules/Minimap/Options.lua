@@ -66,7 +66,9 @@ local function sizeAndPlace(s, f)
     local UI, Look = ns.UI, ns.MinimapLook
     s.area("shape", "Form und Größe")
     s.section("Größe und Platz")
-    s.rows(ns.SizeRows.Minimap())
+    local size = ns.SizeRows.Minimap()
+    s.steps(size.steps)
+    s.rows(size)
     -- A list that only writes: a look is many values, so none of the three is "chosen".
     local looks, words = { { "", "Wählen …" } }, {}
     for _, p in ipairs(Look.PRESETS) do

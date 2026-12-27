@@ -88,6 +88,7 @@ local followTurn = 0
 local function follow(apply)
     return function(...)
         if apply then apply(...) end
+        for _, c in ipairs(built) do if c.Refresh then c:Refresh() end end  -- a ready size changes other rows, and they change it
         gate()
         local id = type(current) == "table" and current.id or current
         if not (id and ns.Mover and ns.Mover.Resized) then return end
@@ -208,7 +209,10 @@ function Q.Open(o)
     wipe(gated)
     title:SetText(L(o.entry.label))
     local y = -6
-    for _, r in ipairs(Q.RowsFor(o.entry.id)) do
+    local rows = Q.RowsFor(o.entry.id)
+    local steps = rows.steps
+    if steps then table.insert(rows, 1, steps) end  -- the list is made anew for every call
+    for _, r in ipairs(rows) do
         local label = Theme:Text(body, nil, C.inkSoft, "label")
         label:SetPoint("TOPLEFT", 14, y - 6)
         label:SetText(L(r.label))
@@ -217,6 +221,8 @@ function Q.Open(o)
         if r.kind == "button" then
             label:SetText("")
             control = UI.Button(body, r.label, 200, r.onClick)
+        elseif r == steps then
+            control = ns.SizeSteps.Control(body, r, follow(r.apply), true)
         elseif r.kind == "stepper" then
             control = UI.Stepper(body, r.get, r.set, r.min, r.max, r.step, r.fmt, follow(r.apply), { edit = true })
         else

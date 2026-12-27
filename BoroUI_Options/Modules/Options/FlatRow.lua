@@ -41,6 +41,7 @@ local function same(a, b)
     for k in pairs(b) do if a[k] == nil then return false end end
     return true
 end
+F.Same = same
 
 -- area: the picked window; its default may differ from the next one's.
 local function default(cell, area)

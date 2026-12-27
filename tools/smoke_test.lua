@@ -38362,4 +38362,324 @@ test("overview: the only hot button is a reload that waits", function()
 end)
 end
 
+-- Ready sizes: "Schlank · Standard · Groß" (SizeSteps.lua) --------------------------------------
+do
+local St, L, U, T = ns.Settings, ns.L, ns.MenuUndo, ns.SizeSteps
+local function stepsOf(f, area)
+    for _, c in ipairs(f.cells) do
+        if c.name == L("Fertige Größe") and (c.only == nil or c.only[area]) then return c end
+    end
+end
+local function press(control, step)
+    for _, b in ipairs(control.items) do
+        if b.value == step then b.scripts.OnClick(b) return b end
+    end
+    error("no step " .. step)
+end
+-- What a step sets: { label = value }.
+local function values(o, step)
+    local out = {}
+    o.Each(step, function(r, v) out[r.label] = v end)
+    return out
+end
+local function OF(key) return function() return ns.OwnFramesModule.FrameConfig(key) end end
+local function own() return ns.Config:Get("ownframes") end
+local function sec(name) return function() return ns.Config:Get(name) end end
+-- page, pick, element of the edit mode, then per field of the table: where it is stored.
+local function unit(area, id, more)
+    local fields = { width = { OF(area), "width" }, health = { OF(area), "health" }, text = { OF(area), "textSize" } }
+    if area ~= "tot" then fields.power = { OF(area), "power" } end
+    for k, v in pairs(more or {}) do fields[k] = v end
+    return { "ownframes", area, id, T.VALUES.unit[area], fields }
+end
+local function raid(id)
+    return { "groupframes", "raid", nil, T.VALUES.raid[id], { width = { OF(id), "width" }, health = { OF(id), "health" },
+        power = { OF(id), "power" }, gap = { OF(id), "gap" }, groupGap = { OF(id), "groupGap" } }, tier = id }
+end
+local function aura(kind)
+    local function o() return ns.PlayerAurasModule.KindConfig(kind) end
+    return { "auras", kind, "PlayerAuras_" .. kind, T.VALUES.auras[kind],
+        { size = { o, "size" }, spacing = { o, "spacing" }, timer = { o, "timerSize" } } }
+end
+local function bar(i)
+    local function o() return ns.ActionBarsModule.BarConfig(i) end
+    return { "actionbars", tostring(i), "ActionBar" .. i, T.VALUES.bars[i], { size = { o, "size" }, spacing = { o, "spacing" } } }
+end
+local function cast(key)
+    return { "castbars", key, "CastBar_" .. key, T.VALUES.cast[key], {
+        width = { function() return ns.CastLayout.Place(key) end, "width" },
+        height = { function() return ns.CastLayout.Layout(key) end, "height" } } }
+end
+local ALL = {
+    unit("player", "Unit_player"), unit("target", "Unit_target"), unit("tot", "Unit_tot"), unit("focus", "Unit_focus"), unit("pet", "Unit_pet"),
+    unit("boss", "Unit_boss", { gap = { own, "groupGap" } }),
+    { "groupframes", "party", "Unit_party", T.VALUES.unit.party, { width = { OF("party"), "width" }, health = { OF("party"), "health" },
+        power = { OF("party"), "power" }, text = { OF("party"), "textSize" }, gap = { own, "partyGap" } } },
+    raid("raid20"), raid("raid30"), raid("raid40"),
+    cast("player"), cast("target"), cast("focus"), cast("pet"), cast("boss"),
+    bar(1), bar(4), bar(9), aura("buffs"), aura("debuffs"), aura("highlight"),
+    { "minimap", nil, "Minimap", T.VALUES.minimap, { width = { sec("minimap"), "mapSize" }, icons = { sec("minimap"), "iconScale" } } },
+    { "questtracker", nil, "QuestTracker", T.VALUES.questtracker, { width = { sec("questtracker"), "width" }, density = { sec("questtracker"), "density" },
+        head = { sec("questtracker"), "headSize" }, title = { sec("questtracker"), "titleSize" }, line = { sec("questtracker"), "lineSize" } } },
+    { "hud", nil, "InfoBar", T.VALUES.infobar, { height = { sec("infobar"), "height" }, space = { sec("infobar"), "space" },
+        size = { sec("infobar"), "size" }, labelSize = { sec("infobar"), "labelSize" } } },
+    { "xpbar", nil, "XPBar", T.VALUES.xpbar, { width = { sec("xpbar"), "width" }, height = { sec("xpbar"), "height" } } },
+    { "tooltips", nil, "Tooltip", T.VALUES.tooltip, { scale = { sec("tooltips"), "scale" }, size = { sec("tooltips"), "size" }, lineGap = { sec("tooltips"), "lineGap" } } },
+    { "meter", "1", nil, T.VALUES.meter, { lines = { sec("meter"), "nameSize" }, title = { sec("meter"), "titleSize" } } },
+}
+-- Everything on that a step needs; afterwards all sections as before.
+local function setting(fn)
+    local keep, enabled = U.Snapshot(), ns.Config.IsModuleEnabled
+    ns.Config.IsModuleEnabled = function() return true end
+    local o = own()
+    o.party, o.partyStyle, o.raid.enabled, o.cast.shared = true, "list", true, true
+    for _, k in ipairs({ "player", "target", "focus", "pet", "boss" }) do
+        o.cast[k] = true
+        ns.CastLayout.Place(k).mode = "free"
+    end
+    ns.Config:Get("playerauras").highlightOn = true
+    ns.Config:Get("infobar").enabled = true
+    local mm, tt = ns.Config:Get("minimap"), ns.Config:Get("tooltips")
+    mm.takeover, mm.shape, mm.mapHeight = true, "square", nil
+    tt.font, tt.band = true, true
+    ns.Config:Get("skins").enabled.Tooltips = nil
+    for i = 1, 10 do ns.ActionBarsModule.BarConfig(i).enabled = true end
+    U.Clear()
+    S.clock = S.clock + 5
+    local ok, err = pcall(fn)
+    ns.Config.IsModuleEnabled = enabled
+    for name, was in pairs(keep) do
+        local t = ns.Config:Get(name)
+        for k in pairs(t) do if was[k] == nil then t[k] = nil end end
+        for k, v in pairs(was) do t[k] = v end
+    end
+    U.Clear()
+    BorometerSettings:Hide()
+    if not ok then error(err, 0) end
+end
+local function openAt(e)
+    St:Open(e[1])
+    local f = St.Page((St.Resolve(e[1])))
+    if e[2] then f.SetArea(e[2]) end
+    if e.tier then
+        ns.OwnFramesModule.Raid.Pick(e.tier)
+        f.Reread()
+    end
+    f.Refresh()
+    return f, stepsOf(f, e[2])
+end
+
+test("ready sizes: a click sets all values of the element, one undo brings them all back", function()
+    setting(function()
+        for _, e in ipairs(ALL) do
+            local name = e[1] .. "/" .. tostring(e.tier or e[2])
+            local f, cell = openAt(e)
+            assert(cell and cell.wants, name .. ": the row is there")
+            local first
+            for _, c in ipairs(cell.sec.cells) do first = first or ns.FlatRow.Allowed(c, f.area) and c end
+            assert(first == cell and cell.sec.key == (e[1] == "meter" and "Texte" or "Größe und Platz"), name .. ": on top")
+            local before = {}
+            for k, at in pairs(e[5]) do before[k] = at[1]()[at[2]] end
+            for i, step in ipairs({ "slim", "large" }) do
+                S.clock = S.clock + 5
+                press(cell.control, step)
+                for k, at in pairs(e[5]) do
+                    assert(e[4][k], name .. ": no value for " .. k)
+                    assert(at[1]()[at[2]] == e[4][k][i], name .. "." .. k .. " = " .. tostring(at[1]()[at[2]]) .. " after " .. step)
+                end
+                assert(cell.control.get() == step and not cell.control.own:IsShown(), name .. ": marked")
+                assert(U.Count() == 1, name .. ": one step, not " .. U.Count())
+                assert(U.Undo(), "undo")
+                for k, at in pairs(e[5]) do
+                    local a, b = at[1]()[at[2]], before[k]
+                    assert(a == b, name .. "." .. k .. ": undone to " .. tostring(a) .. ", was " .. tostring(b))
+                end
+                U.Clear()
+            end
+            -- "Standard" is the default: no row under it is marked as changed.
+            S.clock = S.clock + 5
+            press(cell.control, "standard")
+            assert(cell.control.get() == "standard", name .. ": standard")
+            local n = 0
+            for label in pairs(values(cell.control.steps, "standard")) do
+                for _, c in ipairs(cell.sec.cells) do
+                    if c.name == L(label) and ns.FlatRow.Allowed(c, f.area) then
+                        n = n + 1
+                        assert(c.src and not c.changed, name .. ": " .. c.name .. " counts as changed")
+                    end
+                end
+            end
+            assert(n >= 1, name .. ": the values stand below")
+            assert(cell.changed == false, name .. ": the steps have no mark of their own")
+            U.Clear()
+        end
+    end)
+end)
+
+test("ready sizes: the values fit their rows, 'Standard' lies between the two and is read from the defaults", function()
+    setting(function()
+        for _, e in ipairs(ALL) do
+            local name = e[1] .. "/" .. tostring(e.tier or e[2])
+            local _, cell = openAt(e)
+            local o = cell.control.steps
+            local slim, std, large = values(o, "slim"), values(o, "standard"), values(o, "large")
+            local rows, n = {}, 0
+            o.Each("slim", function(r) rows[r.label], n = r, n + 1 end)
+            assert(n >= 2, name .. ": more than one value")
+            for label, r in pairs(rows) do
+                local a, b, c = slim[label], std[label], large[label]
+                assert(a ~= nil and b ~= nil and c ~= nil, name .. ": " .. label)
+                if type(a) == "number" then
+                    assert(a <= b and b <= c and (a < c or a == 0), name .. ": " .. label .. " " .. a .. "/" .. b .. "/" .. c)
+                    for _, v in ipairs({ a, b, c }) do
+                        if r.min then
+                            assert(v >= r.min and v <= r.max, name .. ": " .. label .. " out of its limits")
+                            assert(math.abs(v / r.step - math.floor(v / r.step + 0.5)) < 0.001, name .. ": " .. label .. " off the step")
+                        end
+                    end
+                end
+            end
+        end
+        local d = ns.Config:Defaults("ownframes").frames.player
+        local _, cell = openAt(ALL[1])
+        local std = values(cell.control.steps, "standard")
+        assert(std.Breite == d.width and std.Lebensbalken == d.health and std.Kraftbalken == d.power, "from the defaults")
+        -- Another default: "Standard" would follow it.
+        local real = ns.FlatRow.Default
+        ns.FlatRow.Default = function() return true, 99 end
+        assert(values(cell.control.steps, "standard").Breite == 99, "not written down a second time")
+        ns.FlatRow.Default = real
+    end)
+end)
+
+test("ready sizes: the mark follows the values, 'Eigene Werte' beside them, a tooltip per step", function()
+    setting(function()
+        local f, cell = openAt(ALL[1])
+        local c = cell.control
+        local function mark()
+            local on
+            for _, b in ipairs(c.items) do if b.active then assert(not on, "only one") on = b.value end end
+            return on
+        end
+        press(c, "slim")
+        assert(mark() == "slim" and not c.own:IsShown(), "slim")
+        local width
+        for _, x in ipairs(cell.sec.cells) do if x.name == L("Breite") then width = x.control end end
+        assert(width.value.text == ns.Theme.Px(T.VALUES.unit.player.width[1]), "the row below shows the new value")
+        S.clock = S.clock + 5
+        width.Commit(width.get() + 1)
+        assert(mark() == nil and c.own:IsShown() and c.own.text == L("Eigene Werte"), "one value changed: no step")
+        S.clock = S.clock + 5
+        width.Commit(width.get() - 1)
+        assert(mark() == "slim" and not c.own:IsShown(), "back again")
+        -- The marked step once more changes nothing.
+        U.Clear()
+        S.clock = S.clock + 5
+        press(c, "slim")
+        assert(U.Count() == 0, "nothing to undo")
+        -- What a step sets, before the click.
+        local lines, add, title = {}, GameTooltip.AddLine, GameTooltip.SetText
+        local head
+        GameTooltip.AddLine = function(_, t) lines[#lines + 1] = t end
+        GameTooltip.SetText = function(_, t) head = t end
+        for _, b in ipairs(c.items) do if b.value == "large" then S.fireHooks(b, "OnEnter") end end
+        GameTooltip.AddLine, GameTooltip.SetText = add, title
+        assert(head == L("Groß") and lines[1] == L("Breite") .. ": " .. ns.Theme.Px(T.VALUES.unit.player.width[2]), tostring(lines[1]))
+        assert(mark() == "slim", "looking changes nothing")
+        -- Place, texts shown and the other windows stay.
+        assert(ns.OwnFramesModule.FrameConfig("target").width ~= T.VALUES.unit.player.width[1], "only the picked window")
+        f.SetArea("general")
+        assert(not cell.wants, "no steps under 'Für alle'")
+        f.SetArea("player")
+    end)
+end)
+
+test("ready sizes: only what counts right now; tiles of the party have none", function()
+    setting(function()
+        local o = own()
+        ns.CastLayout.Place("target").mode = "attached"
+        local width = ns.CastLayout.Place("target").width
+        local _, cell = openAt({ "castbars", "target" })
+        press(cell.control, "large")
+        assert(ns.CastLayout.Place("target").width == width and ns.CastLayout.Layout("target").height == 17, "the bar at its window takes the window's width")
+        o.partyStyle = "tiles"
+        _, cell = openAt({ "groupframes", "party" })
+        assert(cell.off and cell.reason == L("Anordnung: Liste") and not cell.control.own:IsShown(), "tiles: dim, with its reason")
+        -- A height of its own goes back to "as high as wide".
+        local mm = ns.Config:Get("minimap")
+        mm.mapHeight = 150
+        _, cell = openAt({ "minimap" })
+        assert(cell.control.get() == nil, "a map that is not as high as wide has its own values")
+        press(cell.control, "large")
+        assert(mm.mapSize == 270 and mm.mapHeight == nil and cell.control.get() == "large", "square again")
+        -- A tier the player made: the values of the first one.
+        local R = ns.OwnFramesModule.Raid
+        local id = R.AddTier()
+        _, cell = openAt({ "groupframes", "raid", tier = id })
+        press(cell.control, "slim")
+        assert(ns.OwnFramesModule.FrameConfig(id).width == 76 and cell.control.get() == "slim", "own tier")
+        local active = R.IsActive
+        R.IsActive = function() return true end
+        local std = values(ns.QuickSettings.RowsFor("Unit_" .. id).steps, "standard")
+        R.IsActive = active
+        assert(std.Kachelbreite == 92 and std["Kachelhöhe"] == 44, "the same default in the edit mode")
+        R.RemoveTier(id)
+    end)
+end)
+
+test("ready sizes: action bars, 'apply to all' gives every bar its own values", function()
+    setting(function()
+        local AB = ns.ActionBarsModule
+        local _, cell = openAt(bar(1))
+        press(cell.control, "large")
+        cell.peer.scripts.OnClick(cell.peer)
+        assert(AB.BarConfig(4).size == 44 and AB.BarConfig(4).spacing == 5 and AB.BarConfig(9).size == 36, "bar and stance bar")
+    end)
+end)
+
+test("ready sizes: the quick settings of the edit mode have them, from the same list", function()
+    setting(function()
+        local Q, R = ns.QuickSettings, ns.OwnFramesModule.Raid
+        local active = R.IsActive
+        R.IsActive = function() return true end
+        for _, e in ipairs(ALL) do
+            local id = e[3] or e.tier and "Unit_" .. e.tier
+            if id then
+                local o = Q.RowsFor(id).steps
+                assert(o, id .. ": steps")
+                o.set("slim")
+                for k, at in pairs(e[5]) do assert(at[1]()[at[2]] == e[4][k][1], id .. "." .. k) end
+                assert(o.get() == "slim", id)
+            end
+        end
+        R.IsActive = active
+        assert(Q.RowsFor("Holder_micromenu").steps == nil, "a single value has none")
+        local made, Control, Stepper = nil, T.Control, ns.UI.Stepper
+        local first
+        T.Control = function(...) made = Control(...) return made end
+        ns.UI.Stepper = function(...) local s = Stepper(...) first = first or s return s end
+        Q.Open({ entry = { id = "InfoBar", label = "Infoleiste" }, GetLeft = function() return 100 end, GetRight = function() return 200 end,
+            GetTop = function() return 300 end, GetBottom = function() return 260 end, GetEffectiveScale = function() return 1 end })
+        T.Control, ns.UI.Stepper = Control, Stepper
+        assert(made and made.get() == "slim", "first row beside the element")
+        press(made, "large")
+        assert(ns.Config:Get("infobar").height == 29 and first.input:GetText() == ns.Theme.Px(29), "the rows below follow")
+        first.Commit(30)
+        for _, b in ipairs(made.items) do assert(not b.active, "and the mark follows them") end
+        BorometerQuickSettings:Hide()
+    end)
+end)
+
+test("ready sizes: the search finds 'Schlank' and 'Groß'", function()
+    local max = St.MAX_HITS
+    St.MAX_HITS = 200
+    for _, word in ipairs({ "Schlank", "Groß" }) do
+        local pages = {}
+        for _, h in ipairs(St:Search(L(word))) do if h.text == L("Fertige Größe") then pages[h.key] = true end end
+        for _, e in ipairs(ALL) do assert(pages[e[1]], word .. ": " .. e[1]) end
+    end
+    St.MAX_HITS = max
+end)
+end
+
 print(("OK %d tests"):format(passed))
