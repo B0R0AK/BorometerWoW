@@ -48,6 +48,7 @@ Modules\Options\FlatLayout.lua
 Modules\Options\FlatSheet.lua
 Modules\Options\FlatHead.lua
 Modules\Options\FieldTable.lua
+Modules\Options\RowTable.lua
 Modules\Options\GeneralPage.lua
 Modules\Options\LookPreview.lua
 Modules\Options\LookPage.lua

@@ -3,7 +3,7 @@ local L = ns.L
 
 -- A flat settings page: open sections one under the other, rows of equal width in two columns.
 -- It has the same functions as the older sheet with folding cards (Settings.lua), so the builders
--- of a page work with either. More than there: s.only, s.more, s.reload, s.rows, s.join.
+-- of a page work with either. More than there: s.only, s.more, s.reload, s.rows, s.join, s.also.
 local S = {}
 ns.FlatSheet = S
 local Theme = ns.Theme
@@ -48,6 +48,8 @@ function S.Sheet(opts)
     end
     f.area = opts.area or (f.areas[1] and f.areas[1].key)
     f.sheetW = 640
+    f.spots = {}  -- area of the older page -> its first section here
+    local spot
 
     -- What the next rows get.
     local cur, last, only, pred, reason, peers, more, join
@@ -148,12 +150,18 @@ function S.Sheet(opts)
             fs:SetText(L(text))
             local h = math.max(18, (fs:GetStringHeight() or 14) + 8)
             box:SetSize(S.INNER, h)
+            function box:SetText(new) fs:SetText(new) end
             return api.custom(box, h)
         end
         last.help = (last.help and last.help .. "\n" or "") .. L(text)
         local s = f.searchItems[#f.searchItems]
         if s and s.cell == last then s.hint = (s.hint and s.hint .. " " or "") .. L(text) end
         return last
+    end
+    -- Old words for the row built last: the search finds them, the page does not show them.
+    function api.also(text)
+        local s = f.searchItems[#f.searchItems]
+        s.hint = (s.hint and s.hint .. " " or "") .. L(text)
     end
     -- A whole block (tiles, a list, a table) over the full width.
     function api.custom(obj, height)
@@ -167,6 +175,12 @@ function S.Sheet(opts)
         item(obj, cell)
         -- Tiles that pick one value have their own get and set; a list of switches has none.
         if obj.Refresh then watched[#watched + 1] = obj end
+        -- A table that can say and set all its values at once is marked and put back like a row.
+        if obj.source then
+            cell.src, cell.counts = obj.source, true
+            cell.mark:ClearAllPoints()
+            cell.mark:SetPoint("TOPLEFT", -9, -5)
+        end
         return obj
     end
     function api.sub(text)
@@ -227,7 +241,13 @@ function S.Sheet(opts)
     function api.fine() before, more = more, true end
     function api.fineEnd() more, before = before, nil end
     function api.bare() end
-    function api.area() end
+    -- s.area("head", "Kopfleiste"): the next sections were the area "head" of the older page; links and
+    -- commands with that word scroll there. o.free: they work without the page's module.
+    function api.area(key, label, o)
+        spot = { key = key, label = label, free = o and o.free }
+        if spot.free then f.freeAreas[key] = true end
+        f.area = f.area or key
+    end
     function api.skip() end
     function api.enable(obj, fn)
         if obj.flatCell then obj.flatCell.pred = fn end
@@ -254,7 +274,7 @@ function S.Sheet(opts)
         for _, sec in ipairs(sections) do
             if sec.key == text then cur = sec return sec end
         end
-        local sec = { key = text, title = L(text), index = #sections + 1, cells = {}, area = nil }
+        local sec = { key = text, title = L(text), index = #sections + 1, cells = {}, area = spot and spot.key, free = spot and spot.free }
         sections[#sections + 1] = sec
         cur = sec
         local head = CreateFrame("Frame", nil, f)
@@ -272,8 +292,10 @@ function S.Sheet(opts)
             local kept = only
             only = nil
             search(sec.title, head, note and L(note))
+            if spot and spot.label then api.also(spot.label) end
             only = kept
         end
+        if spot and not f.spots[spot.key] then f.spots[spot.key] = sec end
         return sec
     end
 
@@ -300,6 +322,7 @@ function S.Sheet(opts)
     end
     -- The picker: another window. A key the page does not have is ignored.
     function f.SetArea(key)
+        if f.spots[key] then return f.ShowSection(f.spots[key]) end
         if not nameOf[key] or f.area == key then return end
         f.area = key
         for _, sec in ipairs(sections) do sec.areaLabel = #f.areas > 1 and L(nameOf[key]) or nil end
@@ -315,12 +338,13 @@ function S.Sheet(opts)
             for _, other in ipairs(sections) do if other.key == key then sec = other end end
         end
         if not (sec and sec.exists) then return end
+        if sec.area then f.area = sec.area end
         if f.small then
             f.smallSec = sec
             layout()
         end
         f.marked = sec
-        ns.Settings.ScrollTo(-(sec.y or 0) - 4, sec.head)
+        ns.Settings.ScrollTo(-(sec.y or 0) - 4 + (f.gateOffset or 0), sec.head)
         if f.onCount then f.onCount() end
     end
     -- The section at the top of the view.
@@ -336,14 +360,16 @@ function S.Sheet(opts)
     function f.RevealObj(obj)
         local cell = f.CellOf(obj)
         if not cell.sec then
-            for _, sec in ipairs(sections) do if sec.head == obj then f.smallSec = sec end end
+            for _, sec in ipairs(sections) do
+                if sec.head == obj then f.smallSec, f.area = sec, sec.area or f.area end
+            end
             if f.small then layout() end
             return
         end
         if not Row.Allowed(cell, f.area) then
             for _, a in ipairs(f.areas) do if Row.Allowed(cell, a.key) then f.SetArea(a.key) break end end
         end
-        f.smallSec, f.marked = cell.sec, cell.sec
+        f.smallSec, f.marked, f.area = cell.sec, cell.sec, cell.sec.area or f.area
         if cell.more and not ns.SettingsWindow.All() then ns.SettingsWindow.SetAll(true) else layout() end
     end
     -- Puts every changed row of the open window back, or those of one section. One step to undo.
@@ -360,8 +386,15 @@ function S.Sheet(opts)
             refresh()
         end)
     end
-    -- The gate of a switched-off module (Settings.lua) covers the whole page.
-    function f.HasFree() return false end
+    -- Under the gate of a switched-off module (Settings.lua) only the free sections show, whole.
+    function f.HasFree() return next(f.freeAreas) ~= nil end
+    function f.SetGated(on)
+        on = on and true or false
+        if f.gated == on then return end
+        f.gated, f.small, f.sheetW = on, false, 640
+        if on and not f.freeAreas[f.area] then f.area = next(f.freeAreas) end
+        layout()
+    end
 
     function api.finish()
         for _, sec in ipairs(sections) do sec.areaLabel = #f.areas > 1 and nameOf[f.area] and L(nameOf[f.area]) or nil end

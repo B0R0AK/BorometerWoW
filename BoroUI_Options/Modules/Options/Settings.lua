@@ -1113,7 +1113,7 @@ function Settings:GoTo(e)
     local f = built[e.key]
     if not (f and e.obj) then return end
     if f.RevealObj then f.RevealObj(e.obj) end
-    local obj = f.CellOf and f.CellOf(e.obj) or e.obj
+    local obj = e.obj.flatRow or f.CellOf and f.CellOf(e.obj) or e.obj  -- flatRow: its line in a table
     local bt, ot = body:GetTop(), obj:GetTop()
     if bt and ot then
         if scroll.UpdateScrollChildRect then scroll:UpdateScrollChildRect() end
@@ -1458,7 +1458,7 @@ function Settings:Open(key, area)
     local f = area and built[current]
     if f and f.SetArea then
         f.SetArea(area)
-        scroll:SetVerticalScroll(0)
+        if not (f.spots and f.spots[area]) then scroll:SetVerticalScroll(0) end
     end
 end
 
@@ -1474,7 +1474,9 @@ function Settings.OpenPage(key, area)
     if moved then key, area = k, a end
     Settings:Open(key)
     local f = built[current]
-    if area and f and f.SetArea and f.areas then
+    if area and f and f.spots and f.spots[area] then
+        f.SetArea(area)
+    elseif area and f and f.SetArea and f.areas then
         for _, a in ipairs(f.areas) do
             if a.key == area then
                 f.SetArea(area)

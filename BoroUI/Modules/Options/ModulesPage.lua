@@ -100,6 +100,7 @@ function P.Switch(s, name, label)
     if not P.Known(name) then return end
     if P.started[name] == nil then P.started[name] = P.FeatureOn(name) end
     local c = s.check(label, function() return P.FeatureOn(name) end, function(v) P.SetFeature(name, v) end)
+    if s.flat then s.reload() return c end  -- a flat page has a plate for it
     c.Refresh0 = c.Refresh
     function c:Refresh() self:Refresh0(P.Waits(name) and L("nach /reload") or nil) end
     return c

@@ -13,7 +13,7 @@ local LEFT, HEAD_H, SEC_GAP = 12, 34, 16
 -- Per section: rows of the open window, how many of them only "Alles" shows, how many are
 -- changed; and the rows that hold for all windows.
 function P.Count(f, opts)
-    local all = ns.SettingsWindow.All()
+    local all = f.gated or ns.SettingsWindow.All()
     for _, sec in ipairs(f.sections) do
         local n = { rows = 0, changed = 0, hidden = 0, hiddenChanged = 0, shared = 0 }
         for _, cell in ipairs(sec.cells) do
@@ -45,7 +45,7 @@ end
 -- Placing ----------------------------------------------------------------------------
 function P.Place(f, opts)
     P.Count(f, opts)
-    local all, w = ns.SettingsWindow.All(), f.sheetW - LEFT
+    local all, w = f.gated or ns.SettingsWindow.All(), f.sheetW - LEFT
     local small = f.small
     local two = w >= COL * 2 + COL_GAP
     local cw = two and math.floor((w - COL_GAP) / 2) or w
@@ -53,7 +53,7 @@ function P.Place(f, opts)
     if small and not (f.smallSec and f.smallSec.n and f.smallSec.n.rows + f.smallSec.n.shared > 0) then f.smallSec = nil end
     for _, sec in ipairs(f.sections) do
         local n = sec.n
-        local exists = n.rows + n.shared > 0
+        local exists = n.rows + n.shared > 0 and (not f.gated or sec.free == true)
         if small and exists and not f.smallSec then f.smallSec = sec end
         sec.exists = exists
         sec.visible = exists and not (small and f.smallSec ~= sec)

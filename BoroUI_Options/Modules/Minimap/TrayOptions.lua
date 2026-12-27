@@ -84,3 +84,32 @@ function TO.List(f, width)
     box.rows = rows  -- tests
     return box
 end
+
+-- The section "Addon-Tasche" of the page.
+function TO.Section(s, f)
+    local UI, Options = ns.UI, ns.MinimapOptions
+    local function cfg() return ns.Config:Get("minimap") end
+    local function getter(k) return function() return cfg()[k] end end
+    local function setter(k) return function(v) cfg()[k] = v end end
+    s.section("Addon-Tasche", "Knöpfe anderer Addons gesammelt; Rechtsklick auf die Karte öffnet sie")
+    s.check("Addon-Tasche verwenden", getter("tray"), setter("tray"))
+    s.reload()
+    s.needs(getter("tray"))
+    s.more(true)
+    s.check("Bei Maus darüber öffnen", getter("trayHover"), setter("trayHover"))
+    s.note("Zusätzlich zum Rechtsklick öffnet die Tasche, wenn der Mauszeiger kurz auf der Karte ruht.")
+    s.row("Je Reihe", UI.Stepper(f, getter("trayColumns"), setter("trayColumns"), 2, 10, 1,
+        function(v) return ("%d"):format(v) end, Options.Apply))
+    s.check("Blizzards Addon-Fach einbeziehen", function() return cfg().trayCompartment ~= false end,
+        setter("trayCompartment"), function() if ns.MinimapTray and ns.MinimapTray:Ready() then ns.MinimapTray:Scan() end end)
+    s.note("Einträge aus Blizzards Addon-Fach erscheinen als Knöpfe; hat ein Addon schon einen Kartenknopf, steht es nur einmal da.")
+    s.sub("Knöpfe der Tasche")
+    Options.trayList = s.custom(TO.List(f, s.inner), 24)
+    s.action("Alphabetisch sortieren", 190, "Vergisst die eigene Reihenfolge der Knöpfe",
+        function()
+            ns.MinimapTrayList.ResetOrder()
+            Options.trayList:Refresh()
+            applyTray()
+        end)
+    s.note("„An der Karte“ lässt einen Knopf, wo sein Addon ihn hinsetzt; „Versteckt“ blendet ihn ganz aus. Die Liste zeigt die Knöpfe, die die Tasche in dieser Sitzung gesehen hat.")
+end

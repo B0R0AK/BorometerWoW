@@ -25,6 +25,7 @@ local region, fireHooks, portraitFrame = dofile(root .. "/tools/smoke_env.lua")
 -- there: the row must exist for it.
 function S.inArea(f, it, area)
     if not f.flat then return it.sec ~= nil and it.sec.area == area end
+    if it.sec and it.sec.area and it.sec.area ~= area then return false end
     local only = it.cell and it.cell.only
     return only == nil or only[area] == true
 end
@@ -565,9 +566,18 @@ test("minimap: an offset moves one element only; neighbours and the zone's room 
     St:Open("minimap", "head")
     for _, e in ipairs(St.BuildIndex()) do if e.key == "minimap" then found[e.text] = (found[e.text] or 0) + 1 end end
     BorometerSettings:Hide()
-    assert(found["X offset (horizontal)"] == 3 and found["Y offset (vertical)"] == 3, "zone name, clock and mail")
-    for _, name in ipairs({ "Magnifier", "Calendar", "Addon compartment", "Zoom buttons", "Coordinates", "North mark" }) do
-        assert(found[name .. ": X offset"] and found[name .. ": Y offset"], name .. " has its two rows")
+    for _, name in ipairs({ "Zone name", "Clock", "Coordinates", "North mark" }) do
+        assert(found[name .. ": X offset"] == 1 and found[name .. ": Y offset"] == 1, name .. " has its two rows")
+    end
+    -- The buttons have two columns in their table; the old names of the rows still find the line.
+    for _, name in ipairs({ "Lupe", "Kalender", "Addon-Fach", "Zoom-Knöpfe", "Post, Handwerk" }) do
+        for _, a in ipairs({ "Versatz X", "Versatz Y" }) do
+            local line
+            for _, e in ipairs(St:Search(ns.L(name) .. " " .. ns.L(a))) do
+                if e.key == "minimap" and e.text == ns.L(name) then line = e.obj.flatRow end
+            end
+            assert(line and line.cells[a == "Versatz X" and 2 or 3].Commit, name .. ": " .. a)
+        end
     end
     TimeManagerClockButton = hadClock
 end)
@@ -628,7 +638,7 @@ test("minimap: free width and height; rounded corners take the mask of the neare
     St:Open("minimap", "shape")
     local found = {}
     for _, e in ipairs(St.BuildIndex()) do if e.key == "minimap" then found[e.text] = true end end
-    assert(found["Place and size …"] and found["Height like width"], "the way to the sizes and the reset on the page")
+    assert(found["Move"] and found.Width and found["Height"] and found["Height like width"], "the sizes, the way to the place and the reset on the page")
     BorometerSettings:Hide()
     o.shape, o.mapSize, o.mapHeight = shape, w, h
 end)
@@ -4316,6 +4326,29 @@ local function press(stepper, sign)
     end
 end
 
+-- The same for a flat page: its sections in this order, and each
+-- area word of the older page still leads to its place.
+local function flatCheck(key, sections, areas)
+    local St = ns.Settings
+    local all = ns.SettingsWindow.All()
+    ns.SettingsWindow.SetAll(true)
+    St:Open(key)
+    local f = St.Page(key)
+    assert(f.flat and f.head and f.head.reset and not f.embedded, key .. ": a flat page with its head")
+    local got = {}
+    for _, sec in ipairs(f.sections) do if sec.exists then got[#got + 1] = sec.key end end
+    assert(table.concat(got, ",") == table.concat(sections, ","), key .. ": sections: " .. table.concat(got, ","))
+    for area, sec in pairs(areas or {}) do
+        St:Open(key, area)
+        assert(f.area == area and f.marked and f.marked.key == sec and f.marked.visible, key .. ": " .. area .. " leads to " .. sec)
+    end
+    for _, c in ipairs(f.cells) do
+        assert(not c.shown or c.w <= f.sheetW, key .. ": inside the sheet: " .. tostring(c.name))
+    end
+    ns.SettingsWindow.SetAll(all)
+    return f
+end
+
 test("Buffs und Debuffs: head with switch and tiles, an area per window, search and movers open the area", function()
     local St, P = ns.Settings, ns.AurasPage
     local f = pageCheck("auras", P, "debuffs", { "Grid", "Time left", "Sorting and filters" })
@@ -4617,20 +4650,24 @@ local function hitOn(key, text)
     end
 end
 
-test("Minimap: page on the sheet, head with switch and tiles, areas by part of the map", function()
-    local St, P = ns.Settings, ns.MinimapOptions
-    local f = pageCheck("minimap", P, "head", { "Place and style", "Zone name", "Clock" })
-    assert(not f.embedded, "built on the sheet, not embedded")
+-- An entry of the search by the words of an older label (a flat page has shorter ones).
+function S.foundBy(key, german)
+    for _, e in ipairs(ns.Settings:Search(ns.L(german))) do if e.key == key and not e.isPage then return e end end
+end
+
+test("Minimap: flat page, head with switch and button, sections by part of the map", function()
+    local St = ns.Settings
+    local f = flatCheck("minimap", { "Größe und Platz", "Hintergrund und Rand", "Kopfleiste", "Knöpfe", "Addon-Tasche",
+        "Infofelder", "Zoom und Drehung", "Verhalten" }, { shape = "Größe und Platz", head = "Kopfleiste", buttons = "Knöpfe",
+        fields = "Infofelder", zoom = "Zoom und Drehung", behavior = "Verhalten" })
     -- The tray tile went (wish 02.12.2026: "macht keinen Sinn").
-    assert(f.tiles.move.title.text == "Move minimap" and not f.tiles.tray and not f.tiles.move.hot,
-        "move tile, not hot, no tray tile")
-    insideCards(f, "minimap")
+    assert(f.switch and f.head.buttons.move and not f.head.buttons.tray, "main switch, a button to move it, none for the tray")
     local o = ns.Config:Get("minimap")
     -- A switch of Blizzard's head items.
     local hit = hitOn("minimap", "Show zone name")
-    assert(hit and hit.page:find("Header"), "hit names its area: " .. tostring(hit and hit.page))
+    assert(hit and hit.page:find("Header"), "hit names its section: " .. tostring(hit and hit.page))
     St:GoTo(hit)
-    assert(f.area == "head" and hit.obj:IsShown(), "search opened the header area")
+    assert(f.area == "head" and hit.obj:IsShown(), "search opened the header")
     hit.obj.scripts.OnClick(hit.obj)
     assert(o.show.zone == false, "zone name off")
     hit.obj.scripts.OnClick(hit.obj)
@@ -4695,15 +4732,16 @@ test("Weltkarte: the module's switch, a tile that opens the map, areas on the ma
     o.dungeons, o.raids = true, true
 end)
 
-test("Quest-Tracker: head with switch and tiles, areas for look, quests, behaviour and Blizzard's tracker", function()
-    local St, P = ns.Settings, ns.QuestTrackerPage
-    local f = pageCheck("questtracker", P, "quests", { "Per quest", "Selection and order" })
-    assert(not f.tiles.move.hot and not f.tiles.unfold.hot, "no hot tile")
-    insideCards(f, "questtracker")
+test("Quest-Tracker: flat page, head with switch and buttons, sections for look, quests, behaviour and Blizzard's tracker", function()
+    local St = ns.Settings
+    local f = flatCheck("questtracker", { "Größe und Platz", "Hintergrund", "Schrift", "Je Quest", "Abschnitte",
+        "Auswahl und Reihenfolge", "Verhalten", "Andere Tracker", "Blizzards Tracker" },
+        { look = "Größe und Platz", quests = "Je Quest", behavior = "Verhalten", blizzard = "Blizzards Tracker" })
+    assert(f.switch and f.head.buttons.move, "main switch and the button to move it")
     -- "Alle Quests aufklappen" opens the folded quests and the tracker.
     local o = ns.Config:Get("questtracker")
     o.folded[42], o.collapsed = true, true
-    f.tiles.unfold.scripts.OnClick(f.tiles.unfold)
+    f.head.buttons.unfold.scripts.OnClick(f.head.buttons.unfold)
     assert(not o.folded[42] and o.collapsed == false, "all unfolded")
     -- The same labels in two areas (own tracker, Blizzard's) are two hits; each opens its area.
     local titles = {}
@@ -4715,7 +4753,7 @@ test("Quest-Tracker: head with switch and tiles, areas for look, quests, behavio
         St:GoTo(e)
         assert(e.obj:IsShown() and (f.area == "look" or f.area == "blizzard"), "search opened " .. tostring(f.area))
     end
-    local hit = hitOn("questtracker", ns.L("Questies Tracker hat Vorrang (wenn er in Questie an ist)"))
+    local hit = S.foundBy("questtracker", "Questies Tracker hat Vorrang (wenn er in Questie an ist)")
     St:GoTo(hit)
     assert(f.area == "behavior" and hit.obj:IsShown(), "search opened the behaviour area")
     assert(St.AreaOf("questtracker", "QuestTracker") == "look")
@@ -7812,8 +7850,8 @@ test("quest tracker: finished quests leave the tracker once, new quests are trac
     S.fire("QUEST_ACCEPTED", 103)
     S.runTimers()
     assert(not added, "BoroUI adds no quest watch itself")
-    pageCheck("questtracker", ns.QuestTrackerPage, "quests", { "Tracking" })
-    local hit = hitOn("questtracker", ns.L("Neue Quests automatisch verfolgen (Einstellung des Spiels)"))
+    ns.Settings:Open("questtracker", "quests")
+    local hit = S.foundBy("questtracker", "Neue Quests automatisch verfolgen (Einstellung des Spiels)")
     SetCVar("autoQuestWatch", "0")
     hit.obj.scripts.OnClick(hit.obj)
     assert(GetCVar("autoQuestWatch") == "1", "the check sets the game's setting")
@@ -7884,8 +7922,9 @@ test("quest tracker: grouping by campaign (chapter in the head) and by zone, sec
     assert(h1.text.text == "DUROTAR" and h2.text.text == "ORGRIMMAR" and order() == "101,103,102", "by zone: " .. order())
     -- The page's tile opens folded sections too.
     o.sectionFolded["zone:Durotar"] = true
-    local page = pageCheck("questtracker", ns.QuestTrackerPage, "quests", { "Sections" })
-    page.tiles.unfold.scripts.OnClick(page.tiles.unfold)
+    ns.Settings:Open("questtracker", "quests")
+    local page = ns.Settings.Page("questtracker")
+    page.head.buttons.unfold.scripts.OnClick(page.head.buttons.unfold)
     assert(next(o.sectionFolded) == nil, "tile unfolds the sections")
     BorometerSettings:Hide()
     o.group = "none"
@@ -8042,7 +8081,8 @@ test("quest tracker: background 'Nur Kopf' gives only the head band a plate", fu
     assert(ui.card:IsShown() and not ui.headOnly:IsShown(), "glass: the whole surface")
     o.background, o.bgAlpha = "card", 0.85
     QT.Sections = sections
-    local page = pageCheck("questtracker", ns.QuestTrackerPage, "look", { "Background" })
+    ns.Settings:Open("questtracker", "look")
+    local page = ns.Settings.Page("questtracker")
     assert(hitOn("questtracker", ns.L("Hintergrund")), "the choice is on the page")
     BorometerSettings:Hide()
     QT:Apply()
@@ -8261,8 +8301,8 @@ test("quest tracker: section 'Erfolge' with the open criteria of tracked achieve
     assert(ns.QuestTrackerData.Refresh(q) and q.info.title == "Kill 5", "refresh of an achievement entry")
     S.q.ach[502].earned = true
     assert(not ns.QuestTrackerData.Refresh(q), "earned: gone")
-    pageCheck("questtracker", ns.QuestTrackerPage, "quests", { "Sections" })
-    assert(hitOn("questtracker", ns.L("Erfolge (verfolgte, mit offenen Kriterien)")), "the check is on the page")
+    ns.Settings:Open("questtracker", "quests")
+    assert(S.foundBy("questtracker", "Erfolge (verfolgte, mit offenen Kriterien)"), "the check is on the page")
     BorometerSettings:Hide()
     S.resetQuests()
     questStubs()
@@ -8342,8 +8382,8 @@ test("quest tracker: section 'Rezepte' with reagents (owned/needed), recrafts, l
     QT:Apply()
     assert(#visibleRows("recipe") == 0, "setting off")
     o.showRecipes = true
-    pageCheck("questtracker", ns.QuestTrackerPage, "quests", { "Sections" })
-    assert(hitOn("questtracker", ns.L("Rezepte (verfolgte, Reagenzien mit Besitz und Bedarf)")))
+    ns.Settings:Open("questtracker", "quests")
+    assert(S.foundBy("questtracker", "Rezepte (verfolgte, Reagenzien mit Besitz und Bedarf)"))
     BorometerSettings:Hide()
     S.resetQuests()
     questStubs()
@@ -8413,9 +8453,9 @@ test("quest tracker: sections 'Sammlungen' and 'Reiseprotokoll' (only where the 
     QT:Apply()
     assert(#visibleRows("collection") == 0 and #visibleRows("activity") == 0, "no API: no sections")
     C_ContentTracking, C_PerksActivities, C_SuperTrack = CT, PA, nil
-    pageCheck("questtracker", ns.QuestTrackerPage, "quests", { "Sections" })
-    assert(hitOn("questtracker", ns.L("Sammlungen (verfolgte Vorlagen, Reittiere, Einrichtung)")))
-    assert(hitOn("questtracker", ns.L("Reiseprotokoll (verfolgte Aktivitäten)")))
+    ns.Settings:Open("questtracker", "quests")
+    assert(S.foundBy("questtracker", "Sammlungen (verfolgte Vorlagen, Reittiere, Einrichtung)"))
+    assert(S.foundBy("questtracker", "Reiseprotokoll (verfolgte Aktivitäten)"))
     BorometerSettings:Hide()
     S.resetQuests()
     questStubs()
@@ -8530,7 +8570,7 @@ test("quest tracker: own scenario block and Mythic+ panel (rule, timer with limi
     o.ownScenario = false
     IsInInstance = oldInst
     Mode.Sync()
-    assert(hitOn("questtracker", ns.L("Eigener Block für Szenario, Tiefe und Mythisch+")), "the check is on the page")
+    assert(S.foundBy("questtracker", "Eigener Block für Szenario, Tiefe und Mythisch+"), "the check is on the page")
     BorometerSettings:Hide()
     S.resetQuests()
     questStubs()
@@ -16268,7 +16308,7 @@ test("gate per area: the free areas stay under the card, the rest waits for the 
     St:Open("questtracker")
     local f = St.Page("questtracker")
     assert(f and f:IsShown() and f.gated and f.freeAreas.blizzard, "page shown under the gate")
-    assert(f.area == "blizzard" and not f.switch.shown, "the free area, without the head switch")
+    assert(f.area == "blizzard" and not f.head:IsShown(), "the free area, without the head and its switch")
     for _, sec in ipairs(f.sections) do
         assert(sec.visible == (sec.area == "blizzard"), "only the free area: " .. tostring(sec.key))
     end
@@ -16280,7 +16320,7 @@ test("gate per area: the free areas stay under the card, the rest waits for the 
     assert(first == QP.skinCheck, "the first row of the area")
     qt.enabled = true
     St:Open("questtracker")
-    assert(not f.gated and f.switch.shown, "module on: the whole page")
+    assert(not f.gated and f.head:IsShown() and f.switch.shown, "module on: the whole page")
     qt.enabled = was
     -- Tooltips: the added lines work without the skins; three chips under the gate.
     Cfg:SetModuleEnabled("Skins", false)
@@ -16316,7 +16356,9 @@ test("quick settings take label, limits and choices from the page", function()
     mo.shape = "round"
     assert(high and high.when and high.when() == false, "round: no height")
     mo.shape = "rounded"
-    assert(high.when() == true and row("Minimap", MO.MAP_SIZE[1]).when == nil, "else free; the width is always free")
+    assert(high.when() == true and row("Minimap", MO.MAP_SIZE[1]).when() == true, "else free")
+    mo.shape = "round"
+    assert(row("Minimap", MO.MAP_SIZE[1]).when() == true, "the width is free in every shape")
     mo.shape = was
     local icons = row("Minimap", MO.ICON_SCALE[1])
     assert(icons and icons.min == 0.5 and icons.max == 2, "symbol size 50-200 %")
@@ -17699,16 +17741,22 @@ test("minimap gaps: page area for the info fields, place per field and order", f
         if e.key == "minimap" and e.text == "Difficulty" and e.page:find("Info fields") then hit = e end
     end
     assert(hit, "the search finds the difficulty field")
-    -- The order list moves a field and keeps the result.
-    local order0 = F.Order()
-    assert(order0[1] == "difficulty", "registered first")
-    if #order0 > 1 then
-        local row = P.order.rows[1]
-        row.down.scripts.OnClick(row.down)
-        assert(F.Order()[2] == "difficulty" and P.order.rows[2].key == "difficulty", "moved down")
-        P.order.rows[2].up.scripts.OnClick(P.order.rows[2].up)
-        assert(F.Order()[1] == "difficulty", "and up again")
+    -- The table: a line per field; its choice writes the place.
+    assert(F.Order()[1] == "difficulty", "registered first")
+    local places = P.fieldTable
+    assert(#places.rows == #F.KEYS, "a line per field")
+    local gold
+    for i, key in ipairs(F.KEYS) do
+        assert(places.rows[i].name.text == ns.L(F.DEFS[key].label), "named: " .. key)
+        if key == "gold" then gold = places.rows[i].cells[1] end
     end
+    local was = F.Place("gold")
+    assert(choose(gold, "foot") and F.Place("gold") == "foot", "gold in the foot bar")
+    assert(choose(gold, was) and F.Place("gold") == was, "and back")
+    -- The order is changed in the table of the info bar's page (its own test drags a line); a button leads there.
+    local order1 = hitOn("minimap", ns.L("Reihenfolge der Felder …")).obj
+    order1.scripts.OnClick(order1)
+    assert(St.Page("hud"):IsShown() and St.Page("hud").marked.key == "Felder", "the table with the order")
     -- Unknown and doubled keys in a saved order are dropped, new fields come last.
     ns.Config:Get("minimap").fieldOrder = { "gone", "difficulty", "difficulty" }
     local order = F.Order()
@@ -18036,7 +18084,7 @@ test("minimap comfort d and e: middle click of choice without a ping, icon size 
     MinimapCluster.Tracking = oldT
     -- The icon size is a setting of its own on the page, with the note about Edit Mode.
     local hit = hitOn("minimap", "Size of the map icons")
-    assert(hit and hit.page:find("Shape"), "icon size with the shape")
+    assert(hit and hit.page:find("Size and place"), "icon size with the shape")
     assert(hitOn("minimap", "Middle click") and hitOn("minimap", "Sub zone") and hitOn("minimap", "Show")
         and hitOn("minimap", ns.L("In Instanzen")), "new settings are found by the search")
     BorometerSettings:Hide()
@@ -30764,7 +30812,7 @@ end)
 test("Paket C: search finds area names and choice values, at most twelve hits; designer-only terms", function()
     local St = ns.Settings
     local area
-    for _, e in ipairs(St:Search(ns.L("Infofelder"))) do if e.key == "minimap" and e.area == "fields" then area = e end end
+    for _, e in ipairs(St:Search(ns.L("Infofelder"))) do if e.key == "minimap" and e.text == ns.L("Infofelder") then area = e end end
     assert(area, "an area's name is a hit")
     St:GoTo(area)
     assert(St.Page("minimap").area == "fields", "the hit opens the area")
@@ -30817,9 +30865,12 @@ test("Paket C: move mode card on Werkzeuge shares the move bar's state; renamed 
     -- Cards named for what they hold.
     St:Open("minimap", "zoom")
     local mm = {}
-    for _, sec in ipairs(St.Page("minimap").sections) do if sec.head then mm[sec.head.searchText] = sec end end
-    assert(mm[ns.L("Zoom und Koordinaten")] and mm[ns.L("Drehung")] and mm[ns.L("Klicks auf die Karte")], "zoom, rotation, clicks")
-    assert(mm[ns.L("Form und Symbolgröße")] and not mm[ns.L("Form")], "shape card names the symbol size")
+    for _, sec in ipairs(St.Page("minimap").sections) do mm[sec.title] = sec end
+    assert(mm[ns.L("Zoom und Drehung")] and mm[ns.L("Größe und Platz")] and mm[ns.L("Verhalten")], "sections named for what they hold")
+    for row, sec in pairs({ ["Koordinaten unten auf der Karte"] = "Zoom und Drehung", ["Größe der Kartensymbole"] = "Größe und Platz",
+        Mittelklick = "Verhalten" }) do
+        assert(hitOn("minimap", ns.L(row)).page:find(ns.L(sec), 1, true), row .. " in " .. sec)
+    end
     St:Open("cooldowns", "swing")
     local cdf, first = St.Page("swing"), nil
     for _, it in ipairs(cdf.items) do
@@ -31526,7 +31577,8 @@ test("quest tracker looks: 'Faden' has rings and no plate, a saved 'focus' (remo
     C_QuestLog.GetNumQuestWatches, C_QuestLog.GetQuestIDForQuestWatchIndex, C_QuestLog.GetLogIndexForQuestID,
         C_QuestLog.GetInfo, C_QuestLog.ReadyForTurnIn, C_QuestLog.GetQuestObjectives, GetQuestDifficultyColor,
         C_SuperTrack.GetSuperTrackedQuestID, GetQuestLogSpecialItemInfo = old[1], old[2], old[3], old[4], old[5], old[6], old[7], old[8], old[9]
-    local page = pageCheck("questtracker", ns.QuestTrackerPage, "look", { "Layout and lines" })
+    ns.Settings:Open("questtracker", "look")
+    local page = ns.Settings.Page("questtracker")
     assert(hitOn("questtracker", ns.L("Aufbau")), "the choice is on the page")
     BorometerSettings:Hide()
     QT:Apply()
@@ -34011,6 +34063,8 @@ end
 -- The control in the row of a label.
 local function rowAt(key, german)
     local items, fs = ns.Settings.Page(key).items, find(key, german).obj
+    if fs.flatRow then return fs.flatRow.cells[1] end  -- a line of a table (RowTable.lua): its first column
+    if ns.Settings.Page(key).flat then return fs.control end
     for i, it in ipairs(items) do if it.obj == fs then return items[i + 1].obj end end
 end
 
@@ -34044,11 +34098,7 @@ test("minimap page: one row for the BoroUI button (always, under the pointer, ne
     o.buttonMode = {}
     ns.Settings:Open("minimap", "buttons")
     local f = ns.Settings.Page("minimap")
-    -- The card has the same name, so the row is looked up among the placed items.
-    local row
-    for i, it in ipairs(f.items) do
-        if it.obj.text == ns.L("BoroUI-Knopf") then row = f.items[i + 1].obj end
-    end
+    local row = rowAt("minimap", "BoroUI-Knopf")
     local function pick(v)
         for _, ch in ipairs(S.frames) do
             if ch.parent == row and ch.value == v and ch.scripts.OnClick then ch.scripts.OnClick(ch) return end
@@ -34304,6 +34354,8 @@ test("one text size for the quest tracker, one for Blizzard's; a button leads to
     ns.BlizzardPage.MoveOne = function(id) asked[#asked + 1] = id end
     for _, p in ipairs({ { "minimap", "shape", "Minimap" }, { "questtracker", "look", "QuestTracker" } }) do
         ns.Settings:Open(p[1], p[2])
+        local head = ns.Settings.Page(p[1]).head
+        if head then head.buttons.move.scripts.OnClick(head.buttons.move) end
         for _, it in ipairs(ns.Settings.Page(p[1]).items) do
             if it.obj.label and it.obj.label.text == ns.L("Platz und Größe …") then it.obj.scripts.OnClick(it.obj) end
         end
@@ -35259,6 +35311,8 @@ test("cogwheel: on every page left of its row, nothing is stored by opening it",
     for _, key in ipairs(pageKeys()) do
         St:Open(key)
         local f = St.Page(key)
+        -- A flat page has these rows under "Alles" instead of behind a cogwheel.
+        for _, c in ipairs(f and f.flat and f.cells or {}) do if c.more then rows = rows + 1 end end
         if f and f.fines then
             local before = ns.MenuUndo.Snapshot()
             for _, g in ipairs(f.fines) do
@@ -35288,16 +35342,16 @@ test("cogwheel: on every page left of its row, nothing is stored by opening it",
         end
     end
     if os.getenv("FINE_ROWS") then print("FINE total", wheels, rows) end
-    assert(rows >= 60, "rows behind cogwheels: " .. rows)
+    assert(rows >= 60, "seldom used rows out of the way: " .. rows)
     BorometerSettings:Hide()
 end)
 
 test("cogwheel: a search hit opens the rows it is one of", function()
-    St:Open("minimap")
+    St:Open("actionbars")
     local g, found
-    for _, e in ipairs(St:Search(ns.L("Lupe: Versatz X"))) do if e.key == "minimap" and e.obj then found = found or e end end
+    for _, e in ipairs(St:Search(ns.L("Deckkraft außerhalb Kampf"))) do if e.key == "actionbars" and e.obj then found = found or e end end
     assert(found, "in the index")
-    local f = St.Page("minimap")
+    local f = St.Page("actionbars")
     for _, it in ipairs(f.items) do if it.obj == found.obj then g = it.fine end end
     assert(g and not g.open and not found.obj:IsShown(), "closed")
     St:GoTo(found)
@@ -37669,6 +37723,103 @@ test("quick settings: the rows of 'Größe und Platz' come from the page's list"
     assert(Q.IsOpen(), "opens beside the bar")
     BorometerQuickSettings:Hide()
     f.SetArea("player")
+    BorometerSettings:Hide()
+end)
+end
+
+-- Flat settings pages, part b (27.12.2026): every old setting of a moved page is still there.
+do
+local St = ns.Settings
+-- Opens the page with every row. sections: section of the config -> its keys, each read by a row or a table
+-- of the page. names: rows and buttons without a key of their own.
+local function keepsAll(key, sections, names)
+    local all = ns.SettingsWindow.All()
+    ns.SettingsWindow.SetAll(true)
+    St:Open(key)
+    local f = St.Page(key)
+    local read, get = {}, ns.Config.Get
+    ns.Config.Get = function(self, section)
+        local real = get(self, section)
+        if not sections[section] then return real end
+        read[section] = read[section] or {}
+        return setmetatable({}, { __index = function(_, k) read[section][k] = true return real[k] end, __newindex = real })
+    end
+    local ok, err = pcall(function() for _, c in ipairs(f.cells) do if c.src then c.src.get() end end end)
+    ns.Config.Get = get
+    assert(ok, err)
+    for section, keys in pairs(sections) do
+        for k in keys:gmatch("%S+") do assert(read[section] and read[section][k], key .. ": no row reads " .. section .. "." .. k) end
+    end
+    local seen = {}
+    for _, e in ipairs(f.searchItems) do seen[e.text] = true end
+    for _, n in ipairs(names or {}) do assert(seen[ns.L(n)], key .. ": missing: " .. n) end
+    -- The short view: what one touches when setting up.
+    ns.SettingsWindow.SetAll(false)
+    local n = 0
+    for _, c in ipairs(f.cells) do if c.shown and not c.isSub and (c.counts or c.control) then n = n + 1 end end
+    local rows = 0
+    for _, c in ipairs(f.cells) do if not c.isSub and (c.counts or c.control) then rows = rows + 1 end end
+    if os.getenv("ROWS") then print("ROWS", key, n, rows) end
+    assert(n >= 3 and n <= 26, key .. ": rows in the short view: " .. n)
+    ns.SettingsWindow.SetAll(all)
+    return f
+end
+
+test("minimap page: every old setting has its row or its line in a table", function()
+    local ping = ns.Config:Get("minimap").pingName
+    ns.Config:Get("minimap").pingName = true  -- the row of the pings holds two values
+    local f = keepsAll("minimap", { minimap = "shape iconScale takeover mapSize mapScale zoneDock beside surface cardAlpha rim "
+        .. "borderColor offsets head headPos ringFieldPos headStyle accentLine show zoneSize zoneColor zoneSub clockSize buttonMode "
+        .. "buttonHover buttonsPos ringSide indicatorPos extraPos button tray trayColumns trayCompartment trayHover latencyKind "
+        .. "resetKind difficultyPos mapZoom autoZoom wheelZoom coords rotate north northAlways combatMode instanceMode pvpMode "
+        .. "scenarioMode combatAlpha hover middleClick rightClick pingName pingOwn" },
+        { "Höhe", "Höhe wie Breite", "Fertiger Look", "24-Stunden-Anzeige", "Ortszeit statt Serverzeit", "BoroUI-Knopf zurücksetzen",
+            "Alphabetisch sortieren", "Reihenfolge der Felder …" })
+    ns.Config:Get("minimap").pingName = ping
+    local o, keep = ns.Config:Get("minimap"), ns.Copy(ns.Config:Get("minimap"))
+    -- The table of the buttons writes the old keys.
+    local t = ns.MinimapOptions.buttonTable
+    local line = {}
+    for _, r in ipairs(t.rows) do line[r.name.text] = r end
+    local cal = line[ns.L("Kalender")]
+    local function pick(c, v)
+        for _, ch in ipairs(S.frames) do if ch.parent == c and ch.value == v and ch.scripts.OnClick then return ch.scripts.OnClick(ch) end end
+        error("no choice " .. v)
+    end
+    o.show.calendar, o.buttonMode, o.offsets = nil, {}, {}
+    f:Refresh()
+    pick(cal.cells[1], "hover")
+    assert(o.show.calendar == true and o.buttonMode.calendar == "hover", "under the pointer")
+    pick(cal.cells[1], "never")
+    assert(o.show.calendar == false and o.buttonMode.calendar == nil, "never")
+    cal.cells[2].Commit(12)
+    assert(o.offsets.calendar.x == 12 and cal.mark.shown and t.flatCell.changed, "moved, marked, counted")
+    pick(line[ns.L("Ereignis")].cells[1], "never")
+    assert(o.show.event == false, "the event button")
+    -- The whole table goes back with the section, in one step.
+    ns.MenuUndo.Clear()
+    S.clock = S.clock + 5
+    f.ResetRows(f.head.reset, t.flatCell.sec)
+    assert(o.offsets.calendar.x == 0 and o.show.calendar ~= false and o.show.event ~= false and not t.flatCell.changed, "back to the defaults")
+    assert(ns.MenuUndo.Count() == 1, "one step to undo")
+    for k in pairs(o) do o[k] = nil end
+    for k, v in pairs(keep) do o[k] = v end
+    ns:GetModule("Minimap"):Apply()
+    f:Refresh()
+    -- A narrow sheet leaves out the columns for the place.
+    t:FitWidth(300)
+    assert(cal.cells[1].shown and not cal.cells[2].shown, "narrow: only when it shows")
+    t:FitWidth(600)
+    assert(cal.cells[2].shown, "wide: all")
+    BorometerSettings:Hide()
+end)
+
+test("quest tracker page: every old setting has its row", function()
+    keepsAll("questtracker", { questtracker = "titleSize width maxHeight style density wrap background bgAlpha calm titleColor showLevel "
+        .. "tagIcon doneLast showDistance progressBars hideFinished showWorld showBonus showAchievements showRecipes "
+        .. "showCollections showActivities onlyZone sort group autoUntrackDone combat combatAlpha collapseInstance collapsePvp "
+        .. "collapseBoss hideBlizzard keepBlizzardInScenario ownScenario yieldToQuestie", tracker = "glass titleSize" },
+        { "Neue Quests automatisch verfolgen", "Blizzards Tracker mit BoroUI-Skin", "Alle aufklappen", "Verschieben" })
     BorometerSettings:Hide()
 end)
 end

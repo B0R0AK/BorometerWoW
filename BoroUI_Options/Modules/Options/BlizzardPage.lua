@@ -73,8 +73,9 @@ function P.HolderRows(s, f, key, o)
     end
     local b = s.action("Platz und Größe …", 190, "", function() ns.Settings:Open("move") end)
     function b:Refresh()
-        self.hintText:SetText(L(P.HolderOn(key) and "BoroUI platziert diesen Teil; umstellen auf der Seite „Verschieben“"
-            or "Blizzards Edit Mode platziert diesen Teil; umstellen auf der Seite „Verschieben“"))
+        local text = L(P.HolderOn(key) and "BoroUI platziert diesen Teil; umstellen auf der Seite „Verschieben“"
+            or "Blizzards Edit Mode platziert diesen Teil; umstellen auf der Seite „Verschieben“")
+        if self.hintText then self.hintText:SetText(text) else self.flatCell.help = text end  -- a flat page: tooltip
     end
     s.watch(b)
     b:Refresh()
