@@ -26,17 +26,10 @@ end
 
 -- Status line: which layout, why locked.
 local function status(s, bl)
-    if s.text then  -- a flat page
-        local box = s.text(bl().StatusText())
-        function box:Refresh() self.fs:SetText(bl().StatusText()) end
-        s.watch(box)
-        return box.fs
-    end
-    local fs = s.note(" ")  -- the text is set by Refresh (already translated)
-    s.skip(14)  -- room for a second line
-    function fs:Refresh() self:SetText(bl().StatusText()) end
-    s.watch(fs)
-    return fs
+    local box = s.text(bl().StatusText())
+    function box:Refresh() self.fs:SetText(bl().StatusText()) end
+    s.watch(box)
+    return box.fs
 end
 LO.Status = status
 
@@ -96,23 +89,30 @@ function LO.OwnButton(s, bl)
     return own
 end
 
--- The meter page's area "Blizzards Layout": switch, state, own layout, then all values.
+-- The switch that lets BoroUI write into Blizzard's active layout. key: the settings it belongs to.
+function LO.Switch(s, f, key)
+    local function o() return ns.Config:Get(key) end
+    local c = s.check("In Blizzards Layout schreiben", function() return o().blizzWrite == true end,
+        function(v) o().blizzWrite = v and true or false end)
+    s.note("Aus: die Werte darunter ändert nur der Edit Mode. An: BoroUI schreibt sie in Blizzards aktives Layout, nur außerhalb des Kampfes, nicht bei offenem Edit Mode, ohne Rückgängig.")
+    s.search("BoroUI schreibt in Blizzards Layout", f.cells[#f.cells])
+    return c
+end
+
+-- The meter page's section "Blizzards Layout": switch, state, own layout, then all values.
 function LO.Card(s, f)
     f.blizz = {}
-    s.section("Blizzards Layout", "Was Blizzards Edit Mode für das Meter speichert")
-    f.blizz.write = s.check("BoroUI schreibt in Blizzards Layout",
-        function() return BL.WriteOn() end,
-        function(v) ns.Config:Get("meter").blizzWrite = v and true or false end)
-    s.note("Aus (Vorgabe): die Werte stehen hier nur zum Lesen, ändern geht im Edit Mode (Kachel oben). An: ändern geht "
-        .. "auch hier, nur außerhalb des Kampfes und ohne Rückgängig.")
-    s.note("Der Schalter greift in Blizzards eigenen Code ein. Meldet das Meter im Kampf einen Fehler: ausschalten und "
-        .. "/reload. /boro meterlayout zeigt, was BoroUI liest.")
+    s.section("Blizzards Layout")
+    f.blizz.write = LO.Switch(s, f, "meter")
+    s.text("Der Schalter greift in Blizzards eigenen Code ein. Meldet das Meter im Kampf einen Fehler: ausschalten und /reload.")
+    s.fine()
     f.blizz.status = status(s, meter)
     f.blizz.own = LO.OwnButton(s, meter)
     s.sub("Zeilen")
     LO.Rows(s, f, meter, "rows", f.blizz)
     s.sub("Fenster")
     LO.Rows(s, f, meter, "window", f.blizz)
+    s.fineEnd()
 end
 
 BL.Changed = function() if ns.MeterOptions then ns.MeterOptions:Refresh() end end

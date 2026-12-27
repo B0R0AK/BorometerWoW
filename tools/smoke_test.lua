@@ -4415,10 +4415,11 @@ end)
 
 test("Damage Meter: page on the sheet, head with the row designer as the hot tile, areas by part", function()
     local St, P = ns.Settings, ns.MeterOptions
-    local f = pageCheck("meter", P, "rows", { "Bars", "Icons and own row", "Names and numbers" })
-    assert(f.tiles.designer.hot and not f.tiles.editmode.hot and not f.tiles.move.hot, "the designer is the hot tile")
-    assert(f.tiles.editmode.template == "SecureActionButtonTemplate", "Edit Mode by its own command")
-    assert(not f.embedded, "built on the sheet, not embedded")
+    local f = pageCheck("meter", P, "1", { "Size and place", "Template", "Rows", "Header", "Texts", "Behaviour" })
+    assert(f.head.buttons.designer and f.head.buttons.move.disabled, "designer, and moving only while BoroUI places the meter")
+    local edit
+    for _, it in ipairs(f.items) do if it.obj.template == "SecureActionButtonTemplate" then edit = it.obj end end
+    assert(edit and edit.macro, "Edit Mode by its own command")
     -- Outline from the shared list: slug reaches Blizzard's name string, the old values look as before.
     local o = ns.Config:Get("meter")
     assert(not control(f, "rows", "Outline"), "font and outline stand on their own page and in the row designer")
@@ -4452,21 +4453,19 @@ test("Damage Meter: page on the sheet, head with the row designer as the hot til
     f.SetArea("general")
     local hit
     for _, e in ipairs(St:Search(ns.L("Knöpfe im Kopf"))) do if e.key == "meter" then hit = e end end
-    assert(hit and hit.page:find("Head"), "hit names its area: " .. tostring(hit and hit.page))
+    assert(hit and hit.page:find("Header"), "hit names its section: " .. tostring(hit and hit.page))
     St:GoTo(hit)
-    assert(f.area == "head" and hit.obj:IsShown(), "search opened the head area")
-    assert(St.AreaOf("meter", "Holder_meter") == "window")
+    assert(hit.obj:IsShown(), "search opened the head's row")
+    assert(St.AreaOf("meter", "Holder_meter") == "1")
     St:Open("meter", "window")
-    assert(f.area == "window", "opened on the window area")
+    assert(f.places.window[2] == "Fenster" and f.area == "1", "the old area is a section")
     f.SetArea("general")
     BorometerSettings:Hide()
 end)
 
 test("Damage Meter: templates stand once, Blizzard's values only in their own area, idle rows are dimmed", function()
     local St, P = ns.Settings, ns.MeterOptions
-    local f = pageCheck("meter", P, "blizzard", { "Blizzard's layout" })
-    local last = P.AREAS[#P.AREAS]
-    assert(last[1] == "blizzard" and f.areas[#f.areas].key == "blizzard", "the last tab")
+    local f = pageCheck("meter", P, "1", { "Blizzard's layout" })
     -- Each template has one button, all in the first area.
     local count = {}
     for _, it in ipairs(f.items) do
@@ -4474,17 +4473,17 @@ test("Damage Meter: templates stand once, Blizzard's values only in their own ar
         for _, name in ipairs({ "Streifen", "Schmal", "Details" }) do
             if text == ns.L("Vorlage „" .. name .. "“ anwenden") then
                 count[name] = (count[name] or 0) + 1
-                assert(it.sec.area == "general", name .. " in the first area")
+                assert(it.sec.key == "Vorlage", name .. " in its section")
             end
         end
     end
     assert(count.Streifen == 1 and count.Schmal == 1 and count.Details == 1, "every template once")
     -- All of Blizzard's controls and the switch lie in the area "blizzard".
     local areaOf = {}
-    for _, it in ipairs(f.items) do areaOf[it.obj] = it.sec and it.sec.area end
-    for _, d in ipairs(ns.MeterLayout.SETTINGS) do assert(areaOf[f.blizz[d.key]] == "blizzard", d.key .. " in its area") end
-    assert(areaOf[f.blizz.write] == "blizzard" and areaOf[f.blizz.own] == "blizzard", "switch and own layout too")
-    assert(areaOf[f.placeSwitch] == "window", "the place switch stands with the window")
+    for _, it in ipairs(f.items) do areaOf[it.obj] = it.sec and it.sec.key end
+    for _, d in ipairs(ns.MeterLayout.SETTINGS) do assert(areaOf[f.blizz[d.key]] == "Blizzards Layout", d.key .. " in its area") end
+    assert(areaOf[f.blizz.write] == "Blizzards Layout" and areaOf[f.blizz.own] == "Blizzards Layout", "switch and own layout too")
+    assert(areaOf[f.placeSwitch] == "Größe und Platz", "the place switch stands with the place")
     assert(control(f, "blizzard", "Opacity") == f.blizz.transparency, "Blizzard's transparency is an opacity")
     -- A row that has no effect right now is dimmed.
     local o, own = ns.Config:Get("meter"), {}
@@ -4494,14 +4493,14 @@ test("Damage Meter: templates stand once, Blizzard's values only in their own ar
         return not control(f, area, label).disabled
     end
     o.visibility = "always"
-    assert(not on("general", "Dimmed"), "dimmed value only in the mode dim")
+    assert(not on("visibility", "Opacity while dimmed"), "dimmed value only in the mode dim")
     o.visibility = "fade"
-    assert(on("general", "Dimmed"))
+    assert(on("visibility", "Opacity while dimmed"))
     o.chrome = "flat"
-    assert(on("window", "Border") and on("window", "Opacity") and on("head", "Head background"))
+    assert(on("window", "Border") and on("window", "Opacity") and on("head", "Background"))
     o.chrome = "bare"
-    assert(not on("window", "Border") and not on("head", "Head background"), "only the head: no surface")
-    assert(on("head", "Head buttons") and on("head", "Title: size"), "the rest of the head stays")
+    assert(not on("window", "Border") and not on("head", "Background"), "only the head: no surface")
+    assert(on("head", "Head buttons") and not control(f, "1", "Font size of the title").disabled, "the rest of the head stays")
     for _, k in ipairs({ "visibility", "chrome" }) do o[k] = own[k] end
     f:Refresh()
     f.SetArea("general")
@@ -4520,6 +4519,10 @@ local function choose(c, value)
 end
 local function chosen(c)
     c:Refresh()
+    if c.dropdown then  -- a wide choice of a flat page: its value, if it is one of the list
+        for _, e in ipairs(c.choices) do if e[1] == c.get() then return e[1] end end
+        return nil
+    end
     for _, b in ipairs(c.items) do if b.active then return b.value end end
 end
 
@@ -4545,12 +4548,12 @@ test("Damage Meter: joined rows read and write the old keys, the window choice s
     assert(chosen(control(f, "rows", "Own row")) == nil and o.self == "both")
     -- One text size.
     o.nameSize, o.valueSize = 12, 15
-    local size = control(f, "rows", "Text size of the rows")
+    local size = control(f, "1", "Font size of the rows")
     size:Refresh()
     assert(press(size, "+") and o.nameSize == 12.5 and o.valueSize == 12.5, "both sizes")
     -- Head: ground and buttons.
     f.SetArea("head")
-    local ground = control(f, "head", "Head background")
+    local ground = control(f, "head", "Background")
     o.header, o.headerAlpha = "theme", 0
     assert(chosen(ground) == "clear", "opacity 0 is clear")
     choose(ground, "dark")
@@ -4572,22 +4575,17 @@ test("Damage Meter: joined rows read and write the old keys, the window choice s
     assert(chosen(buttons) == "noarrow", "the look's own mix is a stage of its own")
     o.showArrow, o.showGear, o.showMinimize = true, false, true
     assert(chosen(buttons) == nil, "a saved mix outside the stages stays and marks none")
-    -- The window choice: one row for both areas; a joined row writes to the chosen window only.
-    local which = control(f, "head", "Applies to")
-    local n = 0
-    for _, it in ipairs(f.items) do if it.obj.text == "Applies to" then n = n + 1 end end
-    assert(n == 1 and which:IsShown(), "one row, in the head area")
-    f.SetArea("rows")
-    assert(not which:IsShown(), "not elsewhere")
-    f.SetArea("window")
-    assert(which:IsShown(), "and in the window area")
+    -- The window choice is the pick in the head; a joined row writes to the picked window only.
+    f.SetArea("2")
+    assert(f.CellOf(control(f, "window", "Border")).shown and not f.CellOf(control(f, "rows", "Own row")).shown, "window 2: only what it has of its own")
+    f.SetArea("1")
     o.win, o.border, o.borderColor = {}, false, "hair"
     local rim = control(f, "window", "Border")
     assert(chosen(rim) == "none")
-    choose(which, 2)
+    f.SetArea("2")
     choose(rim, "accent")
     assert(o.border == false and o.win[2].border == true and o.win[2].borderColor == "accent" and chosen(rim) == "accent")
-    choose(which, 1)
+    f.SetArea("1")
     assert(chosen(rim) == "none")
     choose(rim, "hair")
     choose(rim, "none")
@@ -14907,7 +14905,7 @@ test("meter layout: the page shows the twelve values of Blizzard's active layout
     for _, e in ipairs(St:Search("Bar height")) do if e.key == "meter" then hit = e end end
     assert(hit and hit.page:find("Blizzard's layout"), "search finds the row")
     St:GoTo(hit)
-    assert(f.area == "blizzard" and hit.obj:IsShown(), "and opens it")
+    assert(hit.obj:IsShown(), "and opens it")
     hit = nil
     for _, e in ipairs(St:Search("BoroUI writes into Blizzard's layout")) do if e.key == "meter" then hit = e end end
     assert(hit and hit.page:find("Blizzard's layout"), "the switch is found")
@@ -30842,9 +30840,8 @@ test("Paket C: move mode card on Werkzeuge shares the move bar's state; renamed 
     assert(mm[ns.L("Form und Symbolgröße")] and not mm[ns.L("Form")], "shape card names the symbol size")
     St:Open("cooldowns", "swing")
     assert(St.Page("swing").switch and St.Page("swing").switch ~= St.Page("cooldowns").switch, "the swing timer has its own switch, in its head")
-    -- The Details chip: greyed without Details.
-    local mf = ns.MeterOptions:Frame()
-    assert(mf.detailsChip and mf.detailsChip.muted, "Details chip in ash without the addon")
+    -- The Details section says that the addon is not loaded.
+    assert(ns.MeterOptions:Frame().detailsNote.fs.text == ns.L("Details läuft gerade nicht; die Knöpfe hier wirken erst mit diesem Addon."))
     BorometerSettings:Hide()
 end)
 
@@ -32667,7 +32664,7 @@ test("Details profile: the button carries the name of the theme's profile", func
     local f = ns.MeterOptions:Frame()
     local found
     for _, it in ipairs(f.items) do
-        if it.obj.confirm and it.obj.hintText then
+        if it.obj.confirm then
             it.obj.confirm.Disarm()
             found = found or it.obj.label:GetText() == ns.L("Details-Profil „%s“ anlegen"):format(P.Name("black"))
         end
@@ -37893,6 +37890,23 @@ test("cooldowns and swing timer pages: every old setting has its row", function(
     end
     order(f, "Größe und Platz", "Texte")
     short(f, 4, 20)
+    BorometerSettings:Hide()
+end)
+
+test("meter page: every old setting has its row", function()
+    local f = everyKey("meter", {
+        meter = "barTexture blizzWrite border breakdownAlpha cardAlpha chrome colorMode corner edge fadeAlpha fill headMode header "
+            .. "headerAlpha iconStyle link nameColor nameSize rank self showArrow showGear showMinimize timer titleSize valueColor visibility win",
+        detailsskin = "bgAlpha", ["holders.meter"] = "enabled scale",
+    })
+    order(f, "Größe und Platz", "Verhalten")
+    short(f, 6, 24)
+    for old, to in pairs(f.places) do
+        St:Open("meter", old)
+        local known
+        for _, sec in ipairs(f.sections) do known = known or sec.key == to[2] end
+        assert(known and f.area == "1", old)
+    end
     BorometerSettings:Hide()
 end)
 end

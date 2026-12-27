@@ -124,10 +124,7 @@ function P.BuildSwing()
     end
     f.swing.edit = ns.FlatHead.EditMode(s, f, "Die Balken siehst du dort (unter „Expand options“ anhaken) und im Kampf")
     s.only(bars)
-    f.swing.write = s.check("In Blizzards Layout schreiben",
-        function() return sw().blizzWrite == true end, function(v) sw().blizzWrite = v and true or false end)
-    s.note("Aus: die Werte darunter ändert nur der Edit Mode. An: BoroUI schreibt sie in Blizzards aktives Layout, nur außerhalb des Kampfes, nicht bei offenem Edit Mode, ohne Rückgängig.")
-    s.search("BoroUI schreibt in Blizzards Layout", f.cells[#f.cells])
+    f.swing.write = LO.Switch(s, f, "swing")
     f.swing.status = LO.Status(s, layout)
     LO.Rows(s, f, layout, "swing", f.swing)
     s.fine()

@@ -19,7 +19,7 @@ P.MODULES = {
     { "CooldownManager", "Abklingzeiten", "Blizzards Cooldown Manager: Symbole, Balken, Schrift", "cooldowns" },
     { "SwingTimer", "Swingtimer", "Blizzards Schlagbalken: Haupthand, Nebenhand, Distanz", "swing" },
     { "DamageMeterSkin", "Damage Meter", "Blizzards Damage Meter mit BoroUI-Skin", "meter" },
-    { "MeterVisibility", "Meter-Sichtbarkeit", "Meter ein- und ausblenden, Kopf erst bei Mausberührung", "meter", "general" },
+    { "MeterVisibility", "Meter-Sichtbarkeit", "Meter ein- und ausblenden, Kopf erst bei Mausberührung", "meter", "visibility" },
     { "XPBar", "Erfahrungsbalken", "Eigener Balken für Erfahrung, Ruf und Ehre", "xpbar" },
     { "UnitFrames", "Blizzard-Einheitenfenster", "Blizzards Spieler, Ziel und Fokus mit BoroUI-Skin, wenn BoroUIs eigene aus sind", "unitframes" },
     { "Minimap", "Minimap", "Form, Kopfleiste und Knöpfe der Minimap", "minimap" },
