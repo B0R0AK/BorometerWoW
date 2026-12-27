@@ -10,20 +10,25 @@ local px, pct = ns.Theme.Px, ns.Theme.Pct
 
 local function pxOff(v) return v == 0 and ns.L("Aus") or px(v) end
 
+-- One row over a field of a window's sizes. frame(): the window's settings. more: extra fields of the row.
+local function frameRow(frame, field, label, min, max, step, fmt, more)
+    local r = { kind = "stepper", label = label, min = min, max = max, step = step, fmt = fmt,
+        get = function() return frame()[field] or field == "scale" and 1 or 0 end,
+        set = function(v) frame()[field] = v end, apply = function() ns.OwnFramesModule:ApplyChanged() end }
+    for k, v in pairs(more or {}) do r[k] = v end
+    return r
+end
+local BAR = "Höhe des Balkens"
+
 -- key: a window of BoroUI's unit frames or a function giving one.
 function R.Unit(key)
     local OF = ns.OwnFramesModule
     local function frame() return OF.FrameConfig(type(key) == "function" and key() or key) end
-    local function row(field, label, min, max, step, fmt, help)
-        return { kind = "stepper", label = label, min = min, max = max, step = step, fmt = fmt, help = help,
-            get = function() return frame()[field] or field == "scale" and 1 or 0 end,
-            set = function(v) frame()[field] = v end, apply = function() OF:ApplyChanged() end }
-    end
     return {
-        row("width", "Breite", 40, 600, 1, px),
-        row("health", "Lebensbalken", 6, 120, 1, px, "Höhe des Balkens"),
-        row("power", "Kraftbalken", 0, 40, 1, pxOff, "Höhe des Balkens; 0 blendet ihn aus"),
-        row("scale", "Größe dieses Fensters", 0.5, 2, 0.05, pct, "Wird mit „Größe aller Fenster“ malgenommen"),
+        frameRow(frame, "width", "Breite", 40, 600, 1, px),
+        frameRow(frame, "health", "Lebensbalken", 6, 120, 1, px, { help = BAR }),
+        frameRow(frame, "power", "Kraftbalken", 0, 40, 1, pxOff, { help = BAR .. "; 0 blendet ihn aus" }),
+        frameRow(frame, "scale", "Größe dieses Fensters", 0.5, 2, 0.05, pct, { help = "Wird mit „Größe aller Fenster“ malgenommen" }),
         { kind = "stepper", label = "Abstand der Bossfenster", min = 0, max = 60, step = 1, fmt = px, only = { "boss" },
             get = function() return ns.Config:Get("ownframes").groupGap end,
             set = function(v) ns.Config:Get("ownframes").groupGap = v end, apply = function() OF:ApplyChanged() end },
@@ -46,11 +51,48 @@ function R.InfoBar()
     }
 end
 
+-- The party: the sizes of its four windows and their gap.
+function R.Party()
+    local rows = R.Unit("party")
+    local function o() return ns.Config:Get("ownframes") end
+    rows[4].more = true
+    rows[5] = { kind = "stepper", label = "Abstand der Fenster", min = 0, max = 60, step = 1, fmt = px,
+        get = function() return o().partyGap or 8 end, set = function(v) o().partyGap = v end, apply = rows[1].apply }
+    for _, r in ipairs(rows) do r.when, r.needs = function() return o().party end, "Gruppenfenster zeigen" end
+    return rows
+end
+
+-- The blocks of a raid tier. tier: its id or a function giving it.
+function R.Raid(tier)
+    local OF = ns.OwnFramesModule
+    local function frame() return OF.FrameConfig(type(tier) == "function" and tier() or tier) end
+    local rows = {
+        frameRow(frame, "width", "Kachelbreite", 30, 300, 1, px),
+        frameRow(frame, "health", "Kachelhöhe", 12, 120, 1, px),
+        { kind = "choice", label = "Raidgruppen", choices = { { "columns", "Nebeneinander" }, { "rows", "Untereinander" } },
+            get = function() return frame().orient end, set = function(v) frame().orient = v end,
+            apply = function() OF:ApplyChanged() end },
+        frameRow(frame, "perLine", "Gruppen je Reihe", 1, OF.Raid.GROUPS, 1, tostring, { more = true }),
+        frameRow(frame, "gap", "Abstand der Kacheln", 0, 30, 1, px),
+        frameRow(frame, "groupGap", "Gruppenabstand", 0, 80, 1, px),
+        frameRow(frame, "power", "Kraftbalken", 0, 20, 1, pxOff, { help = BAR .. "; 0 blendet ihn aus", more = true }),
+        frameRow(frame, "scale", "Größe der Stufe", 0.5, 2, 0.05, pct, { help = "Wird mit „Größe aller Fenster“ malgenommen", more = true }),
+    }
+    for _, r in ipairs(rows) do r.when, r.needs = function() return OF.Raid.Config().enabled end, "Raidfenster zeigen" end
+    return rows
+end
+-- In the edit mode: the tier of this place, or the tier in use.
+local function raidBlock(key)
+    local Raid = ns.OwnFramesModule.Raid
+    return Raid.IsActive() and R.Raid(Raid.IsTier(key) and key or Raid.Active()) or {}
+end
+
 -- Element of the edit mode -> its rows, nil for one that has no list here yet.
 local LISTS = {
     { "^Unit_(player)$", R.Unit }, { "^Unit_(target)$", R.Unit }, { "^Unit_(tot)$", R.Unit },
     { "^Unit_(focus)$", R.Unit }, { "^Unit_(pet)$", R.Unit }, { "^Unit_(boss)", R.Unit },
     { "^InfoBar$", R.InfoBar },
+    { "^Unit_(raid.*)$", raidBlock }, { "^Unit_(party)", R.Party },
 }
 function R.For(id)
     for _, e in ipairs(LISTS) do

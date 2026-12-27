@@ -60,25 +60,6 @@ end
 -- Rows per element id (pattern -> function(id, captures) -> title, rows). Elements whose page has a
 -- section "Größe und Platz" take that section's rows instead (SizeRows.lua).
 local KINDS = {
-    -- Raid blocks: the tier of this place, or the tier in use.
-    { "^Unit_(raid.*)$", function(_, key)
-        local OF = ns.OwnFramesModule
-        local R = OF and OF.Raid
-        if not (R and R.IsActive()) then return end
-        local id = R.IsTier(key) and key or R.Active()
-        local o = OF.FrameConfig(id)
-        local function g(k) return function() return o[k] end end
-        local function s(k) return function(v) o[k] = v end end
-        local function apply() OF:ApplyChanged() end
-        local function num(v) return ("%d"):format(v) end
-        return {
-            stepper("Kachelbreite", g("width"), s("width"), 30, 300, 1, px, apply),
-            stepper("Kachelhöhe", g("health"), s("health"), 12, 120, 1, px, apply),
-            stepper("Gruppen je Reihe", g("perLine"), s("perLine"), 1, R.GROUPS, 1, num, apply),
-            stepper("Abstand der Kacheln", g("gap"), s("gap"), 0, 30, 1, px, apply),
-            stepper("Gruppenabstand", g("groupGap"), s("groupGap"), 0, 80, 1, px, apply),
-        }
-    end },
     -- Class resources on their own place.
     { "^Unit_classpower$", function()
         local o = ns.Config:Get("ownframes")
@@ -88,21 +69,6 @@ local KINDS = {
             choice(def[1], def[2], function() return o.classPowerPos end, function(v) o.classPowerPos = v end,
                 function() if OF and OF.ClassPower then OF.ClassPower.Apply() end end),
         }
-    end },
-    { "^Unit_(.+)$", function(_, key)
-        local OF = ns.OwnFramesModule
-        if not (OF and OF.FrameConfig) then return end
-        local o = OF.FrameConfig(key)
-        local function g(k) return function() return o[k] end end
-        local function s(k) return function(v) o[k] = v end end
-        local function apply() OF:ApplyChanged() end
-        return withCast({
-            -- Same limits as the unit frame page.
-            stepper("Breite", g("width"), s("width"), 40, 600, 1, px, apply),
-            stepper("Lebensbalken", g("health"), s("health"), 6, 120, 1, px, apply),
-            stepper("Kraftbalken", g("power"), s("power"), 0, 40, 1, px, apply),
-            stepper("Größe dieses Fensters", function() return o.scale or 1 end, s("scale"), 0.5, 2, 0.05, pct, apply),
-        }, key)
     end },
     -- Free cast bars.
     { "^CastBar_(.+)$", function(_, key)

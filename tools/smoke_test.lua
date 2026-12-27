@@ -25,6 +25,11 @@ local region, fireHooks, portraitFrame = dofile(root .. "/tools/smoke_env.lua")
 -- there: the row must exist for it.
 function S.inArea(f, it, area)
     if not f.flat then return it.sec ~= nil and it.sec.area == area end
+    local to = f.places[area]  -- an area of the older page that is a section now
+    if to then
+        if it.sec.key ~= to[2] then return false end
+        area = to[1] or f.area
+    end
     local only = it.cell and it.cell.only
     return only == nil or only[area] == true
 end
@@ -4160,44 +4165,38 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     local uf = f
     f = St.Page("groupframes")
     assert(f and f:IsShown() and f.area == "raid" and not uf:IsShown(), "the old area opens the new page")
-    assert(f.tiles.designer.hot and f.tiles.preview and f.tiles.move and not f.switch, "same tiles, no second main switch")
-    assert(#f.chips.chips == 4 and #f.areas == 4, "four areas: group, raid and the auras of each")
+    assert(f.head.buttons.designer and f.head.buttons.preview and f.head.buttons.move and not f.switch, "the same buttons, no second main switch")
+    assert(#f.head.chips.chips == 2 and #f.areas == 2 and f.head.second.shown, "group and raid; the raid's tier is a second pick")
     OF.SetPreview(true)
-    assert(f.tiles.preview.state.text == "On" and show.label.text == ns.L("Vorschau beenden"), "both pages show one state")
+    assert(f.head.buttons.preview.label.text == show.label.text and show.label.text == ns.L("Vorschau beenden"), "both pages show one state")
     OF.SetPreview(false)
-    for _, c in ipairs(f.chips.chips) do
+    for _, c in ipairs(f.head.chips.chips) do
         if c.key == "party" then c.scripts.OnClick(c) end
     end
-    assert(f.area == "party" and P.groupArea == "party", "chip opens the group")
+    assert(f.area == "party" and P.groupArea == "party" and not f.head.second.shown, "chip opens the group, which has no tiers")
     local titles = {}
     for _, sec in ipairs(f.sections) do
-        if sec.area == "party" then
-            assert(sec.visible and (sec.bare or sec.card.shown), "group card shown")
-            if sec.head then titles[sec.head.searchText] = true end
-        else
-            assert(not sec.visible and (sec.bare or not sec.card.shown), "other areas hidden: " .. tostring(sec.key))
+        if sec.visible then titles[sec.key] = true end
+        assert(sec.visible == (sec.key ~= "Raidstufe"), "only the tier's section is the raid's: " .. sec.key)
+    end
+    -- Everything of the group, its auras too, under one pick; the raid's under the other.
+    for _, t in ipairs({ "Größe und Platz", "Auren", "Auren an Gruppe, Raid und Boss", "Gruppen-Lasche", "Texte", "Verhalten" }) do
+        assert(titles[t], "group holds " .. t)
+    end
+    local function has(area, label)
+        for _, it in ipairs(f.items) do
+            if S.inArea(f, it, area) and it.obj.label and it.obj.label.text == ns.L(label) then return true end
         end
     end
-    -- Everything of the group in one area.
-    for _, t in ipairs({ "Group frames", "Texts and arrangement" }) do
-        assert(titles[t], "group area holds " .. t)
-    end
-    -- The auras of group and raid stand in an area each, easy to find.
-    local auras, raidAuras = {}, {}
-    for _, sec in ipairs(f.sections) do
-        if sec.area == "auras" and sec.head then auras[sec.head.searchText] = true end
-        if sec.area == "raidauras" and sec.head then raidAuras[sec.head.searchText] = true end
-    end
-    assert(auras["Auras on the group"] and not auras["Auras on the raid tiles"] and raidAuras["Auras on the raid tiles"]
-        and not titles["Auras on the group"], "aura cards in their area")
-    assert(not titles["Colour by debuffs"] and not auras["Colour by debuffs"] and not raidAuras["Colour by debuffs"],
-        "debuff colouring holds for every window: not on this page")
+    assert(has("auras", "Debuffs an der Gruppe zeigen") and not has("auras", "Debuffs an den Raidkacheln zeigen")
+        and has("raidauras", "Debuffs an den Raidkacheln zeigen"), "aura rows with their window")
+    assert(not titles["Färbung durch Debuffs"], "debuff colouring holds for every window: not on this page")
     local general = {}
     for _, it in ipairs(uf.items) do
         if S.inArea(uf, it, "general") then general[it.obj.text or it.obj.undoText or 0] = true end
     end
     assert(general["Colour by debuffs"] and general[ns.L("Nur im Designer …")], "general holds Only in the designer and the debuff colouring")
-    assert(general["Colour by a buff"] and not titles["Colour by a buff"], "one card for the buff colouring, for all frames")
+    assert(general["Colour by a buff"] and not titles["Färbung durch einen Buff"], "one card for the buff colouring, for all frames")
     -- Every window has its texts; the group's card stands on its own page with a designer line.
     for _, a in ipairs({ "player", "target", "tot", "focus", "pet", "boss" }) do
         uf.SetArea(a)
@@ -4206,12 +4205,7 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
         assert(found.visible and found.n.rows >= 6, a .. ": its texts")
         assert(P.AreaFrame(a) == a, a .. ": designer frame")
     end
-    local size, lead = false, false
-    for _, sec in ipairs(f.sections) do
-        if sec.area == "party" and sec.key == "party/Texte und Anordnung" then size = true end
-        if sec.area == "party" and sec.bare then lead = true end
-    end
-    assert(size and lead and P.AreaFrame("party") ~= nil, "party: text card and designer line")
+    assert(P.AreaFrame("party") == "party" and OF.Raid.IsTier(P.AreaFrame("raid")), "the designer's window for each pick")
     -- The designer opens with the area's window, also the shared party setting.
     P.OpenDesigner("party")
     assert(OF.Designer.Current() == "party", "designer on the group")
@@ -4222,10 +4216,10 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     -- Search: a hit in another area shows that area and unfolds its card.
     f.SetArea("raid")
     local hit
-    for _, e in ipairs(St:Search("set up tiles")) do if e.key == "groupframes" then hit = e end end
+    for _, e in ipairs(St:Search("set up tiles")) do if e.key == "groupframes" and e.text:find("tiles") then hit = e end end
     assert(hit and hit.page:find("Group"), "hit names its area: " .. tostring(hit and hit.page))
     St:GoTo(hit)
-    assert(f.area == "party" and hit.obj.shown, "search opened the group area")
+    assert(f.area == "party" and f.CellOf(hit.obj).shown, "search opened the group area: " .. f.area .. tostring(hit.text))
     hit = nil
     f = uf
     for _, e in ipairs(St:Search("show pet frame")) do if e.key == "ownframes" then hit = e end end
@@ -4968,7 +4962,7 @@ test("Blizzard's frames: every part stands on the page where one looks for it (0
     assert(St.Resolve("tools", "move") == "move", "the old area of Werkzeuge is the page now")
     -- Right click "Alle Einstellungen": page and area of the frame.
     local Q = ns.QuickSettings
-    assert(Q.PageOf("RaidControl") == "groupframes" and St.AreaOf("groupframes", "RaidControl") == "party", "group tab")
+    assert(Q.PageOf("RaidControl") == "groupframes" and St.AreaOf("groupframes", "RaidControl") == "tab" and St.Page("groupframes").places.tab[2] == "Gruppen-Lasche", "group tab: its section")
     assert(Q.PageOf("Holder_buffs") == "auras" and St.AreaOf("auras", "Holder_buffs") == "general", "Blizzard's buffs")
     assert(Q.PageOf("Holder_bagbar") == "actionbars" and St.AreaOf("actionbars", "Holder_bagbar") == "micro", "bag bar")
     -- Blizzard's unit frames: no line in the sidebar, opened from "Einheitenfenster", which stays raised.
@@ -12504,24 +12498,25 @@ test("aura cards: the settings page and the designer edit the same entry", funct
         row = function(label, control) caps[sub .. "/" .. label] = last rowOf[sub .. "/" .. label] = control return control end,
         check = function(label, get, set, onChange) caps[sub .. "/" .. label] = { get = get, set = set, apply = onChange } end,
         custom = function(obj) rowOf[sub .. "/filters"] = obj return obj end }
-    local shared = OF.sharedAuraRow  -- the real page's row, kept for the links to it
-    OF.BuildGroupAuraOptions(s, page)
-    OF.sharedAuraRow = shared
+    for _, kind in ipairs({ "debuffs", "buffs" }) do
+        s.sub(kind == "debuffs" and "Debuffs" or "Buffs")
+        OF.BuildAuraRows(s, page, "party", kind, { check = kind == "debuffs" and "Debuffs an der Gruppe zeigen" or "Buffs an der Gruppe zeigen" })
+    end
     UI.Stepper, UI.Choice = oldS, oldC
-    for _, label in ipairs({ "Je Reihe", "Reihen", "Größe", "An der Seite", "Wachsen nach" }) do
+    for _, label in ipairs({ "Je Reihe", "Reihen", "Symbolgröße", "An der Seite", "Wachsen nach" }) do
         assert(caps["Debuffs/" .. label] and caps["Buffs/" .. label], "row " .. label .. " for both kinds")
     end
     assert(caps["Buffs/Buffs bis"] and not caps["Debuffs/Buffs bis"], "longest duration for buffs only")
     -- The filters: a switch with a sentence per filter, several at once, suggestions on top.
     local pick, pe = rowOf["Debuffs/filters"], OF.AuraEntry("party", "debuffs", true)
-    assert(pick and rowOf["Buffs/filters"] and #pick.rows == #OF.AURA_FILTERS.debuffs and #pick.presets == 3, "a list per kind")
+    assert(pick and rowOf["Buffs/filters"] and #pick.rows == #OF.AURA_FILTERS.debuffs and rowOf["Debuffs/Filter"], "a list per kind, and a choice of suggestions")
     local keepF, keepM = pe.filter, pe.more
     pe.filter, pe.more = "dispellable", nil
     pick:Refresh()
     local sw = {}
     for _, r in ipairs(pick.rows) do
         sw[r.key] = r
-        assert(r.hint.text ~= "" and r.hint.text ~= r.label.text, "a sentence under " .. r.key)
+        assert(r.help ~= "" and r.help ~= r.label.text, "a sentence for " .. r.key)
     end
     assert(sw.dispellable.checked and not sw.all.checked and not sw.boss.checked, "the stored filter is the one switched on")
     assert(pick.now.text == "Shown: Dispellable", "the line says what shows: " .. tostring(pick.now.text))
@@ -12546,8 +12541,12 @@ test("aura cards: the settings page and the designer edit the same entry", funct
     sw.all.scripts.OnClick(sw.all)
     assert(pe.filter == "all" and pe.more == nil, "all stands alone")
     -- A suggestion ticks its filters in one click.
-    pick.presets[1].scripts.OnClick(pick.presets[1])
-    assert(pe.filter == "mine" and pe.more.boss and not pe.more.cc, "healer: what I can remove, and boss auras")
+    local set = rowOf["Debuffs/Filter"]
+    set:Refresh()
+    assert(#set.source.get() > 0 and set.label.text == ns.L("Alles"), "the choice names what is stored: " .. tostring(set.label.text))
+    set.scripts.OnClick(set)
+    BorometerDropdownList.rows[1].scripts.OnClick(BorometerDropdownList.rows[1])
+    assert(pe.filter == "mine" and pe.more.boss and not pe.more.cc and set.label.text == ns.L("Heiler"), "healer: what I can remove, and boss auras")
     pe.filter, pe.more = keepF, keepM
     local function use(key, v)
         caps[key].set(v)
@@ -12567,7 +12566,7 @@ test("aura cards: the settings page and the designer edit the same entry", funct
     use("Buffs/An der Seite", "above")
     assert(els.buffs.side == "above" and els.buffs.growY == "up" and OF.AuraRoomAbove("party1") > 0, "side above makes room")
     assert(caps["Buffs/Wachsen nach"].get() == "right_up", "growth follows the side")
-    use("Debuffs/Größe", 26)
+    use("Debuffs/Symbolgröße", 26)
     assert(BorometerUnit_party1.auraEls.debuffs.buttons[1].w == 26, "size on the icons")
     -- The designer changes the entry: the page's rows read the new value and are refreshed.
     setPick("debuffs")
@@ -12579,7 +12578,7 @@ test("aura cards: the settings page and the designer edit the same entry", funct
     use("Debuffs/An der Seite", "left")
     assert(e.x == nil and e.side == "left" and e.grow == "left", "a side from the page puts it back at the frame")
     D.ResetElement("debuffs")
-    assert(els.debuffs ~= e and caps["Debuffs/Größe"].get() == 20 and caps["Debuffs/Je Reihe"].get() == 4,
+    assert(els.debuffs ~= e and caps["Debuffs/Symbolgröße"].get() == 20 and caps["Debuffs/Je Reihe"].get() == 4,
         "reset in the designer: the group's defaults, shown on the page")
     -- Switch on the page: off releases the containers, on brings them back.
     use("Debuffs/Debuffs an der Gruppe zeigen", false)
@@ -12727,11 +12726,11 @@ test("raid: a place per tier or one for all, quick settings, mover label", funct
     local b = R.Block("raid20")
     assert(BorometerUnitGroup_raid20.w == b.bw and BorometerUnitGroup_raid20.h == b.bh, "anchor as large as the block")
     local rows = ns.QuickSettings.RowsFor("Unit_raid30")
-    assert(#rows == 5 and rows[1].label == "Kachelbreite" and rows[2].label == "Kachelhöhe", "quick settings of the tier")
+    assert(#rows == 8 and rows[1].label == "Kachelbreite" and rows[2].label == "Kachelhöhe", "quick settings of the tier: the page's rows")
     rows[1].set(77)
     assert(OF.FrameConfig("raid30").width == 77 and OF.FrameConfig("raid20").width ~= 77, "the tier of that place")
     OF.FrameConfig("raid30").width = 80
-    assert(ns.QuickSettings.RowsFor("Unit_raid")[3].get() == OF.FrameConfig("raid20").perLine, "shared place: the tier in use")
+    assert(ns.QuickSettings.RowsFor("Unit_raid")[4].get() == OF.FrameConfig("raid20").perLine, "shared place: the tier in use")
 end)
 
 test("raid: the handle is as large as the tier's groups, the top left corner never moves", function()
@@ -15501,9 +15500,10 @@ test("unit frames: debuff colouring under \"Allgemein\", the group page leads th
     local open = ns.Config:Get("settingsopen").open
     local was = open["general/Färbung durch Debuffs"]
     open["general/Färbung durch Debuffs"] = nil
+    ns.SettingsWindow.SetAll(true)
     for _, area in ipairs({ "auras", "raidauras" }) do
         St:Open("groupframes", area)
-        local link = checkOf(St.Page("groupframes"), area, "Färbung durch Debuffs …")
+        local link = checkOf(St.Page("groupframes"), "allauras", "Färbung durch Debuffs …")
         assert(link and link:IsShown(), area .. ": the line that leads to the card")
         St.Page("ownframes").SetArea("boss")
         link.scripts.OnClick(link)
@@ -15513,6 +15513,7 @@ test("unit frames: debuff colouring under \"Allgemein\", the group page leads th
         open["general/Färbung durch Debuffs"] = nil
     end
     open["general/Färbung durch Debuffs"] = was
+    ns.SettingsWindow.SetAll(false)
     BorometerSettings:Hide()
 end)
 
@@ -15560,17 +15561,18 @@ test("unit frames: rows that have no effect are dimmed", function()
     local show = e.show
     e.show = false
     g:Refresh()
-    local size = rowOf(g, "auras", "Größe")
+    g.SetArea("party")
+    local size = rowOf(g, "auras", "Symbolgröße")
     local head = checkOf(g, "auras", "Buffs an der Gruppe zeigen")
     local pick
-    for _, it in ipairs(g.items) do if it.sec and it.sec.area == "auras" and it.obj.presets then pick = it.obj break end end
-    assert(size.disabled and pick.rows[1].disabled and pick.presets[1].disabled and not head.disabled, "debuffs off: their rows dim")
+    for _, it in ipairs(g.items) do if S.inArea(g, it, "auras") and it.obj.rows then pick = it.obj break end end
+    assert(size.disabled and pick.rows[1].disabled and rowOf(g, "auras", "Filter").disabled and not head.disabled, "debuffs off: their rows dim")
     e.show = true
     g:Refresh()
     assert(not size.disabled and not pick.rows[1].disabled, "on again")
     e.show = show
     -- Tile rows only with tiles, the gap with a list too.
-    local per, gap = rowOf(g, "party", "Je Reihe"), rowOf(g, "party", "Abstand")
+    local per, gap = rowOf(g, "party", "Je Reihe"), rowOf(g, "party", "Abstand der Fenster")
     o.party, o.partyStyle = true, "list"
     g:Refresh()
     assert(per.disabled and not gap.disabled, "a list has no tiles per row")
@@ -15664,6 +15666,7 @@ test("unit frames: joined choices read and write the old keys", function()
     pick(style, "list")
     assert(o.partyStyle == "list" and o.partyDir == "horizontal", "the direction is kept")
     -- Raid groups: a stored list with gaps works on until another step is chosen.
+    g.SetArea("raid")
     local shown = rowOf(g, "raid", "Gezeigte Raidgruppen")
     o.raid.groups = { true, true, false, false, true, false, false, false }
     g:Refresh()
@@ -15738,7 +15741,7 @@ test("unit frames: one card colours all windows by a buff", function()
 end)
 
 test("unit frames: sizes stand on the page under the old keys; cast bars and raid tiers lead to them", function()
-    local St, OF = ns.Settings, ns.OwnFramesModule
+    local St, OF, o = ns.Settings, ns.OwnFramesModule, ns.Config:Get("ownframes")
     St:Open("ownframes", "general")
     local f, g, c = St.Page("ownframes"), St.Page("groupframes"), St.Page("castbars")
     for _, a in ipairs({ "player", "target", "tot", "focus", "pet", "boss" }) do
@@ -15755,13 +15758,21 @@ test("unit frames: sizes stand on the page under the old keys; cast bars and rai
     assert(OF.Designer.Current() == "boss", "the designer opens with that window")
     OF.Designer._state():Hide()
     -- The raid tiers are the exception: their tile size stands on the tier card as well.
-    assert(rowOf(g, "raid", "Kachelbreite") and checkOf(g, "raid", "Abstände …") and checkOf(g, "raid", "Designer für diese Stufe öffnen"))
-    -- The gaps' button starts the move mode with the raid's quick settings.
-    local move, was, id = checkOf(g, "raid", "Abstände …"), ns.BlizzardPage.MoveOne, nil
+    assert(rowOf(g, "raid", "Kachelbreite") and rowOf(g, "raid", "Abstand der Kacheln") and rowOf(g, "raid", "Gruppenabstand"), "the gaps are rows now")
+    -- The head's button starts the move mode with the tier's block; with one place for all with that.
+    local was, id, keep = ns.BlizzardPage.MoveOne, nil, o.raid.samePlace
     ns.BlizzardPage.MoveOne = function(i) id = i end
-    move.scripts.OnClick(move)
-    ns.BlizzardPage.MoveOne = was
+    g.SetArea("raid")
+    o.raid.samePlace = false
+    g.head.buttons.move.scripts.OnClick(g.head.buttons.move)
     assert(id == "Unit_" .. OF.Raid.Tiers()[1].id, "the tier's block: " .. tostring(id))
+    o.raid.samePlace = true
+    g.head.buttons.move.scripts.OnClick(g.head.buttons.move)
+    ns.BlizzardPage.MoveOne, o.raid.samePlace = was, keep
+    assert(id == "Unit_raid", "one place for all")
+    g.head.buttons.designer.scripts.OnClick(g.head.buttons.designer)
+    assert(OF.Designer.Current() == OF.Raid.Tiers()[1].id, "the designer opens with that tier")
+    OF.Designer._state():Hide()
     assert(not rowOf(c, nil, "Abstand zum Fenster") and rowOf(c, nil, "Platz") and checkOf(c, nil, "Zauberleiste gestalten"))
     local place = checkOf(c, nil, "Abstand und Breite …")
     place.scripts.OnClick(place)
@@ -16077,10 +16088,10 @@ test("group auras: \"Für alle Auren\" sets group, raid tiers and bosses; raid a
     assert(#blocks >= 5 and blocks[#blocks].time == true, "single values stay without a click")
     local function all(field, v) for i, e in ipairs(blocks) do assert(e[field] == v, field .. " of block " .. i) end end
     local function pick(label, v)
-        local row = rowOf(f, "auras", label)
+        local row = rowOf(f, "allauras", label)
         for _, seg in ipairs(row.items) do if seg.value == v then seg.scripts.OnClick(seg) end end
     end
-    local time = checkOf(f, "auras", "Restzeit auf den Symbolen")
+    local time = checkOf(f, "allauras", "Restzeit auf den Symbolen")
     assert(time and not time.checked and not time.disabled, "shows the first block")
     time.scripts.OnClick(time)
     all("time", true)
@@ -16089,14 +16100,16 @@ test("group auras: \"Für alle Auren\" sets group, raid tiers and bosses; raid a
     pick("Maus auf den Symbolen", "tip")
     all("mouse", "tip")
     assert(OF.AuraEntry("boss", "buffs") == bossBuffs, "no block is made by it")
-    -- Each block keeps no row of its own for them; the links open the card.
-    for _, page in ipairs({ { "groupframes", "raidauras" }, { "ownframes", "boss" } }) do
+    -- Each block keeps no row of its own for them; the rows stand under both picks, the boss page links to them.
+    f.SetArea("raid")
+    assert(time:IsShown() and not rowOf(f, "raidauras", "Maus auf den Symbolen"), "the raid shows the same rows")
+    for _, page in ipairs({ { "ownframes", "boss" } }) do
         St:Open(page[1], page[2])
         local p = St.Page(page[1])
         assert(not rowOf(p, page[2], "Maus auf den Symbolen") and not rowOf(p, page[2], "Höchstens"), "gone from " .. page[2])
         local link = checkOf(p, page[2], "Für alle Auren …")
         link.scripts.OnClick(link)
-        assert(St.Page("groupframes"):IsShown() and f.area == "auras" and time:IsShown(), "the card is open")
+        assert(St.Page("groupframes"):IsShown() and f.here.key == "Auren an Gruppe, Raid und Boss" and time:IsShown(), "the section is open")
     end
     for i, e in ipairs(blocks) do e.time, e.sort, e.mouse = keep[i][1], keep[i][2], keep[i][3] end
     OF:ApplyChanged()
@@ -34567,14 +34580,14 @@ test("apply to all: texts of a unit frame go to the other single windows", funct
         without("ownframes", "Kraft", "Kosten des Zaubers am Kraftbalken des Spielers zeigen")
         open("ownframes", "groupframes", "party")
         for _, it in ipairs(ns.Settings.Page("groupframes").items) do
-            assert(not (it.obj.control and it.sec.title == ns.L("Texte und Anordnung")), "none on the group's texts")
+            assert(not (it.obj.control and it.sec.key == "Texte"), "none on the group's texts")
         end
     end)
 end)
 
 test("apply to all: aura blocks give a value to the blocks of their kind", function()
     kept("ownframes", function(o)
-        local OF, card = ns.OwnFramesModule, "auras/Auren an der Gruppe"
+        local OF, card = ns.OwnFramesModule, "Auren"
         open("ownframes", "groupframes", "auras")
         local keys = {}
         for _, t in ipairs(OF.Raid.Tiers()) do keys[#keys + 1] = t.id end
@@ -34594,7 +34607,7 @@ test("apply to all: aura blocks give a value to the blocks of their kind", funct
             end
             return w
         end
-        click("ownframes", "groupframes", card, "Größe", want({ size = 31 }))
+        click("ownframes", "groupframes", card, "Symbolgröße", want({ size = 31 }))
         click("ownframes", "groupframes", card, "Je Reihe", want({ perRow = 5, max = 10 }))
         click("ownframes", "groupframes", card, "Reihen", want({ max = 15 }))
         click("ownframes", "groupframes", card, "An der Seite", want({ side = "above", growY = "up" }, "boss"))
@@ -34616,12 +34629,12 @@ test("apply to all: aura blocks give a value to the blocks of their kind", funct
                 w["frames." .. k .. ".elements.buffs.size"] = 33
             end
         end
-        click("ownframes", "groupframes", card, "Größe", w, 2)
+        click("ownframes", "groupframes", card, "Symbolgröße", w, 2)
         assert(o.frames.boss.elements.buffs == nil, "no block made up")
         -- Switched off: the rows and their buttons are dim.
         mine.show = false
         ns.Settings.Page("groupframes"):Refresh()
-        local b, row = button("groupframes", card, "Größe")
+        local b, row = button("groupframes", card, "Symbolgröße")
         assert(b.disabled and row.disabled, "a dim row has a dim button")
         local before = snap(o)
         b.scripts.OnClick(b)
@@ -34664,12 +34677,9 @@ test("apply to all: cast bars, raid tiers", function()
         -- Raid tiers.
         o.raid.enabled = true
         open("ownframes", "groupframes", "raid")
-        for _, sec in ipairs(ns.Settings.Page("groupframes").sections) do
-            if sec.title == ns.L("Stufen nach Raidgröße") then card = sec.key end
-        end
         local tiers = OF.Raid.Tiers()
         assert(#tiers > 1, "several tiers")
-        local _, choice = button("groupframes", card, "Stufe bearbeiten")
+        local size, act, choice = "Größe und Platz", "Verhalten", ns.Settings.Page("groupframes").head.second.pick
         choice.scripts.OnClick(choice)
         BorometerDropdownList.rows[2].scripts.OnClick(BorometerDropdownList.rows[2])
         local mine = OF.FrameConfig(tiers[2].id)
@@ -34683,12 +34693,11 @@ test("apply to all: cast bars, raid tiers", function()
             local c = OF.FrameConfig(t.id)
             if i ~= 2 then c.orient, c.perLine, c.sort, c.style = "columns", 5, "index", nil end
         end
-        click("ownframes", "groupframes", card, "Raidgruppen", want("orient", "rows"))
-        click("ownframes", "groupframes", card, "Gruppen je Reihe", want("perLine", 3))
-        click("ownframes", "groupframes", card, "Sortierung", want("sort", "name"))
-        click("ownframes", "groupframes", card, "Design", want("style", "flat"))
-        without("groupframes", card, "Stufe bearbeiten")
-        without("groupframes", card, "Gilt bis Spielerzahl")
+        click("ownframes", "groupframes", size, "Raidgruppen", want("orient", "rows"))
+        click("ownframes", "groupframes", size, "Gruppen je Reihe", want("perLine", 3))
+        click("ownframes", "groupframes", act, "Sortierung", want("sort", "name"))
+        click("ownframes", "groupframes", size, "Design", want("style", "flat"))
+        without("groupframes", "Raidstufe", "Gilt bis Spielerzahl")
     end)
 end)
 
@@ -35525,7 +35534,16 @@ test("aura filters: the picker writes hide and the line names it", function()
         assert(e.filter == "all" and e.more == nil and e.hide.cc and pick.now.text == "Shown: All without Loss of control", tostring(pick.now.text))
         assert(flat(plans("debuffs", e, "party")) == "HARMFUL|!CROWD_CONTROL {}", flat(plans("debuffs", e, "party")))
         -- A suggestion is a whole choice.
-        pick.presets[1].scripts.OnClick(pick.presets[1])
+        local set = OF.AuraPresetPicker(parent, "debuffs", function() return e end, function() end)
+        set:Refresh()
+        assert(set.label.text == "All without Loss of control", "its own words for a selection of one's own: " .. set.label.text)
+        local own = set.source.get()
+        set.scripts.OnClick(set)
+        BorometerDropdownList.rows[1].scripts.OnClick(BorometerDropdownList.rows[1])
+        assert(set.label.text == ns.L("Heiler"))
+        set.source.set(own)
+        assert(e.filter == "all" and e.hide.cc and e.more == nil, "a value holds the whole selection")
+        set.source.set("mine,boss")
         assert(e.filter == "mine" and e.more.boss and e.hide == nil, "a suggestion hides nothing")
         -- Switched off again: the field goes.
         sw.cc.hide.scripts.OnClick(sw.cc.hide)
@@ -35780,7 +35798,7 @@ test("aura roles: the card marks the role, one click is one undo step, opening s
         assert(#said == 9 and said[1] == "Group, Debuffs: Loss of control + Boss auras", tostring(said[1]))
         U.Clear()
         -- The links open the card.
-        for _, page in ipairs({ { "groupframes", "raidauras" }, { "ownframes", "general" } }) do
+        for _, page in ipairs({ { "ownframes", "general" } }) do
             St:Open(page[1], page[2])
             local link
             for _, it in ipairs(St.Page(page[1]).items) do
@@ -35788,7 +35806,7 @@ test("aura roles: the card marks the role, one click is one undo step, opening s
             end
             assert(link and link:IsShown(), page[2] .. ": the link")
             link.scripts.OnClick(link)
-            assert(f:IsShown() and f.area == "auras" and row:IsShown(), "the card is open")
+            assert(f:IsShown() and f.here.key == "Auren an Gruppe, Raid und Boss" and row:IsShown(), "the section is open")
         end
         BorometerSettings:Hide()
     end)
@@ -37669,6 +37687,119 @@ test("quick settings: the rows of 'Größe und Platz' come from the page's list"
     assert(Q.IsOpen(), "opens beside the bar")
     BorometerQuickSettings:Hide()
     f.SetArea("player")
+    BorometerSettings:Hide()
+end)
+end
+
+-- Settings, stage 2: group, cast bars, auras, bars, cooldowns, swing timer, meter, experience bar.
+do
+local St = ns.Settings
+-- Every config value the rows of a page read, over all its picks: { ["section.key"] = true }.
+local function readBy(f)
+    local read, mine = {}, {}
+    for _, fr in ipairs(S.frames) do
+        local get = rawget(fr, "source") and fr.source.get or rawget(fr, "get")
+        local up, n = fr, 0
+        while type(get) == "function" and up and n < 30 do
+            if up == f or up == f.head then mine[#mine + 1] = get break end
+            up, n = up.parent, n + 1
+        end
+    end
+    local function watch(t, path)
+        return setmetatable({}, { __index = function(_, k)
+            local v, p = t[k], path .. "." .. tostring(k):gsub("^raid%d+b*$", "raid"):gsub("^%d+$", "#")
+            read[p] = true
+            -- A list is handed out as it is: Lua 5.1 cannot walk a stand-in for one.
+            return type(v) == "table" and v[1] == nil and watch(v, p) or v
+        end })  -- no writes: they stay in the stand-in
+    end
+    local Get, was = ns.Config.Get, f.area
+    for _, a in ipairs(#f.areas > 0 and f.areas or { {} }) do
+        if a.key then f.SetArea(a.key) end
+        ns.Config.Get = function(self, section) return watch(Get(self, section), section) end
+        for _, get in ipairs(mine) do pcall(get) end
+        ns.Config.Get = Get
+    end
+    f.SetArea(was)
+    return read
+end
+-- want = { ["section or path"] = "key key …" }: every one has a row on the page.
+local function everyKey(page, want)
+    St:Open(page)
+    local f = St.Page(page)
+    local read, missing = readBy(f), {}
+    for path, keys in pairs(want) do
+        for k in keys:gmatch("%S+") do if not read[path .. "." .. k] then missing[#missing + 1] = path .. "." .. k end end
+    end
+    assert(#missing == 0, page .. ": no row reads " .. table.concat(missing, ", "))
+    return f
+end
+-- Rows shown per pick in "Einfach": a short page.
+local function short(f, least, most)
+    ns.SettingsWindow.SetAll(false)
+    for _, a in ipairs(#f.areas > 0 and f.areas or { {} }) do
+        if a.key then f.SetArea(a.key) end
+        local n = 0
+        for _, c in ipairs(f.cells) do if c.shown and not c.isSub then n = n + 1 end end
+        assert(n >= least and n <= most, tostring(a.key) .. ": " .. n .. " rows")
+    end
+    if f.areas[1] then f.SetArea(f.areas[1].key) end
+end
+-- The section of that name is the first or the last of the page.
+local function order(f, first, last)
+    assert(f.sections[1].key == first and f.sections[#f.sections].key == last, f.sections[1].key .. " … " .. f.sections[#f.sections].key)
+end
+-- The page's rows of "Größe und Platz" stand beside the element in the edit mode too.
+local function quickRows(f, id, area)
+    local have = {}
+    for _, c in ipairs(f.cells) do if c.sec.key == "Größe und Platz" and (c.only == nil or c.only[area]) then have[c.name] = true end end
+    local n = 0
+    for _, r in ipairs(ns.QuickSettings.RowsFor(id)) do
+        if r.kind ~= "button" then
+            n = n + 1
+            assert(have[ns.L(r.label)], id .. ": not on the page: " .. r.label)
+        end
+    end
+    assert(n > 0 and #ns.SizeRows.For(id) == n, id .. ": one list")
+end
+
+test("group page: every old setting has its row; the auras stand with their window, sizes are one list", function()
+    local aura = "show filter more hide size perRow max side grow growY x"
+    local f = everyKey("groupframes", {
+        ownframes = "party partyAlways partyGap partyInRaid partyPerRow partySelf partyStyle",
+        ["ownframes.frames.party"] = "width health power scale showName showLevel showHealth text layout showPower textSize",
+        ["ownframes.frames.party.elements.debuffs"] = aura .. " ownSize time sort mouse",
+        ["ownframes.frames.raid"] = "width health power scale orient perLine gap groupGap sort",
+        ["ownframes.frames.raid.elements.debuffs"] = aura .. " ownSize",
+        ["ownframes.frames.raid.elements.buffs"] = aura .. " maxDur",
+        ["ownframes.raid"] = "enabled samePlace inParty groups tiers",
+        raidcontrol = "enabled",
+    })
+    order(f, "Größe und Platz", "Verhalten")
+    short(f, 10, 26)
+    quickRows(f, "Unit_party", "party")
+    local R = ns.OwnFramesModule.Raid
+    local active = R.IsActive
+    R.IsActive = function() return true end
+    quickRows(f, "Unit_raid20", "raid")
+    R.IsActive = active
+    -- Old links: a window's auras, the group tab.
+    for _, e in ipairs({ { "raidauras", "raid", "Auren" }, { "auras", "party", "Auren" }, { "tab", "party", "Gruppen-Lasche" } }) do
+        St:Open("groupframes", e[1])
+        assert(f.area == e[2] and f.here.key == e[3], e[1] .. ": " .. f.area .. "/" .. f.here.key)
+    end
+    -- The raid's tier: the rows follow it, an unknown one falls back without being forgotten.
+    f.SetArea("raid")
+    local tiers, pick = R.Tiers(), f.head.second.pick
+    local width
+    for _, c in ipairs(f.cells) do if c.name == ns.L("Kachelbreite") then width = c.control end end
+    pick.scripts.OnClick(pick)
+    BorometerDropdownList.rows[#tiers].scripts.OnClick(BorometerDropdownList.rows[#tiers])
+    assert(R.Picked() == tiers[#tiers].id and width.get() == ns.OwnFramesModule.FrameConfig(tiers[#tiers].id).width, "the last tier")
+    ns.FlatRow.Default(R.Picked)
+    assert(R.Picked() == tiers[#tiers].id, "reading the defaults does not change the pick")
+    pick.source.set(tiers[1].id)
+    f.SetArea("party")
     BorometerSettings:Hide()
 end)
 end

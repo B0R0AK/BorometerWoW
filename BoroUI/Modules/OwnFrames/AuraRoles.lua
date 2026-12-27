@@ -92,9 +92,8 @@ function OF.AuraRoleLines(role)
     return lines
 end
 
--- The card, on the page "Gruppe und Raid".
+-- The row on the page "Gruppe und Raid".
 function OF.BuildAuraRoles(s, f)
-    s.section("Aurenfilter nach Rolle", "Setzt die Filter an Gruppe, Raid, Ziel, Fokus, Boss und Spieler; Größe und Platz bleiben")
     local choice = ns.UI.Choice(f, OF.AURA_ROLES, OF.AuraRole, OF.SetAuraRole, function()
         OF:ApplyChanged()
         s.refresh()
@@ -109,15 +108,16 @@ function OF.BuildAuraRoles(s, f)
         end)
         b:HookScript("OnLeave", function() GameTooltip:Hide() end)
     end
-    OF.auraRoleRow = s.row("Filter für", choice)
+    choice.FitTo = false  -- always three buttons: each has its own tooltip
+    OF.auraRoleRow = s.row("Aurenfilter nach Rolle", choice)
+    s.note("Setzt die Filter an Gruppe, Raid, Ziel, Fokus, Boss und Spieler; Größe und Platz bleiben")
     s.note("Eine Rolle ist markiert, solange alle Filter ihr entsprechen. Es ändern sich nur Aurenblöcke, die es schon gibt; an Ziel, Fokus und Spieler legst du sie im Designer an. „Ausblenden“ wird dabei zurückgesetzt.")
 end
--- The way to the card from other areas.
+-- The way to it from other pages.
 function OF.AuraRolesLink(s)
-    s.bare()
-    s.action("Aurenfilter nach Rolle …", 210, "Heiler, Tank oder Schaden: Seite „Gruppe und Raid“, Bereich „Auren der Gruppe“", function()
-        -- A card of the settings window: the options are loaded while it shows.
-        ns.Settings:Open("groupframes", "auras")
-        ns.Settings:GoTo({ key = "groupframes", area = "auras", obj = OF.auraRoleRow })
+    s.action("Aurenfilter nach Rolle …", 210, "Heiler, Tank oder Schaden: Seite „Gruppe und Raid“", function()
+        -- A row of the settings window: the options are loaded while it shows.
+        ns.Settings:Open("groupframes", "allauras")
+        ns.Settings:GoTo({ key = "groupframes", area = "allauras", obj = OF.auraRoleRow })
     end)
 end

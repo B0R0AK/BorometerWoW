@@ -32,6 +32,7 @@ end
 
 -- o.title; o.switch = { label, get, set, hint, reload }; o.buttons = { { id, "Text", width,
 -- onClick, "Satz" } }; o.copy = { choices(), run(from) }; o.preview(head, f) gives a frame.
+-- o.second = { label, area, choices, get, set }: a second picker beside the first, only for one area.
 -- s, f: the sheet of the page (FlatSheet.lua).
 function H.Attach(s, f, o)
     local UI = ns.UI
@@ -99,6 +100,20 @@ function H.Attach(s, f, o)
         local function get() return f.area end
         head.chips = UI.Chips(head, 700, names, get, f.SetArea)
         head.pick = UI.Dropdown(head, 200, names, get, f.SetArea)
+    end
+    if o.second then
+        local box = CreateFrame("Frame", nil, head)
+        box:SetHeight(BUTTON_H)
+        local cap = Theme:Text(box, nil, C.dim, "label")
+        cap:SetPoint("LEFT", 0, 0)
+        cap:SetText(L(o.second.label))
+        local x = math.max(30, cap:GetStringWidth() or 0) + 10
+        box.pick = UI.Dropdown(box, 190, o.second.choices, o.second.get, o.second.set, f.Reread)
+        box.pick:SetPoint("LEFT", x, 0)
+        box.pick.undoName = L(o.second.label)
+        box:SetWidth(x + 190)
+        s.watch(box.pick)
+        head.second = box
     end
     if o.preview then head.preview = o.preview(head, f) end
     -- Small window: which section shows.
@@ -172,6 +187,7 @@ function H.Attach(s, f, o)
         f.marked = nil
         if head.chips then head.chips:Refresh() head.pick:Refresh() end
         for _, b in ipairs(list) do if b.Refresh then b:Refresh() end end
+        if head.second and head:IsShown() then ns.Settings.Fit() end  -- it comes and goes with the pick
     end
 
     -- Places the parts for the width w (small: the strip); returns the height.
@@ -191,6 +207,15 @@ function H.Attach(s, f, o)
             if small then head.pick:SetWidth(w) end
             pick:Refresh()
             y = y - (pick:GetHeight() or 30) - 8
+        end
+        if head.second then
+            local on = f.area == o.second.area
+            head.second:SetShown(on)
+            head.second:ClearAllPoints()
+            if small then
+                head.second:SetPoint("TOPLEFT", 0, y)
+                if on then y = y - BUTTON_H - 8 end
+            else head.second:SetPoint("LEFT", head.chips, "RIGHT", 20, 0) end
         end
         if small then
             head.part:ClearAllPoints()

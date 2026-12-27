@@ -19,10 +19,10 @@ function OF.AuraChanged(from)
     end
 end
 
--- The filters of one aura kind as a list: a switch and a plain sentence per filter, suggestions
--- on top, and a line that says what shows now. entry(make): the aura entry; presets: false = none.
+-- The filters of one aura kind as a list: a switch per filter with its sentence as tooltip, and a
+-- line that says what shows now. entry(make): the aura entry.
 -- Beside each filter a second switch "Ausblenden": its auras stay out of the whole block.
-local ROW_H, HIDE_W = 40, 120
+local ROW_H, HIDE_W = 26, 120
 OF.AURA_HIDE_HELP = "„Ausblenden“ nimmt die Auren eines Filters aus dem ganzen Block, egal was sonst gezeigt wird."
 local NO_HIDE = "Blizzard kann diesen Filter nicht umkehren, deshalb lässt er sich nicht ausblenden."
 
@@ -45,36 +45,46 @@ function OF.AuraShownText(kind, e)
     if #out > 0 then text = L("%s ohne %s"):format(text, table.concat(out, ", ")) end
     return text
 end
-function OF.AuraFilterPicker(parent, width, kind, entry, apply, presets)
+-- The suggestions as one choice. A value is the filters in one word ("mine,boss"); a selection of
+-- the player's own is one more step, named by what it shows.
+local function filterWord(kind, e)
+    local word = table.concat(OF.AuraFilterList(kind, e), ",")
+    local out = table.concat(OF.AuraHiddenList(kind, e), ",")
+    return out ~= "" and word .. "|" .. out or word
+end
+local function filterSet(text)
+    local set = {}
+    for name in text:gmatch("[^,]+") do set[name] = true end
+    return set
+end
+function OF.AuraPresetPicker(parent, kind, entry, apply, presets)
+    return ns.UI.Dropdown(parent, 168, function()
+        local out, now, known = {}, filterWord(kind, entry()), false
+        for i, p in ipairs(presets or OF.AURA_PRESETS[kind]) do
+            local e = {}
+            OF.SetAuraFilters(kind, e, filterSet(table.concat(p[2], ",")), {})
+            out[i] = { filterWord(kind, e), p[1] }
+            known = known or out[i][1] == now
+        end
+        if not known then out[#out + 1] = { now, OF.AuraShownText(kind, entry()) } end
+        return out
+    end, function() return filterWord(kind, entry()) end, function(v)
+        local show, out = v:match("^([^|]*)|?(.*)$")
+        OF.SetAuraFilters(kind, entry(true), filterSet(show), filterSet(out))
+    end, apply)
+end
+function OF.AuraFilterPicker(parent, width, kind, entry, apply)
     local UI, Theme, C = ns.UI, ns.Theme, ns.Theme.color
     local filters, help = OF.AURA_FILTERS[kind], OF.AURA_FILTER_HELP[kind]
     local labelOf = {}
     for _, choice in ipairs(filters) do labelOf[choice[1]] = L(choice[2]) end
     local box = CreateFrame("Frame", nil, parent)
+    box.minWidth = 300
     local function store(set, hide)
         OF.SetAuraFilters(kind, entry(true), set, hide)
         apply()
     end
     local y = 0
-    box.presets = {}
-    if presets ~= false then
-        local cap = Theme:Text(box, nil, C.dim, "label")
-        cap:SetPoint("TOPLEFT", 0, -5)
-        cap:SetText(L("Vorschlag"))
-        local x = 80
-        for _, p in ipairs(presets or OF.AURA_PRESETS[kind]) do
-            local b = UI.Button(box, p[1], 124, function()
-                local set = {}
-                for _, name in ipairs(p[2]) do set[name] = true end
-                -- A suggestion is a whole choice: nothing stays hidden.
-                store(set, {})
-            end)
-            b:SetPoint("TOPLEFT", x, 0)
-            box.presets[#box.presets + 1] = b
-            x = x + 130
-        end
-        y = -32
-    end
     -- What shows now, in the words of the list.
     local now = Theme:Text(box, nil, C.text, "label")
     now:SetPoint("TOPLEFT", 0, y - 2)
@@ -96,20 +106,21 @@ function OF.AuraFilterPicker(parent, width, kind, entry, apply, presets)
                 store(set)
             end)
         row:SetPoint("TOPLEFT", 0, y)
-        local hint = Theme:Text(box, nil, C.dimmer, "hint")
-        hint:SetPoint("TOPLEFT", 34, y - 21)
-        hint:SetWidth(width - 34)
-        hint:SetJustifyH("LEFT")
-        hint:SetWordWrap(false)
-        hint:SetText(L(help[name]))
-        row.hint, row.key, row.german = hint, name, choice[2]
+        row.help, row.key, row.german = L(help[name]), name, choice[2]
+        row:HookScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+            GameTooltip:SetText(L(choice[2]))
+            Theme:TipLine(GameTooltip, self.help, true)
+            GameTooltip:Show()
+        end)
+        row:HookScript("OnLeave", function() GameTooltip:Hide() end)
         box.rows[#box.rows + 1] = row
         if name ~= "all" then
             local hide = UI.Check(box, HIDE_W, "Ausblenden", function() return OF.AuraHiddenSet(entry())[name] == true end,
                 function(on)
                     if OF.AuraCanHide(kind, name) then OF.SetAuraHidden(kind, entry(true), name, on) end
                 end, apply)
-            hide:SetPoint("TOPLEFT", width - HIDE_W, y)
+            hide:SetPoint("TOPRIGHT", 0, y)
             hide.undoLabel = function() return L(choice[2]) .. ": " .. L("Ausblenden") end
             -- A filter the game cannot turn around: dimmed, the reason on hover.
             hide:HookScript("OnEnter", function(self)
@@ -121,7 +132,6 @@ function OF.AuraFilterPicker(parent, width, kind, entry, apply, presets)
             end)
             hide:HookScript("OnLeave", function() GameTooltip:Hide() end)
             row.hide = hide
-            hint:SetWidth(width - 34 - HIDE_W - 8)
         end
         y = y - ROW_H
     end
@@ -129,10 +139,17 @@ function OF.AuraFilterPicker(parent, width, kind, entry, apply, presets)
     hideHelp:SetPoint("TOPLEFT", 0, y - 2)
     hideHelp:SetWidth(width)
     hideHelp:SetJustifyH("LEFT")
-    hideHelp:SetWordWrap(false)
+    hideHelp:SetWordWrap(true)
     hideHelp:SetText(L(OF.AURA_HIDE_HELP))
-    y = y - 22
+    y = y - 34
     box:SetSize(width, -y)
+    function box:FitWidth(w)
+        w = math.min(w, width)
+        self:SetWidth(w)
+        now:SetWidth(w)
+        hideHelp:SetWidth(w)
+        for _, row in ipairs(self.rows) do row:SetWidth(row.hide and w - HIDE_W - 8 or w) end
+    end
     -- The mouse stays on a dimmed "Ausblenden": its tooltip says why.
     local function paintHide(row, on)
         if not row.hide then return end
@@ -143,7 +160,6 @@ function OF.AuraFilterPicker(parent, width, kind, entry, apply, presets)
     local enabled = true
     function box:SetEnabled(on)
         enabled = on ~= false
-        for _, b in ipairs(self.presets) do b:SetEnabled(on) end
         for _, row in ipairs(self.rows) do
             row:SetEnabled(on)
             paintHide(row, enabled)
@@ -204,11 +220,13 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
     end
     s.check(opts.check, shown, set("show"), apply)
     s.needs(shown)
-    -- Which auras show: the list of filters, several at once.
-    local pick = OF.AuraFilterPicker(f, s.inner or 560, kind, entry, apply, opts.presets)
+    s.row("Filter", OF.AuraPresetPicker(f, kind, entry, apply, opts.presets))
+    s.note("Mehrere Filter zugleich stehen im selben Block hintereinander. Die Zahl der Symbole gilt dann je Filter; ein Symbol steht nur beim ersten Filter, der es zeigt. Einzeln stellst du sie in der Liste darunter ein.")
+    s.fine()
+    local pick = OF.AuraFilterPicker(f, s.inner or 500, kind, entry, apply)
     s.custom(pick, pick:GetHeight() + 8)
     for _, row in ipairs(pick.rows) do
-        if s.search then s.search(row.german, row) end
+        if s.search then s.search(row.german, pick, row.help) end
     end
     s.peers(peers)
     -- Icons per row and rows.
@@ -221,16 +239,16 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
         local e = entry(true)
         e.max = v * value(e, kind, "perRow")
     end, 1, 10, 1, tostring, apply))
-    s.row("Größe", UI.Stepper(f, get("size"), set("size"), 8, 40, 1, px, apply))
     if kind == "debuffs" then
-        s.fine()
         s.peers(nil)
         -- Own debuffs first and larger (0 = off).
         s.row("Eigene größer", UI.Stepper(f, function() return tonumber(value(entry(), kind, "ownSize")) or 0 end,
             function(v) entry(true).ownSize = v > 0 and v or nil end, 0, 60, 1, OF.AuraOwnText, apply, { edit = true }))
+        s.note("Nur mit einem einzigen Filter")
         s.peers(peers)
-        s.fineEnd()
     end
+    s.fineEnd()
+    s.row("Symbolgröße", UI.Stepper(f, get("size"), set("size"), 8, 40, 1, px, apply))
     -- A free designer place shows as no side.
     s.row("An der Seite", UI.Choice(f, opts.sides or OF.AURA_SIDES, function()
         local e = entry()
@@ -241,6 +259,7 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
         if frameKey() == "boss" and v ~= "left" and v ~= "right" then return false end
         OF.SetAuraSide(entry(true), kind, v)
     end, apply))
+    if opts.sideNote then s.note(opts.sideNote) end
     s.fine()
     s.row("Wachsen nach", UI.Choice(f, OF.AURA_GROW_GRID, function()
         local e = entry()
@@ -250,7 +269,6 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
         local e = entry(true)
         e.grow, e.growY = (v:gsub("_up$", "")), v:find("_up$") and "up" or nil
     end, apply))
-    s.fineEnd()
     s.peers(nil)
     if kind == "buffs" then
         -- Longest buff duration.
@@ -258,7 +276,9 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
             local e = entry()
             return e and tonumber(e.maxDur) or 0
         end, function(v) entry(true).maxDur = v > 0 and v or nil end, 0, 3600, 10, upTo, apply, { edit = true }))
+        s.note("„Buffs bis“ blendet längere Buffs aus, z. B. 60 s: HoTs und Schaden-Cooldowns bleiben, Mal der Wildnis oder Seelenstärke verschwinden. Aus = keine Grenze.")
     end
+    s.fineEnd()
     s.needs(nil)
     -- Follow changes made in the designer.
     OF.OnAuraChanged(f, function() if f:IsVisible() then s.refresh() end end)
@@ -283,57 +303,24 @@ function OF.SharedAura(field, default)
     end, function(v) eachBlock(function(e) e[field] = v end) end
 end
 
--- Card "Für alle Auren": what is the same on every block. It stands once, on the group's area.
-local function sharedCard(s, f)
+-- What is the same on every aura block, on the page "Gruppe und Raid".
+function OF.BuildSharedAuras(s, f)
     local UI = ns.UI
     local function apply()
         OF:ApplyChanged()
         s.refresh()
         OF.AuraChanged(f)
     end
-    s.section("Für alle Auren", "Einmal für die Auren an Gruppe, Raid (alle Stufen) und Bossen")
     local get, set = OF.SharedAura("time", false)
     OF.sharedAuraRow = s.check("Restzeit auf den Symbolen", get, set, apply)
+    s.note("Ein Klick hier setzt den Wert in allen Blöcken. Einen einzelnen Block stellst du im Designer anders ein.")
+    s.fine()
     get, set = OF.SharedAura("sort", "auto")
     s.row("Reihenfolge der Auren", UI.Choice(f, OF.AURA_SORTS, get, set, apply))
     get, set = OF.SharedAura("mouse", "full")
     s.row("Maus auf den Symbolen", UI.Choice(f, OF.AURA_MOUSE, get, set, apply))
     s.note("Maus auf den Symbolen: „Nur Tooltip“ lässt Klicks auf das Fenster darunter durch. „Keine Maus“ lässt auch Mouseover-Makros durch, zeigt aber keinen Tooltip.")
-    s.note("Ein Klick hier setzt den Wert in allen Blöcken. Einen einzelnen Block stellst du im Designer anders ein.")
-end
--- The way to that card, for the raid and boss cards.
-local function sharedLink(s)
-    s.action("Für alle Auren …", 190, "Restzeit, Reihenfolge und Maus: einmal für Gruppe, Raid und Bosse", function()
-        ns.Settings:Open("groupframes", "auras")
-        ns.Settings:GoTo({ key = "groupframes", area = "auras", obj = OF.sharedAuraRow })
-    end)
-end
-
--- Card of the party rows.
-function OF.BuildGroupAuraOptions(s, f)
-    s.section("Auren an der Gruppe", "Debuffs und Buffs an jedem Gruppenfenster; dieselben Elemente wie im Designer", true)
-    s.sub("Debuffs")
-    OF.BuildAuraRows(s, f, "party", "debuffs", { check = "Debuffs an der Gruppe zeigen" })
-    s.sub("Buffs")
-    OF.BuildAuraRows(s, f, "party", "buffs", { check = "Buffs an der Gruppe zeigen" })
-    s.note("Mehrere Filter zugleich stehen im selben Block hintereinander. Die Zahl der Symbole gilt dann je Filter; ein Symbol steht nur beim ersten Filter, der es zeigt. „Ausblenden“ nimmt die Auren eines Filters ganz aus dem Block. Mit mehreren Filtern gibt es keine größeren eigenen Debuffs.")
-    s.note("„Buffs bis“ blendet längere Buffs aus, z. B. 60 s: HoTs und Schaden-Cooldowns bleiben, Mal der Wildnis oder Seelenstärke verschwinden. Aus = keine Grenze.")
-    s.note("„Oben“ setzt den Block über das Gruppenfenster oder die Kachel; die Gruppe rückt dafür auseinander. „Innen“ füllt aus der Ecke, die „Wachsen nach“ vorgibt. Im Designer (Fenster „Gruppe“) lässt sich jeder Block frei ziehen und nach Zaubern filtern; „Seite“ setzt ihn wieder ans Fenster.")
-    sharedCard(s, f)
-end
-
--- Card of a raid tier (tier: getter of the tier chosen on the page).
--- pick: adds the row that chooses the tier, right under the card's head.
-function OF.BuildRaidAuraOptions(s, f, tier, pick)
-    s.section("Auren an den Raidkacheln", "Debuffs und Buffs der gewählten Stufe; dieselben Elemente wie im Designer")
-    if pick then pick() end
-    s.sub("Debuffs")
-    OF.BuildAuraRows(s, f, tier, "debuffs", { check = "Debuffs an den Raidkacheln zeigen" })
-    s.sub("Buffs")
-    OF.BuildAuraRows(s, f, tier, "buffs", { check = "Buffs an den Raidkacheln zeigen" })
-    s.note("Mehrere Filter zugleich stehen im selben Block hintereinander. Die Zahl der Symbole gilt dann je Filter; ein Symbol steht nur beim ersten Filter, der es zeigt. „Ausblenden“ nimmt die Auren eines Filters ganz aus dem Block.")
-    sharedLink(s)
-    s.note("Jede Stufe hat ihre eigenen Auren. Ausgeschaltete Auren kosten nichts: BoroUI baut ihre Anzeige erst, wenn sie an sind und die Kachel einen Spieler zeigt.")
+    s.fineEnd()
 end
 
 -- Card of the boss frames.
@@ -342,6 +329,9 @@ function OF.BuildBossAuraOptions(s, f)
     OF.BuildAuraRows(s, f, "boss", "debuffs", { check = "Debuffs an den Bossen zeigen",
         sides = { { "left", "Links" }, { "right", "Rechts" } },
         presets = { { "Nur meine", { "own" } }, { "Alles", { "all" } } } })
-    sharedLink(s)
+    s.action("Für alle Auren …", 190, "Restzeit, Reihenfolge und Maus: einmal für Gruppe, Raid und Bosse", function()
+        ns.Settings:Open("groupframes", "allauras")
+        ns.Settings:GoTo({ key = "groupframes", area = "allauras", obj = OF.sharedAuraRow })
+    end)
     s.note("Blizzard zeigt die Auren der Bosse auch im Kampf, BoroUI gibt nur Form und Platz vor. Im Designer (Fenster „Boss“) lässt sich der Block frei ziehen und filtern; „Seite“ setzt ihn wieder neben das Fenster.")
 end

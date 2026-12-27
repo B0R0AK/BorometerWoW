@@ -31,7 +31,8 @@ local function link(parent, onClick)
 end
 
 -- opts.areas = { { key, "Name" }, ... }: what the picker in the page's head offers.
--- opts.shared: the area with the settings for all the others.
+-- opts.shared: the area with the settings for all the others; opts.sharedText: the line that leads there.
+-- opts.places = { oldArea = { area, "Section" }, ... }: old links to an area that is a section now.
 function S.Sheet(opts)
     opts = opts or {}
     local f = CreateFrame("Frame", nil, opts.parent)
@@ -48,6 +49,7 @@ function S.Sheet(opts)
     end
     f.area = opts.area or (f.areas[1] and f.areas[1].key)
     f.sheetW = 640
+    f.places = opts.places or {}
 
     -- What the next rows get.
     local cur, last, only, pred, reason, peers, more, join
@@ -300,10 +302,22 @@ function S.Sheet(opts)
     end
     -- The picker: another window. A key the page does not have is ignored.
     function f.SetArea(key)
+        local to = f.places[key]
+        if to then
+            if to[1] then f.SetArea(to[1]) end
+            f.ShowSection(to[2])
+            return
+        end
         if not nameOf[key] or f.area == key then return end
         f.area = key
         for _, sec in ipairs(sections) do sec.areaLabel = #f.areas > 1 and L(nameOf[key]) or nil end
         if f.onArea then f.onArea(key) end
+        refresh()
+        layout()
+    end
+    -- The rows show another set of values under the same pick (a raid tier): their defaults are read anew.
+    function f.Reread()
+        for _, cell in ipairs(cells) do cell.defaults = {} end
         refresh()
         layout()
     end

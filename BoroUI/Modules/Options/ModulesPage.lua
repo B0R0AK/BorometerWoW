@@ -11,7 +11,7 @@ ns.ModulesPage = P
 P.MODULES = {
     { "OwnFrames", "Einheitenfenster", "Spieler, Ziel, Fokus, Gruppe, Raid und Boss als BoroUI-Fenster; aus: Blizzards Fenster", "ownframes" },
     { false, "Gruppe und Raid", "Gruppenfenster, Raidfenster je Raidgröße, ihre Auren und die Raid-Steuerung", "groupframes" },
-    { "RaidControl", "Raid-Steuerung", "Gruppen-Steuerung als Knopf mit eigener Karte", "groupframes", "party" },
+    { "RaidControl", "Raid-Steuerung", "Gruppen-Steuerung als Knopf mit eigener Karte", "groupframes", "tab" },
     { "CastBar", "Zauberleisten", "Zauberleisten an BoroUIs Einheitenfenstern", "castbars" },
     { "PlayerAuras", "Buffs und Debuffs", "Eigene Fenster für deine Buffs und Debuffs; aus: Blizzards Buff-Leiste", "auras" },
     { "ActionBars", "Aktionsleisten", "BoroUI ordnet Blizzards Leisten an; aus: Blizzard ordnet sie, Knöpfe, Texte und Mikromenü behalten den BoroUI-Skin", "actionbars" },

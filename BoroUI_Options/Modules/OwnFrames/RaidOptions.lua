@@ -1,19 +1,23 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- Cards "Raidfenster" and "Stufen nach Raidgröße". Returns getter and setter of the chosen tier.
+-- The raid's rows on the page "Gruppe und Raid" (GroupPage.lua). Every tier (raid size) has its own
+-- layout; the page's head picks the tier the rows show.
 local OF = ns.OwnFramesModule
 local R = OF.Raid
 
+local selected
+-- The picked tier; the first one when it is gone.
+function R.Picked() return R.IsTier(selected) and selected or R.Tiers()[1].id end
+function R.Pick(id)
+    selected = id
+    R.PreviewTier(R.Picked())
+end
+
 function R.BuildOptions(s, f)
     local UI = ns.UI
-    local cfg = R.Config
-    local selected = R.Tiers()[1].id
-    local function sel()
-        if not R.IsTier(selected) then selected = R.Tiers()[1].id end
-        return selected
-    end
-    -- The tier the rows write to: the chosen one, or its siblings one by one.
+    local cfg, sel = R.Config, R.Picked
+    -- The tier the rows write to: the picked one, or its siblings one by one.
     local tier, peers = ns.ApplyAll.Peers("Raidstufen", sel, function()
         local keys = {}
         for i, t in ipairs(R.Tiers()) do keys[i] = t.id end
@@ -25,17 +29,50 @@ function R.BuildOptions(s, f)
     local function st(k) return function(v) cfg()[k] = v end end
     local function tg(k) return function() return o()[k] end end
     local function ts(k) return function(v) o()[k] = v end end
-    local start = cfg().enabled
+    local on, ON = g("enabled"), "Raidfenster zeigen"
 
-    s.section("Raidfenster", "Ein Block je Raidgruppe; Ein- und Ausschalten wirkt nach /reload")
-    local on = s.check("Eigene Raidfenster (Blizzards aus)", g("enabled"), st("enabled"))
-    on.Refresh0 = on.Refresh
-    function on:Refresh() self:Refresh0(cfg().enabled ~= start and L("nach /reload") or nil) end
-    s.needs(g("enabled"))
-    s.fine()
+    s.section("Größe und Platz")
+    s.only({ "raid" })
+    s.check(ON, on, st("enabled"))
+    s.reload()
+    s.note("Ein Block je Raidgruppe. Blizzards Raidfenster sind aus, solange BoroUIs an sind; die Raid-Steuerung bleibt.")
+    s.search("Eigene Raidfenster (Blizzards aus)", f.cells[#f.cells])
+    s.needs(on, ON)
+    s.peers(peers)
+    s.row("Design", UI.Choice(f, OF.TIER_DESIGNS, function() return OF.DesignOf(tier()) end,
+        function(v) OF.SetDesign(tier(), v) end, apply))
+    s.rows(ns.SizeRows.Raid(tier))
+    s.needs(on, ON)
+    s.more(true)
     s.check("Gleicher Platz für alle Stufen", g("samePlace"), st("samePlace"), apply)
-    s.fineEnd()
-    s.check("Auch in der Gruppe, statt der Gruppenfenster", g("inParty"), st("inParty"), apply)
+    s.note("Sonst hat jede Stufe ihren eigenen Platz im Bearbeitungsmodus.")
+    s.more(false)
+
+    s.section("Raidstufe")
+    s.needs(on, ON)
+    s.row("Gilt bis Spielerzahl", UI.Stepper(f, function() return R.Tier(sel()).max end, function(v)
+        local cur = R.Tier(sel()).max
+        -- A limit another tier has is skipped.
+        if not R.SetMax(sel(), v) then R.SetMax(sel(), v + (v > cur and 1 or -1)) end
+    end, 1, R.GROUPS * R.PER_GROUP, 1, tostring, apply, { edit = true }))
+    s.note("Die Stufe richtet sich nach der Zahl der Spieler im Raid. Welche du hier einstellst, wählst du oben im Kopf.")
+    s.search("Stufe bearbeiten", f.cells[#f.cells])
+    local function changed(id)
+        selected = id or selected
+        OF:ApplyChanged()
+        f.Reread()
+    end
+    s.button("Neue Stufe", 150, function() changed(R.AddTier()) end)
+    s.more(true)
+    s.button("Diese Stufe kopieren", 170, function() changed(R.AddTier(sel())) end)
+    s.button("Diese Stufe entfernen", 170, function()
+        R.RemoveTier(sel())
+        changed()
+    end)
+    s.more(false)
+
+    s.section("Verhalten")
+    s.needs(on, ON)
     -- "1 bis n" over the eight stored switches; a stored list with gaps shows as it is.
     local upTo = { { 1, "Nur 1" } }
     for i = 2, R.GROUPS do upTo[i] = { i, L("1 bis %d"):format(i) } end
@@ -47,61 +84,9 @@ function R.BuildOptions(s, f)
     end, function(n)
         for i = 1, R.GROUPS do cfg().groups[i] = i <= n end
     end, apply))
-    s.note("Blizzards Raidfenster sind aus, solange BoroUIs an sind; die Raid-Steuerung bleibt. Größe, Anordnung und Stufe ändern sich nur außerhalb des Kampfes, im Kampf erst danach.")
-
-    s.section("Stufen nach Raidgröße", "Je Raidgröße ein eigenes Layout: Größe, Design, Anordnung, Texte und Elemente")
-    s.needs(g("enabled"))
-    s.row("Stufe bearbeiten", UI.Dropdown(f, 220, R.Choices, sel, function(v) selected = v end, function()
-        R.PreviewTier(sel())
-        s.refresh()
-    end))
-    s.row("Gilt bis Spielerzahl", UI.Stepper(f, function() return R.Tier(sel()).max end, function(v)
-        local cur = R.Tier(sel()).max
-        -- A limit another tier has is skipped.
-        if not R.SetMax(sel(), v) then R.SetMax(sel(), v + (v > cur and 1 or -1)) end
-    end, 1, R.GROUPS * R.PER_GROUP, 1, tostring, apply, { edit = true }))
-    s.button("Neue Stufe", 150, function()
-        selected = R.AddTier() or selected
-        apply()
-    end)
-    s.button("Diese Stufe kopieren", 170, function()
-        selected = R.AddTier(sel()) or selected
-        apply()
-    end, 158)
-    s.button("Diese Stufe entfernen", 170, function()
-        R.RemoveTier(sel())
-        apply()
-    end, 336)
-    s.skip(34)
-    -- The same size fields as in the designer, here where the tier is chosen.
-    s.sub("Kachelgröße")
-    for i, field in ipairs(OF.SizeFields("raid20")) do
-        if i == 3 then s.fine() end
-        s.row(field[2], OF.SizeStepper(UI, f, tier, field, apply))
-    end
-    s.fineEnd()
-    s.sub("Design und Anordnung")
     s.peers(peers)
-    s.row("Design", UI.Choice(f, OF.TIER_DESIGNS, function() return OF.DesignOf(tier()) end,
-        function(v) OF.SetDesign(tier(), v) end, apply))
-    s.row("Raidgruppen", UI.Choice(f, { { "columns", "Nebeneinander" }, { "rows", "Untereinander" } },
-        tg("orient"), ts("orient"), apply))
-    s.fine()
-    s.row("Gruppen je Reihe", UI.Stepper(f, tg("perLine"), ts("perLine"), 1, R.GROUPS, 1, tostring, apply))
-    s.fineEnd()
     s.row("Sortierung", UI.Choice(f, { { "index", "Raidposition" }, { "role", "Rolle" }, { "name", "Name" } },
         tg("sort"), ts("sort"), apply))
-    s.action("Abstände …", 150, "Kachel- und Gruppenabstand stehen beim Verschieben neben dem Raidfenster",
-        function() ns.BlizzardPage.MoveOne("Unit_" .. (cfg().samePlace and "raid" or sel())) end)
-    s.sub("Vorschau und Designer")
-    s.button("Vorschau dieser Stufe zeigen", 220, function()
-        local show = not (OF.IsPreview and OF.IsPreview())
-        if OF.SetPreview and OF.SetPreview(show) and show then R.PreviewTier(sel()) end
-    end)
-    s.button("Designer für diese Stufe öffnen", 240, function()
-        if OF.Designer then OF.Designer.Open(sel()) end
-    end, 228)
-    s.skip(34)
-    s.note("Die Stufe richtet sich nach der Zahl der Spieler im Raid. Größe, Texte, Symbole und Auren jeder Stufe setzt der Designer; dort lässt sich auch das Layout einer anderen Stufe übernehmen. Jede Stufe hat ihren eigenen Platz im Bearbeitungsmodus, außer bei „Gleicher Platz“.")
-    return sel, function(v) selected = v end
+    s.peers(nil)
+    s.check("Auch in der Gruppe, statt der Gruppenfenster", g("inParty"), st("inParty"), apply)
 end

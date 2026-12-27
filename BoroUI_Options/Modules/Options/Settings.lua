@@ -1457,8 +1457,8 @@ function Settings:Open(key, area)
     showPage(key or current or "overview")
     local f = area and built[current]
     if f and f.SetArea then
+        scroll:SetVerticalScroll(0)  -- first: a flat page may scroll on to a section
         f.SetArea(area)
-        scroll:SetVerticalScroll(0)
     end
 end
 
@@ -1474,7 +1474,9 @@ function Settings.OpenPage(key, area)
     if moved then key, area = k, a end
     Settings:Open(key)
     local f = built[current]
-    if area and f and f.SetArea and f.areas then
+    if area and f and f.places and f.places[area] then
+        f.SetArea(area)
+    elseif area and f and f.SetArea and f.areas then
         for _, a in ipairs(f.areas) do
             if a.key == area then
                 f.SetArea(area)

@@ -36,7 +36,7 @@ function P.Count(f, opts)
             sec.moreLink:SetText(text)
         end
         if n.shared > 0 then
-            sec.sharedLink:SetText(L("Für alle Fenster: %d ›"):format(n.shared))
+            sec.sharedLink:SetText(L(opts.sharedText or "Für alle Fenster: %d ›"):format(n.shared))
         end
     end
     if f.onCount then f.onCount() end

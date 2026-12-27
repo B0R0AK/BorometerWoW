@@ -156,8 +156,11 @@ end
 function P.GroupTab(s)
     s.section("Gruppen-Lasche", "Blizzards Gruppenverwaltung am linken Bildschirmrand")
     ns.ModulesPage.Switch(s, "RaidControl", "Eigener Knopf mit Karte statt Blizzards Lasche am Rand")
+    s.reload()
     s.note("Aus: Blizzards Lasche kommt nach /reload zurück.")
+    s.fine()
     s.action("Knopf verschieben", 190, "Öffnet den Bearbeitungsmodus mit dem Knopf ausgewählt", function() P.MoveOne("RaidControl") end)
+    s.fineEnd()
 end
 
 -- Card for Blizzard's own buff and debuff symbols, page "Buffs und Debuffs".
