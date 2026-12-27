@@ -46,6 +46,7 @@ function S.Sheet(opts)
     for _, a in ipairs(opts.areas or {}) do
         f.areas[#f.areas + 1] = { key = a[1], label = a[2] }
         nameOf[a[1]] = a[2]
+        f.searchItems[#f.searchItems + 1] = { text = L(a[2]), areaKey = a[1] }  -- the search finds a pick by its name
     end
     f.area = opts.area or (f.areas[1] and f.areas[1].key)
     f.sheetW = 640

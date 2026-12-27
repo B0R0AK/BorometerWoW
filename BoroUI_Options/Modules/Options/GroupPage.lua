@@ -137,6 +137,7 @@ function P.BuildGroup()
     })
     local show = head.buttons.preview
     function show:SetOn(on) self.label:SetText(L(on and "Vorschau beenden" or "Im Spiel zeigen")) end
+    s.search("Vorschau", show)
     P.WatchPreview(show)
     return s.finish()
 end

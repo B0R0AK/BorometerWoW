@@ -189,6 +189,7 @@ function P.Meter(s, f)
     f.placeSwitch = s.check("BoroUI platziert das Meter", function() return cfg().enabled end,
         function(v) cfg().enabled = v end, function() s.refresh() end)
     s.reload()
+    s.search("BoroUI platziert das Meter (riskant)", f.placeSwitch)
     s.note("Das Meter frei setzen, ohne den Edit Mode zu öffnen")
     s.enable(f.placeSwitch, function() return ns.Config:IsModuleEnabled("Holders") end)
     s.text("Riskant, weil es in Blizzards eigenen Code eingreift. Meldet das Meter im Kampf einen Fehler: ausschalten und /reload.")

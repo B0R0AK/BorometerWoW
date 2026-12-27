@@ -42,6 +42,7 @@ function R.BuildOptions(s, f)
     s.row("Design", UI.Choice(f, OF.TIER_DESIGNS, function() return OF.DesignOf(tier()) end,
         function(v) OF.SetDesign(tier(), v) end, apply))
     s.rows(ns.SizeRows.Raid(tier))
+    s.search("Abstände …", f.cells[#f.cells])
     s.needs(on, ON)
     s.more(true)
     s.check("Gleicher Platz für alle Stufen", g("samePlace"), st("samePlace"), apply)

@@ -84,6 +84,7 @@ local function build()
     s.check("Tooltip zeigen", getter("tooltip"), setter("tooltip"), apply)
     s.note("Mit Erfahrung pro Stunde und Zeit bis zur Stufe")
     s.check("Kurze Meldung bei Erfahrungsgewinn", getter("gainText"), setter("gainText"), apply)
+    s.search("Kurze Meldung bei Erfahrungsgewinn am Balken", f.cells[#f.cells])
     s.fine()
     s.action("Sitzung zurücksetzen", 200, "Erfahrung dieser Sitzung und pro Stunde neu zählen (auch per Rechtsklick auf den Balken)",
         function() if ns.XPBar and ns.XPBar.ResetSession then ns.XPBar.ResetSession() end end)

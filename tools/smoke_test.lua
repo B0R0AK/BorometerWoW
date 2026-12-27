@@ -37911,6 +37911,25 @@ test("XP bar page: every old setting has its row", function()
     quickRows(f, "XPBar")
     BorometerSettings:Hide()
 end)
+
+-- Words of the older pages: a player who knows them still lands on the right page.
+test("stage 2: the search finds the words of the older pages", function()
+    local max = St.MAX_HITS
+    St.MAX_HITS = 10000
+    for page, list in pairs({
+        groupframes = "gaps,preview,designer,tier,raid size,filters", castbars = "target,focus,boss,pet,ticks,channelled",
+        auras = "permanent,expiry,your own", actionbars = "arrange,charges,out of range,short", micromenu = "bag bar,micro menu,portrait",
+        swing = "label,colour", meter = "window 2,link windows,risky,rank,names,dimmed,text size,head background",
+        xpbar = "text size,rested,note,per hour",
+    }) do
+        for word in list:gmatch("[^,]+") do
+            local found
+            for _, e in ipairs((St:Search(word))) do found = found or e.key == page end
+            assert(found, page .. ": " .. word)
+        end
+    end
+    St.MAX_HITS = max
+end)
 end
 
 print(("OK %d tests"):format(passed))

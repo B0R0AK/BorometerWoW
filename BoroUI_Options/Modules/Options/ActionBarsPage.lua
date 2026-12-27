@@ -247,7 +247,7 @@ local function lookRows(s, f)
     s.check("Tasten kurz schreiben", cfgGet("actionbars", "shortKeys"), cfgSet("actionbars", "shortKeys"), text(s))
     s.note("C1 statt c-1. Kurz: C, S, A für Strg, Umschalt, Alt; M4 für Maustaste 4, MU und MD für das Mausrad, N7 für den Ziffernblock.")
     s.fineEnd()
-    textRows(s, f, "count", "Anzahl", "showCount")
+    textRows(s, f, "count", "Anzahl und Ladungen", "showCount")
     textRows(s, f, "name", "Makronamen", "showMacroName")
     textRows(s, f, "cd", "Abklingzeit-Zahlen", "showCooldown", function() return ns.ActionStateSkin.CooldownNumbers() end,
         function(v) ns.ActionStateSkin.SetCooldownNumbers(v) end)

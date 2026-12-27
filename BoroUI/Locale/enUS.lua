@@ -3975,3 +3975,4 @@ T["Mit Erfahrung pro Stunde und Zeit bis zur Stufe"] = "With experience per hour
 T["Kurze Meldung bei Erfahrungsgewinn"] = "Short message when you gain experience"
 T["Ein Balken für Erfahrung, Ruf und Ehre; Blizzards Balken ist dann aus"] = "One bar for experience, reputation and honour; Blizzard's bar is off then"
 T["Tooltip zeigen"] = "Show tooltip"
+T["Anzahl und Ladungen zeigen"] = "Show count and charges"
