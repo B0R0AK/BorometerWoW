@@ -134,15 +134,6 @@ local KINDS = {
             shared(XO.HEIGHT, g("height"), s("height"), px, apply),
         }
     end },
-    { "^Holder_(.+)$", function(_, key)
-        local H = ns.Holder
-        if not H or not H:Scales(key) then return end
-        local o = H:Config(key)
-        return {
-            stepper("Größe", function() return o.scale or 1 end, function(v) o.scale = v end, 0.4, 2.5, 0.05, pct,
-                function() H:Apply(key) end),
-        }
-    end },
 }
 
 function Q.RowsFor(id)

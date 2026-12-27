@@ -26,8 +26,8 @@ ns.Config:Register("moverOptions", { snap = true, grid = false, gridSize = 16, h
 local PAGES = {
     { "^Unit_party", "groupframes" }, { "^Unit_raid", "groupframes" }, { "^Unit_", "ownframes" }, { "^PlayerAuras_", "auras" }, { "^ActionBar", "actionbars" }, { "^VehicleLeave$", "actionbars" },
     { "^Minimap$", "minimap" }, { "^XPBar$", "xpbar" }, { "^InfoBar$", "hud" }, { "^QuestTracker$", "questtracker" },
-    { "^CastBar_", "castbars" }, { "^RaidControl$", "groupframes" }, { "^Holder_meter$", "meter" }, { "^Holder_micromenu$", "actionbars" }, { "^Holder_chat$", "chat" }, { "^Tooltip$", "tooltips" },
-    { "^Holder_bagbar$", "actionbars" }, { "^Holder_buffs$", "auras" }, { "^Holder_debuffs$", "auras" }, { "^Holder_timers$", "move" }, { "^Holder_petbar$", "actionbars" },
+    { "^CastBar_", "castbars" }, { "^RaidControl$", "groupframes" }, { "^Holder_meter$", "meter" }, { "^Holder_micromenu$", "micromenu" }, { "^Holder_chat$", "chat" }, { "^Tooltip$", "tooltips" },
+    { "^Holder_bagbar$", "micromenu" }, { "^Holder_buffs$", "auras" }, { "^Holder_debuffs$", "auras" }, { "^Holder_timers$", "move" }, { "^Holder_petbar$", "actionbars" },
     { "^Holder_possessbar$", "actionbars" }, { "^Holder_loot$", "move" }, { "^Holder_rolls$", "move" }, { "^Holder_durability$", "move" }, { "^Holder_queue$", "move" },
     { "^Holder_control$", "move" }, { "^Holder_", "unitframes" },
 }

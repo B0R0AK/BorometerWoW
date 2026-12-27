@@ -128,6 +128,16 @@ function R.PlayerAuras(kind)
     }
 end
 
+-- key: a frame of Blizzard's that BoroUI holds (Core/Holder.lua); some have no scale.
+function R.Holder(key)
+    local H = ns.Holder
+    if not H:Scales(key) then return {} end
+    return { { kind = "stepper", label = "Größe", min = 0.4, max = 2.5, step = 0.05, fmt = pct,
+        get = function() return H:Config(key).scale or 1 end, set = function(v) H:Config(key).scale = v end,
+        apply = function() H:Apply(key) end,
+        needs = "Von BoroUI platziert", when = function() return ns.BlizzardPage.HolderOn(key) and true or false end } }
+end
+
 -- Element of the edit mode -> its rows, nil for one that has no list here yet.
 local LISTS = {
     { "^Unit_(player)$", R.Unit }, { "^Unit_(target)$", R.Unit }, { "^Unit_(tot)$", R.Unit },
@@ -136,6 +146,7 @@ local LISTS = {
     { "^Unit_(raid.*)$", raidBlock }, { "^Unit_(party)", R.Party },
     { "^CastBar_(%l+)$", R.CastBar },
     { "^PlayerAuras_(%l+)$", R.PlayerAuras },
+    { "^Holder_(.+)$", R.Holder },
 }
 function R.For(id)
     for _, e in ipairs(LISTS) do

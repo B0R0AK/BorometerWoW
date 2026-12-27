@@ -15,7 +15,7 @@ P.MODULES = {
     { "CastBar", "Zauberleisten", "Zauberleisten an BoroUIs Einheitenfenstern", "castbars" },
     { "PlayerAuras", "Buffs und Debuffs", "Eigene Fenster für deine Buffs und Debuffs; aus: Blizzards Buff-Leiste", "auras" },
     { "ActionBars", "Aktionsleisten", "BoroUI ordnet Blizzards Leisten an; aus: Blizzard ordnet sie, Knöpfe, Texte und Mikromenü behalten den BoroUI-Skin", "actionbars" },
-    { "MicroMenu", "Mikromenü", "BoroUIs eigene Menüknöpfe; aus: Blizzards Mikromenü", "actionbars", "micro" },
+    { "MicroMenu", "Mikromenü", "BoroUIs eigene Menüknöpfe; aus: Blizzards Mikromenü", "micromenu" },
     { "CooldownManager", "Abklingzeiten", "Blizzards Cooldown Manager: Symbole, Balken, Schrift", "cooldowns" },
     { "SwingTimer", "Swingtimer", "Blizzards Schlagbalken: Haupthand, Nebenhand, Distanz", "swing" },
     { "DamageMeterSkin", "Damage Meter", "Blizzards Damage Meter mit BoroUI-Skin", "meter" },

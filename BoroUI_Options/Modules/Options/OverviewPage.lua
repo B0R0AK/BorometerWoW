@@ -36,7 +36,7 @@ P.WORDS = {
         end
         return n > 1 and L("%d Leisten"):format(n)
     end,
-    MicroMenu = function() return nameOf(ns.ActionBarsPage.MICRO, ns.Config:Get("micromenu").style) end,
+    MicroMenu = function() return nameOf(ns.MicroPage.STYLES, ns.Config:Get("micromenu").style) end,
     CooldownManager = function() return L(ns.Config:Get("cooldowns").shape == "round" and "Rund" or "Eckig") end,
     DamageMeterSkin = function() return L(loaded("Details") and "Details, mit Skin" or "Blizzards, mit Skin") end,
     Minimap = function() return nameOf(ns.MinimapOptions.SHAPES, ns.Config:Get("minimap").shape) end,

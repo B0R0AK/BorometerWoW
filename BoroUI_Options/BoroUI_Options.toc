@@ -58,6 +58,7 @@ Modules\Options\AurasPage.lua
 Modules\Options\ActionBarsPreview.lua
 Modules\Options\ActionBarsPlan.lua
 Modules\Options\ActionBarsPage.lua
+Modules\Options\MicroPage.lua
 Modules\Options\WorldMapPage.lua
 Modules\Options\CooldownsPage.lua
 Modules\Options\QuestTrackerPage.lua

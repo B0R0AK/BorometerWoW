@@ -531,8 +531,12 @@ PAGES = {
         function() return ns.ActionBarsPage and ns.ActionBarsPage.Build() end,
         -- headSwitch: "Leisten anordnen" is the module's switch; the skin parts work without it.
         module = "ActionBars", headSwitch = true, addons = { "Bartender4", "Dominos", "ElvUI" },
-        moved = { special = { "actionbars", "buttons" } },
+        moved = { special = { "actionbars", "buttons" }, micro = { "micromenu" } },
         areaOf = function(id) return ns.ActionBarsPage and ns.ActionBarsPage.AreaOf(id) end },
+    -- headSwitch: the bag bar works without BoroUI's own menu.
+    { "micromenu", "Mikromenü und Taschen", "BoroUIs Menüknöpfe und Blizzards Taschenleiste",
+        function() return ns.MicroPage and ns.MicroPage.Build() end,
+        module = "Skins", headSwitch = true, toggle = "MicroMenu", addons = {} },
     { "auras", "Buffs und Debuffs", "Eigene Fenster: Raster, Zeit, Sortierung, Filter",
         function() return ns.AurasPage and ns.AurasPage.Build() end,
         -- headSwitch: border and colours style Blizzard's icons as well.
@@ -623,8 +627,8 @@ Settings.PAGE_W = CONTENT_W  -- width of a page; UI.Foldify makes its cards this
 local ALIASES = {
     modules = { "overview" },           -- the list of modules became the overview's tiles
     skins = { "windows", "blizzard" },  -- the skin switches
-    blizzard = { "actionbars", "micro" },  -- hidden Blizzard parts
-    holders = { "actionbars", "micro" },   -- the page "Blizzard-Rahmen" was shared out (05.12.2026)
+    blizzard = { "micromenu" },  -- hidden Blizzard parts
+    holders = { "micromenu" },   -- the page "Blizzard-Rahmen" was shared out (05.12.2026)
 }
 Settings.ALIASES = ALIASES
 local function resolve(key, area)

@@ -139,17 +139,12 @@ local function hidden(s)
     end
 end
 
--- Rows for the section "Mikromenü" of the page "Aktionsleisten".
-function P.Micro(s, f)
-    P.HolderRows(s, f, "micromenu", { hold = "Mikromenü von BoroUI platzieren", move = "Mikromenü verschieben" })
-end
-
--- Section "Taschenleiste" of the page "Aktionsleisten".
+-- Rows for the section "Taschenleiste" of the page "Mikromenü und Taschen".
 function P.Bags(s, f)
-    s.section("Taschenleiste", "Rucksack und Taschenplätze neben dem Mikromenü")
     s.check("Taschenleiste ausblenden", cfgGet("hide", "bagBar"), cfgSet("hide", "bagBar"), hidden(s))
-    s.note("Taschen öffnen weiter mit der Taste B. Haken raus: die Leiste ist sofort wieder da.")
-    P.HolderRows(s, f, "bagbar", { hold = "Taschenleiste von BoroUI platzieren", move = "Taschenleiste verschieben" })
+    s.note("Taschen öffnen weiter mit der Taste B")
+    s.rows(ns.SizeRows.Holder("bagbar"))
+    P.HolderRows(s, f, "bagbar", {})
 end
 
 -- Row in the card "Verzierungen" of the page "Aktionsleisten".

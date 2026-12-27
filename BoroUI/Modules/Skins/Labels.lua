@@ -36,7 +36,7 @@ ns.SkinLabels = {
         Tooltips = { "Tooltips", "Fenster", "Ein und aus auf der Seite „Tooltips“", page = "tooltips" },
         ObjectiveTracker = { "Quest-Tracker", "Fenster", "Ein und aus auf der Seite „Quest-Tracker“, Bereich „Blizzards Tracker“",
             page = "questtracker", area = "blizzard" },
-        MicroMenu = { "Mikromenü", "Leisten", "Ein und aus auf der Seite „Aktionsleisten“", page = "actionbars", area = "micro" },
+        MicroMenu = { "Mikromenü", "Leisten", "Ein und aus auf der Seite „Mikromenü und Taschen“", page = "micromenu" },
         BagBar = { "Taschenleiste", "Leisten", "Taschenplätze unten rechts" },
         ActionBars = { "Aktionsleisten", "Leisten", "Knöpfe der Aktionsleisten" },
         VehicleLeave = { "Fahrzeug verlassen", "Leisten",

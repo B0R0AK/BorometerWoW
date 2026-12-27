@@ -1,14 +1,11 @@
 local ns = BoroUI_NS
 
--- Settings page "Aktionsleisten": areas Knöpfe, Texte, Leisten, Mikromenü.
+-- Settings page "Aktionsleisten": areas Knöpfe, Texte, Leisten.
 local P = {}
 ns.ActionBarsPage = P
 
-P.AREAS = { { "buttons", "Knöpfe" }, { "texts", "Texte" }, { "bars", "Leisten" },
-    { "micro", "Mikromenü und Taschen" } }
+P.AREAS = { { "buttons", "Knöpfe" }, { "texts", "Texte" }, { "bars", "Leisten" } }
 P.area = "buttons"
-P.MICRO = { { "bar", "Eine Leiste" }, { "buttons", "Kacheln" }, { "icons", "Nur Symbole" } }  -- looks of the micro menu
-P.MICRO_ORIENT = { { "blizzard", "Wie Blizzard" }, { "horizontal", "Waagerecht" }, { "vertical", "Senkrecht" } }
 P.bar = 1   -- the bar shown in "Leisten"
 
 -- The bars to choose from: 1 to 8, stance bar, pet bar.
@@ -20,7 +17,6 @@ P.copyTo = "all"  -- target of "Übertragen"
 -- Mover ids to areas; a bar is chosen too.
 function P.AreaOf(id)
     if type(id) ~= "string" then return nil end
-    if id == "Holder_micromenu" or id == "Holder_bagbar" then return "micro" end
     local i = tonumber(id:match("^ActionBar(%d+)$") or "")
     if i and i >= 1 and i <= 10 then
         P.bar = i
@@ -197,15 +193,14 @@ function P.Build()
         page = "actionbars", areas = P.AREAS,
         get = function() return P.area end, set = function(k) P.area = k end,
         -- One state with the switch on the overview (ModulesPage.FEATURES).
-        switch = { label = "Leisten von BoroUI anordnen (Knöpfe, Texte und Mikromenü gehen auch ohne)",
+        switch = { label = "Leisten von BoroUI anordnen (Knöpfe und Texte gehen auch ohne)",
             get = function() return ns.ModulesPage.FeatureOn("ActionBars") end,
             set = function(v) ns.ModulesPage.SetFeature("ActionBars", v) end,
             hint = "Blizzards Knöpfe, Tasten und Seitenwechsel bleiben; BoroUI ordnet sie an. Ein- und Ausschalten wirkt nach /reload." },
         tiles = {
             -- The bar of the open area: the chosen bar, the special bar or the micro menu.
-            ns.BlizzardPage.MoveTile("Leisten verschieben", "Leisten, Haltungsleiste und Mikromenü an ihren Platz ziehen",
+            ns.BlizzardPage.MoveTile("Leisten verschieben", "Leisten an ihren Platz ziehen",
                 function()
-                    if P.area == "micro" then return "Holder_micromenu" end
                     return "ActionBar" .. (P.bar or 1)
                 end),
             -- Edit Mode through a secure tile.
@@ -230,7 +225,7 @@ function P.Build()
     end
 
     -- Knöpfe.
-    -- Skin parts (Skins/ActionBars, ActionText, MicroMenu): free under the gate.
+    -- Skin parts (Skins/ActionBars, ActionText): free under the gate.
     s.area("buttons", "Knöpfe", { free = true })
     s.section("Aussehen der Knöpfe", "Für alle Leisten, auch Haltungs-, Begleiter- und Besitzleiste")
     preview()
@@ -346,26 +341,6 @@ function P.Build()
         .. "Leiste 1 ist die Hauptleiste mit Seitenwechsel. Leisten 2–8 erscheinen nur, wenn sie in Blizzards Edit Mode "
         .. "eingeschaltet sind. Die Begleiterleiste ordnet BoroUI erst an, wenn sie hier eingeschaltet wird. "
         .. "Anordnen geht außerhalb des Kampfes.")
-
-    -- Mikromenü.
-    s.area("micro", "Mikromenü und Taschen", { free = true })
-    s.section("Mikromenü", "Die kleinen Menüknöpfe für Charakter, Talente, Sammlungen und das Spielmenü")
-    local function micro() if ns.Skin.ApplyMicroMenu then ns.Skin.ApplyMicroMenu() end s.refresh() end
-    ns.ModulesPage.Switch(s, "MicroMenu", "BoroUIs eigenes Mikromenü")
-    s.note("Aus: Blizzards Mikromenü. Stil, Porträt und Zeichen darunter gelten nur für BoroUIs Knöpfe.")
-    s.needs(function() return ns.ModulesPage.FeatureOn("MicroMenu") end)
-    s.row("Stil", UI.Choice(f, P.MICRO,
-        cfgGet("micromenu", "style"), cfgSet("micromenu", "style"), micro))
-    s.row("Ausrichtung", UI.Choice(f, P.MICRO_ORIENT,
-        cfgGet("micromenu", "orient"), cfgSet("micromenu", "orient"), micro))
-    s.note("„Wie Blizzard“ folgt Blizzards Bearbeitungsmodus. Die beiden anderen ordnen nur BoroUIs Knöpfe, "
-        .. "im Kampf erst danach.")
-    s.check("Erst bei Maus darüber zeigen", cfgGet("micromenu", "fade"), cfgSet("micromenu", "fade"), micro)
-    s.check("Porträt am Charakterknopf", cfgGet("micromenu", "portrait"), cfgSet("micromenu", "portrait"), micro)
-    s.check("Blizzards Symbole statt BoroUIs Zeichen", cfgGet("micromenu", "blizzard"), cfgSet("micromenu", "blizzard"), micro)
-    s.needs(nil)
-    ns.BlizzardPage.Micro(s, f)
-    ns.BlizzardPage.Bags(s, f)
 
     return Head.Finish(s, f, P.area)
 end

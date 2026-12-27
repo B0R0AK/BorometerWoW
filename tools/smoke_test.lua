@@ -4381,10 +4381,7 @@ test("Aktionsleisten: head with switch and tiles, a tile per bar, a bar picked b
     -- Movers: every bar opens "Leisten" with that bar, the micro menu its own area.
     assert(St.AreaOf("actionbars", "ActionBar5") == "bars" and P.bar == 5, "bar 5 chosen")
     assert(St.AreaOf("actionbars", "ActionBar9") == "bars" and P.bar == 9, "the stance bar is a bar like the others")
-    assert(St.AreaOf("actionbars", "ActionBar10") == "bars" and P.bar == 10 and St.AreaOf("actionbars", "Holder_micromenu") == "micro")
-    -- The micro menu's orientation: a row of its own area.
-    assert(ns.L("Ausrichtung") == "Orientation" and P.MICRO_ORIENT[1][1] == ns.Config:Defaults("micromenu").orient
-        and control(f, "micro", "Orientation"), "orientation of the micro menu")
+    assert(St.AreaOf("actionbars", "ActionBar10") == "bars" and P.bar == 10)
     -- The stance and pet bar have ten buttons at most.
     AB.BarConfig(10).count = 10
     press(control(f, "bars", "Buttons"), "+")
@@ -4923,14 +4920,12 @@ end)
 
 test("Blizzard's frames: every part stands on the page where one looks for it (05.12.2026)", function()
     local St = ns.Settings
-    -- The old keys open "Mikromenü und Taschen" on the action bars.
-    for _, key in ipairs({ "holders", "blizzard" }) do
-        ns.ActionBarsPage.area = "buttons"
-        St:Open(key)
-        local ab = St.Page("actionbars")
-        assert(ab and ab:IsShown() and ab.area == "micro", key .. " opens the micro menu's area")
+    -- The old keys and the old area open the page "Mikromenü und Taschen".
+    for _, at in ipairs({ { "holders" }, { "blizzard" }, { "actionbars", "micro" } }) do
+        St:Open("general")
+        St:Open(at[1], at[2])
+        assert(St.Page("micromenu") and St.Page("micromenu"):IsShown(), at[1] .. " opens the micro menu's page")
     end
-    local ab = St.Page("actionbars")
     -- Hidden parts switch at once.
     local hide = ns.Config:Get("hide")
     local caps = hitOn("actionbars", "Hide the gryphons/wyverns")
@@ -4941,8 +4936,8 @@ test("Blizzard's frames: every part stands on the page where one looks for it (0
     assert(hide.endCaps == was, "and back, at once")
     -- Who places a held frame, its scale and its move button: one list on the page "Verschieben"
     -- (13.12.2026); the part's own page keeps a line that leads there.
-    local link = hitOn("actionbars", "Place and size …")
-    assert(link and link.obj.hintText.text:find("Move"), "the bag bar's page names who places it and where to change that")
+    local link = hitOn("micromenu", "Place and size …")
+    assert(link and link.obj.flatCell.help:find("Move"), "the bag bar's page names who places it and where to change that")
     link.obj.scripts.OnClick(link.obj)
     local mv = St.Page("move")
     assert(mv and mv:IsShown(), "the line opens the page Verschieben")
@@ -4977,7 +4972,7 @@ test("Blizzard's frames: every part stands on the page where one looks for it (0
     local Q = ns.QuickSettings
     assert(Q.PageOf("RaidControl") == "groupframes" and St.AreaOf("groupframes", "RaidControl") == "tab" and St.Page("groupframes").places.tab[2] == "Gruppen-Lasche", "group tab: its section")
     assert(Q.PageOf("Holder_buffs") == "auras" and St.AreaOf("auras", "Holder_buffs") == "general", "Blizzard's buffs")
-    assert(Q.PageOf("Holder_bagbar") == "actionbars" and St.AreaOf("actionbars", "Holder_bagbar") == "micro", "bag bar")
+    assert(Q.PageOf("Holder_bagbar") == "micromenu" and Q.PageOf("Holder_micromenu") == "micromenu", "bag bar")
     -- Blizzard's unit frames: no line in the sidebar, opened from "Einheitenfenster", which stays raised.
     assert(not St.navs.unitframes and not St.navs.holders, "no lines of their own")
     St:Open("unitframes")
@@ -15951,7 +15946,7 @@ test("overview: loot, micro menu, character and talent window, one state with sk
     local MP, St = ns.ModulesPage, ns.Settings
     St:Open("overview")
     local tiles = St.Page("overview").tiles
-    for name, page in pairs({ LootFrame = "comfort", MicroMenu = "actionbars", CharacterFrame = "character", Talents = "character" }) do
+    for name, page in pairs({ LootFrame = "comfort", MicroMenu = "micromenu", CharacterFrame = "character", Talents = "character" }) do
         local tile = tiles[name]
         assert(tile, name .. " listed")
         tile.switch.scripts.OnClick(tile.switch)
@@ -15967,11 +15962,10 @@ test("overview: loot, micro menu, character and talent window, one state with sk
     BorometerSettings:Hide()
 end)
 
-test("micro menu: its switch stands on its card; off dims the rows of BoroUI's buttons", function()
-    ns.Settings:Open("actionbars", "micro")
-    local f = ns.Settings.Page("actionbars")
-    local switch = checkOf(f, "micro", "BoroUIs eigenes Mikromenü")
-    local style = rowOf(f, "micro", "Stil")
+test("micro menu: its switch stands in the head; off dims the rows of BoroUI's buttons", function()
+    ns.Settings:Open("micromenu")
+    local f = ns.Settings.Page("micromenu")
+    local switch, style = f.switch, rowOf(f, nil, "Stil")
     f:Refresh()
     assert(switch and style and not style.disabled, "on")
     switch.scripts.OnClick(switch)
@@ -16021,8 +16015,8 @@ test("search: words from explanations, other names for the same thing, the overv
     end
     -- "dimmed only while": a word that stands only in a note.
     assert(pages("enchantment also").character, "a word from an explanation")
-    for q, page in pairs({ ["Mikromenü"] = "actionbars", Zauberleiste = "castbars", Schrift = "look", Bearbeitungsmodus = "move",
-        DPS = "meter", Einheitenfenster = "ownframes", Talente = "character", Taschen = "actionbars", Raidframes = "groupframes" }) do
+    for q, page in pairs({ ["Mikromenü"] = "micromenu", Zauberleiste = "castbars", Schrift = "look", Bearbeitungsmodus = "move",
+        DPS = "meter", Einheitenfenster = "ownframes", Talente = "character", Taschen = "micromenu", Raidframes = "groupframes" }) do
         assert(pages(q)[page], q .. " finds " .. page)
     end
     for _, q in ipairs({ "Bags", "Castbar", "Unitframes", "Buffs", "Minimap", "Tooltip", "Edit Mode", "Verschieben",
@@ -30737,7 +30731,7 @@ test("Paket C: sidebar groups and pages, Komfort, /boro <page> [area], help in o
     end
     -- Four groups; every element on the screen has one line.
     assert(names.Start == "overview,profiles,look", "Start: " .. tostring(names.Start))
-    assert(names["Auf dem Bildschirm"] == "ownframes,groupframes,castbars,actionbars,auras,cooldowns,swing,meter,minimap,questtracker,hud,xpbar,tooltips,chat,unitframes",
+    assert(names["Auf dem Bildschirm"] == "ownframes,groupframes,castbars,actionbars,micromenu,auras,cooldowns,swing,meter,minimap,questtracker,hud,xpbar,tooltips,chat,unitframes",
         "Auf dem Bildschirm: " .. tostring(names["Auf dem Bildschirm"]))
     assert(names["Fenster und Karte"] == "windows,character,worldmap", "Fenster: " .. tostring(names["Fenster und Karte"]))
     assert(names.System == "comfort,rest,general,move,tools", "System: " .. tostring(names.System))
@@ -30774,7 +30768,7 @@ test("Paket C: sidebar groups and pages, Komfort, /boro <page> [area], help in o
     SlashCmdList.BOROMETER("frames")
     assert(St.Page("ownframes"):IsShown(), "old commands keep working")
     SlashCmdList.BOROMETER("holders")
-    assert(St.Page("actionbars"):IsShown() and St.Page("actionbars").area == "micro", "/boro holders opens what it became")
+    assert(St.Page("micromenu"):IsShown(), "/boro holders opens what it became")
     BorometerSettings:Hide()
     local listed = St.CommandKeys(ns.SlashTaken)
     local set = {}
@@ -37856,6 +37850,16 @@ test("aura page: every old setting has its row", function()
     o.enabled = was
     f:Refresh()
     assert(St.GateReason(St.PageEntry("auras")) == nil and dim[ns.L("Rand")] == false and dim[ns.L("Symbolgröße")] and dim[ns.L("Größe der Stapelzahl")], "without the module")
+    BorometerSettings:Hide()
+end)
+
+test("micro menu page: every old setting has its row", function()
+    local f = everyKey("micromenu", { micromenu = "orient style portrait blizzard fade", hide = "bagBar",
+        ["holders.micromenu"] = "scale", ["holders.bagbar"] = "scale" })
+    order(f, "Größe und Platz", "Verhalten")
+    short(f, 8, 12)
+    quickRows(f, "Holder_micromenu")
+    assert(#f.areas == 0 and f.sections[3].key == "Taschenleiste", "the bag bar has its section")
     BorometerSettings:Hide()
 end)
 end
