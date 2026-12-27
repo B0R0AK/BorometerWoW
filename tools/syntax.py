@@ -15,7 +15,7 @@ ADDONS = ["BoroUI", "BoroUI_Options"]
 # A new file here means a new way from the core into the options; keep it going through the loader.
 OPTIONS_CALLERS = {
     "Core/Mover.lua", "Core/MoverFit.lua", "Core/MoverSnap.lua", "Core/Slash.lua", "Modules/DamageMeterSkin/DetailsLook.lua",
-    "Modules/Options/Hub.lua", "Modules/Options/Widgets.lua", "Modules/OwnFrames/AuraRoles.lua",
+    "Modules/Options/Hub.lua", "Modules/OwnFrames/AuraRoles.lua",
     "Modules/RaidControl/Card.lua", "Modules/Skins/Skins.lua", "Modules/XPBar/Tooltip.lua",
 }
 

@@ -9,496 +9,19 @@ local Theme = ns.Theme
 local C = Theme.color
 local R = Theme.radius
 
--- Padding; the window's size is SettingsWindow.lua's. PAGE: width of a page with cards.
--- RAIL: width of the sidebar with its gap.
+-- Padding; the window's size is SettingsWindow.lua's. PAGE: width of the card that stands in for a
+-- page (the gate). RAIL: width of the sidebar with its gap.
 local PAGE, PAD = 666, 20
 local RAIL, TITLE, STATUS, GAP, HEAD = 190, 38, 26, 8, 66
 local frame, title, hint, scroll, body, current
 local navs, built = {}, {}
 
--- Pages: key, label, hint, builder (returns the page frame).
+-- Pages: key, label, hint, builder (returns the page frame, a flat sheet of FlatSheet.lua).
 local PAGES
 
--- Open state of the cards, and size, place and view of the window (SettingsWindow.lua), per profile.
-ns.Config:Register("settingsopen", { open = {} })
+-- Size, place and view of the window (SettingsWindow.lua), per profile.
+ns.Config:Register("settingsopen", {})
 
--- Section cards: content CARD_PX inside, labels in one column, controls at LABEL_W.
-local CARD_PX, CARD_GAP, CARD_TOP, CARD_BOTTOM, LABEL_W = 16, 12, 12, 12, 170
-
--- A sheet: api.area(key, label) starts an area (only the open one shows), api.bare() a section
--- without a card; opts.top leaves room for a page head.
-local function sheet(width, opts)
-    opts = opts or {}
-    local f = CreateFrame("Frame", nil, body)
-    f:SetWidth(width)
-    f:EnableMouseWheel(true)
-    f:SetScript("OnMouseWheel", function(_, delta)
-        local handler = scroll:GetScript("OnMouseWheel")
-        if handler then handler(scroll, delta) end
-    end)
-    local inner = width - CARD_PX * 2   -- usable width inside a card
-    local top0 = -2 - (opts.top or 0)
-    local y, controls = top0, {}
-    local cardTop = top0                -- top of the next card
-    local pending  -- the line of a short switch alone in the left half
-    local api = { inner = inner, labelW = LABEL_W }
-    -- Fold-out sections: every placed object is remembered with its line and section.
-    local items, sections, cur = {}, {}, nil
-    -- Fine rows: api.fine() puts the next rows behind a cogwheel at the row built last (master).
-    local fines, fine, master, indent = {}, nil, nil, 0
-    local curArea, curAreaLabel, areaFirst = nil, nil, {}
-    f.area = opts.area
-    f.areas = {}
-    f.freeAreas = {}  -- areas that work without the page's module (shown under a closed gate)
-    -- Dependent controls: api.needs(pred) ties the next rows to a master; api.refresh dims
-    -- them while pred() is false.
-    local deps, needs = {}, nil
-    local function refreshDeps()
-        for _, d in ipairs(deps) do
-            local on = d.pred() and true or false
-            d.obj:SetEnabled(on)
-            if d.label then Theme:SetRole(d.label, "label", on and C.inkSoft or C.dimmer) end
-        end
-    end
-    local function depend(obj, label, pred)
-        pred = pred or needs
-        if pred and type(obj.SetEnabled) == "function" then
-            deps[#deps + 1] = { obj = obj, label = label, pred = pred }
-        end
-        -- A choice, stepper or dropdown that changes refreshes its dependents at once.
-        if obj.changed == nil then obj.changed = refreshDeps end
-    end
-    function api.needs(pred) needs = pred end
-    -- api.peers(spec): the next rows get a button that gives their value to their siblings
-    -- (ApplyAll.lua), until the card ends or api.peers(nil).
-    local peers
-    function api.peers(spec) peers = spec end
-    function api.enable(obj, pred, label) depend(obj, label, pred) return obj end
-    f.searchItems = {}  -- labels for the settings search (text, object, section)
-    local function track(obj, x, yy)
-        items[#items + 1] = { obj = obj, x = x, y = yy, sec = cur, fine = fine }
-        obj.undoSec = cur  -- Undo.lua names a step after its card
-        return obj
-    end
-    -- The button stands in the free edge right of the row, so the row keeps its width.
-    local function peerButton(control, x, yy)
-        if not (peers and control.get and control.set) then return end
-        local b, pred = ns.ApplyAll.Button(f, control, peers, api.refresh), needs
-        b.undoName = L("Auf alle anwenden") .. ": " .. (control.undoName or control.searchText or "")
-        track(b, x, yy)
-        depend(b, nil, function() return (not pred or pred()) and b.Known() end)
-    end
-    -- Every second row of a card lies on a faint band, so the eye stays in its line.
-    local stripes = {}
-    local function stripe(yy, height)
-        if not cur or cur.bare or fine then return end
-        cur.rows = (cur.rows or 0) + 1
-        if cur.rows % 2 == 0 then return end
-        local band = f:CreateTexture(nil, "BORDER")
-        band:SetTexture(Theme.bar)
-        band:SetVertexColor(1, 1, 1, 0.035)
-        band:SetSize(inner + 16, height)
-        stripes[#stripes + 1] = { obj = band, x = -8, y = yy, sec = cur }
-    end
-    local function isOpen(sec)
-        if sec.bare then return true end
-        local o = ns.Config:Get("settingsopen").open
-        if o[sec.key] == nil then return sec.first end
-        return o[sec.key]
-    end
-    local function search(text, obj, hint)
-        f.searchItems[#f.searchItems + 1] = { text = text, hint = hint, obj = obj, sec = cur, fine = fine,
-            areaLabel = cur and cur.areaLabel }
-    end
-    -- An explaining sentence: the search finds with it the row it stands under (or its area).
-    local function explain(text)
-        local last = f.searchItems[#f.searchItems]
-        if last and (last.sec == cur or last.areaKey) then last.hint = (last.hint and last.hint .. " " or "") .. text end
-    end
-    -- The values of a choice or a fixed dropdown, as words the search also finds ("16:9", "Rund").
-    local function choiceWords(control)
-        local list = type(control) == "table" and control.choices
-        if type(list) ~= "table" then return nil end
-        local words = {}
-        for _, c in ipairs(list) do
-            if type(c) == "table" and c[2] ~= nil then words[#words + 1] = L(tostring(c[2])) end
-        end
-        return #words > 0 and table.concat(words, " · ") or nil
-    end
-    api.search = function(text, obj, hint) search(L(text), obj, hint and L(hint)) end
-    local relayout
-    -- The rows up to api.fineEnd() or the end of the card are details of the last row: closed at
-    -- first, one click on its cogwheel shows them below it. Open or closed is not saved.
-    function api.fine()
-        api.fineEnd()
-        pending = nil
-        local row = master
-        -- A switch in the right half has no free edge for the cogwheel: it gets a line of its own.
-        if row.x > 0 then
-            stripe(y + 2, 26)
-            for i = row.first, #items do
-                local it = items[i]
-                it.x, it.y = it.x - row.x, it.y + y + 1 - row.y
-            end
-            row.x, row.y = 0, y + 1
-            y = y - 26
-        end
-        local g = { sec = cur, y = y, names = {}, open = false }
-        g.button = ns.FineRows.Button(f, g, function()
-            g.open = not g.open
-            g.button:Paint()
-            relayout()
-        end)
-        track(g.button, row.x - ns.FineRows.W, row.y)
-        if row.needs then depend(g.button, nil, row.needs) end
-        fines[#fines + 1] = g
-        fine, indent = g, ns.FineRows.INDENT
-        -- One dark ground behind all of them.
-        g.ground = f:CreateTexture(nil, "BORDER")
-        g.ground:SetTexture(Theme.bar)
-        g.ground:SetVertexColor(C.well[1], C.well[2], C.well[3], C.well[4])
-        stripes[#stripes + 1] = { obj = g.ground, x = -8, y = y, sec = cur, fine = g }
-        y = y - 6
-    end
-    function api.fineEnd()
-        if not fine then return end
-        pending = nil
-        y = y - 2
-        fine.h = fine.y - y
-        fine.ground:SetSize(inner + 16, fine.h - 4)
-        fine, indent = nil, 0
-    end
-    local function close()
-        api.fineEnd()
-        master = nil
-        pending = nil
-        needs = nil
-        peers = nil
-        if cur then
-            cur.y1 = y
-            cardTop = y - (cur.bare and 0 or CARD_BOTTOM) - CARD_GAP
-        end
-    end
-    -- opts.free: the area works without the page's module and stays reachable under the gate.
-    function api.area(key, label, aopts)
-        close()
-        curArea, curAreaLabel = key, label and L(label) or nil
-        f.areas[#f.areas + 1] = { key = key, label = label }
-        if aopts and aopts.free then f.freeAreas[key] = true end
-        if f.area == nil then f.area = key end
-        cur = nil
-        -- The area's name is a hit of its own; it opens the area.
-        if label then
-            f.searchItems[#f.searchItems + 1] = { text = L(label), areaKey = key, areaLabel = curAreaLabel }
-        end
-    end
-    function api.bare()
-        close()
-        local sec = { bare = true, y0 = cardTop, headH = 0, index = #sections + 1, area = curArea,
-            areaLabel = curAreaLabel }
-        sections[#sections + 1] = sec
-        y = cardTop
-        cur = sec
-        return sec
-    end
-    -- open: starts open although it is not the first card of its area.
-    function api.section(text, note, open)
-        close()
-        needs = nil
-        local headH = note and 46 or 30
-        local card = ns.UI.SectionCard(f, headH)
-        local h = ns.UI.FieldHead(card.inner, text, note)
-        h:SetPoint("TOPLEFT", card, "TOPLEFT", CARD_PX + 14, -6)
-        local first = not areaFirst[curArea or false]
-        areaFirst[curArea or false] = true
-        local sec = { card = card, head = h, y0 = cardTop, headH = headH, index = #sections + 1,
-            key = curArea and (curArea .. "/" .. text) or text, first = first or open, area = curArea, areaLabel = curAreaLabel,
-            title = L(text) }
-        cur = sec
-        search(L(text), h, note and L(note))
-        sections[#sections + 1] = sec
-        local arrow = ns.UI.Chevron(card.inner, 9)
-        arrow:SetPoint("TOPLEFT", card, "TOPLEFT", CARD_PX, -11)
-        sec.arrow = arrow
-        local btn = CreateFrame("Button", nil, f)
-        btn:SetPoint("TOPLEFT", card.band, "TOPLEFT")
-        btn:SetPoint("BOTTOMRIGHT", card.band, "BOTTOMRIGHT")
-        btn:SetScript("OnClick", function()
-            ns.Config:Get("settingsopen").open[sec.key] = not isOpen(sec)
-            relayout()
-        end)
-        btn:SetScript("OnEnter", function()
-            arrow:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3])
-            Theme:SetRole(h, "section", C.inkHi)
-        end)
-        btn:SetScript("OnLeave", function()
-            arrow:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
-            Theme:SetRole(h, "section", C.text)
-        end)
-        sec.btn = btn
-        y = cardTop - headH - CARD_TOP
-    end
-    -- A subhead inside a card.
-    function api.sub(text)
-        pending = nil
-        -- The dependency set by api.needs stays over a sub-head; only a new card ends it.
-        if cur and y < cur.y0 - cur.headH - CARD_TOP then y = y - 6 end
-        local fs = Theme:Text(f, nil, C.dim, "labelBold")
-        fs:SetText(L(text))
-        track(fs, indent, y - 2)
-        search(L(text), fs)
-        y = y - 24
-        return fs
-    end
-    -- Notes the row built last; a row behind a cogwheel gives its name to the tooltip there.
-    local function named(text, x, yy, first)
-        if fine then fine.names[#fine.names + 1] = text
-        else master = { x = x, y = yy, needs = needs, first = first } end
-    end
-    function api.row(label, control, height)
-        pending = nil
-        local fs = Theme:Text(f, nil, C.inkSoft, "label")
-        fs:SetText(L(label))
-        -- Stay inside the label column, one line.
-        fs:SetWidth(LABEL_W - 8)
-        fs:SetJustifyH("LEFT")
-        fs:SetWordWrap(false)
-        if label ~= "" then search(L(label), fs, choiceWords(control)) end
-        -- A choice wider than its room becomes a dropdown.
-        if control.FitTo then control:FitTo(inner - LABEL_W) end
-        -- The label on the middle of a taller control (a choice's well).
-        local ch = tonumber(control:GetHeight()) or 24
-        stripe(y + 4, height or 32)
-        local mid = y - math.floor((ch - 24) / 2)  -- a small button on the middle of the control
-        track(fs, indent, y - 5 - math.max(0, math.floor((ch - 24) / 2)))
-        track(control, LABEL_W, y)
-        control.undoName = L(label)
-        peerButton(control, inner, mid)
-        named(L(label), 0, mid)
-        if control.Refresh then controls[#controls + 1] = control end
-        depend(control, fs)
-        y = y - (height or 32)
-        return control
-    end
-    -- Switches in two columns: a short one after a short one takes the right half.
-    local half = math.floor(inner / 2)
-    local function short(label) return #L(label) <= 40 end
-    function api.check(label, get, set, onChange)
-        local pair = pending ~= nil and short(label)
-        local c = ns.UI.Check(f, (short(label) and half - 16 or inner) - (pair and 0 or indent), label, get, set, function()
-            api.refresh()
-            if onChange then onChange() end
-        end)
-        if pair then
-            local first = #items + 1
-            track(c, half, pending)
-            peerButton(c, inner, pending + 1)
-            named(L(label), half, pending + 1, first)
-            pending = nil
-        else
-            stripe(y + 2, 26)
-            track(c, indent, y)
-            peerButton(c, short(label) and half - 16 or inner, y + 1)
-            named(L(label), 0, y + 1)
-            pending = short(label) and y or nil
-            y = y - 26
-        end
-        search(L(label), c)
-        controls[#controls + 1] = c
-        depend(c)
-        return c
-    end
-    function api.button(text, w, onClick, x)
-        pending = nil
-        local b = ns.UI.Button(f, text, w, onClick)
-        search(L(text), b)
-        depend(b)
-        return track(b, (x or 0) + indent, y)
-    end
-    -- A button with a short hint beside it.
-    function api.action(text, w, hintText, onClick)
-        local b = api.button(text, w, onClick)
-        if hintText then
-            local h = Theme:Text(f, nil, C.dimmer, "hint")
-            h:SetPoint("LEFT", b, "RIGHT", 12, 0)
-            h:SetPoint("RIGHT", f, "LEFT", width - CARD_PX, 0)
-            h:SetJustifyH("LEFT")
-            h:SetWordWrap(true)
-            h:SetText(L(hintText))
-            b.hintText = h
-            explain(L(hintText))
-            items[#items + 1] = { obj = h, sec = cur, fine = fine, follow = true }
-        end
-        y = y - 34
-        return b
-    end
-    function api.skip(dy) pending = nil y = y - dy end
-    -- Any region or frame at the current line. An object with DynHeight() may change its
-    -- height later; card and rows follow on the next relayout.
-    function api.custom(obj, height, x)
-        pending = nil
-        if obj.FitTo then obj:FitTo(inner - (x or 0)) end
-        track(obj, x or 0, y)
-        if obj.DynHeight then items[#items].dynH = height or 24 end
-        if obj.Refresh then controls[#controls + 1] = obj end
-        depend(obj)
-        y = y - (height or 24)
-        return obj
-    end
-    function api.note(text)
-        pending = nil
-        local fs = Theme:Text(f, nil, C.dimmer, "hint")
-        fs:SetWidth((cur and cur.bare and width or inner) - indent)
-        fs:SetJustifyH("LEFT")
-        fs:SetWordWrap(true)
-        fs:SetText(L(text))
-        track(fs, indent, y)
-        explain(L(text))
-        y = y - math.max(18, (fs:GetStringHeight() or 14) + 6)
-        return fs
-    end
-    function api.refresh()
-        for _, c in ipairs(controls) do c:Refresh() end
-        refreshDeps()
-    end
-    -- Anything with a Refresh takes part in api.refresh.
-    function api.watch(obj) controls[#controls + 1] = obj return obj end
-    relayout = function()
-        -- Under a closed gate only the free areas show, from the top of the page.
-        local top, shiftOf = f.gated and (-2 - (f.gateTop or 0)) or top0, {}
-        -- Lists that changed their height: how much each section grows and each item moves.
-        local growOf, dyns = {}, {}
-        for _, it in ipairs(items) do
-            if it.dynH and it.sec then
-                local d = (it.obj:DynHeight() or it.dynH) - it.dynH
-                growOf[it.sec] = (growOf[it.sec] or 0) + d
-                dyns[#dyns + 1] = { it = it, d = d }
-            end
-        end
-        -- Closed fine rows are a list that shrank to nothing.
-        for _, g in ipairs(fines) do
-            if not g.open then
-                growOf[g.sec] = (growOf[g.sec] or 0) - g.h
-                dyns[#dyns + 1] = { it = g, d = -g.h }
-            end
-        end
-        local function pushed(it)
-            local p = 0
-            for _, dy in ipairs(dyns) do
-                if dy.it ~= it and dy.it.sec == it.sec and dy.it.y > it.y then p = p + dy.d end
-            end
-            return p
-        end
-        for _, sec in ipairs(sections) do
-            local visible = sec.area == nil or sec.area == f.area
-            if f.gated and not (sec.area and f.freeAreas[sec.area]) then visible = false end
-            sec.visible = visible
-            local open = isOpen(sec)
-            sec.open = open
-            if sec.card then
-                sec.card:SetVisible(visible)
-                sec.btn:SetShown(visible)
-            end
-            if visible then
-                local fullH = sec.y0 - (sec.y1 - (sec.bare and 0 or CARD_BOTTOM)) + (growOf[sec] or 0)
-                local h = open and fullH or sec.headH
-                if sec.card then
-                    sec.card:Layout(0, top, width, h, open)
-                    sec.arrow:SetOpen(open)
-                end
-                shiftOf[sec] = top - sec.y0
-                top = top - h - CARD_GAP
-            end
-        end
-        local function place(it)
-            local sec = it.sec
-            local obj = it.obj
-            if sec and not (sec.visible and sec.open) or it.fine and not it.fine.open then
-                if not it.folded then it.wasShown = obj:IsShown() end
-                it.folded = true
-                obj:Hide()
-            else
-                if it.folded then
-                    it.folded = false
-                    if it.wasShown then obj:Show() end
-                end
-                if not it.follow then
-                    obj:ClearAllPoints()
-                    local x = it.x + ((sec and sec.bare) and 0 or CARD_PX)
-                    obj:SetPoint("TOPLEFT", f, "TOPLEFT", x, it.y + (sec and shiftOf[sec] or 0) - (#dyns > 0 and pushed(it) or 0))
-                end
-            end
-        end
-        for _, it in ipairs(items) do place(it) end
-        for _, it in ipairs(stripes) do place(it) end
-        f:SetHeight(-(top + CARD_GAP) + 10)
-        if ns.Settings and ns.Settings.Relayout then ns.Settings:Relayout(f) end
-    end
-    -- Shows one area.
-    function f.SetArea(key)
-        if f.area == key then return end
-        f.area = key
-        if f.onArea then f.onArea(key) end
-        relayout()
-    end
-    -- Closed gate: only the free areas show; the head (PageHead) hides its switch and tiles.
-    function f.SetGated(on)
-        on = on and true or false
-        if f.gated == on then return end
-        f.gated = on
-        if on and not f.freeAreas[f.area] then
-            for _, a in ipairs(f.areas) do
-                if f.freeAreas[a.key] then
-                    f.area = a.key
-                    if f.onArea then f.onArea(a.key) end
-                    break
-                end
-            end
-        end
-        if f.onGate then f.onGate(on) end
-        relayout()
-    end
-    function f.HasFree() return next(f.freeAreas) ~= nil end
-    -- Search: shows the area of an item, opens its section and the fine rows it is one of.
-    function f.RevealObj(obj)
-        local sec, g
-        for _, it in ipairs(f.searchItems) do if it.obj == obj then sec, g = it.sec, it.fine break end end
-        if not sec then
-            for _, it in ipairs(items) do if it.obj == obj then sec, g = it.sec, it.fine break end end
-        end
-        if not sec then return end
-        local change = false
-        if g and not g.open then
-            g.open = true
-            g.button:Paint()
-            change = true
-        end
-        if sec.area and sec.area ~= f.area then
-            f.area = sec.area
-            if f.onArea then f.onArea(sec.area) end
-            change = true
-        end
-        if not isOpen(sec) then
-            ns.Config:Get("settingsopen").open[sec.key] = true
-            change = true
-        end
-        if change then relayout() end
-    end
-    function api.finish()
-        close()
-        f.Refresh = api.refresh
-        f.sections, f.items, f.inner, f.cardPX, f.stripes = sections, items, inner, CARD_PX, stripes  -- tests
-        f.fines = fines  -- tests
-        f.Relayout = relayout
-        relayout()
-        api.refresh()
-        return f
-    end
-    return api, f
-end
-Settings.Sheet = sheet
-
-local CONTENT_W = PAGE
 
 -- Pages in groups; the keys are what slash commands and movers open. toggle: the page's line in the
 -- sidebar has a switch, for the page's module (true) or for one skin (its name).
@@ -617,7 +140,6 @@ do
 end
 Settings.GROUPS = GROUPS  -- tests
 Settings.PAGES = PAGES  -- tests
-Settings.PAGE_W = CONTENT_W  -- width of a page; UI.Foldify makes its cards this wide
 
 -- Old page keys that became an area or a section of another page; areas: where its areas went.
 local ALIASES = {
@@ -662,7 +184,7 @@ local function ensurePage(p)
     if f then return f end
     f = p[4]()
     if not f then return nil end
-    if f:GetParent() ~= body then ns.UI.Embed(f, body) else f:SetPoint("TOPLEFT", 0, 0) end
+    f:SetPoint("TOPLEFT", 0, 0)
     built[p[1]] = f
     f:Hide()
     return f
@@ -742,13 +264,13 @@ local gate
 local function showGate(p, reason, addon, free)
     if not gate then
         gate = CreateFrame("Frame", nil, body)
-        gate:SetSize(CONTENT_W, 200)
+        gate:SetSize(PAGE, 200)
         Theme:Plate(gate, { radius = R.popover, grad = Theme.grad.lift2, ring = C.hair, keepRing = true, lit = true })
         gate.head = Theme:Text(gate, Theme.fs.md, C.text, "labelBold")
         gate.head:SetPoint("TOPLEFT", 16, -14)
         gate.text = Theme:Text(gate, nil, C.inkSoft, "body")
         gate.text:SetPoint("TOPLEFT", 16, -40)
-        gate.text:SetWidth(CONTENT_W - 32)
+        gate.text:SetWidth(PAGE - 32)
         gate.text:SetJustifyH("LEFT")
         gate.text:SetWordWrap(true)
         gate.a = ns.UI.Button(gate, "", 260, function() if gate.onA then gate.onA() end end)
@@ -816,8 +338,8 @@ end
 Settings.RefreshNav = refreshNav  -- the overview has the same switches
 
 local showGroup  -- below, with the sidebar
-local flat  -- the open page while it is a flat one (FlatSheet.lua)
-function Settings.IsFlat() return flat ~= nil end
+local flat  -- the open page; nil while the gate stands in its place
+function Settings.Gated() return flat == nil end
 function Settings.Body() return body end
 
 -- Fits sidebar, head and page to the window's size and mode. sizing: the player is dragging its corner.
@@ -825,8 +347,8 @@ function Settings.Fit(sizing)
     if not frame then return end
     local Win = ns.SettingsWindow
     local small = Win.IsSmall()
-    if not sizing then Win.Place(flat ~= nil) end
-    Settings.PaintBar(small, flat ~= nil)
+    if not sizing then Win.Place(flat == nil) end
+    Settings.PaintBar(small, flat == nil)
     local left, pad = small and GAP or RAIL, small and 12 or PAD
     Settings.surface:ClearAllPoints()
     Settings.surface:SetPoint("TOPLEFT", frame, "TOPLEFT", left, -TITLE)
@@ -844,7 +366,7 @@ function Settings.Fit(sizing)
     scroll:ClearAllPoints()
     scroll:SetPoint("TOPLEFT", Settings.surface, "TOPLEFT", pad, -headH)
     scroll:SetPoint("BOTTOMRIGHT", Settings.surface, "BOTTOMRIGHT", -pad - 6 - side, 10)
-    body:SetWidth(flat and room - 8 - side or CONTENT_W)
+    body:SetWidth(flat and room - 8 - side or PAGE)
     if flat then flat.SetSheetWidth(room - 8 - side, small) end
 end
 
@@ -882,14 +404,14 @@ local function showPage(key)
     hint:SetText(L(p[3]))
     for _, f in pairs(built) do
         f:Hide()
-        if f.head and f.flat then f.head:Hide() end
+        if f.flat then f.head:Hide() end  -- not the gate's card
     end
     flat = nil
     local reason, addon = gateReason(p)
     if reason then
         -- Areas that work without the module stay reachable under the card.
         local ok, f = pcall(ensurePage, p)
-        f = ok and f and f.SetGated and f.HasFree() and f or nil
+        f = ok and f and f.HasFree() and f or nil
         Settings.Fit()
         local gh = showGate(p, reason, addon, f ~= nil)
         if not f then return end
@@ -904,23 +426,19 @@ local function showPage(key)
     end
     local f = ensurePage(p)
     if not f then return end
-    if f.SetGated and f.gateOffset then
+    if f.gateOffset then
         f.SetGated(false)
         f.gateOffset = nil
         f:ClearAllPoints()
         f:SetPoint("TOPLEFT", 0, 0)
     end
     f:Show()
-    if f.flat then
-        flat = f
-        f.marked = nil
-        f.head:Show()
-    end
+    flat = f
+    f.marked = nil
+    f.head:Show()
     Settings.Fit()
     if f.Refresh then f:Refresh() end
-    if f.embedded and f.OnPage then f:OnPage() end
-    local h = (f:GetHeight() or 0) - (f.embedded and not f.keepHead and 46 or 0)
-    body:SetHeight(math.max(1, h))
+    body:SetHeight(math.max(1, f:GetHeight() or 0))
     scroll:SetVerticalScroll(0)
 end
 
@@ -940,18 +458,6 @@ end
 -- Search: the index is built once, on the first search (every page built hidden, labels
 -- collected). SearchList.lua shows the hits. A hit opens page and section, scrolls and lights the item.
 local index
-local function collect(obj, out, depth)
-    if depth > 7 or not obj then return end
-    if obj.searchText then out[#out + 1] = { text = obj.searchText, hint = obj.searchHint, obj = obj } end
-    if type(obj.GetRegions) == "function" then
-        for _, rg in ipairs({ obj:GetRegions() }) do
-            if rg.searchText then out[#out + 1] = { text = rg.searchText, hint = rg.searchHint, obj = rg } end
-        end
-    end
-    if type(obj.GetChildren) == "function" then
-        for _, ch in ipairs({ obj:GetChildren() }) do collect(ch, out, depth + 1) end
-    end
-end
 
 local function buildIndex()
     index = {}
@@ -961,19 +467,14 @@ local function buildIndex()
             index[#index + 1] = { key = p[1], page = L(p[2]), text = L(p[2]), hint = L(p[3]), isPage = true }
             local ok, f = pcall(ensurePage, p)
             if ok and f then
-                local list = f.searchItems
-                if not list then
-                    list = {}
-                    collect(f, list, 0)
-                end
-                -- The same label in two areas is two hits; an area named like its first card is one.
+                -- The same label in two areas is two hits; an area named like its first section is one.
                 local seen, areaHit = {}, {}
-                for _, it in ipairs(list) do
+                for _, it in ipairs(f.searchItems) do
                     local t = type(it.text) == "string" and it.text or nil
-                    -- The full path: page › area › card, so labels of the same name can be told apart.
+                    -- The full path: page › area › section, so labels of the same name can be told apart.
                     local where = it.areaLabel and (L(p[2]) .. " › " .. it.areaLabel) or L(p[2])
-                    local card = it.sec and it.sec.title
-                    if card and card ~= t and card ~= it.areaLabel then where = where .. " › " .. card end
+                    local sec = it.sec and it.sec.title
+                    if sec and sec ~= t and sec ~= it.areaLabel then where = where .. " › " .. sec end
                     local id = t and (t .. "\0" .. where .. "\0" .. (it.sec and it.sec.key or ""))
                     local same = t and areaHit[t .. "\0" .. where]
                     if same and not same.obj then
@@ -982,7 +483,7 @@ local function buildIndex()
                     elseif t and #t > 1 and not seen[id] then
                         seen[id] = true
                         local e = { key = p[1], page = where, text = t, hint = it.hint, obj = it.obj, area = it.areaKey,
-                            f = f.flat and f or nil, sec = card }
+                            f = f, sec = sec }
                         index[#index + 1] = e
                         if it.areaKey then areaHit[t .. "\0" .. where] = e end
                     end
@@ -1128,9 +629,9 @@ function Settings:GoTo(e)
     self:Open(e.key, e.area)
     local f = built[e.key]
     if not (f and e.obj) then return end
-    if f.RevealObj then f.RevealObj(e.obj) end
+    f.RevealObj(e.obj)
     -- flatRow: its line in a table; one tile or line, not the whole block.
-    local obj = e.obj.flatRow or f.CellOf and f.CellOf(e.obj) or e.obj
+    local obj = e.obj.flatRow or f.CellOf(e.obj)
     if obj.full and not obj.isSub then obj = e.obj end
     local bt, ot = body:GetTop(), obj:GetTop()
     if bt and ot then
@@ -1356,7 +857,7 @@ local function build()
     scroll = CreateFrame("ScrollFrame", nil, frame)
     scroll:SetFrameLevel(frame:GetFrameLevel() + 3)
     body = CreateFrame("Frame", nil, scroll)
-    body:SetSize(CONTENT_W, 1)
+    body:SetSize(PAGE, 1)
     body:SetClampedToScreen(false)
     scroll:SetScrollChild(body)
     scroll:EnableMouseWheel(true)
@@ -1396,10 +897,10 @@ function Settings:Open(key, area)
     frame:Show()
     showPage(key or current or "overview")
     local f = area and built[current]
-    if f and f.SetArea then
-        scroll:SetVerticalScroll(0)  -- first: a flat page may scroll on to a section
+    if f then
+        scroll:SetVerticalScroll(0)  -- first: the page may scroll on to a section
         f.SetArea(area)
-        if f.flat and not (f.spots[area] or f.places[area]) then f.ShowSection(area) end  -- ignored when the area is a window
+        if not (f.spots[area] or f.places[area]) then f.ShowSection(area) end  -- ignored when the area is a window
     end
 end
 
@@ -1415,10 +916,11 @@ function Settings.OpenPage(key, area)
     if moved then key, area = k, a end
     Settings:Open(key)
     local f = built[current]
-    if moved and area and f and f.flat then f.ShowSection(area) end
-    if area and f and f.flat and (f.spots[area] or f.places[area]) then
+    if not (area and f) then return true end
+    if moved then f.ShowSection(area) end
+    if f.spots[area] or f.places[area] then
         f.SetArea(area)
-    elseif area and f and f.SetArea and f.areas then
+    else
         for _, a in ipairs(f.areas) do
             if a.key == area then
                 f.SetArea(area)
@@ -1452,8 +954,7 @@ function Settings:IsShown() return frame and frame:IsShown() end
 -- A page changed its height: the scroll body follows.
 function Settings:Relayout(f)
     if not (body and f and built[current] == f) then return end
-    local h = (f:GetHeight() or 0) - (f.embedded and not f.keepHead and 46 or 0) + (f.gateOffset or 0)
-    body:SetHeight(math.max(1, h))
+    body:SetHeight(math.max(1, (f:GetHeight() or 0) + (f.gateOffset or 0)))
 end
 
 -- /boro settings debug: scroll state of the open page.

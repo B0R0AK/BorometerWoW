@@ -21,10 +21,9 @@ end
 
 local region, fireHooks, portraitFrame = dofile(root .. "/tools/smoke_env.lua")
 
--- Whether a settings row belongs to an area. A flat page (FlatSheet.lua) has the picked window
--- there: the row must exist for it.
+-- Whether a settings row belongs to an area: the picked window of the page (FlatSheet.lua). The row
+-- must exist for it.
 function S.inArea(f, it, area)
-    if not f.flat then return it.sec ~= nil and it.sec.area == area end
     local to = f.places[area]  -- an area of the older page that is a section now
     if to then
         if it.sec.key ~= to[2] then return false end
@@ -56,24 +55,6 @@ S.fire("PLAYER_LOGIN")
 S.demand.BoroUI_Options = { dir = root .. "/BoroUI_Options" }
 assert(ns.Settings == nil and ns.LoadOptions() and ns.Settings, "the options load on demand")
 ns.Debug.Print = print0
--- An example of the older kind of page, with folding cards: the real ones move to the flat sheet one by one.
-table.insert(ns.Settings.PAGES, { "cardpage", "Example", "Example", function()
-    local s, f = ns.PageHead.Sheet({ page = "cardpage" })
-    local o = {}
-    s.area("cards", "Example")
-    for _, title in ipairs({ "Fläche", "Texte" }) do
-        s.section(title, "Example")
-        for _, label in ipairs({ "Hintergrund", "Rand", "Name" }) do
-            s.check(label, function() return o[title .. label] end, function(v) o[title .. label] = v end)
-        end
-        if title == "Texte" then  -- a row behind a cogwheel
-            s.fine()
-            s.check("Restzeit", function() return o.fine end, function(v) o.fine = v end)
-            s.fineEnd()
-        end
-    end
-    return ns.PageHead.Finish(s, f, "cards")
-end, group = "Auf dem Bildschirm", under = "chat" })
 -- Every reason a backup was asked for in this run (checked at the end: each big reset asks).
 local backupReasons, backup0 = {}, ns.Config.Backup
 ns.Config.Backup = function(self, why, ...)
@@ -4157,17 +4138,6 @@ test("settings search: finds rows, switches, sections and pages, opens and unfol
     if page0 then page0.SetArea("boss") end
     St:GoTo(found)
     assert(St.Page("ownframes").area == "general", "its area shown")
-    -- A page with folding cards: the hit's card unfolds.
-    St:Open("cardpage")
-    local sec, obj, card
-    for _, it in ipairs(St.Page("cardpage").searchItems) do
-        if not sec and it.sec and it.sec.btn and not it.sec.open and it.sec.head ~= it.obj then sec, obj = it.sec, it.obj end
-    end
-    for _, e in ipairs(St.BuildIndex()) do if e.obj == obj then card = e end end
-    if sec.open then sec.btn.scripts.OnClick() end
-    assert(not sec.open, "the card is closed")
-    St:GoTo(card)
-    assert(sec.open and ns.Config:Get("settingsopen").open[sec.key] == true, "its section unfolded")
     local page
     for _, e in ipairs(St:Search("profiles")) do if e.isPage then page = e end end
     assert(page and page.key == "profiles", "page found")
@@ -4181,7 +4151,6 @@ test("settings search: finds rows, switches, sections and pages, opens and unfol
     assert(#some == St.MAX_HITS and total > #some, "the list is cut, the count of all hits comes with it")
     St.searchBox:SetText("minimap")
     St.searchBox.scripts.OnEnterPressed(St.searchBox)
-    ns.Config:Get("settingsopen").open[sec.key] = nil
 end)
 
 test("Boro Frames: head with action tiles, areas by window, chips, search opens the area", function()
@@ -4306,41 +4275,14 @@ local function pageCheck(key, P, pick, titles)
     St:Open(key)
     local f = St.Page(key)
     assert(f.switch, key .. ": main switch in the head")
-    if f.SetArea and f.cells then  -- the flat page: picks in its head
-        for _, c in ipairs(f.head.chips.chips) do if c.key == pick then c.scripts.OnClick(c) end end
-        assert(f.area == pick and P.area == pick, key .. ": the pick opens " .. pick)
-        local seen = {}
-        for _, sec in ipairs(f.sections) do if sec.visible then seen[ns.L(sec.key)] = true end end
-        for _, title in ipairs(titles) do assert(seen[title], key .. ": " .. pick .. " holds " .. title) end
-        for _, c in ipairs(f.cells) do
-            if c.only and not c.only[pick] then assert(not c.shown, key .. ": row of another pick hidden") end
-        end
-        return f
-    end
-    local hot = 0
-    for _, t in ipairs(f.tiles) do
-        if t.hot then hot = hot + 1 end
-        assert(t.title.text ~= "" and t.text.text ~= "", key .. ": tile with title and sentence")
-    end
-    assert(#f.tiles >= 1 and hot <= 1, key .. ": tiles, at most one hot")
-    assert(#f.chips.chips == #P.AREAS and #f.areas == #P.AREAS, key .. ": a chip per area")
-    for _, c in ipairs(f.chips.chips) do
-        if c.key == pick then c.scripts.OnClick(c) end
-    end
-    assert(f.area == pick and P.area == pick, key .. ": chip opens " .. pick)
+    -- The picks stand in the page's head.
+    for _, c in ipairs(f.head.chips.chips) do if c.key == pick then c.scripts.OnClick(c) end end
+    assert(f.area == pick and P.area == pick, key .. ": the pick opens " .. pick)
     local seen = {}
-    for _, sec in ipairs(f.sections) do
-        if sec.area == pick then
-            assert(sec.visible and (sec.bare or sec.card.shown), key .. ": card of the area shown")
-            if sec.head then seen[sec.head.searchText] = true end
-        else
-            assert(not sec.visible and (sec.bare or not sec.card.shown), key .. ": other areas hidden: " .. tostring(sec.key))
-        end
-    end
-    for _, t in ipairs(titles) do assert(seen[t], key .. ": area " .. pick .. " holds " .. t) end
-    -- Hidden areas hide their rows too.
-    for _, it in ipairs(f.items) do
-        if it.sec and it.sec.area ~= pick then assert(not it.obj:IsShown(), key .. ": row of another area hidden") end
+    for _, sec in ipairs(f.sections) do if sec.visible then seen[ns.L(sec.key)] = true end end
+    for _, title in ipairs(titles) do assert(seen[title], key .. ": " .. pick .. " holds " .. title) end
+    for _, c in ipairs(f.cells) do
+        if c.only and not c.only[pick] then assert(not c.shown, key .. ": row of another pick hidden") end
     end
     return f
 end
@@ -4377,7 +4319,7 @@ local function flatCheck(key, sections, areas)
     ns.SettingsWindow.SetAll(true)
     St:Open(key)
     local f = St.Page(key)
-    assert(f.flat and f.head and f.head.reset and not f.embedded, key .. ": a flat page with its head")
+    assert(f.flat and f.head and f.head.reset, key .. ": a flat page with its head")
     local got = {}
     for _, sec in ipairs(f.sections) do if sec.exists then got[#got + 1] = sec.key end end
     assert(table.concat(got, ",") == table.concat(sections, ","), key .. ": sections: " .. table.concat(got, ","))
@@ -8834,7 +8776,7 @@ test("language: English labels through ns.L and the widgets, German key as fallb
     g.language = "auto"
 end)
 
-test("settings window: every page opens, embedded dialogs lose their card, look applies", function()
+test("settings window: every page opens, look applies", function()
     for _, key in ipairs({ "general", "look", "ownframes", "actionbars", "questtracker", "holders", "auras", "skins", "meter",
         "minimap", "unitframes", "xpbar", "tools", "chat", "worldmap", "blizzard", "windows", "general" }) do
         ns.Settings:Open(key)
@@ -10003,60 +9945,11 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     on("Je Reihe", "minimap")
     on("Automatisch reparieren", "comfort")
     on("Färbung durch Debuffs", "ownframes")
-    -- An old page of folding cards: stacked 12 apart, one opens, the others are just their head.
-    local open = ns.Config:Get("settingsopen").open
-    local keep = ns.Copy(open)
-    St:Open("cardpage")
-    local f = St.Page("cardpage")
-    f.Relayout()  -- another test may have cleared what was open
-    local secs = {}
-    for _, sec in ipairs(f.sections) do if sec.area == f.area and sec.card and sec.btn then secs[#secs + 1] = sec end end
-    assert(#secs >= 2, "cards on the example page")
-    local a, b = secs[1], secs[2]
-    if not a.open then a.btn.scripts.OnClick() end
-    if b.open then b.btn.scripts.OnClick() end
-    assert(a.open and a.card.h > a.headH and a.head.rule.shown ~= false and not a.card.plate.ring, "first card open, taller than its head")
-    assert(not b.open and b.card.h == b.headH, "closed card is its head")
-    assert(b.card.points[1][5] == a.card.points[1][5] - a.card.h - 12, "cards 12 apart")
-    local h0 = f.h
-    b.btn.scripts.OnClick()
-    assert(b.open and b.card.h > b.headH and f.h > h0, "unfolds, the page grows")
-    b.btn.scripts.OnClick()
-    assert(not b.open and f.h == h0, "folds again")
-    wipe(open)
-    for k, v in pairs(keep) do open[k] = v end
     -- The old area of Werkzeuge opens the section of Allgemein.
     St:Open("tools", "move")
-    f = St.Page("general")
+    local f = St.Page("general")
     assert(f:IsShown() and f.flat and f.marked.key == "Bearbeitungsmodus", "tools move opens Allgemein at Bearbeitungsmodus")
     BorometerSettings:Hide()
-end)
-
-test("fold-out cards on embedded pages: heads move into the band, parts follow, closed cards shrink", function()
-    local UI = ns.UI
-    local page = CreateFrame("Frame")
-    page:SetSize(400, 300)
-    local function at(obj, x, y)
-        obj:SetPoint("TOPLEFT", page, "TOPLEFT", x, y)
-        obj.GetNumPoints = function(o) return #(o.points or {}) end
-        return obj
-    end
-    local h1 = at(UI.FieldHead(page, "Testkopf A"), 16, -58)
-    local c1 = at(CreateFrame("Frame", nil, page), 16, -82)
-    local h2 = at(UI.FieldHead(page, "Testkopf B"), 16, -130)
-    local c2 = at(CreateFrame("Frame", nil, page), 16, -154)
-    page.GetChildren = function() return c1, c2 end
-    page.GetRegions = function() return h1, h2 end
-    UI.Foldify(page)
-    local f1, f2 = page.folds[1], page.folds[2]
-    assert(h1:GetParent() == f1.card.inner, "head in the band")
-    assert(f1.card.points[1][5] == -49 and f1.card.w == ns.Settings.PAGE_W, "card at the head, as wide as the page")
-    assert(c1.shown and c1.points[1][5] == -91, "part 12 under the band: " .. tostring(c1.points[1][5]))
-    assert(not c2.shown and f2.card.h == 30, "second card closed to its head")
-    assert(f2.card.points[1][5] == -49 - f1.card.h - 12, "cards 12 apart")
-    f2.btn.scripts.OnClick()
-    assert(c2.shown and c2.points[1][5] == -195, "opened: part in its card " .. tostring(c2.points[1][5]))
-    ns.Config:Get("settingsopen").open["Testkopf B"] = nil
 end)
 
 test("settings: module page, pages gated by other addons or a module that is off", function()
@@ -15452,7 +15345,7 @@ test("overview: a tile per part with sentence, state and a way to its page; the 
         else assert(tile and tile.name.text == L(m[2]) and (tile.switch ~= nil) == (m[1] ~= false), "tile for " .. m[2]) end
     end
     for name in pairs(ns.modules) do assert(listed[name] or name == "Dummy", "a module without a tile: " .. name) end
-    for _, b in ipairs(f.tiles) do assert(b.points[1][2] + b.w <= St.PAGE_W, "tile inside the page") end
+    for _, b in ipairs(f.tiles) do assert(b.points[1][2] + b.w <= f.sheetW, "tile inside the page") end
     -- Every line of the sidebar with a switch has a tile.
     for key, nav in pairs(St.navs) do
         local p = St.PageEntry(key)
@@ -15565,9 +15458,6 @@ end
 
 test("unit frames: debuff colouring under \"Allgemein\", the group page leads there", function()
     local St, L = ns.Settings, ns.L
-    local open = ns.Config:Get("settingsopen").open
-    local was = open["general/Färbung durch Debuffs"]
-    open["general/Färbung durch Debuffs"] = nil
     ns.SettingsWindow.SetAll(true)
     for _, area in ipairs({ "auras", "raidauras" }) do
         St:Open("groupframes", area)
@@ -15577,10 +15467,8 @@ test("unit frames: debuff colouring under \"Allgemein\", the group page leads th
         link.scripts.OnClick(link)
         local uf = St.Page("ownframes")
         local switch = checkOf(uf, "general", "Fenster färben sich nach entfernbarem Debuff")
-        assert(uf:IsShown() and uf.area == "general" and switch and switch:IsShown(), area .. ": the card is open")
-        open["general/Färbung durch Debuffs"] = nil
+        assert(uf:IsShown() and uf.area == "general" and switch and switch:IsShown(), area .. ": the row shows")
     end
-    open["general/Färbung durch Debuffs"] = was
     ns.SettingsWindow.SetAll(false)
     BorometerSettings:Hide()
 end)
@@ -16269,8 +16157,6 @@ test("segments: choice, chips and page switch share one painter", function()
     local chips = UI.Chips(UIParent, 400, { { "x", "Ix" }, { "y", "Ypsilon" } }, function() return "x" end, function() end)
     chips:Refresh()
     assert(chips.chips[1].h == 26 and chips.chips[1].on and chips.chips[1].active, "chip = segment")
-    chips:Only({ y = true })
-    assert(not chips.chips[1].shown and chips.chips[2].shown, "only the chosen chips")
     ns.Settings:Open("general")
     local nav = ns.Settings.navs.general
     assert(nav and nav.active and nav.on.fill.shown, "the open page is raised in the sidebar")
@@ -33533,12 +33419,7 @@ test("settings look: heads in capitals with a stroke, switches, banded rows, a g
     c.scripts.OnClick()
     c:Refresh()
     assert(c.checked and c.knob.points[1][1] == "RIGHT", "on: the knob sits right")
-    ns.Settings:Open("cardpage")
-    local f = ns.Settings.Page("cardpage")
-    assert(#f.stripes > 0, "every second row lies on a band")
-    for _, sec in ipairs(f.sections) do
-        if sec.card then assert(not sec.card.plate.ring, "cards have no edge") end
-    end
+    ns.Settings:Open("chat")
     for key, nav in pairs(ns.Settings.navs) do
         assert((nav.mark.shown and true or false) == (key == "chat"), "only the open page carries the gold stroke: " .. key)
     end
@@ -34852,7 +34733,7 @@ test("apply to all: the three buff windows; the button takes no width from a row
         without("auras", "Texte", "Größe der Stapelzahl")
         local f = ns.Settings.Page("auras")
         for _, it in ipairs(f.items) do
-            if it.obj.control then assert(it.x + ns.ApplyAll.W <= f.inner + (f.cardPX or 0), "inside the card") end
+            if it.obj.control then assert(it.x + ns.ApplyAll.W <= f.inner, "inside the row") end
         end
     end)
     BorometerSettings:Hide()
@@ -35248,157 +35129,27 @@ undoTest("every control of every page", function()
 end)
 end
 
--- The cogwheel of a row (Options/FineRows.lua): seldom used rows fold out below it.
+-- Seldom used rows show only under "Alles" (s.fine, s.more).
 do
 local St = ns.Settings
-local function same(a, b)
-    if type(a) ~= "table" or type(b) ~= "table" then return a == b end
-    for k, v in pairs(a) do if not same(v, b[k]) then return false end end
-    for k in pairs(b) do if a[k] == nil then return false end end
-    return true
-end
-local function click(b) b.scripts.OnClick(b) end
-local function yOf(obj) return (select(5, obj:GetPoint(1))) end
--- A small sheet: a switch with two rows behind it, one row after them, a second card.
-local function sample()
-    local v = { on = true, size = 3, mode = "a", last = 5 }
-    local s, f = St.Sheet(500)
-    local function g(k) return function() return v[k] end end
-    local function st(k) return function(x) v[k] = x end end
-    local r = { v = v, s = s, f = f }
-    s.section("Test A")
-    r.on = s.check("Test on", g("on"), st("on"))
-    s.needs(g("on"))
-    r.other = s.row("Test master", ns.UI.Stepper(f, g("last"), st("last"), 1, 9, 1, tostring))
-    s.fine()
-    r.size = s.row("Test size", ns.UI.Stepper(f, g("size"), st("size"), 1, 9, 1, tostring))
-    r.mode = s.check("Test inside", g("mode"), st("mode"))
-    s.fineEnd()
-    r.after = s.check("Test after", g("last"), st("last"))
-    s.section("Test B")
-    r.b = s.check("Test other card", g("last"), st("last"))
-    ns.Config:Get("settingsopen").open["Test B"] = true
-    s.finish()
-    return r
-end
-
-test("cogwheel: closed at first and out of the flow, a click opens and closes", function()
-    local r = sample()
-    local f, g = r.f, r.f.fines[1]
-    assert(#f.fines == 1 and not g.open and g.h > 32 + 26)
-    assert(not r.size:IsShown() and not r.mode:IsShown() and not g.ground:IsShown(), "hidden")
-    assert(r.other:IsShown() and r.after:IsShown() and g.button:IsShown())
-    local h, after, other, b = f:GetHeight(), yOf(r.after), yOf(r.other), yOf(r.b)
-    -- The row after the hidden ones stands right under the main row.
-    assert(math.abs(other - after - 32) < 0.01, "no gap: " .. (other - after))
-    click(g.button)
-    assert(g.open and r.size:IsShown() and r.mode:IsShown() and g.ground:IsShown(), "open")
-    assert(math.abs(f:GetHeight() - h - g.h) < 0.01, "the page grows by the rows")
-    assert(yOf(r.other) == other and yOf(r.size) < other and yOf(r.after) < yOf(r.mode), "in their order")
-    assert(math.abs(b - yOf(r.b) - g.h) < 0.01, "the next card moves too")
-    click(g.button)
-    assert(not r.size:IsShown() and f:GetHeight() == h and yOf(r.after) == after, "closed again")
-    -- It stands left of the row, inside the card, and takes nothing from the row.
-    local x = select(4, g.button:GetPoint(1))
-    assert(x >= 0 and x + ns.FineRows.W <= f.cardPX, "in the free edge: " .. x)
-    assert(table.concat(g.names, ",") == "Test size,Test inside", "names for the tooltip")
-    g.button.scripts.OnEnter(g.button)
-    g.button.scripts.OnLeave(g.button)
-    ns.Config:Get("settingsopen").open["Test B"] = nil
-end)
-
-test("cogwheel: a switch in the right half gets a line of its own", function()
-    local s, f = St.Sheet(500)
-    local function get() return true end
-    s.section("Test A")
-    local left = s.check("Test left", get, get)
-    local right = s.check("Test right", get, get)
-    s.fine()
-    local inside = s.check("Test inside", get, get)
-    s.finish()
-    assert(yOf(left) - yOf(right) == 26 and select(4, left:GetPoint(1)) == select(4, right:GetPoint(1)), "below, at the left")
-    local b = f.fines[1].button
-    assert(select(4, b:GetPoint(1)) < f.cardPX and yOf(b) == yOf(right) + 1, "the button beside it")
-    click(b)
-    assert(yOf(inside) < yOf(right) - 25, "its row below")
-end)
-
-test("cogwheel: needs work inside, the button is dim with its row and still opens", function()
-    local r = sample()
-    local g = r.f.fines[1]
-    r.v.on = false
-    r.s.refresh()
-    assert(r.other.disabled and r.size.disabled and r.mode.disabled and r.after.disabled, "dim")
-    assert(g.button.dimmed and g.button:GetAlpha() == ns.UI.DIM)
-    click(g.button)
-    assert(g.open)
-    r.v.on = true
-    r.s.refresh()
-    assert(not r.size.disabled and not g.button.dimmed and g.button:GetAlpha() == 1)
-    ns.Config:Get("settingsopen").open["Test B"] = nil
-end)
-
 local function pageKeys()
     local keys = {}
     for _, p in ipairs(St.PAGES) do if p[1] then keys[#keys + 1] = p[1] end end
     return keys
 end
 
-test("cogwheel: on every page left of its row, nothing is stored by opening it", function()
-    local rows, wheels = 0, 0
+test("seldom used rows: out of the way under \"Alles\" on the pages", function()
+    local rows = 0
     for _, key in ipairs(pageKeys()) do
         St:Open(key)
         local f = St.Page(key)
-        -- A flat page has these rows under "Alles" instead of behind a cogwheel.
-        for _, c in ipairs(f and f.flat and f.cells or {}) do if c.more then rows = rows + 1 end end
-        if f and f.fines then
-            local before = ns.MenuUndo.Snapshot()
-            for _, g in ipairs(f.fines) do
-                wheels, rows = wheels + 1, rows + #g.names
-                -- A search in an earlier test may have opened it.
-                if g.open then if os.getenv("FINE_ROWS") then print("OPENED", key, g.names[1]) end click(g.button) end
-                assert(#g.names > 0 and g.h > 0, key .. ": rows behind it")
-                if os.getenv("FINE_ROWS") then
-                    local bi, main = nil, nil
-                    for i, it in ipairs(f.items) do if it.obj == g.button then bi = i break end end
-                    for i = bi - 1, 1, -1 do
-                        local o = f.items[i].obj
-                        if o.undoName and not o.control then main = o.undoName break end
-                        if o.searchText then main = o.searchText break end
-                    end
-                    print(("FINE %s|%s|%s|%s"):format(key, g.sec and g.sec.key or "-", main or "?", table.concat(g.names, "; ")))
-                end
-                -- No other button on its place.
-                local mine
-                for _, it in ipairs(f.items) do if it.obj == g.button then mine = it end end
-                assert(mine.x < 0, key .. ": the cogwheel needs a row that starts left: " .. g.names[1])
-                click(g.button)
-                assert(g.open)
-                click(g.button)
-            end
-            assert(same(before, ns.MenuUndo.Snapshot()), key .. ": nothing stored")
-        end
+        for _, c in ipairs(f and f.cells or {}) do if c.more then rows = rows + 1 end end
     end
-    if os.getenv("FINE_ROWS") then print("FINE total", wheels, rows) end
     assert(rows >= 60, "seldom used rows out of the way: " .. rows)
     BorometerSettings:Hide()
 end)
 
-test("cogwheel: a search hit opens the rows it is one of", function()
-    St:Open("cardpage")
-    local g, found
-    for _, e in ipairs(St:Search(ns.L("Restzeit"))) do if e.key == "cardpage" and e.obj then found = found or e end end
-    assert(found, "in the index")
-    local f = St.Page("cardpage")
-    for _, it in ipairs(f.items) do if it.obj == found.obj then g = it.fine end end
-    assert(g and not g.open and not found.obj:IsShown(), "closed")
-    St:GoTo(found)
-    assert(g.open and found.obj:IsShown() and f.area == g.sec.area and g.sec.open, "open and shown")
-    click(g.button)
-    BorometerSettings:Hide()
-end)
-
-test("cogwheel: apply to all and undo work on a row behind it", function()
+test("seldom used rows: apply to all and undo work on a row of \"Alles\"", function()
     local U = ns.MenuUndo
     St:Open("actionbars", "actionbars")
     local f = St.Page("actionbars")
@@ -37466,10 +37217,16 @@ test("settings window: dragged larger inside its limits, size and place are kept
         for _, c in ipairs(f.cells) do if c.shown then assert(c.w <= W.SMALL_W, "fits: " .. tostring(c.name)) end end
         St.small.scripts.OnClick(St.small)
         assert(not o.small and BorometerSettings.w == W.WIDTH and St.bar.shown and sectionOf(f, "Größe und Platz").visible, "whole again")
-        -- An older page keeps the width its cards need.
+        -- The gate's card (the page's module is off) keeps the width it needs.
+        local MP = ns.ModulesPage
+        local on = MP.FeatureOn("OwnFrames")
         St.small.scripts.OnClick(St.small)
-        open("cardpage")
-        assert(BorometerSettings.w == W.SMALL_OLD_W, "a page with cards")
+        MP.SetFeature("OwnFrames", false)
+        St:Open("ownframes")
+        assert(St.gate:IsShown() and BorometerSettings.w == W.SMALL_GATE_W, "the card instead of the page")
+        MP.SetFeature("OwnFrames", on)
+        St:Open("ownframes")
+        assert(not St.gate:IsShown() and BorometerSettings.w == W.SMALL_W, "the page again")
         St.small.scripts.OnClick(St.small)
     end)
 end)
@@ -37489,9 +37246,13 @@ test("flat page: simple and everything, the line for more, the search switches o
         f.SetArea("player")
         St:GoTo(hit)
         assert(o.all and f.area == "general" and row.shown, "the search opens window and view")
-        -- A page with cards always shows everything.
-        open("cardpage")
-        assert(St.level.disabled, "no choice there")
+        -- The gate's card (the page's module is off) has nothing to choose.
+        local MP = ns.ModulesPage
+        local on = MP.FeatureOn("OwnFrames")
+        MP.SetFeature("OwnFrames", false)
+        St:Open("ownframes")
+        assert(St.gate:IsShown() and St.level.disabled, "no choice there")
+        MP.SetFeature("OwnFrames", on)
         open("ownframes")
         assert(not St.level.disabled)
         -- Ctrl+F: only while the window is open, and nothing else is caught.
@@ -38368,7 +38129,7 @@ test("Start and System: flat pages, every old setting has its row", function()
                 "restmode.enabled", "restmode.alpha", "restmode.delay", "restmode.target", "restmode.mouse", "restmode.chat" },
         }) do
             local f = page(key)
-            assert(f.flat and f.head and not f.embedded, key .. " is a flat page")
+            assert(f.flat and f.head, key .. " is a flat page")
             local seen = reads(f)
             for _, k in ipairs(want) do assert(seen[k], key .. ": no row reads " .. k) end
         end
@@ -38469,7 +38230,7 @@ test("search: a hit carries its value, groups by page, undo and the way to the r
     end)
 end)
 
-test("search: lists and choices in the hit, old pages only with 'hin', the window's own value", function()
+test("search: lists and choices in the hit, the window's own value", function()
     keeping(function()
         St:Open("overview")
         local look = ns.Config:Get("look")
@@ -38491,13 +38252,6 @@ test("search: lists and choices in the hit, old pages only with 'hin', the windo
             St.searchResults.Next()
         end
         assert(target.field and target.obj.only[target.at] and uf.area == "player", "its window, the page keeps its own")
-        -- A page of the older kind: no control.
-        for _, e in ipairs(St.BuildIndex()) do if e.key == "cardpage" then assert(not e.f and not e.field) end end
-        typed(L("Example"))
-        assert(lineOf("Hintergrund", "cardpage"), "found")
-        for _, b in ipairs(St.searchResults.rows) do
-            if b.shown and b.entry.key == "cardpage" then assert(not b.entry.field and b.go.text == L("hin"), "only the way there") end
-        end
     end)
 end)
 

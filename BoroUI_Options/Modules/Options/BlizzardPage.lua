@@ -39,16 +39,6 @@ function P.HolderOn(key)
     return ns.Holder:Config(key, spec and spec.default).enabled and true or false
 end
 
--- A head tile (PageHead) that opens the move mode with its element selected. id: a mover id or
--- a function giving one. holder/reason: a held frame that moves only while its switch here is on.
-function P.MoveTile(title, text, id, holder, reason)
-    local function blocked() if holder and not P.HolderOn(holder) then return reason end end
-    return { "move", title, text, function()
-        if blocked() then return end
-        P.MoveOne(type(id) == "function" and id() or id)
-    end, blocked = holder and blocked or nil }
-end
-
 -- Every part of Blizzard's screen that BoroUI can place: holder key, name, has a scale
 -- (not the chat: it is not its holder's child, a scale would only shift it).
 P.PARTS = { { "micromenu", "Mikromenü", true }, { "bagbar", "Taschenleiste", true }, { "chat", "Chat" },

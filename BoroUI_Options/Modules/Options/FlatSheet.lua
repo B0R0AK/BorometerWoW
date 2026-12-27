@@ -2,9 +2,8 @@ local ns = BoroUI_NS
 local L = ns.L
 
 -- A flat settings page: open sections one under the other, rows of equal width in two columns.
--- It has the same functions as the older sheet with folding cards (Settings.lua), so the builders
--- of a page work with either. More than there: s.only, s.more, s.reload, s.rows, s.join, s.text, s.wide,
--- s.mark, s.also. Moving about on the page: FlatNav.lua.
+-- A page's builder fills it through the functions of `api` (s.section, s.row, s.check, s.only, s.more, ...).
+-- Moving about on the page: FlatNav.lua.
 local S = {}
 ns.FlatSheet = S
 local Theme = ns.Theme
@@ -41,10 +40,10 @@ function S.Sheet(opts)
     local f = CreateFrame("Frame", nil, opts.parent)
     f:EnableMouseWheel(true)
     f:SetScript("OnMouseWheel", function(_, delta) ns.Settings.Wheel(delta) end)
-    local api = { inner = S.INNER, labelW = 170, flat = true }
+    local api = { inner = S.INNER }
     local sections, cells, watched = {}, {}, {}
     f.flat, f.sections, f.cells, f.inner = true, sections, cells, S.INNER
-    f.items, f.fines, f.freeAreas, f.searchItems, f.areas = {}, {}, {}, {}, {}
+    f.items, f.freeAreas, f.searchItems, f.areas = {}, {}, {}, {}
     local nameOf = {}
     for _, a in ipairs(opts.areas or {}) do
         f.areas[#f.areas + 1] = { key = a[1], label = a[2] }
@@ -54,7 +53,7 @@ function S.Sheet(opts)
     f.area = opts.area or (f.areas[1] and f.areas[1].key)
     f.sheetW = 640
     f.places = opts.places or {}
-    f.spots = {}  -- area of the older page -> its first section here
+    f.spots = {}  -- old name of an area (s.area) -> the first section after it
     local spot
 
     -- What the next rows get.
@@ -137,7 +136,7 @@ function S.Sheet(opts)
         search(L(text), b)
         return b
     end
-    -- The sentence beside a button of the older sheet is its tooltip here.
+    -- A button; hint: the sentence in its tooltip.
     function api.action(text, w, hint, onClick)
         local b = api.button(text, w, onClick)
         if hint and hint ~= "" then api.note(hint) end
@@ -261,19 +260,17 @@ function S.Sheet(opts)
     function api.mark(src) last.src = src end
     -- s.join(true): the cards of a shared builder become subheads of the open section.
     function api.join(on) join = on end
-    -- What the older sheet hides behind a cogwheel is a row of "Alles" here.
+    -- The rows between s.fine() and s.fineEnd() show only under "Alles".
     local before
     function api.fine() before, more = more, true end
     function api.fineEnd() more, before = before, nil end
-    function api.bare() end
-    -- s.area("head", "Kopfleiste"): the next sections were the area "head" of the older page; links and
-    -- commands with that word scroll there. o.free: they work without the page's module.
+    -- s.area("head", "Kopfleiste"): an old name for the next sections; links and commands with that
+    -- word scroll there. o.free: they work without the page's module.
     function api.area(key, label, o)
         spot = { key = key, label = label, free = o and o.free }
         if spot.free then f.freeAreas[key] = true end
         f.area = f.area or key
     end
-    function api.skip() end
     function api.enable(obj, fn)
         if obj.flatCell then obj.flatCell.pred = fn end
         return obj

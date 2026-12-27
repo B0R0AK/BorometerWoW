@@ -81,7 +81,7 @@ local function tip(cell)
     GameTooltip:Show()
 end
 
--- Stands in for the sentence beside a button of the older sheet: here it is the row's tooltip, and it
+-- The sentence of a button as an object with GetText and SetText: it is the row's tooltip, and it
 -- changes under the pointer (the question of a button that asks first).
 function F.HintText(cell)
     return {

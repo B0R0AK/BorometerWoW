@@ -122,7 +122,7 @@ function O.Page()
     ns.FlatHead.Attach(s, f, {
         title = "Charakter und Talente",
         buttons = { { "open", "Im Spiel zeigen", 110, function()
-            ns.PageHead.CloseSettings()
+            ns.FlatHead.CloseSettings()
             if ToggleCharacter then ns.Combat:Defer(ToggleCharacter, "PaperDollFrame") end
         end, "Öffnet das Charakterfenster" } },
     })

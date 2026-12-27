@@ -9,7 +9,7 @@ ns.SettingsWindow = W
 W.WIDTH, W.HEIGHT = 1080, 700                          -- first opening
 W.MIN_W, W.MIN_H, W.MAX_W, W.MAX_H = 1000, 640, 1600, 1100
 W.SMALL_W, W.SMALL_H = 344, 560
-W.SMALL_OLD_W = 742                                     -- the strip for a page with cards: they need this much
+W.SMALL_GATE_W = 742                                    -- the strip while the gate's card stands in for a page
 
 local frame
 local function state() return ns.Config:Get("settingsopen") end
@@ -29,11 +29,11 @@ local function screen()
     return (UIParent:GetWidth() or 1920) / scale, (UIParent:GetHeight() or 1080) / scale
 end
 
--- Width and height right now. flat: the open page is a flat one.
-function W.Size(flat)
+-- Width and height right now. gated: the gate's card (Settings.lua) shows, not a page.
+function W.Size(gated)
     local o, sw, sh = state(), screen()
     local w, h
-    if W.IsSmall() then w, h = flat and W.SMALL_W or W.SMALL_OLD_W, W.SMALL_H
+    if W.IsSmall() then w, h = gated and W.SMALL_GATE_W or W.SMALL_W, W.SMALL_H
     else
         w = math.max(W.MIN_W, math.min(W.MAX_W, o.w or W.WIDTH))
         h = math.max(W.MIN_H, math.min(W.MAX_H, o.h or W.HEIGHT))
@@ -42,9 +42,9 @@ function W.Size(flat)
 end
 
 -- Sets size and place. The strip keeps its right edge, so it stays docked when it gets wider.
-function W.Place(flat)
+function W.Place(gated)
     if not frame then return end
-    local o, w, h = state(), W.Size(flat)
+    local o, w, h = state(), W.Size(gated)
     local sw, sh = screen()
     frame:SetSize(w, h)
     frame:ClearAllPoints()
@@ -101,7 +101,7 @@ function W.Setup(f)
     f:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
         keepPlace()
-        W.Place(ns.Settings.IsFlat())
+        W.Place(ns.Settings.Gated())
     end)
     f:HookScript("OnSizeChanged", function() if W.sizing then follow() end end)
     local C = ns.Theme.color

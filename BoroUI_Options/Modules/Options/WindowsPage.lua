@@ -304,7 +304,7 @@ function P.Build()
             set = function(v) ns.Config:SetModuleEnabled("Skins", v) end, onChange = ns.Settings.RefreshNav,
             hint = "Alle Skins auf einmal: Blizzards Fenster und die unterstützter Addons. Ein- und Ausschalten wirkt nach /reload." },
         buttons = { { "open", "Im Spiel zeigen", 110, function()
-            ns.PageHead.CloseSettings()
+            ns.FlatHead.CloseSettings()
             if ToggleCharacter then ns.Combat:Defer(ToggleCharacter, "PaperDollFrame") end
         end, "Öffnet das Charakterfenster: das Aussehen gleich an einem Fenster ansehen" } },
     })

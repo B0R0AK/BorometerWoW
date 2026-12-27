@@ -46,7 +46,7 @@ local function parts(s, f, onChange)
     -- Secure button in a plain frame: in combat only the button is taken out.
     local box = CreateFrame("Frame", nil, f)
     box:SetSize(136, 24)
-    local edit = ns.UI.EditModeButton(box, 136, function() ns.PageHead.CloseSettings() end)
+    local edit = ns.UI.EditModeButton(box, 136, function() ns.FlatHead.CloseSettings() end)
     edit:SetPoint("LEFT", 0, 0)
     f.editMode = edit  -- tests
     s.row("Blizzards Edit Mode", box)

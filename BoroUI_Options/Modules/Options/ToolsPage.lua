@@ -118,7 +118,7 @@ function P.EditMode(s, f)
     P.edit = s.action("Bearbeiten …", 170, "BoroUIs Bearbeitungsmodus: Rahmen an ihren Platz ziehen, dann speichern oder verwerfen",
         function() ns.Hub:ToggleMovers() end)
     s.search("Rahmen verschieben", P.edit)
-    P.editmode = UI.EditModeButton(f, 170, function() ns.PageHead.CloseSettings() end)
+    P.editmode = UI.EditModeButton(f, 170, function() ns.FlatHead.CloseSettings() end)
     P.editmode.label:SetText(L("Blizzards Edit Mode"))
     P.editmode.minWidth = 0
     s.custom(P.editmode, 32)

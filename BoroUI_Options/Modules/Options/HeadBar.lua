@@ -79,8 +79,8 @@ function Settings.BuildBar(frame, over, buildSearch, footH, barH)
     return reload
 end
 
--- flat: the open page has rows for "Einfach" and "Alles".
-function Settings.PaintBar(isSmall, flat)
+-- gated: a card stands in for the page (its module is off); there is nothing to choose then.
+function Settings.PaintBar(isSmall, gated)
     for _, part in ipairs(wide) do part:SetShown(not isSmall) end
     Settings.bar:SetShown(not isSmall)
     small.label:SetText(L(isSmall and "Groß" or "Klein"))
@@ -88,7 +88,7 @@ function Settings.PaintBar(isSmall, flat)
     Settings.undo:ClearAllPoints()
     if isSmall then Settings.undo:SetPoint("RIGHT", small, "LEFT", -6, 0)
     else Settings.undo:SetPoint("RIGHT", ns.MenuUndo.buttons[2], "LEFT", -6, 0) end
-    level:SetEnabled(flat)
+    level:SetEnabled(not gated)
     level:Refresh()
 end
 

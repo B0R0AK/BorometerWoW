@@ -40,7 +40,7 @@ local function notesList(s, f)
         end)
         r.delete:SetPoint("RIGHT", 0, 0)
         r.show = UI.Button(r, "Zeigen", 76, function()
-            if ns:GetModule("MapExtras").OpenZone(r.entry.mapID) then ns.PageHead.CloseSettings() end
+            if ns:GetModule("MapExtras").OpenZone(r.entry.mapID) then ns.FlatHead.CloseSettings() end
         end)
         r.show:SetPoint("RIGHT", r.delete, "LEFT", -6, 0)
         rows[i] = r
@@ -218,7 +218,7 @@ function P.Build()
             set = function(v) ns.Config:SetModuleEnabled("MapExtras", v) end, onChange = ns.Settings.RefreshNav,
             hint = "Dungeoneingänge und beschriftete Nachbargebiete auf Blizzards Karte. Ein- und Ausschalten wirkt nach /reload." },
         buttons = { { "open", "Im Spiel zeigen", 110, function()
-            ns.PageHead.CloseSettings()
+            ns.FlatHead.CloseSettings()
             ns.OpenMap()
         end, "Öffnet die Weltkarte" } },
     })

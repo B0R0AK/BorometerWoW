@@ -14,7 +14,6 @@
 
 Modules\Options\Undo.lua
 Modules\Options\ApplyAll.lua
-Modules\Options\FineRows.lua
 Modules\Options\Tiles.lua
 Modules\Options\DesignBench.lua
 Modules\Options\SizeRows.lua
@@ -43,7 +42,6 @@ Modules\Options\Settings.lua
 Modules\Options\SettingsWindow.lua
 Modules\Options\SearchList.lua
 Modules\Options\HeadBar.lua
-Modules\Options\PageHead.lua
 Modules\Options\FlatRow.lua
 Modules\Options\FlatLayout.lua
 Modules\Options\FlatNav.lua

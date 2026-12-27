@@ -30,10 +30,16 @@ local function tooltip(b, title, text)
     b:HookScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
+-- Closes the settings window.
+function H.CloseSettings()
+    local w = rawget(_G, "BorometerSettings")
+    if w then w:Hide() end
+end
+
 -- A tile in the page that runs a slash command by a secure click (secure: the game trusts it even
 -- where addon code may not act, here Blizzard's Edit Mode and settings windows).
 function H.MacroTile(s, f, title, text, macro)
-    local tile = ns.UI.ActionTile(f, 300, 52, title, text, function() ns.PageHead.CloseSettings() end, { macro = macro })
+    local tile = ns.UI.ActionTile(f, 300, 52, title, text, function() ns.FlatHead.CloseSettings() end, { macro = macro })
     s.custom(tile, 60)
     s.search(title, tile, text)
     return tile
