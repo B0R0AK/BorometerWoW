@@ -4316,8 +4316,12 @@ local function choose(row, v)
         if ch.parent == row and ch.value == v and ch.scripts.OnClick then ch.scripts.OnClick(ch) return true end
     end
 end
--- The option a choice row shows as active, nil when none.
+-- The option a choice row shows as active, nil when none. As a list: the one its button names.
 local function shows(row)
+    if row.dropdown then
+        for _, c in ipairs(row.choices) do if row.dropdown.label.text == ns.L(c[2]) then return c[1] end end
+        return nil
+    end
     for _, b in ipairs(row.items) do if b.active then return b.value end end
 end
 local function press(stepper, sign)
@@ -4694,28 +4698,25 @@ test("Minimap: flat page, head with switch and button, sections by part of the m
     BorometerSettings:Hide()
 end)
 
-test("Weltkarte: the module's switch, a tile that opens the map, areas on the map, own, look (Paket C)", function()
-    local f = pageCheck("worldmap", ns.WorldMapPage, "own", { "Notes and own points", "Coordinates and waypoints" })
-    assert(f.switch and f.switchHint, "main switch with its hint")
-    insideCards(f, "worldmap")
-    f.SetArea("look")
-    local seen = {}
-    for _, sec in ipairs(f.sections) do if sec.visible and sec.head then seen[sec.head.searchText] = true end end
-    for _, t in ipairs({ "Size and opacity", "The map's window" }) do
-        assert(seen[t], "look holds " .. t)
+test("Weltkarte: flat page, the module's switch, a button that opens the map, sections map, own, look (Paket C)", function()
+    local f = flatCheck("worldmap", { "Größe und Platz", "Auf der Karte", "Notizen und eigene Punkte", "Koordinaten und Wegpunkte",
+        "Verhalten" }, { look = "Größe und Platz", map = "Auf der Karte", own = "Notizen und eigene Punkte" })
+    assert(f.switch, "main switch")
+    -- The words of the older cards still lead to the section.
+    for _, old in ipairs({ "Größe und Deckkraft", "Fenster der Karte" }) do
+        assert(S.foundBy("worldmap", old).page:find(ns.L("Größe und Platz"), 1, true), old)
     end
-    f.SetArea("map")
     local opened = false
     local toggle, ask = ToggleWorldMap, C_Map.OpenWorldMap
     local tainting = false
     ToggleWorldMap = function() tainting = true end
     C_Map.OpenWorldMap = function() opened = true end
-    f.tiles.open.scripts.OnClick(f.tiles.open)
+    f.head.buttons.open.scripts.OnClick(f.head.buttons.open)
     assert(opened and not tainting and not BorometerSettings:IsShown(),
-        "tile closes the settings and asks the client for the map; Blizzard's toggle is never called from addon code")
+        "the button closes the settings and asks the client for the map; Blizzard's toggle is never called from addon code")
     ToggleWorldMap, C_Map.OpenWorldMap = toggle, ask
-    assert(hitOn("worldmap", ns.L("Eigene Punkte auf der Karte zeigen"))
-        and hitOn("worldmap", ns.L("Auch zeigen, wenn Leatrix Maps dasselbe zeigt")), "own points, Leatrix: own switches")
+    assert(S.foundBy("worldmap", "Eigene Punkte auf der Karte zeigen")
+        and S.foundBy("worldmap", "Auch zeigen, wenn Leatrix Maps dasselbe zeigt"), "own points, Leatrix: own switches")
     local o = ns.Config:Get("worldmap")
     -- Blizzard's map hands out an iterator over its pins (the test frame has none).
     local map = rawget(_G, "WorldMapFrame")
@@ -19064,7 +19065,7 @@ test("Weltkarte page: look of the signs and the way to the skin's switch", funct
     local o = ns.Config:Get("worldmap")
     assert(o.signStyle == "plate" and o.pinScale == 1 and o.entranceNames == true and o.textEdge == "all", "defaults")
     assert(hitOn("worldmap", "Signs of neighbouring zones"), "look of the signs on the page")
-    local names = hitOn("worldmap", "Show names under the dungeon entrances")
+    local names = S.foundBy("worldmap", "Show names under the dungeon entrances")
     assert(names, "names under the entrances")
     names.obj.scripts.OnClick(names.obj)
     assert(o.entranceNames == false, "names off")
@@ -20826,8 +20827,8 @@ test("map coordinates: player and pointer on BoroUI's overlay, refreshed only wh
         assert(childrenOf(fx.canvas) == 1 and childrenOf(fx.scroll) == 0, "nothing new in Blizzard's canvas")
         bzClean("after the coordinates")
     end)
-    assert(hitOn("worldmap", "Show coordinates of player and pointer at the map")
-        and hitOn("worldmap", "Show Blizzard's own coordinates at the map (game setting)"), "settings on the page")
+    assert(S.foundBy("worldmap", "Show coordinates of player and pointer at the map")
+        and S.foundBy("worldmap", "Show Blizzard's own coordinates at the map (game setting)"), "settings on the page")
 end)
 
 -- Blizzard's waypoint API as the commands and the notes use it; restored by the caller.
@@ -20974,7 +20975,7 @@ test("/way: taken only while free, another addon's command stays, the switch tur
     SLASH_OTHERADDON_WAY2 = nil
     st.restore()
     if not ok then error(err, 0) end
-    assert(hitOn("worldmap", "Short command /way (only while no other addon has it)"), "switch on the page")
+    assert(S.foundBy("worldmap", "Short command /way (only while no other addon has it)"), "switch on the page")
 end)
 
 test("map window: the small map scaled, back to 1 the moment it maximizes, set again when it minimizes", function()
@@ -21051,7 +21052,7 @@ test("map window: the small map scaled, back to 1 the moment it maximizes, set a
     end)
     assert(hitOn("worldmap", "Size of the small map") and hitOn("worldmap", "Reset size"), "size and reset on the page")
     -- Blizzard's fade while walking: its CVar, out of combat.
-    local hit = hitOn("worldmap", "Map transparent while walking (game setting)")
+    local hit = S.foundBy("worldmap", "Map transparent while walking (game setting)")
     assert(hit, "mapFade switch on the page")
     S.cvars.mapFade = "0"
     hit.obj.scripts.OnClick(hit.obj)
@@ -21198,7 +21199,7 @@ test("map notes: set, renamed, deleted and kept for the account; symbols from a 
             bzClean("after the map notes")
         end)
         -- The list on the page: all notes, show (asks the client for the zone), delete with a second click.
-        assert(hitOn("worldmap", "Show own notes on the map") and hitOn("worldmap", "Alt+click on the map sets a note"), "switches on the page")
+        assert(S.foundBy("worldmap", "Show own notes on the map") and S.foundBy("worldmap", "Alt+click on the map sets a note"), "switches on the page")
         local P = ns.WorldMapPage
         N.Add(20, 0.1, 0.9, "Mine")
         local rows = P.notes.rows
@@ -37811,6 +37812,21 @@ test("minimap page: every old setting has its row or its line in a table", funct
     assert(cal.cells[1].shown and not cal.cells[2].shown, "narrow: only when it shows")
     t:FitWidth(600)
     assert(cal.cells[2].shown, "wide: all")
+    BorometerSettings:Hide()
+end)
+
+test("world map page: every old setting has its row, the tooltips say who draws and who owns /way", function()
+    local f = keepsAll("worldmap", { worldmap = "smallScale dungeons raids entranceNames neighbors signStyle travel spirits points "
+        .. "notes noteAltClick coords wayShort withLeatrix" },
+        { "Größe zurücksetzen", "Zu „Blizzards Fenster“", "Beim Laufen durchsichtig", "Blizzards Eingangssymbole", "Blizzards Koordinaten zeigen",
+            "Im Spiel zeigen" })
+    local help = {}
+    for _, c in ipairs(f.cells) do if c.name then help[c.name] = c.help end end
+    assert(help[ns.L("Auch neben Leatrix Maps")]:find("Leatrix", 1, true) and help[ns.L("Kurzer Befehl /way")]:find("\n", 1, true), "state in the tooltip")
+    f:Refresh()
+    local again = 0
+    for _, c in ipairs(f.cells) do if c.name == ns.L("Kurzer Befehl /way") then again = #c.help end end
+    assert(again == #help[ns.L("Kurzer Befehl /way")], "it does not grow with every refresh")
     BorometerSettings:Hide()
 end)
 
