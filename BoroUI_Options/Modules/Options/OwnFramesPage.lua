@@ -1,12 +1,11 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- Settings page "Zauberleisten", and what the pages "Spieler, Ziel, Fokus" (UnitPage.lua) and
--- "Gruppe und Raid" (GroupPage.lua) share with it.
+-- What the pages "Spieler, Ziel, Fokus" (UnitPage.lua), "Gruppe und Raid" (GroupPage.lua) and
+-- "Zauberleisten" (CastPage.lua) share.
 local P = {}
 ns.OwnFramesPage = P
 
-local castKey = "target"     -- the bar shown in "Zauberleisten an Ziel und Fokus"
 P.NAMES = { player = "Spieler", target = "Ziel", tot = "Ziel des Ziels", focus = "Fokus", pet = "Begleiter",
     party = "Gruppe", boss = "Boss" }
 
@@ -52,25 +51,4 @@ function P.WatchPreview(button)
         for _, t in ipairs(previews) do t:SetOn(shown, shown and "An" or "Aus") end
     end
     OF.onPreview()
-end
-
--- Page "Zauberleisten": what all bars share, then a card per window.
-function P.BuildCast()
-    local UI, CL = ns.UI, ns.CastLayout
-    local s, f = ns.PageHead.Sheet({ page = "castbars", tiles = {
-        { "designer", "Designer", "Höhe, Symbol, Name, Restzeit, Funke und Latenz frei gestalten",
-            function() if ns.CastDesigner then ns.CastDesigner.Open("player") end end, hot = true },
-        { "move", "Leisten verschieben", "Eigenständige Zauberleisten an ihren Platz ziehen",
-            function() ns.BlizzardPage.MoveOne("CastBar_player") end },
-    } })
-    if CL and CL.BuildSharedOptions then
-        CL.BuildSharedOptions(s, f)
-        CL.BuildBarCard(s, f, "player", { title = "Zauberleiste des Spielers" })
-        CL.BuildBarCard(s, f, function() return castKey end, { title = "Zauberleisten an Ziel und Fokus",
-            choose = { "Leiste", UI.Choice(f, { { "target", "Ziel" }, { "focus", "Fokus" } }, function() return castKey end,
-                function(v) castKey = v end, function() s.refresh() end) } })
-        CL.BuildBarCard(s, f, "pet", { title = "Zauberleiste des Begleiters" })
-        CL.BuildBarCard(s, f, "boss", { title = "Zauberleisten der Bosse" })
-    end
-    return ns.PageHead.Finish(s, f, nil)
 end

@@ -1,6 +1,6 @@
 local ns = BoroUI_NS
 
--- Cast bar cards of the unit frame page.
+-- Rows of the cast bars, on their own page (CastPage.lua) and with their window (UnitPage.lua).
 local CL = ns.CastLayout
 
 local function apply(s)
@@ -21,7 +21,9 @@ function CL.SetPlaceChoice(key, v)
     if v == "free" then p.mode = "free" else p.mode, p.side = "attached", v end
 end
 CL.PLACE_CHOICES = { { "below", "Unter dem Fenster" }, { "above", "Über dem Fenster" },
-    { "veil", "Im Fenster (Lichtkante)" }, { "free", "Eigenständig" } }
+    { "veil", "Im Fenster" }, { "free", "Eigenständig" } }
+
+CL.PLACE_HELP = "Im Fenster: der Lebensbalken selbst ist die Leiste, Höhe und Plätze aus dem Designer gelten dann nicht. Eigenständig: die Leiste bekommt einen eigenen Platz im Bearbeitungsmodus."
 
 -- The windows with a stored cast bar.
 local function barKeys()
@@ -32,56 +34,88 @@ local function barKeys()
     return out
 end
 
--- Card for one window's bar; key: a bar key or a getter. opts.flat: on a flat page, whose picker
--- chooses the window; the rows of the player's bar show with it only.
+-- Only the player's bar: what happens with Blizzard's own.
+function CL.BuildYield(s)
+    local function cast() return CL.Config() end
+    s.check("Blizzards Zauberleiste ausblenden", function() return cast().hideBlizzardPlayer end,
+        function(v) cast().hideBlizzardPlayer = v end, function() apply(s) end)
+    s.check("Weichen, wenn ein anderes Addon die Zauberleiste ersetzt", function() return cast().yield ~= false end,
+        function(v) cast().yield = v end, function() apply(s) end)
+    if ns.CastBarModule.Replaced() then
+        s.text("Gerade ersetzt ein anderes Addon Blizzards Zauberleiste. BoroUIs Leiste für den Spieler ist deshalb aus.")
+    end
+end
+
+-- The rows of one bar. key(): the picked bar; opts.flat: the picks that have one. opts.page: on the
+-- cast bars' own page, with the sizes.
 function CL.BuildBarCard(s, f, key, opts)
-    opts = opts or {}
     local UI = ns.UI
     local k, peers = ns.ApplyAll.Peers("Zauberleisten", key, barKeys)
     local function cast() return CL.Config() end
     local function ap() apply(s) end
-    s.section(opts.title or "Zauberleiste", opts.note or "Am Fenster oder eigenständig mit eigenem Platz")
-    if opts.choose then s.row(opts.choose[1], opts.choose[2]) end
+    s.section(opts.page and "Größe und Platz" or "Zauberleiste")
     s.peers(peers)
     s.check("Zauberleiste zeigen", function() return cast()[k()] end, function(v) cast()[k()] = v end, ap)
     s.peers(nil)
-    if opts.flat then s.only({ "player" }) end
-    if opts.flat or k() == "player" and not opts.choose then
+    if not opts.page then
+        s.only({ "player" })
         s.fine()
-        s.check("Blizzards Zauberleiste ausblenden", function() return cast().hideBlizzardPlayer end,
-            function(v) cast().hideBlizzardPlayer = v end, ap)
-        s.check("Weichen, wenn ein anderes Addon die Zauberleiste ersetzt", function() return cast().yield ~= false end,
-            function(v) cast().yield = v end, ap)
+        CL.BuildYield(s)
         s.fineEnd()
-        if opts.flat then s.only(opts.flat) end
-        if ns.CastBarModule.Replaced() and not opts.flat then
-            s.note("Gerade ersetzt ein anderes Addon Blizzards Zauberleiste. BoroUIs Leiste für den Spieler ist deshalb aus.")
-        end
+        s.only(opts.flat)
     end
     s.needs(function() return cast()[k()] and true or false end, "Zauberleiste zeigen")
     s.peers(peers)
-    s.row("Platz", UI.Choice(f, CL.PLACE_CHOICES, function() return CL.PlaceChoice(k()) end,
-        function(v) CL.SetPlaceChoice(k(), v) end, ap))
+    if opts.page then
+        s.rows(ns.SizeRows.CastBar(k))
+        s.needs(function() return cast()[k()] and true or false end, "Zauberleiste zeigen")
+    else
+        s.row("Platz", UI.Choice(f, CL.PLACE_CHOICES, function() return CL.PlaceChoice(k()) end,
+            function(v) CL.SetPlaceChoice(k(), v) end, ap))
+        s.note(CL.PLACE_HELP)
+    end
     s.action("Abstand und Breite …", 190, "Im Designer des Fensters, Element „Zauberleiste“", function()
         local D = ns.OwnFramesModule.Designer
         D.Open(k())
         D.Cast.Pick()
     end)
     s.needs(nil)
+    if opts.page then return end
     s.action("Zauberleiste gestalten", 190, "Höhe, Symbol, Name, Restzeit, Funke und Latenz im Zauberleisten-Designer",
         function() if ns.CastDesigner then ns.CastDesigner.Open(k()) end end)
-    s.note("Im Fenster (Lichtkante): der Lebensbalken selbst ist die Leiste. Ein heller Schleier mit Lichtkante läuft darüber, grau, wenn der Zauber nicht unterbrechbar ist; Symbol, Zauber und Restzeit stehen unten links. Höhe und Plätze aus dem Designer gelten hier nicht.")
-    s.note("Eigenständig: die Leiste bekommt einen eigenen Platz im Bearbeitungsmodus (Rechtsklick: Breite, Höhe, Platz). Umstellen wirkt sofort, im Kampf erst danach.")
 end
 
+-- What all bars share: look and colours.
 function CL.BuildSharedOptions(s, f)
     local UI = ns.UI
     local function cast() return CL.Config() end
-    local function cs(k) return function(v) cast()[k] = v end end
     local function ap() apply(s) end
-    s.section("Für alle Zauberleisten", "Zauber anderer laufen über Blizzards Zeitobjekte, auch im Kampf")
-    s.check("Alle Zauberleisten sehen aus wie die des Spielers", function() return cast().shared ~= false end, cs("shared"), ap)
-    s.check("Ticks bei kanalisierten Zaubern (nur deine Leiste)", function() return cast().ticks ~= false end, cs("ticks"), ap)
+    s.section("Aussehen")
+    s.check("Alle Zauberleisten sehen aus wie die des Spielers", function() return cast().shared ~= false end,
+        function(v) cast().shared = v end, ap)
+    s.section("Farben")
+    local function color(state)
+        return UI.ColorSwatch(f, function() return cast().colors[state] or CL.DEFAULT_COLORS[state] end, function(rgb)
+            cast().colors[state] = rgb
+        end, ap, function() return cast().colors[state] ~= nil end)
+    end
+    for _, st in ipairs(CL.STATES) do s.row(st[2], color(st[1])) end
+    s.fine()
+    s.action("Farben der Zauberleisten zurücksetzen", 260, nil, function()
+        ns.Config:Backup("vor: Farben zurücksetzen")
+        wipe(cast().colors)
+        ap()
+    end)
+    s.fineEnd()
+end
+
+-- A line per tick on the player's bar while channelling.
+function CL.BuildTicks(s, f)
+    local UI = ns.UI
+    local function cast() return CL.Config() end
+    local function ap() apply(s) end
+    s.check("Ticks bei kanalisierten Zaubern", function() return cast().ticks ~= false end, function(v) cast().ticks = v end, ap)
+    s.note("Ein Strich je Tick auf deiner Leiste, während du kanalisierst")
     -- The player's own list: "spell ID = ticks", separated by commas.
     local function listText()
         local ids, parts = {}, {}
@@ -90,7 +124,7 @@ function CL.BuildSharedOptions(s, f)
         for _, id in ipairs(ids) do parts[#parts + 1] = id .. "=" .. cast().tickSpells[id] end
         return table.concat(parts, ", ")
     end
-    local box = UI.Input(f, 300, "z. B. 15407=3, 5143=5")
+    local box = UI.Input(f, 160, "z. B. 15407=3, 5143=5")
     local function read()
         local list = {}
         for id, n in box:GetText():gmatch("(%d+)%s*=%s*(%d+)") do list[tonumber(id)] = tonumber(n) end
@@ -103,25 +137,10 @@ function CL.BuildSharedOptions(s, f)
     box:HookScript("OnEditFocusLost", save)
     function box:Refresh() if not self:HasFocus() then self:SetText(listText()) end end
     s.fine()
-    s.needs(function() return cast().ticks ~= false end)
+    s.needs(function() return cast().ticks ~= false end, "Ticks bei kanalisierten Zaubern")
     s.row("Ticks je Zauber", box)
     s.needs(nil)
-    s.note("Ein Strich je Tick auf deiner Leiste, während du kanalisierst. Das Spiel verrät die Zahl der Ticks nicht: BoroUI nimmt einen Tick je Sekunde an. Stimmt das bei einem Zauber nicht, trag ihn hier ein: Zauber-ID, Gleichheitszeichen, Zahl der Ticks, mehrere mit Komma. Die ID steht im Tooltip des Zaubers (Seite „Tooltips“, „IDs in Tooltips zeigen“).")
+    s.note("Das Spiel verrät die Zahl der Ticks nicht: BoroUI nimmt einen Tick je Sekunde an. Stimmt das bei einem Zauber nicht, trag ihn hier ein: Zauber-ID, Gleichheitszeichen, Zahl der Ticks, mehrere mit Komma. Die ID steht im Tooltip des Zaubers (Seite „Tooltips“, „IDs in Tooltips zeigen“).")
     s.fineEnd()
     f.tickBox = box  -- tests
-    s.action("Zauberleisten gestalten", 190, "Öffnet den Zauberleisten-Designer mit der Leiste des Spielers",
-        function() if ns.CastDesigner then ns.CastDesigner.Open("player") end end)
-
-    s.section("Farben der Zauberleisten", "Je Zustand; nur das Spiel kennt im Kampf den Zustand, die Farbe setzt es selbst")
-    local function color(state)
-        return UI.ColorSwatch(f, function() return cast().colors[state] or CL.DEFAULT_COLORS[state] end, function(rgb)
-            cast().colors[state] = rgb
-        end, ap, function() return cast().colors[state] ~= nil end)
-    end
-    for _, st in ipairs(CL.STATES) do s.row(st[2], color(st[1])) end
-    s.action("Farben der Zauberleisten zurücksetzen", 260, nil, function()
-        ns.Config:Backup("vor: Farben zurücksetzen")
-        wipe(cast().colors)
-        ap()
-    end)
 end

@@ -140,22 +140,30 @@ function S.Sheet(opts)
     -- An explaining sentence: tooltip of the row built last.
     function api.note(text)
         if not (last and last.sec == cur) then return nil end
-        if last.full and not last.isSub then  -- a block has no tooltip: the sentence stands under it
-            local box = CreateFrame("Frame", nil, f)
-            local fs = Theme:Text(box, nil, C.dimmer, "hint")
-            fs:SetPoint("TOPLEFT", 0, 0)
-            fs:SetWidth(S.INNER)
-            fs:SetJustifyH("LEFT")
-            fs:SetWordWrap(true)
-            fs:SetText(L(text))
-            local h = math.max(18, (fs:GetStringHeight() or 14) + 8)
-            box:SetSize(S.INNER, h)
-            return api.custom(box, h)
-        end
+        -- A block has no tooltip: the sentence stands under it.
+        if last.full and not last.isSub then return api.text(text) end
         last.help = (last.help and last.help .. "\n" or "") .. L(text)
         local s = f.searchItems[#f.searchItems]
         if s and s.cell == last then s.hint = (s.hint and s.hint .. " " or "") .. L(text) end
         return last
+    end
+    -- A sentence that stands on the page: a warning, a state. box.fs:SetText changes it.
+    function api.text(text)
+        local box = CreateFrame("Frame", nil, f)
+        box.minWidth = 200
+        local fs = Theme:Text(box, nil, C.dimmer, "hint")
+        box.fs = fs
+        fs:SetPoint("TOPLEFT", 0, 0)
+        fs:SetJustifyH("LEFT")
+        fs:SetWordWrap(true)
+        fs:SetText(L(text))
+        function box:FitWidth(w)
+            fs:SetWidth(math.min(w, S.INNER))
+            self:SetWidth(math.min(w, S.INNER))
+        end
+        function box:DynHeight() return math.max(18, (fs:GetStringHeight() or 14) + 8) end
+        box:FitWidth(S.INNER)
+        return api.custom(box, box:DynHeight())
     end
     -- A whole block (tiles, a list, a table) over the full width.
     function api.custom(obj, height)

@@ -70,21 +70,6 @@ local KINDS = {
                 function() if OF and OF.ClassPower then OF.ClassPower.Apply() end end),
         }
     end },
-    -- Free cast bars.
-    { "^CastBar_(.+)$", function(_, key)
-        local CL = ns.CastLayout
-        if not (CL and CL.LABELS[key]) then return end
-        local function apply() if ns.CastBarModule then ns.CastBarModule:Apply() end end
-        return {
-            stepper("Breite", function() return CL.Place(key).width end, function(v) CL.Place(key).width = v end,
-                40, 800, 1, px, apply),
-            stepper("Höhe", function() return CL.Layout(key).height end, function(v) CL.Layout(key).height = v end,
-                4, 60, 1, px, apply),
-            choice("Platz", CL.PLACE_CHOICES, function() return CL.PlaceChoice(key) end,
-                function(v) CL.SetPlaceChoice(key, v) end, apply),
-            castDesigner(key),
-        }
-    end },
     { "^ActionBar(%d+)$", function(_, i)
         local AB = ns:GetModule("ActionBars")
         i = tonumber(i)
@@ -176,7 +161,7 @@ local KINDS = {
 
 function Q.RowsFor(id)
     local ok, rows = pcall(ns.SizeRows.For, id)
-    if ok and rows then return withCast(rows, id:match("^Unit_(%l+)")) end
+    if ok and rows then return withCast(rows, id:match("^Unit_(%l+)") or id:match("^CastBar_(%l+)")) end
     for _, k in ipairs(KINDS) do
         local cap = { id:match(k[1]) }
         if #cap > 0 or id:match(k[1]) then

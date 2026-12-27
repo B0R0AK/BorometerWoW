@@ -3114,11 +3114,12 @@ test("cast bars: at the frame below or above, on their own with a mover, back wi
     ns.Mover:SetUnlocked(true)
     assert(ns.Mover._overlay("CastBar_player"), "own place in the move mode")
     local rows = ns.QuickSettings.RowsFor("CastBar_player")
-    assert(#rows == 4 and rows[1].label == "Breite" and rows[3].kind == "choice" and rows[4].kind == "button",
-        "quick settings: width, height, place, designer")
+    assert(#rows == 4 and rows[2].label == "Breite" and rows[1].kind == "choice" and rows[4].kind == "button",
+        "quick settings: place, width, height, designer")
     assert(ns.QuickSettings.PageOf("CastBar_player") == "castbars", "all settings: the page of the cast bars")
-    rows[1].set(260)
-    rows[1].apply()
+    assert(rows[2].when(), "its own width works on its own place")
+    rows[2].set(260)
+    rows[2].apply()
     assert(c.w == 260, "width from the quick settings")
     ns.Mover:SetUnlocked(false)
     -- In combat the place waits for the end of the fight.
@@ -4236,13 +4237,14 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     -- Cast bars: a page of their own, one card for what all share and one per window.
     St:Open("ownframes", "cast")
     local cb = St.Page("castbars")
-    assert(cb and cb:IsShown() and cb.tiles.designer.hot and St.navs.castbars.toggle, "the cast bars' page, with a switch at its line")
-    local cards = {}
-    for _, sec in ipairs(cb.sections) do if sec.head then cards[sec.head.searchText] = true end end
-    for _, t in ipairs({ "Für alle Zauberleisten", "Zauberleiste des Spielers", "Zauberleisten an Ziel und Fokus",
-        "Zauberleiste des Begleiters", "Zauberleisten der Bosse" }) do
-        assert(cards[ns.L(t)], "card " .. t)
+    assert(cb and cb:IsShown() and cb.head.buttons.designer and cb.switch and St.navs.castbars.toggle, "the cast bars' page, with a switch at its line")
+    assert(#cb.head.chips.chips == 6 and cb.area == "player", "a pick per bar and one for all")
+    for _, a in ipairs({ "player", "target", "focus", "pet", "boss" }) do
+        cb.SetArea(a)
+        assert(cb.sections[1].key == "Größe und Platz" and cb.sections[1].n.rows >= 4, a .. ": its rows")
+        assert(St.AreaOf("castbars", "CastBar_" .. a) == a, a .. ": picked in the game")
     end
+    cb.SetArea("player")
     -- The picked window's own bar stands with the window as well, under the same keys.
     uf.SetArea("tot")
     for _, sec in ipairs(uf.sections) do
@@ -15773,8 +15775,8 @@ test("unit frames: sizes stand on the page under the old keys; cast bars and rai
     g.head.buttons.designer.scripts.OnClick(g.head.buttons.designer)
     assert(OF.Designer.Current() == OF.Raid.Tiers()[1].id, "the designer opens with that tier")
     OF.Designer._state():Hide()
-    assert(not rowOf(c, nil, "Abstand zum Fenster") and rowOf(c, nil, "Platz") and checkOf(c, nil, "Zauberleiste gestalten"))
-    local place = checkOf(c, nil, "Abstand und Breite …")
+    assert(not rowOf(c, nil, "Abstand zum Fenster") and rowOf(c, "player", "Platz") and rowOf(c, "player", "Höhe"))
+    local place = checkOf(c, "player", "Abstand und Breite …")
     place.scripts.OnClick(place)
     assert(OF.Designer.Current() == "player" and OF.Designer.Cast.picked, "the designer opens on the cast bar")
     OF.Designer._state():Hide()
@@ -34650,10 +34652,7 @@ test("apply to all: cast bars, raid tiers", function()
         local OF, CL = ns.OwnFramesModule, ns.CastLayout
         local castPage = "castbars"
         open("ownframes", castPage)
-        local card
-        for _, sec in ipairs(ns.Settings.Page(castPage).sections) do
-            if sec.title == ns.L("Zauberleiste des Spielers") then card = sec.key end
-        end
+        local card = "Größe und Platz"
         o.cast.player = true
         CL.SetPlaceChoice("player", "above")
         local w = {}
@@ -34671,8 +34670,8 @@ test("apply to all: cast bars, raid tiers", function()
         assert(CL.PlaceChoice("target") == "veil", "the others are")
         -- Drawing the bars may fill in the default place; the value was not written.
         assert(CL.PlaceChoice("pet") == "below", "a missing place is not written")
-        without(castPage, card, "Blizzards Zauberleiste ausblenden")
-        without(castPage, card, "Weichen, wenn ein anderes Addon die Zauberleiste ersetzt")
+        without(castPage, "Verhalten", "Blizzards Zauberleiste ausblenden")
+        without(castPage, "Verhalten", "Weichen, wenn ein anderes Addon die Zauberleiste ersetzt")
 
         -- Raid tiers.
         o.raid.enabled = true
@@ -37800,6 +37799,20 @@ test("group page: every old setting has its row; the auras stand with their wind
     assert(R.Picked() == tiers[#tiers].id, "reading the defaults does not change the pick")
     pick.source.set(tiers[1].id)
     f.SetArea("party")
+    BorometerSettings:Hide()
+end)
+
+test("cast bar page: every old setting has its row", function()
+    local cast = ns.Config:Get("ownframes").cast
+    cast.hideBlizzardPlayer = cast.hideBlizzardPlayer or false
+    local want = { ["ownframes.cast"] = "player target focus pet boss shared ticks yield hideBlizzardPlayer",
+        ["ownframes.cast.colors"] = "cast channel done failed locked" }
+    for _, k in ipairs({ "player", "target", "focus", "pet", "boss" }) do want["ownframes.cast.place." .. k] = "mode side width" end
+    local f = everyKey("castbars", want)
+    order(f, "Größe und Platz", "Verhalten")
+    short(f, 4, 20)
+    quickRows(f, "CastBar_target", "target")
+    assert(f.tickBox.flatCell, "the list of ticks per spell")
     BorometerSettings:Hide()
 end)
 end

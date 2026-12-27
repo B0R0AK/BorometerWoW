@@ -525,7 +525,8 @@ PAGES = {
         areaOf = function(id) return ns.OwnFramesPage and ns.OwnFramesPage.AreaOf(id) end },
     { "castbars", "Zauberleisten", "Zauberleisten an BoroUIs Einheitenfenstern: zeigen, Platz und Aussehen",
         function() return ns.OwnFramesPage and ns.OwnFramesPage.BuildCast() end,
-        module = "CastBar", toggle = true, addons = {} },
+        module = "CastBar", toggle = true, addons = {},
+        areaOf = function(id) return ns.OwnFramesPage and ns.OwnFramesPage.CastAreaOf(id) end },
     { "actionbars", "Aktionsleisten", "Aussehen der Knöpfe, Texte, Raster, Sichtbarkeit",
         function() return ns.ActionBarsPage and ns.ActionBarsPage.Build() end,
         -- headSwitch: "Leisten anordnen" is the module's switch; the skin parts work without it.

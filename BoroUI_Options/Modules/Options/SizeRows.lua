@@ -87,12 +87,31 @@ local function raidBlock(key)
     return Raid.IsActive() and R.Raid(Raid.IsTier(key) and key or Raid.Active()) or {}
 end
 
+-- key: a cast bar or a function giving one. The width counts for a bar of its own only.
+function R.CastBar(key)
+    local CL = ns.CastLayout
+    local function k() return type(key) == "function" and key() or key end
+    local function on() return CL.Config()[k()] and true or false end
+    local function apply() if ns.CastBarModule then ns.CastBarModule:Apply() end end
+    return {
+        { kind = "choice", label = "Platz", choices = CL.PLACE_CHOICES, help = CL.PLACE_HELP, when = on, needs = "Zauberleiste zeigen",
+            get = function() return CL.PlaceChoice(k()) end, set = function(v) CL.SetPlaceChoice(k(), v) end, apply = apply },
+        { kind = "stepper", label = "Breite", min = 40, max = 800, step = 1, fmt = px, needs = "Platz: Eigenständig",
+            when = function() return on() and CL.PlaceChoice(k()) == "free" end,
+            get = function() return CL.Place(k()).width end, set = function(v) CL.Place(k()).width = v end, apply = apply },
+        { kind = "stepper", label = "Höhe", min = 4, max = 60, step = 1, fmt = px, when = on, needs = "Zauberleiste zeigen",
+            help = "Gilt für alle Zauberleisten, solange sie aussehen wie die des Spielers",
+            get = function() return CL.Layout(k()).height end, set = function(v) CL.Layout(k()).height = v end, apply = apply },
+    }
+end
+
 -- Element of the edit mode -> its rows, nil for one that has no list here yet.
 local LISTS = {
     { "^Unit_(player)$", R.Unit }, { "^Unit_(target)$", R.Unit }, { "^Unit_(tot)$", R.Unit },
     { "^Unit_(focus)$", R.Unit }, { "^Unit_(pet)$", R.Unit }, { "^Unit_(boss)", R.Unit },
     { "^InfoBar$", R.InfoBar },
     { "^Unit_(raid.*)$", raidBlock }, { "^Unit_(party)", R.Party },
+    { "^CastBar_(%l+)$", R.CastBar },
 }
 function R.For(id)
     for _, e in ipairs(LISTS) do
