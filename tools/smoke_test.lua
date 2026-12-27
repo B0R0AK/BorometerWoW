@@ -4763,11 +4763,11 @@ test("Quest-Tracker: flat page, head with switch and buttons, sections for look,
     BorometerSettings:Hide()
 end)
 
-test("Chat: head with the skin's switch and the move tile, areas look, parts, input and behaviour", function()
-    local St, P = ns.Settings, ns.ChatPage
-    local f = pageCheck("chat", P, "parts", { "Tabs and buttons" })
-    insideCards(f, "chat")
-    assert(f.tiles.move and not f.tiles.move.hot, "move tile, not hot")
+test("Chat: flat page, head with the skin's switch and the move button, sections look, parts, input and behaviour", function()
+    local St = ns.Settings
+    local f = flatCheck("chat", { "Hintergrund", "Reiter und Knöpfe", "Eingabezeile", "Schrift", "Verhalten" },
+        { look = "Hintergrund", parts = "Reiter und Knöpfe", input = "Eingabezeile", behavior = "Verhalten" })
+    assert(f.head.buttons.move, "a button to move it")
     local enabled = ns.Config:Get("skins").enabled
     local was = enabled.Chat
     f.switch.scripts.OnClick(f.switch)
@@ -4809,7 +4809,7 @@ test("Chat: head with the skin's switch and the move tile, areas look, parts, in
     S.cvars.chatClassColorOverride = cc
     -- The search opens the area of a hit; the mover of the chat opens the look.
     local hit = hitOn("chat", ns.L("Kopfband mit den Reitern"))
-    assert(hit and hit.page:find("Appearance"), "hit names its area: " .. tostring(hit and hit.page))
+    assert(hit and hit.page:find("Background"), "hit names its section: " .. tostring(hit and hit.page))
     St:GoTo(hit)
     assert(f.area == "look" and hit.obj:IsShown(), "search finds the head band in the look")
     hit = hitOn("chat", "Timestamps")
@@ -9243,13 +9243,14 @@ test("chat copy: the button is a part of the chat (always, on hover, never); pag
     win:Hide()
     o.parts.copy = keep
     -- The page: the part and a button; the search finds them.
-    local f = pageCheck("chat", ns.ChatPage, "behavior", { "Copy from the chat" })
-    assert(choose(control(f, "behavior", "Copy button at the chat"), "never") and o.parts.copy == "never", "part from the page")
+    ns.Settings:Open("chat", "parts")
+    local f = ns.Settings.Page("chat")
+    assert(choose(control(f, "parts", "Copy button"), "never") and o.parts.copy == "never", "part from the page")
     o.parts.copy = keep
     f.SetArea("look")
-    local e = hitOn("chat", "Copy button at the chat")
+    local e = S.foundBy("chat", "Copy button at the chat")
     ns.Settings:GoTo(e)
-    assert(f.area == "behavior" and e.obj:IsShown(), "the hit opens the area")
+    assert(f.area == "parts" and e.obj:IsShown(), "the hit opens the section")
     local keepSel = rawget(_G, "SELECTED_CHAT_FRAME")
     SELECTED_CHAT_FRAME = cf
     ns.ChatPage.openCopy.scripts.OnClick(ns.ChatPage.openCopy)
@@ -30893,7 +30894,7 @@ test("Paket C: move tiles select their element; a tile that needs a holder that 
     local ov = M.Overlays() and M.Overlays().XPBar
     if ov and ov:IsShown() then assert(M.SelectedOverlay() == ov, "the XP bar selected") end
     M:SetUnlocked(false)
-    -- The chat moves only in its holder: off, the tile is blocked and names the page.
+    -- The chat moves only in its holder: off, the button leads to the page with that switch.
     local H = ns.Holder
     local cfg = H:Config("chat")
     local was = cfg.enabled
@@ -30901,13 +30902,14 @@ test("Paket C: move tiles select their element; a tile that needs a holder that 
     St:Open("chat")
     local cf = St.Page("chat")
     cf:Refresh()
-    local ct = cf.tiles.move
-    assert(ct.blocked and ct.text.text == ns.L("Geht nur, wenn BoroUI den Chat platziert (Seite „Verschieben“)"), "blocked, names where to switch")
+    local ct = cf.head.buttons.move
     ct.scripts.OnClick(ct)
-    assert(not M:IsUnlocked(), "a blocked tile does nothing")
+    assert(not M:IsUnlocked() and St.Page("move"):IsShown(), "no move mode, but the page where to switch")
     cfg.enabled = true
-    cf:Refresh()
-    assert(not ct.blocked and ct.alpha ~= ns.UI.DIM, "on again: the tile acts")
+    St:Open("chat")
+    ct.scripts.OnClick(ct)
+    assert(M:IsUnlocked(), "on again: the button acts")
+    M:SetUnlocked(false)
     cfg.enabled = was
     -- The unit frames' tile: the element of the open area.
     assert(ns.OwnFramesPage.MoverOf("party") == "Unit_party" and ns.OwnFramesPage.MoverOf("general") == "Unit_player",
@@ -37424,7 +37426,7 @@ test("settings window: dragged larger inside its limits, size and place are kept
         assert(not o.small and BorometerSettings.w == W.WIDTH and St.bar.shown and sectionOf(f, "Größe und Platz").visible, "whole again")
         -- An older page keeps the width its cards need.
         St.small.scripts.OnClick(St.small)
-        open("chat")
+        open("tools")
         assert(BorometerSettings.w == W.SMALL_OLD_W, "a page with cards")
         St.small.scripts.OnClick(St.small)
     end)
@@ -37446,7 +37448,7 @@ test("flat page: simple and everything, the line for more, the search switches o
         St:GoTo(hit)
         assert(o.all and f.area == "general" and row.shown, "the search opens window and view")
         -- A page with cards always shows everything.
-        open("chat")
+        open("tools")
         assert(St.level.disabled, "no choice there")
         open("ownframes")
         assert(not St.level.disabled)
@@ -37812,6 +37814,13 @@ test("minimap page: every old setting has its row or its line in a table", funct
     assert(cal.cells[1].shown and not cal.cells[2].shown, "narrow: only when it shows")
     t:FitWidth(600)
     assert(cal.cells[2].shown, "wide: all")
+    BorometerSettings:Hide()
+end)
+
+test("chat page: every old setting has its row", function()
+    keepsAll("chat", { chatskin = "surface alpha surfaceShow head font size fadeText parts input inputPos" },
+        { "Reiter", "Chat-Knöpfe", "Scroll-Leiste", "Kopieren-Knopf", "Kopierfenster öffnen", "Eingabe zeigen", "Zeitstempel",
+            "Namen in Klassenfarbe", "Flüstern", "Mausrad scrollt den Chat", "Platz und Größe …", "Verschieben" })
     BorometerSettings:Hide()
 end)
 
