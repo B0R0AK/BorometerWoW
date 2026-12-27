@@ -9,8 +9,11 @@ widget.__index = function(t, k)
     if m then return m end
     -- Every other widget method (CamelCase) is a no-op. Lowercase keys are addon fields and read as nil,
     -- like on a real frame.
-    if type(k) == "string" and k:match("^%u") then return function() end end
+    -- Names BoroUI gives its own methods are not engine methods: missing ones read as nil, as in the game.
+    if type(k) == "string" and k:match("^%u") and not S.own[k] then return function() end end
 end
+S.own = { Paint = true, Fit = true, Refresh = true, Refresh0 = true, Layout = true, Update = true, Apply = true,
+    Rebuild = true, Redraw = true, Build = true, Reset = true, Sync = true, Place = true, Arrange = true, Fill = true }
 
 function widget:SetScript(name, fn) self.scripts[name] = fn end
 function widget:HookScript(name, fn) self.hooks[#self.hooks + 1] = { name, fn } end

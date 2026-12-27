@@ -42,7 +42,7 @@ function H.EditMode(s, f, text) return H.MacroTile(s, f, "Edit Mode öffnen", te
 
 -- o.title; o.switch = { label, get, set, hint, reload }; o.buttons = { { id, "Text", width,
 -- onClick, "Satz" } }; o.copy = { choices(), run(from) }; o.preview(head, f) gives a frame with
--- Fit(width), which returns its height, and Paint(); o.reset = false: no button "Zurücksetzen …".
+-- Fit(width), which returns its height, and, if it draws values, Paint(); o.reset = false: no button "Zurücksetzen …".
 -- o.second = { label, area, choices, get, set }: a second picker beside the first, only for one area.
 -- s, f: the sheet of the page (FlatSheet.lua).
 function H.Attach(s, f, o)
@@ -193,7 +193,7 @@ function H.Attach(s, f, o)
     -- Values changed: the preview too. Scrolling changes none.
     local function paint()
         follow()
-        if head.preview then head.preview:Paint() end
+        if head.preview and head.preview.Paint then head.preview:Paint() end
     end
     f.onCount, f.onLayout, f.onScroll = paint, paint, follow
     local onArea = o.onArea
