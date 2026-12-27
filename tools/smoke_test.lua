@@ -9963,7 +9963,7 @@ test("settings overhaul: groups, moved settings on their new pages, section card
         assert(where[t] and where[t]:find("," .. key .. ",", 1, true), german .. " expected on " .. key .. ", found on " .. tostring(where[t]))
     end
     -- Moved to the page "Tooltips" (02.12.2026); "Werkzeuge" keeps a button that leads there.
-    on("IDs in Tooltips zeigen (Auren, Zauber, Gegenstände, NPCs)", "tooltips")
+    on("IDs zeigen", "tooltips")
     on("IDs in Tooltips …", "tools")
     on("Rahmen verschieben", "move")
     on("Ziehen mit", "move")
@@ -16324,14 +16324,20 @@ test("gate per area: the free areas stay under the card, the rest waits for the 
     St:Open("questtracker")
     assert(not f.gated and f.head:IsShown() and f.switch.shown, "module on: the whole page")
     qt.enabled = was
-    -- Tooltips: the added lines work without the skins; three chips under the gate.
+    -- Tooltips: the added lines work without the skins; three sections under the gate.
     Cfg:SetModuleEnabled("Skins", false)
     St:Open("tooltips")
     local tf = St.Page("tooltips")
-    assert(tf.gated and tf.chips.shown, "gated, the chips of the free areas")
-    local shownChips = 0
-    for _, c in ipairs(tf.chips.chips) do if c.shown then shownChips = shownChips + 1 end end
-    assert(shownChips == 3 and tf.freeAreas.units and tf.freeAreas.items and tf.freeAreas.auras, "units, items, auras")
+    assert(tf.gated and tf:IsShown(), "gated, the free sections")
+    local shownFree = 0
+    for _, sec in ipairs(tf.sections) do
+        if sec.visible then
+            shownFree = shownFree + 1
+            assert(tf.freeAreas[sec.area], "free: " .. sec.key)
+            for _, c in ipairs(sec.cells) do assert(c.shown, "every row under the gate: " .. tostring(c.name)) end
+        end
+    end
+    assert(shownFree == 3 and tf.freeAreas.units and tf.freeAreas.items and tf.freeAreas.auras, "units, items, auras")
     -- Windows: no free area left; the NPC helpers have no module and their own page "Komfort" (Paket C).
     St:Open("windows")
     local wf = St.Page("windows")
@@ -22339,13 +22345,15 @@ test("tooltips: comparison and clicked-link tooltips in the same plate; scale; t
     local St = ns.Settings
     St:Open("tooltips", "place")
     local f = St.Page("tooltips")
-    assert(f and f.switch and f.tiles.move, "head with the skin's switch and the move tile")
+    assert(f and f.switch and f.head.buttons.move, "head with the skin's switch and the button to move it")
+    flatCheck("tooltips", { "Größe und Platz", "Aussehen", "Schrift", "Einheiten", "Gegenstände", "Auren und IDs", "Verhalten" },
+        { place = "Größe und Platz", look = "Aussehen", units = "Einheiten", items = "Gegenstände", auras = "Auren und IDs" })
     local group
     for _, pg in ipairs(St.PAGES) do if pg[1] == "tooltips" then group = pg.group end end
     assert(group and ns.L(group.label or group.header or group[1] or "") ~= nil)
     local where = {}
     for _, e in ipairs(St.BuildIndex()) do if not e.isPage then where[e.text] = where[e.text] or e.key end end
-    for _, german in ipairs({ "Größe der Tooltips", "Tooltips mit BoroUI-Skin", "Tooltip-Platz setzen" }) do
+    for _, german in ipairs({ "Größe der Tooltips", "Tooltips mit BoroUI-Skin", "Kopfzeile mit Linie" }) do
         assert(where[ns.L(german)] == "tooltips", german .. " found on " .. tostring(where[ns.L(german)]))
     end
     assert(hitOn("tooltips", ns.L("Im Kampf ausblenden")), "hiding in combat on the page")
@@ -23367,9 +23375,12 @@ test("tooltip foot: a hairline above the first line that is not Blizzard's, one 
     St:Open("tooltips", "look")
     local where = {}
     for _, e in ipairs(St.BuildIndex()) do if not e.isPage then where[e.text] = where[e.text] or e.key end end
-    for _, german in ipairs({ "Zeilen anderer Addons absetzen", "Kopfzeile mit Linie: Zahl rechts, Farbe als Linie darunter",
-        "Art, Bindung und Gegenstandsstufe leiser", "Volk, Klasse und Fraktion eines Spielers in einer Zeile („Undead Priest · Horde“)" }) do
+    for german, old in pairs({ ["Zeilen anderer Addons absetzen"] = "Zeilen anderer Addons absetzen",
+        ["Kopfzeile mit Linie"] = "Kopfzeile mit Linie: Zahl rechts, Farbe als Linie darunter",
+        ["Nebenzeilen leiser"] = "Art, Bindung und Gegenstandsstufe leiser",
+        ["Volk und Klasse in einer Zeile"] = "Volk, Klasse und Fraktion eines Spielers in einer Zeile („Undead Priest · Horde“)" }) do
         assert(where[ns.L(german)] == "tooltips", german .. " found on " .. tostring(where[ns.L(german)]))
+        assert(S.foundBy("tooltips", old).text == ns.L(german), "by its older name: " .. old)
     end
     BorometerSettings:Hide()
 end)
@@ -23504,11 +23515,13 @@ test("tooltip contents: settings on the page Tooltips, found by the search", fun
     St:Open("tooltips", "units")
     local where = {}
     for _, e in ipairs(St.BuildIndex()) do if not e.isPage then where[e.text] = where[e.text] or e.key end end
-    for _, german in ipairs(tipCase.labels) do
+    -- Some labels are shorter now; the older words lead to the same row.
+    for _, german in ipairs(tipCase.labels) do assert(S.foundBy("tooltips", german), german .. " not found") end
+    for _, german in ipairs({ "IDs zeigen", "Anzahl im Besitz", "Quelle einer Aura zeigen", "Leben in Prozent", "Reittier zeigen",
+        "Im Ziel der Gruppe zeigen" }) do
         assert(where[ns.L(german)] == "tooltips", german .. " found on " .. tostring(where[ns.L(german)]))
     end
-    local areas = {}
-    for _, a in ipairs(ns.TooltipsPage.AREAS) do areas[a[1]] = true end
+    local areas = St.Page("tooltips").spots
     assert(areas.units and areas.items and areas.auras, "areas for units, items, auras and IDs")
     BorometerSettings:Hide()
 end)
@@ -34221,6 +34234,10 @@ local function rowOf(key, area, german)
     error(german .. " not on " .. key .. "/" .. area)
 end
 local function active(row)
+    if row.dropdown then  -- a choice too wide for its row: the button names the step
+        for _, c in ipairs(row.choices) do if row.dropdown.label.text == ns.L(c[2]) then return c[1] end end
+        return nil
+    end
     for _, b in ipairs(row.items) do if b.active then return b.value end end
     return nil
 end
@@ -37821,6 +37838,13 @@ test("chat page: every old setting has its row", function()
     keepsAll("chat", { chatskin = "surface alpha surfaceShow head font size fadeText parts input inputPos" },
         { "Reiter", "Chat-Knöpfe", "Scroll-Leiste", "Kopieren-Knopf", "Kopierfenster öffnen", "Eingabe zeigen", "Zeitstempel",
             "Namen in Klassenfarbe", "Flüstern", "Mausrad scrollt den Chat", "Platz und Größe …", "Verschieben" })
+    BorometerSettings:Hide()
+end)
+
+test("tooltips page: every old setting has its row", function()
+    keepsAll("tooltips", { tooltips = "scale anchor alpha band bar lineGap font size combatHide combatHideObjects",
+        tipinfo = "healthText foot classColor title realm guildOwn guildRank faction kindLine playerLine target mount targetedBy "
+        .. "itemCount quietLines questItem auraSource", spellids = "tooltips", ownframes = "tooltipCombat" }, { "Immer vergleichen", "Verschieben" })
     BorometerSettings:Hide()
 end)
 
