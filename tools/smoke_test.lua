@@ -5031,21 +5031,14 @@ test("Blizzard-Einheitenfenster: head names the own frames, a card per frame wit
     BorometerSettings:Hide()
 end)
 
-test("Erfahrungsbalken: page on the sheet, areas bar, text and modes, outline from the shared list", function()
+test("Erfahrungsbalken: one flat page, its old areas are sections, outline from the shared list", function()
     local St, P = ns.Settings, ns.XPBarOptions
     St:Open("xpbar")
     local f = St.Page("xpbar")
-    assert(f.switch and f.switchHint and f.tiles.move and not f.tiles.move.hot, "switch and move tile")
-    assert(not f.embedded, "built on the sheet, not embedded")
-    assert(#f.chips.chips == #P.AREAS, "a chip per area")
-    for _, c in ipairs(f.chips.chips) do if c.key == "text" then c.scripts.OnClick(c) end end
-    assert(f.area == "text" and P.area == "text", "chip opens the text")
+    assert(f.switch and f.head.buttons.move and #f.areas == 0, "switch, move button, no picks")
     local seen = {}
-    for _, sec in ipairs(f.sections) do
-        if sec.area == "text" and sec.head then seen[sec.head.searchText] = sec.visible end
-        if sec.area ~= "text" then assert(not sec.visible, "other areas hidden") end
-    end
-    assert(seen["Display"] ~= nil and seen["Template"] ~= nil, "text area cards")
+    for _, sec in ipairs(f.sections) do seen[sec.key] = sec.visible end
+    for _, key in ipairs({ "Größe und Platz", "Aussehen", "Inhalt", "Texte", "Verhalten" }) do assert(seen[key], key) end
     insideCards(f, "xpbar")
     -- Outline: a key of Look.OUTLINE_LIST reaches the bar's texts (slug), the old ones look as before.
     local o = ns.Config:Get("xpbar")
@@ -5062,7 +5055,7 @@ test("Erfahrungsbalken: page on the sheet, areas bar, text and modes, outline fr
     assert(flags == "" and text.shadow and text.shadow[1] == 1, "shadow as before")
     text.SetFont = setFont
     -- Joined rows: quest experience and the plate.
-    local quest, plate = control(f, "bar", "Quest experience"), control(f, "bar", "Background and border")
+    local quest, plate = control(f, "modes", "Quest experience"), control(f, nil, "Background and border")
     local q0, a0 = o.questBar, o.questAll
     for value, want in pairs({ off = { false, false }, done = { true, false }, all = { true, true } }) do
         choose(quest, value)
@@ -5090,10 +5083,9 @@ test("Erfahrungsbalken: page on the sheet, areas bar, text and modes, outline fr
     -- Search and mover open the right area.
     local hit = hitOn("xpbar", "Hide in combat")
     St:GoTo(hit)
-    assert(f.area == "modes" and hit.obj:IsShown(), "search opened the modes")
-    assert(St.AreaOf("xpbar", "XPBar") == "bar")
+    assert(hit.obj:IsShown(), "search opened the row")
     St:Open("xpbar", "bar")
-    assert(f.area == "bar", "mover opens the bar")
+    assert(f:IsShown() and f.places.bar[2] == "Größe und Platz", "the old area is a section")
     BorometerSettings:Hide()
 end)
 
@@ -16337,8 +16329,7 @@ test("quick settings take label, limits and choices from the page", function()
     mo.shape = was
     local icons = row("Minimap", MO.ICON_SCALE[1])
     assert(icons and icons.min == 0.5 and icons.max == 2, "symbol size 50-200 %")
-    local XO = ns.XPBarOptions
-    local w, h = row("XPBar", XO.WIDTH[1]), row("XPBar", XO.HEIGHT[1])
+    local w, h = row("XPBar", "Breite"), row("XPBar", "Höhe")
     assert(w.min == 200 and w.max == 1600 and h.min == 6 and h.max == 30, "XP bar like its page")
     local alpha = row("ActionBar1", "Deckkraft im Kampf")
     assert(alpha and alpha.min == 0.1 and alpha.max == 1, "bar opacity in combat, 10-100 %")
@@ -30848,7 +30839,7 @@ end)
 test("Paket C: move tiles select their element; a tile that needs a holder that is off is blocked", function()
     local St, M = ns.Settings, ns.Mover
     St:Open("xpbar")
-    local tile = St.Page("xpbar").tiles.move
+    local tile = St.Page("xpbar").head.buttons.move
     tile.scripts.OnClick(tile)
     assert(M:IsUnlocked(), "move mode on")
     local ov = M.Overlays() and M.Overlays().XPBar
@@ -34024,6 +34015,7 @@ end
 -- The control in the row of a label.
 local function rowAt(key, german)
     local items, fs = ns.Settings.Page(key).items, find(key, german).obj
+    if ns.Settings.Page(key).flat then return fs.control or fs end  -- a flat row is one piece
     for i, it in ipairs(items) do if it.obj == fs then return items[i + 1].obj end end
 end
 
@@ -34098,13 +34090,13 @@ test("settings: rows without an effect are dim, the ones after a sub-head are no
     assert(not rowAt("chat", "Text verblasst nach").disabled, "the fade needs no BoroUI font")
     assert(rowAt("minimap", "Textfeld am Ring").disabled, "square map: no ring field")
     assert(rowAt("minimap", "Nordmarke: Versatz X").disabled, "no north mark: no offset")
-    assert(rowAt("xpbar", "Textgröße").disabled and rowAt("xpbar", "Zahlen").disabled, "no text: no size, no number format")
+    assert(rowAt("xpbar", "Schriftgröße").disabled and rowAt("xpbar", "Zahlen").disabled, "no text: no size, no number format")
     assert(not rowAt("xpbar", "Zweiter Balken").disabled, "the next area is free")
     assert(rowAt("move", "Rastergröße").disabled, "no grid: no size")
     c.surface, c.font, m.north, x.text, mo.grid = "card", true, true, "always", true
     refresh()
     assert(not rowAt("chat", "Deckkraft").disabled and not rowAt("minimap", "Nordmarke: Versatz X").disabled
-        and not rowAt("xpbar", "Textgröße").disabled and not rowAt("move", "Rastergröße").disabled, "all back")
+        and not rowAt("xpbar", "Schriftgröße").disabled and not rowAt("move", "Rastergröße").disabled, "all back")
     c.surface, c.font, m.shape, m.north, x.text, mo.grid = unpack(keep)
     refresh()
     BorometerSettings:Hide()
@@ -34855,7 +34847,7 @@ undoTest("a switch, a choice, a stepper", function()
     for _, it in ipairs(St.Page("xpbar").items) do
         local c = it.obj
         if not c.disabled then
-            if c.isChoice and not c.dropdown then found.choice = found.choice or c
+            if c.isChoice then found.choice = found.choice or c
             elseif rawget(c, "Commit") then found.stepper = found.stepper or c
             elseif c.get and c.searchText and c.scripts.OnClick then found.check = found.check or c end
         end
@@ -34877,7 +34869,7 @@ undoTest("a switch, a choice, a stepper", function()
     s.Commit(was) steps(0, 0, "nothing changed, no step")
     for i = 1, 3 do
         S.clock = S.clock + 0.3
-        s.Commit(was + i)
+        s.Commit(was + 20 * i)  -- 20: the width's step
     end
     assert(s.get() ~= was)
     steps(1, 0, "quick clicks")
@@ -37907,6 +37899,16 @@ test("meter page: every old setting has its row", function()
         for _, sec in ipairs(f.sections) do known = known or sec.key == to[2] end
         assert(known and f.area == "1", old)
     end
+    BorometerSettings:Hide()
+end)
+
+test("XP bar page: every old setting has its row", function()
+    local f = everyKey("xpbar", { xpbar = "width height orientation color texture borderColor restedBar questBar questAll text textSize "
+        .. "numberFormat textPos textPreset mode atMax secondBar hideInCombat tooltip gainText" })
+    assert(ns.XPBarOptions.templateBox.flatCell, "the own template")
+    order(f, "Größe und Platz", "Verhalten")
+    short(f, 10, 20)
+    quickRows(f, "XPBar")
     BorometerSettings:Hide()
 end)
 end

@@ -104,17 +104,6 @@ local KINDS = {
             choice("Dichte", { { "airy", "Luftig" }, { "compact", "Kompakt" } }, g("density"), s("density"), apply),
         }
     end },
-    { "^XPBar$", function()
-        local o = ns.Config:Get("xpbar")
-        local function g(k) return function() return o[k] end end
-        local function s(k) return function(v) o[k] = v end end
-        local function apply() if ns.XPBar then ns.XPBar:Apply() end end
-        local XO = ns.XPBarOptions
-        return {
-            shared(XO.WIDTH, g("width"), s("width"), px, apply),
-            shared(XO.HEIGHT, g("height"), s("height"), px, apply),
-        }
-    end },
 }
 
 function Q.RowsFor(id)

@@ -163,6 +163,21 @@ function R.ActionBar(i)
     }
 end
 
+function R.XPBar()
+    local function o() return ns.Config:Get("xpbar") end
+    local function apply() if ns.XPBar then ns.XPBar:Apply() end end
+    local function row(field, label, min, max, step)
+        return { kind = "stepper", label = label, min = min, max = max, step = step, fmt = px, apply = apply,
+            get = function() return o()[field] end, set = function(v) o()[field] = v end }
+    end
+    return {
+        row("width", "Breite", 200, 1600, 20),
+        row("height", "Höhe", 6, 30, 2),
+        { kind = "choice", label = "Ausrichtung", choices = { { "horizontal", "Waagerecht" }, { "vertical", "Senkrecht" } },
+            get = function() return o().orientation end, set = function(v) o().orientation = v end, apply = apply },
+    }
+end
+
 -- Element of the edit mode -> its rows, nil for one that has no list here yet.
 local LISTS = {
     { "^Unit_(player)$", R.Unit }, { "^Unit_(target)$", R.Unit }, { "^Unit_(tot)$", R.Unit },
@@ -173,6 +188,7 @@ local LISTS = {
     { "^PlayerAuras_(%l+)$", R.PlayerAuras },
     { "^Holder_(.+)$", R.Holder },
     { "^ActionBar(%d+)$", R.ActionBar },
+    { "^XPBar$", R.XPBar },
 }
 function R.For(id)
     for _, e in ipairs(LISTS) do

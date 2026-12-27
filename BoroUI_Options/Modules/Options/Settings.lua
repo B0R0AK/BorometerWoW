@@ -570,7 +570,7 @@ PAGES = {
             set = function(on) ns.Config:Get("infobar").enabled = on ns.InfoBar:Apply() end },
         areaOf = function(id) return ns.HudPage and ns.HudPage.AreaOf(id) end },
     { "xpbar", "Erfahrungsbalken", "Balken, Text, Inhalt und Verhalten", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end,
-        module = "XPBar", toggle = true, addons = {}, areaOf = function(id) return ns.XPBarOptions and ns.XPBarOptions.AreaOf(id) end },
+        module = "XPBar", toggle = true, addons = {} },
     { "tooltips", "Tooltips", "Fläche, Schrift, Lebensbalken, Platz an der Maus oder an fester Stelle",
         function() return ns.TooltipsPage and ns.TooltipsPage.Build() end, module = "Skins", toggle = "Tooltips", addons = {},
         areaOf = function(id) return ns.TooltipsPage and ns.TooltipsPage.AreaOf(id) end },
