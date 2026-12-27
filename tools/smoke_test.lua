@@ -5018,16 +5018,21 @@ test("Blizzard's frames: every part stands on the page where one looks for it (0
     BorometerSettings:Hide()
 end)
 
-test("Blizzard-Einheitenfenster: head names the own frames, a card per frame with its place, look with the shared pickers", function()
+test("Blizzard-Einheitenfenster: head names the own frames, a table of the frames, look with the shared pickers", function()
     local St, P = ns.Settings, ns.UnitFrameOptions
-    local f = pageCheck("unitframes", P, "look", { "Bars and border", "Health text and names" })
-    insideCards(f, "unitframes")
+    St:Open("unitframes")
+    local f = St.Page("unitframes")
+    flatCheck("unitframes", { "Größe und Platz", "Fenster", "Balken und Rand", "Texte" },
+        { frames = "Größe und Platz", look = "Balken und Rand" })
+    St:Open("unitframes", "look")
     -- Own unit frames on (the default): the head says the page waits and leads to them.
     assert(f.ownOn == P.OwnOn(), "built with the own frames' state")
     if f.ownOn then
-        assert(f.switchHint.text:find("right now"), "hint says the own frames are on: " .. f.switchHint.text)
-        f.tiles.own.scripts.OnClick(f.tiles.own)
-        assert(St.Page("ownframes"):IsShown(), "tile opens BoroUI's unit frames")
+        local hint
+        for _, e in ipairs(f.searchItems) do if e.obj == f.switch then hint = hint or e.hint end end
+        assert(hint and hint:find("right now"), "hint says the own frames are on: " .. tostring(hint))
+        f.head.buttons.own.scripts.OnClick(f.head.buttons.own)
+        assert(St.Page("ownframes"):IsShown(), "button opens BoroUI's unit frames")
         St:Open("unitframes", "look")
     end
     -- Health text outline: the shared list; the frames take it through ApplyOutline.
@@ -5044,19 +5049,25 @@ test("Blizzard-Einheitenfenster: head names the own frames, a card per frame wit
     -- One text size for the health text and the names.
     local t0, n0 = o.textSize, o.nameSize
     o.textSize, o.nameSize = 10, 12.5
-    local size = control(f, "look", "Text size")
+    local size = control(f, "look", "Font size")
     size:Refresh()
     assert(press(size, "+") and o.textSize == 10.5 and o.nameSize == 10.5, "both sizes")
     o.textSize, o.nameSize = t0, n0
-    -- A card per frame; player, target and focus with place and scale.
+    -- A line per frame; a switch writes the old key.
     f.SetArea("frames")
-    local seen = {}
-    for _, sec in ipairs(f.sections) do if sec.head and sec.area == "frames" then seen[sec.head.searchText] = true end end
-    for _, t in ipairs({ "All four frames", "Player", "Target", "Target of target", "Focus" }) do assert(seen[t], "card " .. t) end
+    local lines = f.partTable.rows
+    assert(#lines == 3 and lines[1].name.text == "Player" and lines[3].name.text == "Target of target", "three frames")
+    assert(lines[1].cells[5] and not lines[3].cells[4] and not lines[3].cells[5], "the small frame has no level and no text")
+    local level = lines[2].cells[4]
+    local l0 = o.target.level
+    level.scripts.OnClick(level)
+    assert(o.target.level == not l0, "target.level written")
+    level.scripts.OnClick(level)
+    assert(o.target.level == l0 and f.editMode, "and back")
     local place = hitOn("unitframes", "Place and size …")
     local replaced = false
     for _, it in ipairs(f.items) do
-        if it.obj.text == "BoroUI's own unit frames replace this frame; place and size are set there." then replaced = true end
+        if it.obj.note == "BoroUI's own unit frames replace these frames; place and size are set there." then replaced = true end
     end
     assert(place or replaced, "player frame: its place, or why it rests")
     -- Right click "Alle Einstellungen" on the player's holder: this page, the frames.
@@ -15880,9 +15891,9 @@ test("character page: the look \"Bühne\" dims the switches it replaces", functi
     o.stage, o.rebuilt = false, false
     local f = ns.CharacterOptions.Page()
     f:Refresh()
-    local ring = checkOf(f, "character", "Rand der Ausrüstung in Qualitätsfarbe")
-    local names = checkOf(f, "character", "Name und Stufe neben dem Ausrüstungsplatz")
-    local level = checkOf(f, "character", "Gegenstandsstufe auf der Ausrüstung")
+    local ring = checkOf(f, "character", "Rand in Qualitätsfarbe")
+    local names = checkOf(f, "character", "Name und Stufe neben dem Platz")
+    local level = checkOf(f, "character", "Gegenstandsstufe")
     assert(ring and names and level and not ring.disabled and not names.disabled, "classic look: both switches work")
     o.stage = true
     f:Refresh()
@@ -15922,9 +15933,9 @@ test("character page: rows without effect are dimmed: rebuilt, former layout, sk
         assert(obj, "row " .. label)
         return obj.disabled == true
     end
-    local NAMES, ENCH, TABS = "Name und Stufe neben dem Ausrüstungsplatz", "Verzauberung neben dem Platz nennen", "Reiter des Fensters"
-    local SETS, LEVEL = "Leiste der Ausrüstungssets unter den Waffen", "Gegenstandsstufe auf der Ausrüstung"
-    local STAGE, TALENTS = "Design „Bühne“", "Talentfenster neu aufgebaut"
+    local NAMES, ENCH, TABS = "Name und Stufe neben dem Platz", "Verzauberung neben dem Platz", "Reiter des Fensters"
+    local SETS, LEVEL = "Leiste der Ausrüstungssets", "Gegenstandsstufe"
+    local STAGE, TALENTS = "Design „Bühne“", "Talente im neuen Aufbau"
     o.stage, o.rebuilt, o.names = false, true, true
     f:Refresh()
     assert(off(NAMES) and off(ENCH) and off(TABS) and not off(SETS) and not off(LEVEL) and not off(STAGE), "rebuilt")
@@ -15939,7 +15950,7 @@ test("character page: rows without effect are dimmed: rebuilt, former layout, sk
     assert(off(NAMES) and off(ENCH) and not off(TABS), "stage: names dimmed, the tabs stay")
     -- The skin off: its rows rest, those of the inspect and talent window do not.
     o.stage = false
-    local INSPECT = "Betrachten-Fenster: Qualitätsrand, Stufe je Platz und Durchschnitt"
+    local INSPECT = "Qualitätsrand, Stufe und Durchschnitt"
     ns.Skin:SetEnabled("CharacterFrame", false)
     f:Refresh()
     for _, l in ipairs({ NAMES, ENCH, TABS, SETS, LEVEL, STAGE }) do assert(off(l), "skin off: " .. l) end
@@ -15959,8 +15970,8 @@ test("character page: Retail's window has one half: only the switches that work 
     CharacterFrame.LeftPaneHost = nil
     local f = ns.CharacterOptions.Page()
     CharacterFrame = win
-    for _, l in ipairs({ "Charakterfenster neu aufgebaut", "Name und Stufe neben dem Ausrüstungsplatz",
-        "Leiste der Ausrüstungssets unter den Waffen", "Talentfenster neu aufgebaut" }) do
+    for _, l in ipairs({ "Neuer Aufbau", "Name und Stufe neben dem Platz",
+        "Leiste der Ausrüstungssets", "Talente im neuen Aufbau" }) do
         assert(not checkOf(f, "character", l), "not in Retail: " .. l)
     end
     assert(checkOf(f, "character", "Design „Bühne“") and rowOf(f, "character", "Haltbarkeit"), "these work")
@@ -16038,8 +16049,8 @@ test("search: words from explanations, other names for the same thing, the overv
     for _, q in ipairs({ "Itemlevel", "ilvl", "item level", "Gegenstandsstufe", "Wertespalte", "Haltbarkeit" }) do
         assert(pages(q).character, q)
     end
-    -- "dimmed only while": a word that stands only in a note.
-    assert(pages("enchantment also").character, "a word from an explanation")
+    -- A word that stands only in a note.
+    assert(pages("amber").character, "a word from an explanation")
     for q, page in pairs({ ["Mikromenü"] = "actionbars", Zauberleiste = "castbars", Schrift = "look", Bearbeitungsmodus = "move",
         DPS = "meter", Einheitenfenster = "ownframes", Talente = "character", Taschen = "actionbars", Raidframes = "groupframes" }) do
         assert(pages(q)[page], q .. " finds " .. page)
@@ -19908,14 +19919,16 @@ test("Charakterfenster: the page names every switch, the search finds them", fun
     local St = ns.Settings
     St:Open("character")
     local f = St.Page("character")
-    assert(f.tiles.open and St.navs.character, "a page of its own with the tile that opens the window")
-    local rows = cardRows(f, "Character window")
-    assert(rows["Durability"] and rows["Tabs of the window"], "rows of the card")
-    for _, text in ipairs({ "Character window rebuilt", "Equipment border in quality colour", "Item level on equipment",
-        "Durability", "Item level, durability and repair cost in the head of the character tab",
-        "Name and level beside the equipment slot", "Tabs of the window",
-        "Bar of the equipment sets below the weapons", "Inspect window: quality border, level on each slot and the average" }) do
-        assert(hitOn("character", text), "search finds: " .. text)
+    assert(f.head.buttons.open and St.navs.character, "a page of its own with the button that opens the window")
+    flatCheck("character", { "Aufbau", "Ausrüstungsplätze", "Kopf und Sets", "Bisheriger Aufbau", "Betrachten-Fenster", "Talentfenster" },
+        { character = "Aufbau" })
+    assert(hitOn("character", "Durability") and hitOn("character", "Tabs of the window"), "found by name")
+    -- Shorter labels now; the older words lead to the same rows.
+    for _, text in ipairs({ "Charakterfenster neu aufgebaut", "Rand der Ausrüstung in Qualitätsfarbe", "Gegenstandsstufe auf der Ausrüstung",
+        "Gegenstandsstufe, Haltbarkeit und Reparaturkosten im Kopf des Charakter-Reiters", "Talentfenster neu aufgebaut",
+        "Name und Stufe neben dem Ausrüstungsplatz", "Verzauberung neben dem Platz nennen", "Leiste der Ausrüstungssets unter den Waffen",
+        "Betrachten-Fenster: Qualitätsrand, Stufe je Platz und Durchschnitt", "Charakterfenster öffnen" }) do
+        assert(S.foundBy("character", text), "search finds: " .. text)
     end
     BorometerSettings:Hide()
 end)
@@ -37840,6 +37853,25 @@ test("chat page: every old setting has its row", function()
         { "Reiter", "Chat-Knöpfe", "Scroll-Leiste", "Kopieren-Knopf", "Kopierfenster öffnen", "Eingabe zeigen", "Zeitstempel",
             "Namen in Klassenfarbe", "Flüstern", "Mausrad scrollt den Chat", "Platz und Größe …", "Verschieben" })
     BorometerSettings:Hide()
+end)
+
+test("character page and Blizzard's unit frames: every old setting has its row", function()
+    keepsAll("character", { character = "rebuilt stage qualityRing itemLevel durability average setBar names enchants tabs inspect",
+        talents = "rebuilt" }, { "Charakterfenster mit BoroUI-Skin", "Talentfenster mit BoroUI-Skin", "Im Spiel zeigen" })
+    keepsAll("unitframes", { unitframes = "style player target tot barTexture npcColor powerColor borderColor text textSize nameColor" },
+        { "Blizzards Edit Mode", "Verschieben", "BoroUIs Einheitenfenster öffnen" })
+    BorometerSettings:Hide()
+    -- Blizzard's frames in use: their sizes are rows of this page.
+    local own = ns.Config:Get("ownframes")
+    local was = own.enabled
+    own.enabled = false
+    local f = ns.UnitFrameOptions.Build()
+    own.enabled = was
+    local seen = {}
+    for _, e in ipairs(f.searchItems) do seen[e.text] = true end
+    for _, l in ipairs({ "Größe des Spielerfensters", "Größe des Zielfensters", "Größe des Fokusfensters", "Platz und Größe …" }) do
+        assert(seen[ns.L(l)], l)
+    end
 end)
 
 test("windows page: every old setting has its row, every skin its line", function()

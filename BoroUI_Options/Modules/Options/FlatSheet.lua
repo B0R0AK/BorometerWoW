@@ -137,22 +137,26 @@ function S.Sheet(opts)
         if hint then api.note(hint) end
         return b
     end
+    -- A sentence that stands on the page: a real warning.
+    function api.warn(text)
+        local box = CreateFrame("Frame", nil, f)
+        local fs = Theme:Text(box, nil, C.dimmer, "hint")
+        fs:SetPoint("TOPLEFT", 0, 0)
+        fs:SetWidth(S.INNER)
+        fs:SetJustifyH("LEFT")
+        fs:SetWordWrap(true)
+        fs:SetText(L(text))
+        box.note = L(text)  -- tests
+        local h = math.max(18, (fs:GetStringHeight() or 14) + 8)
+        box:SetSize(S.INNER, h)
+        function box:SetText(new) fs:SetText(new) end
+        return api.custom(box, h)
+    end
     -- An explaining sentence: tooltip of the row built last.
     function api.note(text)
         if not (last and last.sec == cur) then return nil end
-        if last.full and not last.isSub then  -- a block has no tooltip: the sentence stands under it
-            local box = CreateFrame("Frame", nil, f)
-            local fs = Theme:Text(box, nil, C.dimmer, "hint")
-            fs:SetPoint("TOPLEFT", 0, 0)
-            fs:SetWidth(S.INNER)
-            fs:SetJustifyH("LEFT")
-            fs:SetWordWrap(true)
-            fs:SetText(L(text))
-            local h = math.max(18, (fs:GetStringHeight() or 14) + 8)
-            box:SetSize(S.INNER, h)
-            function box:SetText(new) fs:SetText(new) end
-            return api.custom(box, h)
-        end
+        -- A block has no tooltip: the sentence stands under it.
+        if last.full and not last.isSub then return api.warn(text) end
         last.help = (last.help and last.help .. "\n" or "") .. L(text)
         local s = f.searchItems[#f.searchItems]
         if s and s.cell == last then s.hint = (s.hint and s.hint .. " " or "") .. L(text) end
