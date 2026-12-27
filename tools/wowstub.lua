@@ -850,7 +850,7 @@ end
 S.clock = S.clock or 1000
 function GetTime() return S.clock end
 GameTooltip = GameTooltip or S.newWidget()
-for _, m in ipairs({ "SetOwner", "SetText", "AddLine", "AddDoubleLine", "Show", "Hide" }) do GameTooltip[m] = GameTooltip[m] or function() end end
+for _, m in ipairs({ "SetOwner", "IsOwned", "SetText", "AddLine", "AddDoubleLine", "Show", "Hide" }) do GameTooltip[m] = GameTooltip[m] or function() end end
 function CompactUnitFrame_SetUnit(frame, unit) frame.unit = unit end
 
 -- Edit Mode layouts (Core/MoverLayouts.lua): C_EditMode.GetLayouts returns a fresh table with the

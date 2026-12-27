@@ -1,15 +1,12 @@
 local ns = BoroUI_NS
 
--- Settings page "Weltkarte": BoroUI's additions on Blizzard's world map. Areas: Auf der Karte,
--- Eigenes (points, waypoints, notes, coordinates), Aussehen.
+-- Settings page "Weltkarte", a flat page: BoroUI's additions on Blizzard's world map.
 local P = {}
 ns.WorldMapPage = P
 
-P.AREAS = { { "map", "Auf der Karte" }, { "own", "Eigenes" }, { "look", "Aussehen" } }
-P.area = "map"
-
-local function cfgGet(key) return function() return ns.Config:Get("worldmap")[key] end end
-local function cfgSet(key) return function(v) ns.Config:Get("worldmap")[key] = v end end
+local function cfg() return ns.Config:Get("worldmap") end
+local function cfgGet(key) return function() return cfg()[key] end end
+local function cfgSet(key) return function(v) cfg()[key] = v end end
 
 -- List of all map notes: "Zeigen" opens the zone, "Löschen" asks with a second click.
 local ROW = 26
@@ -75,157 +72,155 @@ local function notesList(s, f)
 end
 if ns.MapNotes then ns.MapNotes.OnChange(function() if P.onNotes then P.onNotes() end end) end
 
-function P.Build()
-    local Head = ns.PageHead
-    local s, f = Head.Sheet({
-        page = "worldmap", areas = P.AREAS,
-        get = function() return P.area end, set = function(k) P.area = k end,
-        switch = { label = "Zusätze auf der Weltkarte",
-            get = function() return ns.Config:IsModuleEnabled("MapExtras") end,
-            set = function(v) ns.Config:SetModuleEnabled("MapExtras", v) end,
-            hint = "Dungeoneingänge und beschriftete Nachbargebiete auf Blizzards Karte. Ein- und Ausschalten wirkt nach /reload." },
-        tiles = {
-            { "open", "Weltkarte öffnen", "Die Zusätze gleich auf der Karte ansehen",
-                function()
-                    Head.CloseSettings()
-                    ns.OpenMap()
-                end },
-        },
-    })
-    local function mapx() local m = ns:GetModule("MapExtras") if m and m.Apply then m:Apply() end end
+local function mapx() local m = ns:GetModule("MapExtras") if m and m.Apply then m:Apply() end end
 
+-- A tooltip that says how things are right now; it stands behind the fixed text.
+local function state(s, cell, text)
+    local fixed = cell.help
+    s.watch({ Refresh = function() cell.help = fixed .. "\n" .. text() end })
+end
+
+local function look(s, f)
+    local function window() return ns:GetModule("MapExtras").Window end
+    s.area("look", "Aussehen")
+    s.section("Größe und Platz")
+    s.row("Größe der kleinen Karte", ns.UI.Stepper(f,
+        function() return math.floor((cfg().smallScale or 1) * 100 + 0.5) end,
+        function(v) cfg().smallScale = v / 100 end, 60, 140, 5,
+        function(v) return ns.Theme.Pct(v / 100) end, function() if window() then window().Apply() end end))
+    s.note("Gilt für die kleine Karte; die große füllt immer den Bildschirm. Sie wird außerhalb des Kampfes "
+        .. "gesetzt, der Platz stimmt nach dem nächsten Öffnen. Mit Leatrix Maps bleibt die Größe dessen Sache.")
+    s.also("Größe und Deckkraft")
+    s.action("Zu „Blizzards Fenster“", 200, "Dort steht der Schalter des Skins „Weltkarte“ und das Aussehen aller Fenster",
+        function() ns.Settings:Open("windows") end)
+    s.note("Platte, Titelband, Navigationsleiste und Knöpfe an der Karte gehören zum Skin „Weltkarte“, das Questlog "
+        .. "daneben zum Skin „Questlog“. Das Fenster verschieben: Seite „Allgemein“, „Fenster ziehen“.")
+    s.also("Fenster der Karte")
+    s.more(true)
+    s.action("Größe zurücksetzen", 200, "Die kleine Karte wieder in Blizzards Größe (100 %)", function()
+        if window() then window().Reset() end
+        s.refresh()
+    end)
+end
+
+local function onMap(s, f)
     local UI = ns.UI
     s.area("map", "Auf der Karte")
     s.section("Auf der Karte", "Was BoroUI auf Blizzards Weltkarte zeichnet, aus den Daten des Spiels")
     s.row("Eingänge", UI.Choice(f, { { "none", "Aus" }, { "dungeons", "Dungeons" }, { "both", "Dungeons und Raids" } }, function()
-        local o = ns.Config:Get("worldmap")
+        local o = cfg()
         if o.raids then return o.dungeons and "both" or nil end  -- raids alone: no step fits
         return o.dungeons and "dungeons" or "none"
     end, function(v)
-        local o = ns.Config:Get("worldmap")
+        local o = cfg()
         o.dungeons, o.raids = v ~= "none", v == "both"
     end, mapx))
-    s.fine()
-    s.needs(function()
-        local o = ns.Config:Get("worldmap")
-        return o.dungeons or o.raids or o.points
-    end)
-    s.check("Namen unter den Dungeoneingängen zeigen", cfgGet("entranceNames"), cfgSet("entranceNames"), mapx)
-    s.fineEnd()
-    s.needs(nil)
-    s.check("Angrenzende Gebiete an der Grenze beschriften (Klick öffnet sie)", cfgGet("neighbors"),
-        cfgSet("neighbors"), mapx)
-    s.fine()
+    s.note("Eingänge kennt das Spiel aus seinem Dungeonführer.")
+    s.check("Nachbargebiete beschriften", cfgGet("neighbors"), cfgSet("neighbors"), mapx)
+    s.also("Angrenzende Gebiete an der Grenze beschriften (Klick öffnet sie)")
+    s.note("Klick öffnet das Gebiet. Das Schild sitzt in der Mitte der gemeinsamen Grenze und zeigt die Richtung; Wege kennt das Spiel nicht.")
+    s.check("Flugpunkte und Reisewege", cfgGet("travel"), cfgSet("travel"), mapx)
+    s.also("Flugpunkte, Schiffe, Zeppeline und Portale zeigen")
+    s.note("Flugpunkte, Schiffe, Zeppeline und Portale. Ein Klick auf ein Schiff oder Portal öffnet das Ziel; was der "
+        .. "anderen Fraktion gehört, bleibt weg.")
+    s.check("Geistheiler zeigen", cfgGet("spirits"), cfgSet("spirits"), mapx)
+    s.more(true)
+    s.needs(function() return cfg().dungeons or cfg().raids or cfg().points end, "„Eingänge“ oder „Eigene Punkte zeigen“")
+    s.check("Namen der Eingänge", cfgGet("entranceNames"), cfgSet("entranceNames"), mapx)
+    s.also("Namen unter den Dungeoneingängen zeigen")
+    s.needs(cfgGet("neighbors"), "Nachbargebiete beschriften")
     s.row("Schilder der Nachbargebiete", UI.Choice(f, { { "plate", "Dunkle Platte" }, { "text", "Nur Schrift" } },
         cfgGet("signStyle"), cfgSet("signStyle"), mapx))
-    s.fineEnd()
-    s.check("Flugpunkte, Schiffe, Zeppeline und Portale zeigen", cfgGet("travel"), cfgSet("travel"), mapx)
-    s.check("Geistheiler zeigen", cfgGet("spirits"), cfgSet("spirits"), mapx)
-    s.note("Eingänge kennt das Spiel aus seinem Dungeonführer. Für Übergänge kennt es keine Wege: das Schild sitzt in "
-        .. "der Mitte der gemeinsamen Grenze und zeigt die Richtung.")
-    s.note("Eingänge, Gebietsdurchgänge, Flugpunkte, Reiseverbindungen und Geistheiler der alten Welt bringt BoroUI "
-        .. "selbst mit, mit eigenen Symbolen. Klick auf einen Durchgang, ein Schiff oder ein Portal öffnet das Ziel "
-        .. "auf der Karte. Flugpunkte und Verbindungen der anderen Fraktion bleiben weg.")
+end
 
-    -- Who else draws the same things.
-    s.section("Andere Quellen", "Wenn Blizzard oder Leatrix Maps dasselbe auf der Karte zeigen")
-    s.check("Blizzards eigene Eingangssymbole (Einstellung des Spiels)",
-        function() return GetCVar("showDungeonEntrancesOnMap") == "1" end,
-        function(v) ns.Combat:Defer(SetCVar, "showDungeonEntrancesOnMap", v and "1" or "0") mapx() end)
-    s.note("Zeigt Blizzard die eigenen Symbole, tritt BoroUI zurück; die Schalter für Dungeons und Raids gelten nur "
-        .. "für BoroUIs Symbole.")
-    s.check("Auch zeigen, wenn Leatrix Maps dasselbe zeigt", cfgGet("withLeatrix"), cfgSet("withLeatrix"), mapx)
-    local leaNote = s.note("")
-    function leaNote:Refresh()
-        local R = ns.MapLeatrix
-        if not R.Which() then
-            self:SetText(ns.L("Leatrix Maps ist nicht geladen; BoroUI zeichnet alles selbst."))
-            return
-        end
-        local function word(kind) return R.Shows(kind) and ns.L("Leatrix") or ns.L("BoroUI") end
-        self:SetText(ns.L("Leatrix ist geladen. Dungeons: %s, Raids: %s, Gebietsübergänge: %s"):format(word("dungeon"),
-            word("raid"), word("crossing")))
-    end
-    s.watch(leaNote)
-
-    -- Eigenes.
+local function own(s, f)
     s.area("own", "Eigenes")
     -- Own notes, kept for the account.
     s.section("Notizen und eigene Punkte", "Eigene Markierungen auf der Karte, für alle Charaktere")
-    s.check("Eigene Notizen auf der Karte zeigen", cfgGet("notes"), cfgSet("notes"), mapx)
-    s.needs(cfgGet("notes"))
-    s.fine()
-    s.check("Alt+Klick auf die Karte setzt eine Notiz", cfgGet("noteAltClick"), cfgSet("noteAltClick"), mapx)
-    s.fineEnd()
+    s.check("Eigene Notizen zeigen", cfgGet("notes"), cfgSet("notes"), mapx)
+    s.also("Eigene Notizen auf der Karte zeigen")
     s.note("Setzen: Knopf „Notiz hier“ unten an der Karte oder /boro note <Text> (an deinem Standort), Alt+Klick "
         .. "(an der Maus). Ein Klick auf eine Notiz öffnet ihr Menü: Wegpunkt hierher, Umbenennen, Löschen. "
         .. "Notizen gelten für das ganze Konto, nicht je Profil.")
-    s.needs(nil)
-    s.sub("Eigene Punkte")
-    s.check("Eigene Punkte auf der Karte zeigen", cfgGet("points"), cfgSet("points"), mapx)
+    s.check("Eigene Punkte zeigen", cfgGet("points"), cfgSet("points"), mapx)
+    s.also("Eigene Punkte auf der Karte zeigen")
     s.note("/boro note dungeon <Name>, /boro note raid <Name> oder /boro note pass <Gebiet> setzt einen Punkt dort, "
         .. "wo du stehst. Ein Übergang führt in das Gebiet seines Namens: Klick öffnet es auf der Karte, Rechtsklick "
         .. "das Menü. /boro note export schreibt alle Notizen und Punkte als Textzeilen in den Chat (/boro copy macht "
         .. "sie markierbar). Die Punkte stehen in der Liste darunter.")
+    s.more(true)
+    s.needs(cfgGet("notes"), "Eigene Notizen zeigen")
+    s.check("Alt+Klick setzt eine Notiz", cfgGet("noteAltClick"), cfgSet("noteAltClick"), mapx)
+    s.also("Alt+Klick auf die Karte setzt eine Notiz")
+    s.needs(nil)
+    s.more(false)
     P.notes = notesList(s, f)
     s.custom(P.notes, ROW)
 
-    -- Coordinates.
-    s.section("Koordinaten und Wegpunkte", "Wo du stehst und worauf die Maus zeigt, und Blizzards Kartenmarkierung per Befehl")
-    s.check("Koordinaten von Spieler und Maus an der Karte zeigen", cfgGet("coords"), cfgSet("coords"), mapx)
-    s.check("Blizzards eigene Koordinaten an der Karte zeigen (Einstellung des Spiels)",
-        function() return GetCVar("worldMapShowPlayerCoords") == "1" end,
+    s.section("Koordinaten und Wegpunkte")
+    s.check("Koordinaten zeigen", cfgGet("coords"), cfgSet("coords"), mapx)
+    s.also("Koordinaten von Spieler und Maus an der Karte zeigen")
+    s.note("Von Spieler und Maus. In Instanzen und auf Karten, auf denen du nicht stehst, zeigt die Zeile für den Spieler einen Strich.")
+    state(s, s.check("Kurzer Befehl /way", cfgGet("wayShort"), cfgSet("wayShort"), mapx) and s.note("/boro way 45.2 61.8 setzt "
+        .. "die Markierung im Gebiet, in dem du stehst. /boro way Elwynn 45 61 oder /boro way 1429 45 61 nimmt ein Gebiet nach "
+        .. "Name oder Karten-ID. /boro way clear entfernt sie."), function()
+        local on = ns.Waypoint and ns.Waypoint.ShortState() or "off"
+        return ns.L(on == "on" and "/way gehört gerade BoroUI."
+            or on == "taken" and "/way gehört einem anderen Addon; BoroUI lässt ihn dort. /boro way geht immer."
+            or "/way ist aus; Ausschalten wirkt ganz erst nach /reload.")
+    end)
+    s.also("Kurzer Befehl /way (nur solange kein anderes Addon ihn hat)")
+    s.more(true)
+    s.check("Blizzards Koordinaten zeigen", function() return GetCVar("worldMapShowPlayerCoords") == "1" end,
         function(v)
             ns.Combat:Defer(SetCVar, "worldMapShowPlayerCoords", v and "1" or "0")
             ns.Combat:Defer(SetCVar, "worldMapShowCursorCoords", v and "1" or "0")
         end)
-    s.note("In Instanzen und auf Karten, auf denen du nicht stehst, zeigt die Zeile für den Spieler einen Strich. "
-        .. "Blizzards eigene Anzeige kennt höchstens eine Nachkommastelle; beide zugleich zeigen dasselbe doppelt.")
-    -- Waypoints by command.
-    s.sub("Wegpunkte")
-    s.note("/boro way 45.2 61.8 setzt die Markierung im Gebiet, in dem du stehst. /boro way Elwynn 45 61 oder "
-        .. "/boro way 1429 45 61 nimmt ein Gebiet nach Name oder Karten-ID. /boro way clear entfernt sie.")
-    s.check("Kurzer Befehl /way (nur solange kein anderes Addon ihn hat)", cfgGet("wayShort"), cfgSet("wayShort"), mapx)
-    local wayNote = s.note("")
-    function wayNote:Refresh()
-        local state = ns.Waypoint and ns.Waypoint.ShortState() or "off"
-        self:SetText(ns.L(state == "on" and "/way gehört gerade BoroUI."
-            or state == "taken" and "/way gehört einem anderen Addon; BoroUI lässt ihn dort. /boro way geht immer."
-            or "/way ist aus; Ausschalten wirkt ganz erst nach /reload."))
-    end
-    s.watch(wayNote)
+    s.also("Blizzards eigene Koordinaten an der Karte zeigen (Einstellung des Spiels)")
+    s.note("Einstellung des Spiels. Sie kennt höchstens eine Nachkommastelle; beide zugleich zeigen dasselbe doppelt.")
+end
 
-    -- Aussehen.
-    s.area("look", "Aussehen")
-    -- Size of the small map and Blizzard's fade while walking.
-    s.section("Größe und Deckkraft", "Die kleine Karte größer oder kleiner; durchsichtig beim Laufen")
-    local function window() local w = ns:GetModule("MapExtras").Window if w then w.Apply() end end
-    s.row("Größe der kleinen Karte", UI.Stepper(f,
-        function() return math.floor((ns.Config:Get("worldmap").smallScale or 1) * 100 + 0.5) end,
-        function(v) ns.Config:Get("worldmap").smallScale = v / 100 end, 60, 140, 5,
-        function(v) return ns.Theme.Pct(v / 100) end, window))
-    s.action("Größe zurücksetzen", 200, "Die kleine Karte wieder in Blizzards Größe (100 %)", function()
-        local w = ns:GetModule("MapExtras").Window
-        if w then w.Reset() end
-        s.refresh()
-    end)
-    s.check("Karte beim Laufen durchsichtig (Einstellung des Spiels)",
-        function() return GetCVar("mapFade") == "1" end,
+local function behaviour(s)
+    s.section("Verhalten")
+    s.check("Beim Laufen durchsichtig", function() return GetCVar("mapFade") == "1" end,
         function(v) ns.Combat:Defer(SetCVar, "mapFade", v and "1" or "0") end)
-    s.note("Die Größe gilt für die kleine Karte; die große füllt immer den Bildschirm. Sie wird außerhalb des Kampfes "
-        .. "gesetzt, der Platz stimmt nach dem nächsten Öffnen. Eine feste Deckkraft bietet BoroUI nicht an: beim Laufen "
-        .. "setzt Blizzard die Deckkraft der Karte in jedem Bild selbst (halb durchsichtig, solange die Maus nicht "
-        .. "auf der Karte ist). Mit Leatrix Maps bleibt die Größe dessen Sache.")
+    s.also("Karte beim Laufen durchsichtig (Einstellung des Spiels)")
+    s.note("Einstellung des Spiels. Eine feste Deckkraft bietet BoroUI nicht an: beim Laufen setzt Blizzard sie in jedem Bild selbst.")
+    -- Who else draws the same things.
+    s.more(true)
+    s.check("Blizzards Eingangssymbole", function() return GetCVar("showDungeonEntrancesOnMap") == "1" end,
+        function(v) ns.Combat:Defer(SetCVar, "showDungeonEntrancesOnMap", v and "1" or "0") mapx() end)
+    s.also("Blizzards eigene Eingangssymbole (Einstellung des Spiels)")
+    s.note("Einstellung des Spiels. Zeigt Blizzard die eigenen Symbole, zeichnet BoroUI keine.")
+    s.also("Andere Quellen")
+    state(s, s.check("Auch neben Leatrix Maps", cfgGet("withLeatrix"), cfgSet("withLeatrix"), mapx)
+        and s.note("Sonst zeichnet BoroUI nicht noch einmal, was Leatrix schon zeigt (Eingänge, Übergänge). Mit Leatrix Plus "
+        .. "zeichnet BoroUI keine Eingänge und Übergänge."), function()
+        local R = ns.MapLeatrix
+        if not R.Which() then return ns.L("Leatrix Maps ist nicht geladen; BoroUI zeichnet alles selbst.") end
+        local function word(kind) return R.Shows(kind) and ns.L("Leatrix") or ns.L("BoroUI") end
+        return ns.L("Leatrix ist geladen. Dungeons: %s, Raids: %s, Gebietsübergänge: %s"):format(word("dungeon"),
+            word("raid"), word("crossing"))
+    end)
+    s.also("Auch zeigen, wenn Leatrix Maps dasselbe zeigt")
+end
 
-    s.section("Fenster der Karte")
-    s.note("Platte, Titelband, Navigationsleiste und Knöpfe an der Karte gehören zum Skin „Weltkarte“, das Questlog "
-        .. "daneben zum Skin „Questlog“. Ein- und Ausschalten wirkt nach /reload.")
-    s.action("Zu „Blizzards Fenster“", 200, "Dort steht der Schalter des Skins „Weltkarte“ und das Aussehen aller Fenster",
-        function() ns.Settings:Open("windows") end)
-
-    s.note("Mit Leatrix Maps liest BoroUI dessen Schalter: was Leatrix schon zeigt (Eingänge, Übergänge), zeichnet "
-        .. "BoroUI nicht noch einmal. Gelernte Punkte stammen aus dem, was Leatrix Maps auf deinem Rechner anzeigt, "
-        .. "und liegen nur in deinen gespeicherten Daten. Mit Leatrix Plus zeichnet BoroUI keine Eingänge und Übergänge.")
-    s.note("Das Fenster der Karte verschieben: Seite „Verschieben“, Karte „Blizzard-Fenster ziehen“.")
-    return Head.Finish(s, f, P.area)
+function P.Build()
+    local s, f = ns.FlatSheet.Sheet({ parent = ns.Settings.Body() })
+    look(s, f)
+    onMap(s, f)
+    own(s, f)
+    behaviour(s)
+    ns.FlatHead.Attach(s, f, {
+        title = "Weltkarte",
+        switch = { label = "Zusätze auf der Weltkarte", reload = true,
+            get = function() return ns.Config:IsModuleEnabled("MapExtras") end,
+            set = function(v) ns.Config:SetModuleEnabled("MapExtras", v) end, onChange = ns.Settings.RefreshNav,
+            hint = "Dungeoneingänge und beschriftete Nachbargebiete auf Blizzards Karte. Ein- und Ausschalten wirkt nach /reload." },
+        buttons = { { "open", "Im Spiel zeigen", 110, function()
+            ns.PageHead.CloseSettings()
+            ns.OpenMap()
+        end, "Öffnet die Weltkarte" } },
+    })
+    return s.finish()
 end

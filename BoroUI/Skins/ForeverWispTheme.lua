@@ -117,9 +117,6 @@ end
 function FT.Options(s, f)
     local UI = ns.UI
     s.section("ForeverWisp", "Farben im BoroUI-Ton über ForeverWisps eigenes Thema")
-    s.note("BoroUI stellt ForeverWisp nicht selbst um. Der Knopf erzeugt einen Import-Text aus deinen jetzigen "
-        .. "ForeverWisp-Einstellungen und dem BoroUI-Farbthema. In ForeverWisp: Settings, Appearance & layout, "
-        .. "Profiles; Text einfügen, „Preview import“, dann „Apply“. „Undo“ dort nimmt es zurück.")
     local out = UI.TextArea(f, s.inner, 70)
     local msg
     local function make()
@@ -135,6 +132,9 @@ function FT.Options(s, f)
             or "Text erzeugt. Ins Feld klicken, Strg+C, dann in ForeverWisp einfügen."))
     end
     s.action("Import-Text für ForeverWisp erzeugen", 290, "Danach ins Feld klicken und Strg+C drücken", make)
+    s.note("BoroUI stellt ForeverWisp nicht selbst um. Der Knopf erzeugt einen Import-Text aus deinen jetzigen "
+        .. "ForeverWisp-Einstellungen und dem BoroUI-Farbthema. In ForeverWisp: Settings, Appearance & layout, "
+        .. "Profiles; Text einfügen, „Preview import“, dann „Apply“. „Undo“ dort nimmt es zurück.")
     s.custom(out, 80)
     msg = s.note("")
     FT.optionsArea, FT.optionsMessage, FT.optionsMake = out, msg, make  -- tests

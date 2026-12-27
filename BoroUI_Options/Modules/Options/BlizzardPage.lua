@@ -2,7 +2,7 @@ local ns = BoroUI_NS
 local L = ns.L
 
 -- Blizzard's frames that BoroUI places in holders, and the parts it hides. The switches of all
--- holders are one list on the page "Verschieben" (P.PartsList); what a part hides stands on the
+-- holders are one list on the page "Allgemein" (P.PartsList); what a part hides stands on the
 -- page where one looks for it (P.Micro, P.Bags, …), with a line that leads to the list.
 local P = {}
 ns.BlizzardPage = P
@@ -63,7 +63,7 @@ local function holderCfg(key)
     return ns.Holder:Config(key, spec and spec.default)
 end
 
--- On the page of a held frame: one line that says who places it and leads to the page "Verschieben".
+-- On the page of a held frame: one line that says who places it and leads to the list on the page "Allgemein".
 -- o.replaced: the note while BoroUI's own part stands in for the frame.
 function P.HolderRows(s, f, key, o)
     local spec = specOf(key)
@@ -71,27 +71,23 @@ function P.HolderRows(s, f, key, o)
         s.note(o.replaced or "Diesen Rahmen ersetzt gerade BoroUI selbst; Platz und Größe stehen dort.")
         return
     end
-    local b = s.action("Platz und Größe …", 190, "", function() ns.Settings:Open("move") end)
-    local function who()
-        return L(P.HolderOn(key) and "BoroUI platziert diesen Teil; umstellen auf der Seite „Verschieben“"
-            or "Blizzards Edit Mode platziert diesen Teil; umstellen auf der Seite „Verschieben“")
-    end
-    -- The older sheet shows the sentence beside the button, the flat one in the row's tooltip.
-    local cell = not b.hintText and f.cells[#f.cells]
+    local b = s.action("Platz und Größe …", 190, "", function() ns.Settings:Open("general", "Blizzards Teile") end)
     function b:Refresh()
-        if cell then cell.help = who() else self.hintText:SetText(who()) end
+        self.hintText:SetText(L(P.HolderOn(key) and "BoroUI platziert diesen Teil; umstellen auf der Seite „Allgemein“"
+            or "Blizzards Edit Mode platziert diesen Teil; umstellen auf der Seite „Allgemein“"))
     end
     s.watch(b)
     b:Refresh()
 end
 
 local PART_ROW = 32
--- The list on the page "Verschieben": per part its switch (after /reload), scale and move button.
+-- The list on the page "Allgemein": per part its switch (after /reload), scale and move button.
 function P.PartsList(s, f)
     local UI = ns.UI
     local box = CreateFrame("Frame", nil, f)
     box:SetSize(s.inner, #P.PARTS * PART_ROW)
-    box.rows = {}
+    box.rows, box.minWidth = {}, 470
+    function box:FitWidth(w) for _, row in ipairs(self.rows) do row:SetWidth(w) end end
     for i, part in ipairs(P.PARTS) do
         local key = part[1]
         local row = CreateFrame("Frame", nil, box)
@@ -99,7 +95,7 @@ function P.PartsList(s, f)
         row:SetPoint("TOPLEFT", 0, -(i - 1) * PART_ROW)
         local cfg = function() return holderCfg(key) end
         if P.started[key] == nil then P.started[key] = cfg().enabled end
-        local check = UI.Check(row, 330, part[2], function() return cfg().enabled end, function(v) cfg().enabled = v end,
+        local check = UI.Check(row, 220, part[2], function() return cfg().enabled end, function(v) cfg().enabled = v end,
             function() s.refresh() end)
         check:SetPoint("LEFT", 0, 0)
         check.Refresh0 = check.Refresh
@@ -113,9 +109,9 @@ function P.PartsList(s, f)
         if part[3] then
             row.scale = UI.Stepper(row, function() return cfg().scale end, function(v) cfg().scale = v end, 0.4, 2.5, 0.05,
                 pct, function() ns.Holder:Apply(key) s.refresh() end)
-            row.scale:SetPoint("LEFT", 350, 0)
+            row.scale:SetPoint("RIGHT", -116, 0)
         end
-        row.move = UI.Button(row, "Verschieben", 130, function() P.MoveOne("Holder_" .. key) end)
+        row.move = UI.Button(row, "Verschieben", 104, function() P.MoveOne("Holder_" .. key) end)
         row.move:SetPoint("RIGHT", 0, 0)
         row.key, row.check = key, check
         box.rows[i] = row

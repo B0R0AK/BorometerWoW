@@ -128,14 +128,17 @@ function R.PlayerAuras(kind)
     }
 end
 
+-- Blizzard's own player, target and focus frame stand on one page: their rows are named after them.
+R.HOLDERS = { player = "Größe des Spielerfensters", target = "Größe des Zielfensters", focus = "Größe des Fokusfensters" }
 -- key: a frame of Blizzard's that BoroUI holds (Core/Holder.lua); some have no scale.
 function R.Holder(key)
     local H = ns.Holder
     if not H:Scales(key) then return {} end
-    return { { kind = "stepper", label = "Größe", min = 0.4, max = 2.5, step = 0.05, fmt = pct,
-        get = function() return H:Config(key).scale or 1 end, set = function(v) H:Config(key).scale = v end,
+    return { { kind = "stepper", label = R.HOLDERS[key] or "Größe", min = 0.4, max = 2.5, step = 0.05, fmt = pct,
+        -- Read plainly: Holder:Config would store an entry.
+        get = function() local o = ns.Config:Get("holders")[key] return o and o.scale or 1 end, set = function(v) H:Config(key).scale = v end,
         apply = function() H:Apply(key) end,
-        needs = "Von BoroUI platziert", when = function() return ns.BlizzardPage.HolderOn(key) and true or false end } }
+        needs = R.HOLDERS[key] and "BoroUI platziert das Fenster (Seite „Allgemein“)" or "Von BoroUI platziert", when = function() return ns.BlizzardPage.HolderOn(key) and true or false end } }
 end
 
 -- i: a bar's number or a function giving it. Stance and pet bar have ten buttons, the others twelve.
@@ -178,6 +181,66 @@ function R.XPBar()
     }
 end
 
+-- A stepper or choice over one value of a config section; what: shape, label, limits and more.
+local function field(section, key, apply, what)
+    what.get = what.get or function() return ns.Config:Get(section)[key] end
+    what.set = what.set or function(v) ns.Config:Get(section)[key] = v end
+    what.apply = apply
+    what.kind = what.choices and "choice" or "stepper"
+    return what
+end
+
+function R.Minimap()
+    local MO = ns.MinimapOptions
+    local function cfg() return ns.Config:Get("minimap") end
+    local function apply()
+        if ns.MinimapTakeover and ns.MinimapTakeover.Layout then ns.MinimapTakeover:Layout() end
+        MO.Apply()
+    end
+    local function own() return cfg().takeover end
+    local OWN = "Minimap in BoroUIs Rahmen"
+    local function row(key, def, fmt, what)
+        what.label, what.min, what.max, what.step, what.fmt = def[1], def[2], def[3], def[4], fmt
+        return field("minimap", key, apply, what)
+    end
+    return {
+        field("minimap", "shape", apply, { label = "Form", choices = MO.SHAPES,
+            help = "Rund: Kopf- und Fußleiste stehen als eigene Bänder über und unter dem Kreis, Knöpfe und Marken rücken auf den Kreis." }),
+        row("mapSize", MO.MAP_SIZE, px, { when = own, needs = OWN }),
+        -- The round map has no height of its own.
+        row("mapHeight", MO.MAP_HEIGHT, px, { get = function() return select(2, ns.MinimapTakeover.Size()) end,
+            when = function() return own() and cfg().shape ~= "round" end, needs = "eine Form außer „Rund“ und „Minimap in BoroUIs Rahmen“",
+            help = "Rund ist immer so hoch wie breit. Sonst ist die lange Seite höchstens 2,5-mal so lang wie die kurze; mit runden Ecken gibt es fünf feste Seitenverhältnisse." }),
+        row("mapScale", MO.MAP_SCALE, pct, { when = own, needs = OWN, more = true }),
+        row("iconScale", MO.ICON_SCALE, pct, { help = "Bei 100\194\160% gilt Blizzards Wert aus dem Edit Mode (Minimap, Symbolgröße); jeder andere Wert ist BoroUIs und wird nach dem Edit Mode wieder gesetzt." }),
+    }
+end
+
+-- The last row (opacity) stands on the page under "Hintergrund".
+function R.QuestTracker()
+    local function apply() if ns.QuestTrackerModule then ns.QuestTrackerModule:Apply() end end
+    local function row(key, what) return field("questtracker", key, apply, what) end
+    return {
+        row("width", { label = "Breite", min = 180, max = 420, step = 10, fmt = px }),
+        row("maxHeight", { label = "Höchste Höhe", min = 200, max = 1000, step = 20, fmt = px,
+            help = "Der Tracker wächst mit den Quests bis hierher. Eine längere Liste scrollt mit dem Mausrad." }),
+        row("style", { label = "Aufbau", choices = { { "list", "Liste" }, { "thread", "Faden" } },
+            get = function() return ns.QuestTrackerRows.Style(ns.Config:Get("questtracker")) end,
+            help = "Liste: eine Karte, unter jeder Quest eine feine Spur für ihren ganzen Fortschritt. "
+                .. "Faden: ohne Fläche, je Quest ein Ring, der sich mit dem Fortschritt füllt." }),
+        row("density", { label = "Dichte", choices = { { "airy", "Luftig" }, { "compact", "Kompakt" } } }),
+        row("bgAlpha", { label = "Deckkraft", min = 0.1, max = 1, step = 0.05, fmt = pct,
+            when = function() return ns.Config:Get("questtracker").background ~= "none" end, needs = "Hintergrund" }),
+    }
+end
+
+function R.Tooltip()
+    return { field("tooltips", "scale", function() if ns.TooltipSkin then ns.TooltipSkin.Apply() end end,
+        { label = "Größe der Tooltips", min = 0.6, max = 1.6, step = 0.05, fmt = pct,
+            when = function() return ns.ModulesPage.FeatureOn("Tooltips") end, needs = "Tooltips mit BoroUI-Skin",
+            help = "Gilt für den Tooltip, die Vergleichs-Tooltips und angeklickte Links." }) }
+end
+
 -- Element of the edit mode -> its rows, nil for one that has no list here yet.
 local LISTS = {
     { "^Unit_(player)$", R.Unit }, { "^Unit_(target)$", R.Unit }, { "^Unit_(tot)$", R.Unit },
@@ -189,6 +252,7 @@ local LISTS = {
     { "^Holder_(.+)$", R.Holder },
     { "^ActionBar(%d+)$", R.ActionBar },
     { "^XPBar$", R.XPBar },
+    { "^Minimap$", R.Minimap }, { "^QuestTracker$", R.QuestTracker }, { "^Tooltip$", R.Tooltip },
 }
 function R.For(id)
     for _, e in ipairs(LISTS) do

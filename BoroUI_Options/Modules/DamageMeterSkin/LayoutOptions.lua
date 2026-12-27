@@ -27,7 +27,7 @@ end
 -- Status line: which layout, why locked.
 local function status(s, bl)
     local box = s.text(bl().StatusText())
-    function box:Refresh() self.fs:SetText(bl().StatusText()) end
+    function box:Refresh() self:SetText(bl().StatusText()) end
     s.watch(box)
     return box.fs
 end

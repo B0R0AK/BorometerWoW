@@ -296,12 +296,9 @@ function D.CastPlace(key, g)
     return 0, p.side == "above" and (gap + h) or (-g.h - gap), g.w, h
 end
 
--- Draws the stage: the frame with its sample values, over it one box per part.
-local function drawPreview()
-    -- The same geometry as the real frame.
-    local g = OF.Geometry(current, settings())
-    ns.Debug.Guard("Designer", D.Stage.Layout, preview)
-    -- Fit the frame and every shown element into the stage.
+-- The room the frame takes with every shown element: left, top, right, bottom in its units; then
+-- the place of its cast bar, nil without one.
+local function bounds(g)
     local left, top, right, bottom = 0, 0, g.w, -g.h
     for _, el in ipairs(ELEMENTS) do
         if present(el) then
@@ -316,6 +313,25 @@ local function drawPreview()
     -- The cast bar is shown too, so auras can be placed clear of it.
     local cx, cy, cw, ch = D.CastPlace(current, g)
     if cx then top, bottom = math.max(top, cy), math.min(bottom, cy - ch) end
+    return left, top, right, bottom, cx, cy, cw, ch
+end
+D.Bounds = bounds
+
+-- Runs fn as if this window were the chosen one (the preview of the settings page).
+function D.With(key, fn, ...)
+    local was = current
+    current = key
+    ns.Debug.Guard("Designer", fn, ...)
+    current = was
+end
+
+-- Draws the stage: the frame with its sample values, over it one box per part.
+local function drawPreview()
+    -- The same geometry as the real frame.
+    local g = OF.Geometry(current, settings())
+    ns.Debug.Guard("Designer", D.Stage.Layout, preview)
+    -- Fit the frame and every shown element into the stage.
+    local left, top, right, bottom, cx, cy, cw, ch = bounds(g)
     local bw, bh = right - left, top - bottom
     -- 44: the tool bar stands above the highest part.
     local roomX, roomY, above = CANVAS_W - STATES_W - 20, CANVAS_H - HINT_H, D.StageTop() + 44

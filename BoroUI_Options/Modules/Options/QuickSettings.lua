@@ -8,26 +8,10 @@ ns.QuickSettings = Q
 local Theme = ns.Theme
 local C = Theme.color
 
-local pct = ns.Theme.Pct
-local px = ns.Theme.Px
-
-local function stepper(label, get, set, min, max, step, fmt, apply)
-    return { kind = "stepper", label = label, get = get, set = set, min = min, max = max, step = step, fmt = fmt or px,
-        apply = apply }
-end
 local function choice(label, choices, get, set, apply)
     return { kind = "choice", label = label, choices = choices, get = get, set = set, apply = apply }
 end
--- Greys a row out while `pred` says no.
-local function when(row, pred)
-    row.when = pred
-    return row
-end
 local function button(label, onClick) return { kind = "button", label = label, onClick = onClick } end
--- A stepper from a page's shared definition { label, min, max, step }.
-local function shared(def, get, set, fmt, apply, max)
-    return stepper(def[1], get, set, def[2], max or def[3], def[4], fmt, apply)
-end
 
 -- Settings page of an element; moved pages are named before the move mode's own list.
 local MOVED = { Holder_player = "unitframes", Holder_target = "unitframes", Holder_focus = "unitframes",
@@ -68,40 +52,6 @@ local KINDS = {
         return {
             choice(def[1], def[2], function() return o.classPowerPos end, function(v) o.classPowerPos = v end,
                 function() if OF and OF.ClassPower then OF.ClassPower.Apply() end end),
-        }
-    end },
-    { "^Minimap$", function()
-        local o = ns.Config:Get("minimap")
-        local function g(k) return function() return o[k] end end
-        local function s(k) return function(v) o[k] = v end end
-        local function apply()
-            local mm = ns:GetModule("Minimap")
-            if ns.MinimapTakeover and ns.MinimapTakeover.Layout then ns.MinimapTakeover:Layout() end
-            if mm then mm:Apply() end
-        end
-        local MO = ns.MinimapOptions
-        return {
-            choice("Form", MO.SHAPES, g("shape"), s("shape"), apply),
-            shared(MO.MAP_SIZE, g("mapSize"), s("mapSize"), px, apply),
-            -- The round map has no height of its own: `when` greys the row out.
-            when(shared(MO.MAP_HEIGHT, function() return select(2, ns.MinimapTakeover.Size()) end, s("mapHeight"), px, apply),
-                function() return ns.Config:Get("minimap").shape ~= "round" end),
-            shared(MO.ICON_SCALE, g("iconScale"), s("iconScale"), pct, apply),
-            shared(MO.MAP_SCALE, g("mapScale"), s("mapScale"), pct, apply),
-        }
-    end },
-    { "^QuestTracker$", function()
-        local o = ns.Config:Get("questtracker")
-        local function g(k) return function() return o[k] end end
-        local function s(k) return function(v) o[k] = v end end
-        local function apply() if ns.QuestTrackerModule then ns.QuestTrackerModule:Apply() end end
-        return {
-            stepper("Breite", g("width"), s("width"), 180, 420, 10, px, apply),
-            stepper("Höchste Höhe", g("maxHeight"), s("maxHeight"), 200, 1000, 20, px, apply),
-            stepper("Deckkraft", g("bgAlpha"), s("bgAlpha"), 0.1, 1, 0.05, pct, apply),
-            choice("Aufbau", { { "list", "Liste" }, { "thread", "Faden" } },
-                function() return ns.QuestTrackerRows.Style(o) end, s("style"), apply),
-            choice("Dichte", { { "airy", "Luftig" }, { "compact", "Kompakt" } }, g("density"), s("density"), apply),
         }
     end },
 }

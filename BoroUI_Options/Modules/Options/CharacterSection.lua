@@ -15,23 +15,6 @@ function O.SetDurability(v)
     if v == "low" then o.durabilityLow = 0.5 end
 end
 
-function O.Page()
-    local Head = ns.PageHead
-    local s, f = Head.Sheet({
-        page = "character",
-        tiles = {
-            { "open", "Charakterfenster öffnen", "Das Aussehen gleich am Fenster ansehen",
-                function()
-                    Head.CloseSettings()
-                    if ToggleCharacter then ns.Combat:Defer(ToggleCharacter, "PaperDollFrame") end
-                end },
-        },
-    })
-    s.area("character", "Charakter und Talente")
-    O.Build(s, f)
-    return Head.Finish(s, f, "character")
-end
-
 -- Retail's character window has one half. The rebuilt layout, names, tabs, head and set bar need the
 -- two halves of WoW Forever's window.
 local function retail()
@@ -55,13 +38,14 @@ local function character(s, f)
     local function old() return skinOn() and not rebuilt() end
     local function named() return old() and not get("stage")() end
 
-    s.section("Charakterfenster", "Aufbau, Ausrüstungsplätze und der Kopf des Charakter-Reiters")
+    s.area("character", "Charakter und Talente")
+    s.section("Aufbau")
     MP.Switch(s, "CharacterFrame", "Charakterfenster mit BoroUI-Skin")
-    s.note("Aus: Blizzards Fenster, und die Schalter darunter tun nichts.")
-    s.needs(skinOn)
-    s.sub("Aufbau")
+    s.note("Aus: Blizzards Fenster, und die Zeilen darunter tun nichts.")
+    s.needs(skinOn, "Charakterfenster mit BoroUI-Skin")
     if forever then
-        s.check("Charakterfenster neu aufgebaut", get("rebuilt"), set("rebuilt"), apply)
+        s.check("Neuer Aufbau", get("rebuilt"), set("rebuilt"), apply)
+        s.also("Charakterfenster neu aufgebaut")
         s.note("Stufe und Haltbarkeit stehen neben jedem Platz, die durchschnittliche Gegenstandsstufe über der Figur, "
             .. "rechts eine eigene Wertespalte, die Reiter als Pillen im Kopf. Aus: der bisherige Aufbau. Im Kampf "
             .. "umgeschaltet, rücken die Plätze erst nach dem Kampf an ihren Ort.")
@@ -71,56 +55,77 @@ local function character(s, f)
         .. "farbiger Rand, die Qualität als Strich unter dem Symbol, der Name beim Überfahren; dazu Werte als dunkle Kacheln."
         or "Die Plätze ohne farbigen Rand, die Qualität als Strich unter dem Symbol, die Werte als dunkle Kacheln.")
 
-    s.sub("Ausrüstungsplätze")
-    s.needs(function() return skinOn() and (rebuilt() or not get("stage")()) end)
-    s.check("Rand der Ausrüstung in Qualitätsfarbe", get("qualityRing"), set("qualityRing"), apply)
-    s.needs(skinOn)
-    s.check("Gegenstandsstufe auf der Ausrüstung", get("itemLevel"), set("itemLevel"), apply)
+    s.section("Ausrüstungsplätze")
+    s.needs(skinOn, "Charakterfenster mit BoroUI-Skin")
+    s.check("Gegenstandsstufe", get("itemLevel"), set("itemLevel"), apply)
+    s.also("Gegenstandsstufe auf der Ausrüstung")
     s.row("Haltbarkeit", UI.Choice(f, O.DURABILITY, get("durability"), O.SetDurability, apply))
-    s.note("Eine feine Spur zeigt, wie viel Haltbarkeit bleibt. „Unter 50 %“ zeigt sie erst, wenn ein Teil darunter "
-        .. "fällt. Unter 20 % wird sie rot.")
+    s.note(forever and "Eine feine Spur zeigt, wie viel Haltbarkeit bleibt; unter 20 % wird sie rot. Im neuen Aufbau gilt "
+        .. "„Unter 50 %“ nur für die Waffen: Neben den anderen Plätzen steht die Spur auch dann immer."
+        or "Eine feine Spur zeigt, wie viel Haltbarkeit bleibt; unter 20 % wird sie rot.")
+    s.needs(function() return skinOn() and (rebuilt() or not get("stage")()) end, "der neue Aufbau oder „Bühne“ aus")
+    s.check("Rand in Qualitätsfarbe", get("qualityRing"), set("qualityRing"), apply)
+    s.also("Rand der Ausrüstung in Qualitätsfarbe")
     if forever then
-        s.note("Neu aufgebaut gilt „Unter 50 %“ nur für die Waffen: Neben den anderen Plätzen steht die Spur auch bei "
-            .. "„Unter 50 %“ immer.")
-        s.sub("Kopf und Sets")
-        s.check("Gegenstandsstufe, Haltbarkeit und Reparaturkosten im Kopf des Charakter-Reiters", get("average"), set("average"), apply)
-        s.note("Neu aufgebaut steht die Gegenstandsstufe über der Figur, Haltbarkeit und Reparatur stehen in der Wertespalte.")
-        s.check("Leiste der Ausrüstungssets unter den Waffen", get("setBar"), set("setBar"), apply)
-        s.note("Ein Klick auf ein Set legt es an, das angelegte trägt den goldenen Rand. „+“ speichert die angelegte "
-            .. "Ausrüstung als neues Set. Im Kampf wechselt BoroUI kein Set.")
-        s.sub("Nur im bisherigen Aufbau")
-        s.note("Blass, solange „neu aufgebaut“ an ist; Name und Verzauberung auch mit dem Design „Bühne“.")
-        s.needs(named)
-        s.check("Name und Stufe neben dem Ausrüstungsplatz", get("names"), set("names"), apply)
-        s.needs(function() return named() and get("names")() end)
-        s.check("Verzauberung neben dem Platz nennen", get("enchants"), set("enchants"), apply)
+        s.section("Kopf und Sets")
+        s.needs(skinOn, "Charakterfenster mit BoroUI-Skin")
+        s.check("Durchschnitt und Reparatur zeigen", get("average"), set("average"), apply)
+        s.also("Gegenstandsstufe, Haltbarkeit und Reparaturkosten im Kopf des Charakter-Reiters")
+        s.note("Gegenstandsstufe, Haltbarkeit und Reparaturkosten im Kopf des Charakter-Reiters. Im neuen Aufbau steht die "
+            .. "Gegenstandsstufe über der Figur, Haltbarkeit und Reparatur stehen in der Wertespalte.")
+        s.check("Leiste der Ausrüstungssets", get("setBar"), set("setBar"), apply)
+        s.also("Leiste der Ausrüstungssets unter den Waffen")
+        s.note("Unter den Waffen. Ein Klick auf ein Set legt es an, das angelegte trägt den goldenen Rand. „+“ speichert die "
+            .. "angelegte Ausrüstung als neues Set. Im Kampf wechselt BoroUI kein Set.")
+
+        s.section("Bisheriger Aufbau", "Wirkt nur, wenn „Neuer Aufbau“ aus ist")
+        s.more(true)
+        s.needs(named, "der bisherige Aufbau ohne „Bühne“")
+        s.check("Name und Stufe neben dem Platz", get("names"), set("names"), apply)
+        s.also("Name und Stufe neben dem Ausrüstungsplatz")
+        s.needs(function() return named() and get("names")() end, "Name und Stufe neben dem Platz")
+        s.check("Verzauberung neben dem Platz", get("enchants"), set("enchants"), apply)
+        s.also("Verzauberung neben dem Platz nennen")
         s.note("Die Stufe steht dann neben dem Platz statt auf dem Symbol. Liegt sie deutlich unter deinem Schnitt, "
             .. "ist sie bernsteinfarben.")
-        s.needs(old)
+        s.needs(old, "der bisherige Aufbau")
         s.row("Reiter des Fensters", UI.Choice(f, { { "bottom", "Unten als Text" }, { "side", "Seitlich als Bild" } },
             get("tabs"), set("tabs"), apply))
     end
 
-    s.section("Betrachten-Fenster", "Die Ausrüstung anderer Spieler; der Skin heißt in der Liste „Inspizieren“")
-    s.needs(function() return MP.FeatureOn("InspectFrame") end)
-    s.check("Betrachten-Fenster: Qualitätsrand, Stufe je Platz und Durchschnitt", get("inspect"), set("inspect"), apply)
+    s.section("Betrachten-Fenster")
+    s.needs(function() return MP.FeatureOn("InspectFrame") end, "der Skin „Inspizieren“")
+    s.check("Qualitätsrand, Stufe und Durchschnitt", get("inspect"), set("inspect"), apply)
+    s.also("Betrachten-Fenster: Qualitätsrand, Stufe je Platz und Durchschnitt")
+    s.note("Bei der Ausrüstung anderer Spieler. Der Skin des Fensters heißt auf der Seite „Blizzards Fenster“ „Inspizieren“.")
 end
 
 local function talents(s)
     local MP = ns.ModulesPage
-    s.section("Talentfenster", "Skin und Aufbau des Talentfensters")
+    s.section("Talentfenster")
     MP.Switch(s, "Talents", "Talentfenster mit BoroUI-Skin")
     if retail() then return end
-    s.needs(function() return MP.FeatureOn("Talents") end)
-    s.check("Talentfenster neu aufgebaut", function() return ns.Config:Get("talents").rebuilt end,
+    s.needs(function() return MP.FeatureOn("Talents") end, "Talentfenster mit BoroUI-Skin")
+    s.check("Talente im neuen Aufbau", function() return ns.Config:Get("talents").rebuilt end,
         function(v) ns.Config:Get("talents").rebuilt = v end,
         function() if ns.TalentsSkin then ns.TalentsSkin.watch.Refresh() end end)
+    s.also("Talentfenster neu aufgebaut")
     s.note("Jeder Baum liegt auf einer eigenen Karte mit Name, Punkten und Fortschrittsstrich, die freien "
         .. "Punkte stehen in der Fußleiste. „Übersicht“ klappt rechts neben dem Fenster die Verteilung und die Liste "
         .. "der gewählten Talente aus. Aus: der bisherige Aufbau.")
 end
 
-function O.Build(s, f)
+function O.Page()
+    local s, f = ns.FlatSheet.Sheet({ parent = ns.Settings.Body() })
     character(s, f)
     talents(s)
+    ns.FlatHead.Attach(s, f, {
+        title = "Charakter und Talente",
+        buttons = { { "open", "Im Spiel zeigen", 110, function()
+            ns.PageHead.CloseSettings()
+            if ToggleCharacter then ns.Combat:Defer(ToggleCharacter, "PaperDollFrame") end
+        end, "Öffnet das Charakterfenster" } },
+    })
+    s.search("Charakterfenster öffnen", f.head.buttons.open)
+    return s.finish()
 end
