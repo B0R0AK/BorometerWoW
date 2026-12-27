@@ -518,8 +518,11 @@ function Mover:IsPaused() return paused end
 function Mover.Hovered() return hovered end
 
 -- Which elements get a handle; a hidden handle takes no mouse and is no snap target.
+-- Mover.Off[id] = fn: the element has no handle while fn() is true (a bar switched off in Blizzard's options).
+Mover.Off = {}
+local function off(id) return Mover.Off[id] and Mover.Off[id]() end
 local function wanted(entry)
-    if entry.inactive or tucked[entry.id] then return false end
+    if entry.inactive or tucked[entry.id] or off(entry.id) then return false end
     -- "Only shown": an element that shows nothing right now (no pet, no boss) gets no handle.
     if ns.Config:Get("moverOptions").shownOnly and not entry.frame:IsVisible() then return false end
     if not Mover.picking and Mover.Hides and Mover.Hides(entry.id) then return false end
@@ -531,7 +534,7 @@ end
 -- Every element in use, with or without a handle: fn(id, entry).
 function Mover.Each(fn)
     for id, entry in pairs(registered) do
-        if not entry.inactive and not (Mover.Unused and Mover.Unused(id)) then fn(id, entry) end
+        if not entry.inactive and not off(id) and not (Mover.Unused and Mover.Unused(id)) then fn(id, entry) end
     end
 end
 local function refreshOne(id, entry, all)

@@ -38693,4 +38693,30 @@ test("settings: every page builds without an error", function()
     end
 end)
 
+test("edit mode: an action bar switched off in Blizzard's options has no handle", function()
+    local Mover = ns.Mover
+    assert(Mover.Off.ActionBar7 and not Mover.Off.ActionBar1, "bars 2 to 8 ask Blizzard, bar 1 cannot be off")
+    local keep = GetActionBarToggles
+    local function used()
+        local seen = {}
+        Mover.Each(function(id) seen[id] = true end)
+        return seen
+    end
+    Mover:SetActive("ActionBar2", true)
+    Mover:SetActive("ActionBar7", true)
+    -- Bars 2 and 3 on, 4 to 8 off.
+    GetActionBarToggles = function() return true, true, false, false, false, false, false end
+    assert(used().ActionBar2 and not used().ActionBar7, "bar 7 is off: not among the elements in use")
+    Mover:SetUnlocked(true)
+    local o = Mover._overlay("ActionBar7")
+    assert(not o or not o:IsShown(), "and without a handle")
+    Mover:SetUnlocked(false)
+    GetActionBarToggles = function() return true, true, true, true, true, true, true end
+    assert(used().ActionBar7, "switched on again: in use")
+    GetActionBarToggles = nil
+    assert(used().ActionBar7, "a client without the function: every bar keeps its handle")
+    GetActionBarToggles = keep
+    ns.ActionBarsModule:Layout()
+end)
+
 print(("OK %d tests"):format(passed))

@@ -222,6 +222,12 @@ function M:OnEnable()
         h:SetSize(10, 10)
         holders[i] = h
         ns.Mover:Register(h, "ActionBar" .. i, DEFAULT_POS[i], bar.label)
+        -- Bars 2 to 8 can be switched off in Blizzard's options; such a bar gets no handle in the edit mode.
+        if type(bar.key) == "number" and bar.key >= 2 and bar.key <= 8 then
+            ns.Mover.Off["ActionBar" .. i] = function()
+                return type(GetActionBarToggles) == "function" and select(bar.key - 1, GetActionBarToggles()) == false
+            end
+        end
     end
     hideArt()
     local V = ns.ActionBarVisibility
