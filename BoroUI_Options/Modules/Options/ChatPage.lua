@@ -136,7 +136,7 @@ end
 
 -- BoroUI moves the chat only while it places it; otherwise the button leads to that switch.
 local function move()
-    if ns.BlizzardPage.HolderOn("chat") then ns.BlizzardPage.MoveOne("Holder_chat") else ns.Settings:Open("move") end
+    if ns.BlizzardPage.HolderOn("chat") then ns.BlizzardPage.MoveOne("Holder_chat") else ns.Settings:Open("general", "Blizzards Teile") end
 end
 
 function P.Build()

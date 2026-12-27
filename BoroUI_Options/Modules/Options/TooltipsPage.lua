@@ -126,7 +126,7 @@ local function auras(s)
         function(v) ns.Config:Get("spellids").tooltips = v end)
     s.also("IDs in Tooltips zeigen (Auren, Zauber, Gegenstände, NPCs)")
     s.note("Auren, Zauber, Gegenstände und NPCs, als leise Zeile im Fuß. „/boro auras“ listet Buffs und Debuffs auf dir mit "
-        .. "ihrer ID (Seite „Befehle und Diagnose“).")
+        .. "ihrer ID (Seite „Allgemein“).")
 end
 
 local function behaviour(s, f)

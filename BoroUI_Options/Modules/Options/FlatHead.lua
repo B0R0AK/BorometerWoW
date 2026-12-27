@@ -31,7 +31,8 @@ local function tooltip(b, title, text)
 end
 
 -- o.title; o.switch = { label, get, set, hint, reload }; o.buttons = { { id, "Text", width,
--- onClick, "Satz" } }; o.copy = { choices(), run(from) }; o.preview(head, f) gives a frame.
+-- onClick, "Satz" } }; o.copy = { choices(), run(from) }; o.preview(head, f) gives a frame with
+-- Fit(width), which returns its height, and Paint(); o.reset = false: no button "Zurücksetzen …".
 -- s, f: the sheet of the page (FlatSheet.lua).
 function H.Attach(s, f, o)
     local UI = ns.UI
@@ -79,13 +80,13 @@ function H.Attach(s, f, o)
         list[#list + 1] = head.copy
     end
     -- The whole page of the open window, or one section with changed values.
-    head.reset = menu(head, "Zurücksetzen …", 112, function()
+    if o.reset ~= false then head.reset = menu(head, "Zurücksetzen …", 112, function()
         local out = { { "all", "Alles auf dieser Seite" } }
         for _, sec in ipairs(f.sections) do
             if sec.exists and sec.changed > 0 then out[#out + 1] = { sec, sec.key } end
         end
         return out
-    end, function(v, b) f.ResetRows(b, v ~= "all" and v or nil) end)
+    end, function(v, b) f.ResetRows(b, v ~= "all" and v or nil) end) end
     list[#list + 1] = head.reset
     for i = #list, 1, -1 do
         if i == #list then list[i]:SetPoint("TOPRIGHT", 0, -12)
@@ -160,12 +161,16 @@ function H.Attach(s, f, o)
         jump:SetSize(H.JUMP_W, 18 + n * 23 + 24)
         f.here = here
     end
-    local function paint()
+    local function follow()
         jump:Paint()
         if head.part:IsShown() then head.part:Refresh() end
-        if head.preview and head.preview.Paint then head.preview:Paint() end
     end
-    f.onCount, f.onLayout, f.onScroll = paint, paint, paint
+    -- Values changed: the preview too. Scrolling changes none.
+    local function paint()
+        follow()
+        if head.preview then head.preview:Paint() end
+    end
+    f.onCount, f.onLayout, f.onScroll = paint, paint, follow
     local onArea = o.onArea
     f.onArea = function(key)
         if onArea then onArea(key) end

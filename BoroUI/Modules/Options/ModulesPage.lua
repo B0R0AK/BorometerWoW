@@ -32,12 +32,12 @@ P.MODULES = {
     { "Chat", "Chat", "Fläche, Schrift, Teile ein- und ausblenden, Eingabe", "chat" },
     { "Tooltips", "Tooltips", "Fläche, Schrift, Lebensbalken, Platz an der Maus oder an fester Stelle", "tooltips" },
     { "InfoBar", "Infoleiste", "Uhr, Gold, Taschen und mehr als kleine dunkle Kacheln an einem festen Platz", "hud", "info" },
-    { "RestMode", "Ruhemodus", "Außerhalb des Kampfs werden BoroUIs Teile durchscheinend; nichts verschiebt sich", "rest" },
+    { "RestMode", "Ruhemodus", "Außerhalb des Kampfs werden BoroUIs Teile durchscheinend; nichts verschiebt sich", "comfort", "Ruhemodus" },
     { false, "Komfort", "Händler, Lehrer, Beute und Gespräch mit NPCs", "comfort" },
     { "LootFrame", "Beutefenster", "BoroUIs eigenes Beutefenster; aus: Blizzards Fenster", "comfort" },
     { "UIScale", "UI-Skalierung", "Skalierung der Oberfläche, auch unter Blizzards Grenze", "general" },
-    { "Holders", "Blizzards Teile platzieren", "Platz und Größe für Blizzards Leisten, Menüs, Buffs und Chat", "move" },
-    { "WindowMover", "Fenster verschieben", "Blizzards Fenster mit der Maus ziehen und ihren Platz merken", "move" },
+    { "Holders", "Blizzards Teile platzieren", "Platz und Größe für Blizzards Leisten, Menüs, Buffs und Chat", "general", "Blizzards Teile" },
+    { "WindowMover", "Fenster verschieben", "Blizzards Fenster mit der Maus ziehen und ihren Platz merken", "general", "Fenster ziehen" },
 }
 -- Parts with only a switch in the settings, no module and no skin; they turn on and off at once.
 local LIVE = { InfoBar = "infobar", RestMode = "restmode" }
@@ -100,7 +100,7 @@ function P.Switch(s, name, label)
     if not P.Known(name) then return end
     if P.started[name] == nil then P.started[name] = P.FeatureOn(name) end
     local c = s.check(label, function() return P.FeatureOn(name) end, function(v) P.SetFeature(name, v) end)
-    if s.flat then s.reload() return c end  -- a flat page has a plate for it
+    if s.flat then s.reload() end  -- FlatSheet.lua: a plate in place of the note
     c.Refresh0 = c.Refresh
     function c:Refresh() self:Refresh0(P.Waits(name) and L("nach /reload") or nil) end
     return c

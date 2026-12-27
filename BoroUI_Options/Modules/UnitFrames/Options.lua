@@ -38,7 +38,7 @@ local function parts(s, f, onChange)
     s.area("frames", "Fenster")
     s.section("Größe und Platz")
     if ns.Config:Get("ownframes").enabled then
-        s.warn("BoroUIs eigene Einheitenfenster ersetzen diese Fenster; Platz und Größe stehen dort.")
+        s.text("BoroUIs eigene Einheitenfenster ersetzen diese Fenster; Platz und Größe stehen dort.")
     else
         for _, key in ipairs(HOLDERS) do s.rows(ns.SizeRows.Holder(key)) end
         ns.BlizzardPage.HolderRows(s, f, "player", {})

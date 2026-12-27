@@ -3,7 +3,8 @@ local L = ns.L
 
 -- A flat settings page: open sections one under the other, rows of equal width in two columns.
 -- It has the same functions as the older sheet with folding cards (Settings.lua), so the builders
--- of a page work with either. More than there: s.only, s.more, s.reload, s.rows, s.join, s.also.
+-- of a page work with either. More than there: s.only, s.more, s.reload, s.rows, s.join, s.text, s.wide,
+-- s.mark, s.also. Moving about on the page: FlatNav.lua.
 local S = {}
 ns.FlatSheet = S
 local Theme = ns.Theme
@@ -29,6 +30,8 @@ local function link(parent, onClick)
     b:Hide()
     return b
 end
+
+S.Link = link
 
 -- opts.areas = { { key, "Name" }, ... }: what the picker in the page's head offers.
 -- opts.shared: the area with the settings for all the others.
@@ -134,29 +137,15 @@ function S.Sheet(opts)
     -- The sentence beside a button of the older sheet is its tooltip here.
     function api.action(text, w, hint, onClick)
         local b = api.button(text, w, onClick)
-        if hint then api.note(hint) end
+        if hint and hint ~= "" then api.note(hint) end
+        b.hintText = Row.HintText(last)
         return b
-    end
-    -- A sentence that stands on the page: a real warning.
-    function api.warn(text)
-        local box = CreateFrame("Frame", nil, f)
-        local fs = Theme:Text(box, nil, C.dimmer, "hint")
-        fs:SetPoint("TOPLEFT", 0, 0)
-        fs:SetWidth(S.INNER)
-        fs:SetJustifyH("LEFT")
-        fs:SetWordWrap(true)
-        fs:SetText(L(text))
-        box.note = L(text)  -- tests
-        local h = math.max(18, (fs:GetStringHeight() or 14) + 8)
-        box:SetSize(S.INNER, h)
-        function box:SetText(new) fs:SetText(new) end
-        return api.custom(box, h)
     end
     -- An explaining sentence: tooltip of the row built last.
     function api.note(text)
         if not (last and last.sec == cur) then return nil end
         -- A block has no tooltip: the sentence stands under it.
-        if last.full and not last.isSub then return api.warn(text) end
+        if last.full and not last.isSub then return api.text(text, C.dimmer) end
         last.help = (last.help and last.help .. "\n" or "") .. L(text)
         local s = f.searchItems[#f.searchItems]
         if s and s.cell == last then s.hint = (s.hint and s.hint .. " " or "") .. L(text) end
@@ -166,6 +155,31 @@ function S.Sheet(opts)
     function api.also(text)
         local s = f.searchItems[#f.searchItems]
         s.hint = (s.hint and s.hint .. " " or "") .. L(text)
+    end
+    -- A line of text that stays in sight: a state, the answer of a button. Empty, it takes no room.
+    function api.text(text, ink)
+        local box = CreateFrame("Frame", nil, f)
+        local fs = Theme:Text(box, nil, ink or C.dim, "hint")
+        fs:SetPoint("TOPLEFT", 0, -2)
+        fs:SetJustifyH("LEFT")
+        fs:SetWordWrap(true)
+        box.fs, box.minWidth = fs, 0
+        function box:DynHeight()
+            local t = fs:GetText()
+            return (t == nil or t == "") and 1 or math.max(14, fs:GetStringHeight() or 14) + 10
+        end
+        function box:FitWidth(w) fs:SetWidth(w) end
+        function box:GetText() return fs:GetText() or "" end
+        function box:SetText(t)
+            local was = self:DynHeight()
+            fs:SetText(t)
+            if self.flatCell and f.laidOut and self:DynHeight() ~= was then layout() end
+        end
+        box:FitWidth(S.INNER)
+        fs:SetText(L(text or ""))
+        box:SetSize(S.INNER, 20)
+        api.custom(box)
+        return box
     end
     -- A whole block (tiles, a list, a table) over the full width.
     function api.custom(obj, height)
@@ -181,7 +195,7 @@ function S.Sheet(opts)
         if obj.Refresh then watched[#watched + 1] = obj end
         -- A table that can say and set all its values at once is marked and put back like a row.
         if obj.source then
-            cell.src, cell.counts = obj.source, true
+            cell.src, cell.counts, cell.name = obj.source, true, cur.title
             cell.mark:ClearAllPoints()
             cell.mark:SetPoint("TOPLEFT", -9, -5)
         end
@@ -238,6 +252,10 @@ function S.Sheet(opts)
     function api.peers(spec) peers = spec end
     -- The row built last works only after a reload.
     function api.reload() last.reload = true end
+    -- The row built last takes the whole line.
+    function api.wide() last.wide = true end
+    -- What the mark "changed" of the row built last goes by ({ get, set }), nil: it has none.
+    function api.mark(src) last.src = src end
     -- s.join(true): the cards of a shared builder become subheads of the open section.
     function api.join(on) join = on end
     -- What the older sheet hides behind a cogwheel is a row of "Alles" here.
@@ -303,7 +321,7 @@ function S.Sheet(opts)
         return sec
     end
 
-    layout = function() ns.FlatLayout.Place(f, opts) end
+    layout = function() ns.FlatLayout.Place(f, opts) f.laidOut = true end
     refresh = function()
         for _, cell in ipairs(cells) do
             if Row.Allowed(cell, f.area) then
@@ -324,81 +342,7 @@ function S.Sheet(opts)
         f.sheetW, f.small, f.laidAll = w, small, ns.SettingsWindow.All()
         layout()
     end
-    -- The picker: another window. A key the page does not have is ignored.
-    function f.SetArea(key)
-        if f.spots[key] then return f.ShowSection(f.spots[key]) end
-        if not nameOf[key] or f.area == key then return end
-        f.area = key
-        for _, sec in ipairs(sections) do sec.areaLabel = #f.areas > 1 and L(nameOf[key]) or nil end
-        if f.onArea then f.onArea(key) end
-        refresh()
-        layout()
-    end
-    -- Scrolls to a section and marks it in the list at the right.
-    function f.ShowSection(sec)
-        if type(sec) == "string" then
-            local key = sec
-            sec = nil
-            for _, other in ipairs(sections) do if other.key == key then sec = other end end
-        end
-        if not (sec and sec.exists) then return end
-        if sec.area then f.area = sec.area end
-        if f.small then
-            f.smallSec = sec
-            layout()
-        end
-        f.marked = sec
-        ns.Settings.ScrollTo(-(sec.y or 0) - 4 + (f.gateOffset or 0), sec.head)
-        if f.onCount then f.onCount() end
-    end
-    -- The section at the top of the view.
-    function f.SectionAt(scroll)
-        local found
-        for _, sec in ipairs(sections) do
-            if sec.visible and (not found or -sec.y <= scroll + 30) then found = sec end
-        end
-        return found
-    end
-    function f.CellOf(obj) return obj.flatCell or obj end
-    -- Search: picks a window that has the row, switches to "Alles" if it needs that.
-    function f.RevealObj(obj)
-        local cell = f.CellOf(obj)
-        if not cell.sec then
-            for _, sec in ipairs(sections) do
-                if sec.head == obj then f.smallSec, f.area = sec, sec.area or f.area end
-            end
-            if f.small then layout() end
-            return
-        end
-        if not Row.Allowed(cell, f.area) then
-            for _, a in ipairs(f.areas) do if Row.Allowed(cell, a.key) then f.SetArea(a.key) break end end
-        end
-        f.smallSec, f.marked, f.area = cell.sec, cell.sec, cell.sec.area or f.area
-        if cell.more and not ns.SettingsWindow.All() then ns.SettingsWindow.SetAll(true) else layout() end
-    end
-    -- Puts every changed row of the open window back, or those of one section. One step to undo.
-    function f.ResetRows(control, sec)
-        ns.UI.Edit(control, function()
-            local redraw = {}
-            for _, cell in ipairs(cells) do
-                if (sec == nil or cell.sec == sec) and Row.Allowed(cell, f.area) and cell.changed then
-                    local fn = Row.PutDefault(cell, f.area)
-                    if fn then redraw[fn] = true end
-                end
-            end
-            for fn in pairs(redraw) do fn() end
-            refresh()
-        end)
-    end
-    -- Under the gate of a switched-off module (Settings.lua) only the free sections show, whole.
-    function f.HasFree() return next(f.freeAreas) ~= nil end
-    function f.SetGated(on)
-        on = on and true or false
-        if f.gated == on then return end
-        f.gated, f.small, f.sheetW = on, false, 640
-        if on and not f.freeAreas[f.area] then f.area = next(f.freeAreas) end
-        layout()
-    end
+    ns.FlatNav.Attach(f, nameOf, refresh, layout)
 
     function api.finish()
         for _, sec in ipairs(sections) do sec.areaLabel = #f.areas > 1 and nameOf[f.area] and L(nameOf[f.area]) or nil end

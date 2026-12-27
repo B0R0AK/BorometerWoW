@@ -2,13 +2,14 @@ local ns = BoroUI_NS
 local L = ns.L
 
 -- Settings page "Übersicht": a tile for every part of BoroUI with its state and switch (list and
--- switches: ModulesPage.lua). Above them the profile and the edit mode, below what waits.
+-- switches: ModulesPage.lua), then the changed settings (ChangedList.lua) and what waits. In the head
+-- the profile and the ways to edit mode and preview.
 local P = {}
 ns.OverviewPage = P
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
 
-local COLS, GAP, TILE_H, HEAD_H, NOTICE_H = 3, 8, 52, 26, 36
+local GAP, TILE_H, TILE_W, HEAD_H, NOTICE_H = 8, 42, 190, 24, 34
 
 -- The name of a value in a list of choices { { value, "Name" }, ... }.
 local function nameOf(choices, value)
@@ -53,9 +54,8 @@ P.WORDS = {
 -- What waits for the player: { text, sub, button, onClick }.
 function P.Notices()
     local St, out = ns.Settings, {}
-    local look = ns.LookPage
-    if St.TogglePending() or (look and look.Pending()) or ns.ModulesPage.Pending() then
-        out[#out + 1] = { L("Änderungen warten auf /reload"), L("Aussehen oder Module"), "Neu laden", ReloadUI }
+    if St.Waits() then
+        out[#out + 1] = { L("Änderungen warten auf /reload"), L("Aussehen, Sprache oder Module"), "Neu laden", ReloadUI }
     end
     for _, p in ipairs(St.PAGES) do
         local reason, addon = nil, nil
@@ -74,29 +74,28 @@ function P.Notices()
 end
 
 -- The tile of a part (an entry of ModulesPage.MODULES): a click opens its page, the switch turns it on and off.
-local function newTile(parent, m, width, onChange)
+local function newTile(parent, m, onChange)
     local MP, St = ns.ModulesPage, ns.Settings
     local name, page = m[1], St.PageEntry(m[4])
     local b = CreateFrame("Button", nil, parent)
-    b:SetSize(width, TILE_H)
+    b:SetSize(TILE_W, TILE_H)
     b.isTile = true  -- the search lights only the tile
     local plate = Theme:Plate(b, { radius = R.nest, fill = C.wellDeep, ring = C.ctlEdge, keepRing = true })
     b.name = Theme:Text(b, nil, C.text, "labelBold")
-    b.name:SetPoint("TOPLEFT", 12, -10)
-    b.name:SetPoint("TOPRIGHT", -46, -10)
+    b.name:SetPoint("TOPLEFT", 10, -6)
+    b.name:SetPoint("TOPRIGHT", -42, -6)
     b.name:SetJustifyH("LEFT")
+    b.name:SetWordWrap(false)
     b.name:SetText(L(m[2]))
     b.word = Theme:Text(b, nil, C.dim, "hint")
-    b.word:SetPoint("BOTTOMLEFT", 12, 9)
-    b.word:SetPoint("BOTTOMRIGHT", -26, 9)
+    b.word:SetPoint("BOTTOMLEFT", 10, 6)
+    b.word:SetPoint("BOTTOMRIGHT", -42, 6)
     b.word:SetJustifyH("LEFT")
-    local arrow = Theme:Text(b, nil, C.dim, "labelBold")
-    arrow:SetPoint("BOTTOMRIGHT", -12, 8)
-    arrow:SetText("›")
+    b.word:SetWordWrap(false)
     if name then
         b.switch = ns.UI.Check(b, 26, "", function() return MP.FeatureOn(name) end,
             function(v) MP.SetFeature(name, v) end, onChange)
-        b.switch:SetPoint("TOPRIGHT", -10, -5)
+        b.switch:SetPoint("RIGHT", -10, 0)
         b.switch.undoLabel = L(m[2])
     end
     function b:Refresh()
@@ -129,9 +128,11 @@ local function newTile(parent, m, width, onChange)
 end
 
 -- One notice: a sentence, a quiet second one, a button.
-local function newNotice(parent, width)
+local function newNotice(parent, i)
     local row = CreateFrame("Frame", nil, parent)
-    row:SetSize(width, NOTICE_H)
+    row:SetHeight(NOTICE_H)
+    row:SetPoint("TOPLEFT", 0, -(i - 1) * (NOTICE_H + 6))
+    row:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
     Theme:Plate(row, { radius = R.nest, fill = C.wellDeep, ring = C.amber, keepRing = true })
     row.text = Theme:Text(row, nil, C.text, "labelBold")
     row.text:SetPoint("LEFT", 12, 0)
@@ -139,33 +140,21 @@ local function newNotice(parent, width)
     row.sub:SetPoint("LEFT", row.text, "RIGHT", 10, 0)
     row.button = ns.UI.Button(row, "", 96, function() row.onClick() end)
     row.button:SetPoint("RIGHT", -6, 0)
+    row.sub:SetPoint("RIGHT", row.button, "LEFT", -8, 0)
+    row.sub:SetJustifyH("LEFT")
+    row.sub:SetWordWrap(false)
     return row
 end
 
--- The head of a group: its name in capitals and a hairline to the right edge.
-local function groupHead(parent, name, y)
-    local fs = Theme:Text(parent, Theme.fs.micro, C.dimmer, "labelBold")
-    fs:SetPoint("TOPLEFT", 0, -y - 6)
-    fs:SetText(Theme.Upper(L(name)))
-    local line = parent:CreateTexture(nil, "ARTWORK")
-    line:SetTexture(Theme.bar)
-    line:SetVertexColor(C.hair[1], C.hair[2], C.hair[3], C.hair[4] or 1)
-    Theme:PixelLine(line, true)
-    line:SetPoint("LEFT", fs, "RIGHT", 10, 0)
-    line:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
-end
-
-function P.Build()
-    local Settings, UI, Cfg, MP = ns.Settings, ns.UI, ns.Config, ns.ModulesPage
-    local width = Settings.PAGE_W
-    local s, f = Settings.Sheet(width)
-    local refresh = function() f:Refresh() end
-
-    -- Head, left: the profile of this character (another one is used after a reload) and the colour theme.
-    local profileHead = Theme:Text(f, Theme.fs.micro, C.dimmer, "labelBold")
-    profileHead:SetPoint("TOPLEFT", 0, -10)
-    profileHead:SetText(Theme.Upper(L("Profil")))
-    local profile = UI.Dropdown(f, 140, function()
+-- The profile of this character (another one is used after a reload), the colour theme, and the three
+-- ways to arrange and see: BoroUI's edit mode, the preview, Blizzard's Edit Mode.
+local function headBar(s, f, head)
+    local UI, Cfg, OF = ns.UI, ns.Config, ns.OwnFramesModule
+    local bar = CreateFrame("Frame", nil, head)
+    local cap = Theme:Text(bar, nil, C.dim, "label")
+    cap:SetPoint("LEFT", 0, 0)
+    cap:SetText(L("Profil"))
+    f.profile = UI.Dropdown(bar, 150, function()
         local out = {}
         for _, n in ipairs(Cfg:ProfileList()) do out[#out + 1] = { n, n } end
         return out
@@ -173,80 +162,135 @@ function P.Build()
         if n ~= Cfg:ProfileName() and Cfg:UseProfile(n) then
             UI.AskReload("Das Profil ist gewechselt. Damit es wirkt, muss die Oberfläche neu geladen werden.")
         end
-    end, refresh)
-    profile:SetPoint("TOPLEFT", 50, -4)
-    local theme = Theme:Text(f, nil, C.dimmer, "hint")
-    theme:SetPoint("TOPLEFT", 200, -10)
-
-    -- Head, right: BoroUI's edit mode is the page's one hot button.
-    local OF = ns.OwnFramesModule
-    local blizzard = UI.EditModeButton(f, 136, function() ns.PageHead.CloseSettings() end)
-    blizzard.label:SetText(L("Blizzards Edit Mode"))
-    blizzard:SetPoint("TOPRIGHT", 0, -4)
-    local preview = UI.Button(f, "Vorschau", 92, function()
-        OF.SetPreview(not OF.IsPreview())
-        refresh()
     end)
-    preview:SetPoint("RIGHT", blizzard, "LEFT", -6, 0)
-    local edit = UI.Button(f, "Bearbeiten", 84, function() ns.Hub:ToggleMovers() end)
-    edit:SetHot(true)
-    edit:SetPoint("RIGHT", preview, "LEFT", -6, 0)
-    theme:SetPoint("TOPRIGHT", -334, -10)  -- ends before the buttons
-    theme:SetJustifyH("LEFT")
-    s.search("Bearbeiten", edit)
-    s.search("Vorschau", preview)
-    s.search("Blizzards Edit Mode", blizzard)
-
-    -- The tiles, in the order of the sidebar.
-    local tiles, notices = {}, {}
-    local tileW = math.floor((width - (COLS - 1) * GAP) / COLS)
-    local function onChange()
-        Settings.RefreshNav()
-        refresh()
+    f.profile:SetPoint("LEFT", 48, 0)
+    local all = UI.Button(bar, "…", 28, function() ns.Settings:Open("profiles") end)
+    all:SetPoint("LEFT", f.profile, "RIGHT", 4, 0)
+    f.blizzard = UI.EditModeButton(bar, 130, function() ns.PageHead.CloseSettings() end)
+    f.blizzard.label:SetText(L("Blizzards Edit Mode"))
+    f.blizzard:SetPoint("RIGHT", 0, 0)
+    f.preview = UI.Button(bar, "Vorschau", 92, function()
+        OF.SetPreview(not OF.IsPreview())
+        f.Refresh()
+    end)
+    f.preview:SetPoint("RIGHT", f.blizzard, "LEFT", -6, 0)
+    f.edit = UI.Button(bar, "Bearbeiten", 84, function() ns.Hub:ToggleMovers() end)
+    f.edit:SetPoint("RIGHT", f.preview, "LEFT", -6, 0)
+    f.theme = Theme:Text(bar, nil, C.dimmer, "hint")
+    f.theme:SetPoint("LEFT", all, "RIGHT", 12, 0)
+    f.theme:SetPoint("RIGHT", f.edit, "LEFT", -8, 0)
+    f.theme:SetJustifyH("LEFT")
+    f.theme:SetWordWrap(false)
+    s.search("Profil", f.profile)
+    s.search("Bearbeiten", f.edit)
+    s.search("Vorschau", f.preview)
+    s.search("Blizzards Edit Mode", f.blizzard)
+    function bar:Refresh()
+        f.profile:Refresh()
+        f.theme:SetText(L("Farbthema %s"):format(nameOf(ns.Look.SURFACES, ns.Look.inUse and ns.Look.inUse.surface or "bronze") or ""))
+        f.preview.label:SetText(L("Vorschau") .. (OF.IsPreview() and " · " .. L("An") or ""))
     end
-    local y = 40
-    for _, g in ipairs(Settings.GROUPS) do
-        local n = 0
+    function bar:Fit(w)
+        self:SetSize(w, 28)
+        return 28
+    end
+    s.watch(bar)
+    return bar
+end
+
+-- The tiles in the groups and the order of the sidebar, as many side by side as fit.
+local function tileGrid(s, f)
+    local St, MP = ns.Settings, ns.ModulesPage
+    local grid = CreateFrame("Frame", nil, f)
+    grid.minWidth = 0
+    local groups, tiles, height = {}, {}, 0
+    local function onChange()
+        St.RefreshNav()
+        f.Refresh()
+    end
+    for _, g in ipairs(St.GROUPS) do
+        local group = {}
         for _, p in ipairs(g.pages) do
             for _, m in ipairs(MP.MODULES) do
                 if m[4] == p[1] and not (p.hide and p.hide()) and (not m[1] or MP.Known(m[1])) then
-                    if n == 0 then
-                        groupHead(f, g.name, y)
-                        y = y + HEAD_H
-                    end
-                    local b = newTile(f, m, tileW, onChange)
-                    b:SetPoint("TOPLEFT", (n % COLS) * (tileW + GAP), -y - math.floor(n / COLS) * (TILE_H + GAP))
+                    local b = newTile(grid, m, onChange)
                     s.search(m[2], b, m[3])
-                    tiles[#tiles + 1] = b
-                    tiles[m[1] or m[4]] = b
-                    n = n + 1
+                    tiles[#tiles + 1], tiles[m[1] or m[4]] = b, b
+                    group[#group + 1] = b
                 end
             end
         end
-        if n > 0 then y = y + math.ceil(n / COLS) * (TILE_H + GAP) + 6 end
+        if #group > 0 then
+            group.head = Theme:Text(grid, Theme.fs.micro, C.dimmer, "labelBold")
+            group.head:SetText(Theme.Upper(L(g.name)))
+            groups[#groups + 1] = group
+        end
     end
+    function grid:FitWidth(w)
+        local cols = math.max(1, math.floor((w + GAP) / (TILE_W + GAP)))
+        local tw, y = math.floor((w - (cols - 1) * GAP) / cols), 0
+        for _, group in ipairs(groups) do
+            group.head:SetPoint("TOPLEFT", 0, -y - 4)
+            y = y + HEAD_H
+            for i, b in ipairs(group) do
+                b:SetWidth(tw)
+                b:SetPoint("TOPLEFT", ((i - 1) % cols) * (tw + GAP), -y - math.floor((i - 1) / cols) * (TILE_H + GAP))
+            end
+            y = y + math.ceil(#group / cols) * (TILE_H + GAP) + 4
+        end
+        self:SetWidth(w)
+        height = y
+    end
+    function grid:DynHeight() return height end
+    function grid:Refresh() for _, b in ipairs(tiles) do b:Refresh() end end
+    grid:FitWidth(s.inner)
+    grid:SetHeight(height)
+    f.tiles = tiles
+    return grid
+end
 
-    f.profile, f.theme, f.edit, f.preview, f.blizzard = profile, theme, edit, preview, blizzard  -- tests
-    f.tiles, f.notices = tiles, notices  -- tests
-    function f:Refresh()
-        profile:Refresh()
-        theme:SetText(L("Farbthema %s"):format(nameOf(ns.Look.SURFACES, ns.Look.inUse and ns.Look.inUse.surface or "bronze") or ""))
-        preview.label:SetText(L("Vorschau") .. (OF.IsPreview() and " · " .. L("An") or ""))
-        for _, b in ipairs(tiles) do b:Refresh() end
-        local list = P.Notices()
-        for i, n in ipairs(list) do
-            local row = notices[i] or newNotice(f, width)
-            notices[i] = row
-            row:SetPoint("TOPLEFT", 0, -y - (i - 1) * (NOTICE_H + 6))
-            row.text:SetText(n[1])
-            row.sub:SetText(n[2])
-            row.button.label:SetText(L(n[3]) .. (n[3] == "Öffnen" and " ›" or ""))
-            row.onClick = n[4]
+local function noticeList(s, f)
+    local box = CreateFrame("Frame", nil, f)
+    box:SetSize(s.inner, 24)
+    box.minWidth = 470
+    local rows, n = {}, 0
+    local none = Theme:Text(box, nil, C.dimmer, "hint")
+    none:SetPoint("TOPLEFT", 0, -2)
+    none:SetText(L("Nichts wartet auf dich."))
+    function box:FitWidth(w) self:SetWidth(w) end
+    function box:DynHeight() return math.max(24, n * (NOTICE_H + 6)) end
+    function box:Refresh()
+        local list, was = P.Notices(), n
+        n = #list
+        for i, e in ipairs(list) do
+            local row = rows[i] or newNotice(box, i)
+            rows[i] = row
+            row.text:SetText(e[1])
+            row.sub:SetText(e[2])
+            row.button.label:SetText(L(e[3]) .. (e[3] == "Öffnen" and " ›" or ""))
+            row.button:SetHot(e[4] == ReloadUI)  -- the page's one hot button
+            row.onClick = e[4]
             row:Show()
         end
-        for i = #list + 1, #notices do notices[i]:Hide() end
-        self:SetHeight(y + #list * (NOTICE_H + 6))
-        Settings:Relayout(self)
+        for i = n + 1, #rows do rows[i]:Hide() end
+        none:SetShown(n == 0)
+        if n ~= was and f.laidOut then f.Relayout() end
     end
-    return f
+    f.notices = rows
+    return box
+end
+
+function P.Build()
+    local s, f = ns.FlatSheet.Sheet({ parent = ns.Settings.Body() })
+    s.section("Elemente", "Klick öffnet die Seite")
+    s.custom(tileGrid(s, f))
+    s.section("Geändert gegenüber der Vorgabe", "Deine eigenen Werte, einzeln zurück")
+    f.changed = s.custom(ns.ChangedList.Build(s, f))
+    s.section("Hinweise", "Was auf ein Neuladen wartet, und was ein anderes Addon übernommen hat")
+    s.custom(noticeList(s, f))
+    ns.FlatHead.Attach(s, f, { title = "Übersicht", reset = false, preview = function(head) return headBar(s, f, head) end })
+    f:HookScript("OnShow", function()
+        ns.ChangedList.Watch(function() return f:IsVisible() end, f.Refresh)
+    end)
+    return s.finish()
 end

@@ -1,50 +1,12 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- Settings page "Blizzards Fenster", a flat page: look of all windows, then a table of switches per
--- group of Blizzard's windows and for other addons. Merchants and gossip: ComfortPage.lua.
+-- Settings page "Blizzards Fenster", a flat page: a table of switches per group of Blizzard's windows and
+-- for other addons. Their look: LookPage.lua, merchants and gossip: ComfortPage.lua.
 local P = {}
 ns.WindowsPage = P
 
 P.filter = ""    -- the filter of the skin lists (lower case)
-
-local function look() return ns.Config:Get("skinLook") end
-local function cfgGet(key) return function() return look()[key] end end
-local function cfgSet(key) return function(v) look()[key] = v end end
-
-local BORDER = { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } }
-
-local function lookSections(s, f)
-    local UI, Skin = ns.UI, ns.Skin
-    s.area("look", "Aussehen")
-    s.section("Alle Fenster", "Fläche, Rand und Titel jedes Fensters mit BoroUI-Skin")
-    s.row("Deckkraft", UI.Stepper(f, cfgGet("alpha"), cfgSet("alpha"), 0.3, 1, 0.05, ns.Theme.Pct, Skin.ApplyAllLooks))
-    s.also("Alle Blizzard-Fenster")
-    s.row("Rand", UI.Choice(f, BORDER, cfgGet("border"), cfgSet("border"), Skin.ApplyAllLooks))
-    s.check("Qualität als Strich unter dem Symbol", cfgGet("qualityStroke"), cfgSet("qualityStroke"))
-    s.reload()
-    s.also("Gegenstände: Qualität als Strich unter dem Symbol (statt farbigem Rand; wirkt nach /reload)")
-    s.note("Statt des farbigen Rands, in Taschen, Bank, Händler, Post und Beute")
-    -- Only old profiles hold values per window; such a window does not follow this page until they are cleared.
-    if next(look().per) then
-        s.needs(function() return next(look().per) ~= nil end)
-        s.action("Eigene Werte löschen", 170, "Fenster mit eigener Deckkraft, eigenem Rand oder Titel folgen wieder dieser Seite",
-            function()
-                wipe(look().per)
-                Skin.ApplyAllLooks()
-                s.refresh()
-            end)
-    end
-
-    s.section("Quest- und Gesprächsfenster", "Questtext, Gespräche mit NPCs, Bücher und Briefe")
-    s.check("Dunkel mit heller Schrift", cfgGet("questDark"), cfgSet("questDark"), function() Skin.ApplyQuestDark() end)
-    s.also("Dunkel mit heller Schrift (statt Pergament)")
-    s.note("Statt Pergament. Nutzt Blizzards Barrierefreiheits-Einstellung „Questtext-Kontrast“; ausgeschaltet kehrt dein alter "
-        .. "Wert zurück. Fenster, die schon offen waren, zeigen den Hintergrund nach /reload richtig.")
-    s.check("BoroUI-Schrift in Questtexten", cfgGet("questFont"), cfgSet("questFont"), function() Skin.ApplyQuestFonts() end)
-    s.reload()
-    s.also("BoroUI-Schrift in Questtexten (Ausschalten wirkt nach /reload)")
-end
 
 local BAR, ROW, GAP_X, WIDEST = 32, 28, 16, 700
 local function matches(sk)
@@ -334,7 +296,6 @@ end
 
 function P.Build()
     local s, f = ns.FlatSheet.Sheet({ parent = ns.Settings.Body() })
-    lookSections(s, f)
     skinSections(s, f)
     ns.FlatHead.Attach(s, f, {
         title = "Blizzards Fenster",

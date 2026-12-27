@@ -656,7 +656,7 @@ function UI.Dropdown(parent, width, choices, get, set, onChange, font)
         for _, c in ipairs(list()) do if c[1] == v then label = L(c[2]) end end
         fs:SetText(label)
     end
-    b.source = { get = get, set = set, onChange = onChange }  -- FlatRow.lua
+    b.source = { get = get, set = set, onChange = onChange, choices = choices, font = font, width = width }  -- FlatRow.lua, SearchList.lua
     local ROWS, ROW_H = 12, 22
     b:SetScript("OnClick", function(self)
         local p = popupFrame()

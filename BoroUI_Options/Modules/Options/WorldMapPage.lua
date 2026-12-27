@@ -94,7 +94,7 @@ local function look(s, f)
     s.action("Zu „Blizzards Fenster“", 200, "Dort steht der Schalter des Skins „Weltkarte“ und das Aussehen aller Fenster",
         function() ns.Settings:Open("windows") end)
     s.note("Platte, Titelband, Navigationsleiste und Knöpfe an der Karte gehören zum Skin „Weltkarte“, das Questlog "
-        .. "daneben zum Skin „Questlog“. Das Fenster verschieben: Seite „Verschieben“, Karte „Blizzard-Fenster ziehen“.")
+        .. "daneben zum Skin „Questlog“. Das Fenster verschieben: Seite „Allgemein“, „Fenster ziehen“.")
     s.also("Fenster der Karte")
     s.more(true)
     s.action("Größe zurücksetzen", 200, "Die kleine Karte wieder in Blizzards Größe (100 %)", function()

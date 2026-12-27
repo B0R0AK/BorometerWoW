@@ -114,7 +114,7 @@ function R.Holder(key)
         get = function() local o = ns.Config:Get("holders")[key] return o and o.scale or 1 end,
         set = function(v) ns.Holder:Config(key).scale = v end,
         apply = function() ns.Holder:Apply(key) end,
-        when = function() return ns.BlizzardPage.HolderOn(key) end, needs = "BoroUI platziert das Fenster (Seite „Verschieben“)" } }
+        when = function() return ns.BlizzardPage.HolderOn(key) end, needs = "BoroUI platziert das Fenster (Seite „Allgemein“)" } }
 end
 
 -- Element of the edit mode -> its rows, nil for one that has no list here yet.
