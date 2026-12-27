@@ -38682,4 +38682,15 @@ test("ready sizes: the search finds 'Schlank' and 'Groß'", function()
 end)
 end
 
+-- No page of the settings may fail while it is built: such an error is caught and only printed,
+-- so a test has to look for it.
+test("settings: every page builds without an error", function()
+    for _, p in ipairs(ns.Settings.PAGES) do
+        if not p.header then
+            local ok, err = pcall(ns.Settings.EnsurePage, p)
+            assert(ok, "page " .. tostring(p[1]) .. ": " .. tostring(err))
+        end
+    end
+end)
+
 print(("OK %d tests"):format(passed))

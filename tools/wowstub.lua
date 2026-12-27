@@ -12,8 +12,34 @@ widget.__index = function(t, k)
     -- Names BoroUI gives its own methods are not engine methods: missing ones read as nil, as in the game.
     if type(k) == "string" and k:match("^%u") and not S.own[k] then return function() end end
 end
-S.own = { Paint = true, Fit = true, Refresh = true, Refresh0 = true, Layout = true, Update = true, Apply = true,
-    Rebuild = true, Redraw = true, Build = true, Reset = true, Sync = true, Place = true, Arrange = true, Fill = true }
+S.own = {
+    Active = true, ActiveCount = true, AdoptHeader = true, AdoptLate = true, After = true, Apply = true,
+    ApplyChanged = true, ApplyElements = true, ApplyHidden = true, ApplyInset = true, ApplyModes = true,
+    ApplyOutline = true, ApplyShadow = true, Arm = true, Arrange = true, At = true, Attach = true,
+    Backup = true, Backups = true, Band = true, BarChoices = true, BarFile = true, BarPath = true,
+    Box = true, Build = true, CellOf = true, CheckBox = true, Code = true, Config = true,
+    Copy = true, CopyProfile = true, DecodeProfile = true, Defaults = true, Defer = true,
+    DeleteBackup = true, DeleteProfile = true, Disarm = true, DispelColorMap = true, Display = true,
+    Draw = true, DropdownGroup = true, DuplicateProfile = true, DynHeight = true,
+    EditBox = true, ElementScale = true, EndPick = true, Entries = true, EnumerateEntryFrames = true,
+    Every = true, ExportProfile = true, Field = true, Fill = true, Filter = true, Fit = true, FitTo = true,
+    FitWidth = true, Flags = true, Flush = true, FontChoices = true, FontObject = true, FontPath = true,
+    Full = true, GoTo = true, Hairline = true, Heading = true, Hold = true, Holder = true,
+    ImportProfile = true, Info = true, InlineGroup = true, KeepTop = true, Later = true, Layout = true,
+    Light = true, List = true, LoadOptions = true, MapShape = true, MergeIntoCurrent = true,
+    MigrateProfile = true, MoveTo = true, New = true, NewModule = true, NewProfile = true, Next = true,
+    OutlineChoices = true, Paint = true, Pending = true, Pick = true, PinTop = true, PixelLine = true,
+    Place = true, Plate = true, PrintList = true, ProfileList = true, ProfileName = true, ProfileWith = true,
+    Queue = true, QuietBoxes = true, QuietEvents = true, Ready = true, Reapply = true, Rebuild = true,
+    Record = true, Redo = true, Redraw = true, Refresh = true, Refresh0 = true, RefreshPixelLines = true,
+    Relayout = true, RenameProfile = true, Report = true, ReportPins = true, Reread = true, Reset = true,
+    ResetAll = true, ResetOne = true, ResetRows = true, ResetToBlizzard = true, Resize = true,
+    Resized = true, RestoreBackup = true, RevealObj = true, RevertToSnapshot = true, Scales = true,
+    Scan = true, Scripts = true, Search = true, SectionAt = true, Site = true,
+    SpecProfile = true, SpecWants = true, Sync = true, TabGroup = true, TakeSnapshot = true,
+    Target = true, TextFontChoices = true, Tip = true, TipHead = true, TipLine = true,
+    TreeGroup = true, Undo = true, Update = true, UseProfile = true, WithOptions = true,
+}
 
 function widget:SetScript(name, fn) self.scripts[name] = fn end
 function widget:HookScript(name, fn) self.hooks[#self.hooks + 1] = { name, fn } end

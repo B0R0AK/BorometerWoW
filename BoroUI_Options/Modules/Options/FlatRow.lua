@@ -207,7 +207,7 @@ function F.Fill(cell, control, label)
         cell.label:SetText(L(label))
         cell.label:SetJustifyH("LEFT")
         cell.label:SetWordWrap(false)
-        if control.swatch then control:FitTo(390) elseif control.FitTo then control:FitTo(F.ROOM) end
+        if control.FitTo then control:FitTo(control.swatch and 390 or F.ROOM) end
         if control.Commit then number(control) end
     elseif control.box then
         -- A switch: its box to the right, its label to the left like every other row.
