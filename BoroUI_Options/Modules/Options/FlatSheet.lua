@@ -3,7 +3,8 @@ local L = ns.L
 
 -- A flat settings page: open sections one under the other, rows of equal width in two columns.
 -- It has the same functions as the older sheet with folding cards (Settings.lua), so the builders
--- of a page work with either. More than there: s.only, s.more, s.reload, s.rows, s.join.
+-- of a page work with either. More than there: s.only, s.more, s.reload, s.rows, s.join, s.text, s.wide,
+-- s.mark.
 local S = {}
 ns.FlatSheet = S
 local Theme = ns.Theme
@@ -29,6 +30,8 @@ local function link(parent, onClick)
     b:Hide()
     return b
 end
+
+S.Link = link
 
 -- opts.areas = { { key, "Name" }, ... }: what the picker in the page's head offers.
 -- opts.shared: the area with the settings for all the others.
@@ -132,7 +135,8 @@ function S.Sheet(opts)
     -- The sentence beside a button of the older sheet is its tooltip here.
     function api.action(text, w, hint, onClick)
         local b = api.button(text, w, onClick)
-        if hint then api.note(hint) end
+        if hint and hint ~= "" then api.note(hint) end
+        b.hintText = Row.HintText(last)
         return b
     end
     -- An explaining sentence: tooltip of the row built last.
@@ -154,6 +158,31 @@ function S.Sheet(opts)
         local s = f.searchItems[#f.searchItems]
         if s and s.cell == last then s.hint = (s.hint and s.hint .. " " or "") .. L(text) end
         return last
+    end
+    -- A line of text that stays in sight: a state, the answer of a button. Empty, it takes no room.
+    function api.text(text, ink)
+        local box = CreateFrame("Frame", nil, f)
+        local fs = Theme:Text(box, nil, ink or C.dim, "hint")
+        fs:SetPoint("TOPLEFT", 0, -2)
+        fs:SetJustifyH("LEFT")
+        fs:SetWordWrap(true)
+        box.fs, box.minWidth = fs, 0
+        function box:DynHeight()
+            local t = fs:GetText()
+            return (t == nil or t == "") and 1 or math.max(14, fs:GetStringHeight() or 14) + 10
+        end
+        function box:FitWidth(w) fs:SetWidth(w) end
+        function box:GetText() return fs:GetText() or "" end
+        function box:SetText(t)
+            local was = self:DynHeight()
+            fs:SetText(t)
+            if self.flatCell and f.laidOut and self:DynHeight() ~= was then layout() end
+        end
+        box:FitWidth(S.INNER)
+        fs:SetText(L(text or ""))
+        box:SetSize(S.INNER, 20)
+        api.custom(box)
+        return box
     end
     -- A whole block (tiles, a list, a table) over the full width.
     function api.custom(obj, height)
@@ -220,6 +249,10 @@ function S.Sheet(opts)
     function api.peers(spec) peers = spec end
     -- The row built last works only after a reload.
     function api.reload() last.reload = true end
+    -- The row built last takes the whole line.
+    function api.wide() last.wide = true end
+    -- What the mark "changed" of the row built last goes by ({ get, set }), nil: it has none.
+    function api.mark(src) last.src = src end
     -- s.join(true): the cards of a shared builder become subheads of the open section.
     function api.join(on) join = on end
     -- What the older sheet hides behind a cogwheel is a row of "Alles" here.
@@ -277,7 +310,7 @@ function S.Sheet(opts)
         return sec
     end
 
-    layout = function() ns.FlatLayout.Place(f, opts) end
+    layout = function() ns.FlatLayout.Place(f, opts) f.laidOut = true end
     refresh = function()
         for _, cell in ipairs(cells) do
             if Row.Allowed(cell, f.area) then
@@ -307,6 +340,18 @@ function S.Sheet(opts)
         refresh()
         layout()
     end
+    -- Runs fn as if that window were picked: getters and setters follow the picked one.
+    function f.At(key, fn)
+        local was = f.area
+        if key == nil or key == was then return fn() end
+        f.area = key
+        if f.onArea then f.onArea(key) end
+        local ok, v = pcall(fn)
+        f.area = was
+        if f.onArea then f.onArea(was) end
+        if not ok then error(v, 0) end
+        return v
+    end
     -- Scrolls to a section and marks it in the list at the right.
     function f.ShowSection(sec)
         if type(sec) == "string" then
@@ -331,7 +376,15 @@ function S.Sheet(opts)
         end
         return found
     end
-    function f.CellOf(obj) return obj.flatCell or obj end
+    -- The row an object belongs to; for a part of a block (a tile, a line of a list) the block's.
+    function f.CellOf(obj)
+        local o = obj
+        while o and o ~= f do
+            if o.flatCell or o.sec and o.defaults then return o.flatCell or o end
+            o = o.GetParent and o:GetParent()
+        end
+        return obj
+    end
     -- Search: picks a window that has the row, switches to "Alles" if it needs that.
     function f.RevealObj(obj)
         local cell = f.CellOf(obj)
