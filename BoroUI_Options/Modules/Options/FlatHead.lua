@@ -30,6 +30,16 @@ local function tooltip(b, title, text)
     b:HookScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
+-- A tile in the page that runs a slash command by a secure click (secure: the game trusts it even
+-- where addon code may not act, here Blizzard's Edit Mode and settings windows).
+function H.MacroTile(s, f, title, text, macro)
+    local tile = ns.UI.ActionTile(f, 300, 52, title, text, function() ns.PageHead.CloseSettings() end, { macro = macro })
+    s.custom(tile, 60)
+    s.search(title, tile, text)
+    return tile
+end
+function H.EditMode(s, f, text) return H.MacroTile(s, f, "Edit Mode öffnen", text, _G.SLASH_EDITMODE1 or "/editmode") end
+
 -- o.title; o.switch = { label, get, set, hint, reload }; o.buttons = { { id, "Text", width,
 -- onClick, "Satz" } }; o.copy = { choices(), run(from) }; o.preview(head, f) gives a frame.
 -- o.second = { label, area, choices, get, set }: a second picker beside the first, only for one area.

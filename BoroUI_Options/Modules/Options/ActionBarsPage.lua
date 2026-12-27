@@ -159,12 +159,7 @@ local function presetRows(s, f)
     end)
     s.enable(back, function() return arranging() and AB.CanUndoPreset() end)
     s.needs(nil)
-    -- Edit Mode through a secure tile: Blizzard's own window may only be opened by a real click.
-    local tile = UI.ActionTile(f, 300, 52, "Edit Mode öffnen", "Leisten 2–8 ein- und ausschalten; welche Leisten es gibt, bestimmt Blizzard",
-        function() ns.PageHead.CloseSettings() end, { macro = _G.SLASH_EDITMODE1 or "/editmode" })
-    s.custom(tile, 60)
-    s.search("Edit Mode öffnen", tile, "Leisten 2–8 ein- und ausschalten; welche Leisten es gibt, bestimmt Blizzard")
-    P.editTile = tile  -- tests
+    P.editTile = ns.FlatHead.EditMode(s, f, "Leisten 2–8 ein- und ausschalten; welche Leisten es gibt, bestimmt Blizzard")
 end
 
 -- The look "sharp" in one click: black edge, tight rows, no bar ground, own proc ring.

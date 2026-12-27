@@ -26,6 +26,12 @@ end
 
 -- Status line: which layout, why locked.
 local function status(s, bl)
+    if s.text then  -- a flat page
+        local box = s.text(bl().StatusText())
+        function box:Refresh() self.fs:SetText(bl().StatusText()) end
+        s.watch(box)
+        return box.fs
+    end
     local fs = s.note(" ")  -- the text is set by Refresh (already translated)
     s.skip(14)  -- room for a second line
     function fs:Refresh() self:SetText(bl().StatusText()) end

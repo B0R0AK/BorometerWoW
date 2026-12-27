@@ -20308,12 +20308,11 @@ test("cooldowns page: looks, own label and Blizzard's swing timer rows", functio
     -- The old area leads to the page "Swingtimer".
     St:Open("cooldowns", "swing")
     local f = St.Page("swing")
-    assert(f:IsShown() and not f.chips, "the swing timer is a page of its own")
-    assert(f.tiles.editmode, "tile: open Edit Mode")
+    assert(f:IsShown() and #f.areas == 4 and f.area == "main", "the swing timer is a page of its own, a pick per bar")
+    assert(f.swing.edit.macro, "tile: open Edit Mode")
     assert(f.swing.width.input.text == "426\194\160px" and f.swing.height.input.text == "30\194\160px", "Blizzard's rows of the main hand bar")
     assert(f.swing.status.text:find("Raid") and f.swing.width.alpha == 0.45, "locked while the switch is off")
-    P.bar = "off"
-    f:Refresh()
+    f.SetArea("off")
     assert(f.swing.width.input.text == "313\194\160px" and f.swing.showTime.checked == false, "the chosen bar")
     f.swing.write.scripts.OnClick(f.swing.write)
     assert(ns.Config:Get("swing").blizzWrite == true and f.swing.width.alpha == 1, "switch on unlocks")
@@ -20321,9 +20320,9 @@ test("cooldowns page: looks, own label and Blizzard's swing timer rows", functio
     S.runTimers()
     assert(#E.saved == 1 and CT.swingValue(E.saved[1].layouts[1], 2, 3) == 110, "one step of 10 into Blizzard's layout")
     assert(f.swing.width.input.text == "323\194\160px", "the page reads again after Blizzard's event")
-    P.bar = "main"
     -- The own label: typed text arrives on the bar as BoroUI's font string.
-    local box = f.swing.labels.ranged
+    f.SetArea("ranged")
+    local box = f.swing.label
     box:SetText("Bogen")
     S.fireHooks(box, "OnTextChanged", true)
     assert(ns.Config:Get("swing").labels.ranged == "Bogen")
@@ -20335,10 +20334,11 @@ test("cooldowns page: looks, own label and Blizzard's swing timer rows", functio
     -- Page "Abklingzeiten": one size for the three kinds of symbols, the free colour beside its list.
     St:Open("cooldowns", "icons")
     local cf, co = St.Page("cooldowns"), ns.Config:Get("cooldowns")
-    assert(#cf.areas == 2, "both areas built")
+    assert(#cf.areas == 0 and cf.places.bars[2] == "Buff-Balken" and P.editTile.macro, "one page, the old areas are sections")
     local function active()
         P.numSize:Refresh()
-        for _, b in ipairs(P.numSize.items) do if b.active then return b end end
+        local v = P.numSize.get()  -- the row may be a dropdown here
+        return v and { value = v } or nil
     end
     assert(active().value == "medium", "the defaults are the middle size")
     P.numSize.items[3].scripts.OnClick(P.numSize.items[3])
@@ -20355,7 +20355,8 @@ test("cooldowns page: looks, own label and Blizzard's swing timer rows", functio
     assert(list.swatch.shown, "the field for the own colour")
     co.barColor = "amber"
     list:Refresh()
-    assert(f.swing.colors.main.swatch and f.swing.colors.ranged.swatch, "the same on the swing timer")
+    assert(f.swing.color.swatch, "the same on the swing timer")
+    St:Open("swing", "main")
     -- Defaults.
     local d = ns.Config:Defaults("cooldowns")
     assert(d.shape == "square" and d.border == true and d.show.buffBars == true and d.barTexture == "flat")
@@ -30840,11 +30841,7 @@ test("Paket C: move mode card on Werkzeuge shares the move bar's state; renamed 
     assert(mm[ns.L("Zoom und Koordinaten")] and mm[ns.L("Drehung")] and mm[ns.L("Klicks auf die Karte")], "zoom, rotation, clicks")
     assert(mm[ns.L("Form und Symbolgröße")] and not mm[ns.L("Form")], "shape card names the symbol size")
     St:Open("cooldowns", "swing")
-    local cdf, first = St.Page("swing"), nil
-    for _, it in ipairs(cdf.items) do
-        if not first and it.sec and it.sec.area == "swing" and it.obj.SetEnabled then first = it.obj end
-    end
-    assert(first == cdf.swing.skin, "the swing timer's own switch is the area's first row")
+    assert(St.Page("swing").switch and St.Page("swing").switch ~= St.Page("cooldowns").switch, "the swing timer has its own switch, in its head")
     -- The Details chip: greyed without Details.
     local mf = ns.MeterOptions:Frame()
     assert(mf.detailsChip and mf.detailsChip.muted, "Details chip in ash without the addon")
@@ -37878,6 +37875,24 @@ test("action bar page: every old setting has its row", function()
     end
     ns.Config:SetModuleEnabled("ActionBars", on)
     f.SetArea("1")
+    BorometerSettings:Hide()
+end)
+
+test("cooldowns and swing timer pages: every old setting has its row", function()
+    local f = everyKey("cooldowns", { cooldowns = "shape stackSize barTexture barColor barRGB barSize",
+        ["cooldowns.numSize"] = "essential utility buffIcons", ["cooldowns.show"] = "essential utility buffIcons buffBars",
+        ["skins.enabled"] = "CooldownManager" })
+    assert(f.sections[1].key == "Größe und Platz")
+    short(f, 9, 20)
+    f = everyKey("swing", { swing = "blizzWrite texture size showLabel showTime", ["swing.colors"] = "main", ["swing.rgb"] = "main",
+        ["skins.enabled"] = "SwingTimer" })
+    -- The rows read the picked bar.
+    for _, k in ipairs({ "off", "ranged", "main" }) do
+        f.SetArea(k)
+        assert(f.swing.color.source.get() == ns.Config:Get("swing").colors[k], k)
+    end
+    order(f, "Größe und Platz", "Texte")
+    short(f, 4, 20)
     BorometerSettings:Hide()
 end)
 end
