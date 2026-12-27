@@ -1839,7 +1839,7 @@ test("foreverwisp arrow: distance in Anton, texts in Boro Sans, arrow left alone
     assert(counts.hooks == 0, counts.hooks .. " hooksecurefunc on ForeverWisp's frame")
 end)
 
-test("skins page: groups fold out, closed groups show only their head with a count", function()
+test("skins page: a table per group, always open, with a count and all or none", function()
     -- Since 02.12.2026 the area "Blizzards Fenster" of the page "Fenster und Skins"; "skins" opens it.
     ns.Settings:Open("skins")
     local f, P = ns.Settings.Page("skins"), ns.WindowsPage
@@ -1847,18 +1847,25 @@ test("skins page: groups fold out, closed groups show only their head with a cou
     local g = P.groups[1]
     assert(g and #g.grid.cells > 0 and g.bar, "groups built")
     local sec
-    for _, x in ipairs(f.sections) do if x.head and x.head.searchText == ns.L(g.title) then sec = x end end
-    local open = ns.Config:Get("settingsopen").open
-    open[sec.key] = false
-    f.Relayout()
-    assert(not g.grid.cells[1]:IsShown() or not g.grid:IsShown(), "closed: rows hidden")
-    sec.btn.scripts.OnClick()
-    assert(g.grid:IsShown() and g.grid.cells[1]:IsShown(), "open: rows shown")
+    for _, x in ipairs(f.sections) do if x.key == g.title then sec = x end end
+    assert(sec and sec.visible and g.grid:IsShown() and g.grid.cells[1]:IsShown(), "open: rows shown")
     g.bar:Refresh()
     assert(g.bar.count.text:find("of"), "count of the group: " .. tostring(g.bar.count.text))
-    sec.btn.scripts.OnClick()
-    assert(not g.grid:IsShown(), "closed again")
-    open[sec.key] = nil
+    -- Two columns, one in the narrow window; every line fits.
+    local cells = g.grid.cells
+    g.grid:FitWidth(560)
+    local wide = g.grid:DynHeight()
+    assert(cells[1].points[1][5] == cells[2].points[1][5] and cells[2].points[1][4] + cells[2].w <= 560, "side by side")
+    g.grid:FitWidth(290)
+    assert(cells[2].points[1][5] < cells[1].points[1][5] and cells[1].w <= 290 and g.grid:DynHeight() > wide, "one below the other")
+    f.Relayout()
+    -- A switched skin marks its group; putting the section back switches it on again.
+    local check
+    for _, c in ipairs(cells) do if c.obj.skin and ns.Skin:IsEnabled(c.obj.skin) then check = check or c.obj end end
+    check.scripts.OnClick(check)
+    assert(not ns.Skin:IsEnabled(check.skin) and g.grid.flatCell.changed, "changed: marked")
+    f.ResetRows(f.head.reset, sec)
+    assert(ns.Skin:IsEnabled(check.skin) and not g.grid.flatCell.changed, "back to the default")
     BorometerSettings:Hide()
 end)
 
@@ -4833,25 +4840,20 @@ local function cardRows(f, head)
     return out, sec
 end
 
-test("Fenster und Skins: head with the skins' switch and a tile, look of all windows, own values cleared", function()
+test("Fenster und Skins: flat page, head with the skins' switch and a button, look of all windows, own values cleared", function()
     local St, P = ns.Settings, ns.WindowsPage
     St:Open("windows")
     local f = St.Page("windows")
-    assert(f.switch and f.switchHint, "main switch with its hint")
-    assert(f.tiles.open and not f.tiles.open.hot, "tile that opens a window, not hot")
+    assert(f.switch and f.head.buttons.open, "main switch and a button that opens a window")
     local opened
     local toggle = rawget(_G, "ToggleCharacter")
     ToggleCharacter = function(tab) opened = tab end
-    f.tiles.open.scripts.OnClick(f.tiles.open)
-    assert(opened == "PaperDollFrame" and not BorometerSettings:IsShown(), "tile closes the settings and opens the window")
+    f.head.buttons.open.scripts.OnClick(f.head.buttons.open)
+    assert(opened == "PaperDollFrame" and not BorometerSettings:IsShown(), "the button closes the settings and opens the window")
     ToggleCharacter = toggle
-    St:Open("windows", "look")
-    insideCards(f, "windows")
-    local seen = {}
-    for _, sec in ipairs(f.sections) do if sec.head and sec.area == "look" then seen[sec.head.searchText] = true end end
-    for _, t in ipairs({ "All Blizzard windows", "Quest and gossip windows" }) do
-        assert(seen[t], "card " .. t)
-    end
+    flatCheck("windows", { "Alle Fenster", "Quest- und Gesprächsfenster", "Einzelne Fenster", "Charakter", "Leisten", "Fenster",
+        "Händler & Post", "Sammlung & Inhalte", "Gruppe & Gilde", "System", "Andere Addons", "Eigene Fenster", "Weitere" },
+        { look = "Alle Fenster", blizzard = "Einzelne Fenster", addons = "Andere Addons" })
     -- A window with values of its own keeps them until "Clear own values" makes it follow the others.
     -- The button exists only for a profile that has such values.
     local o = ns.Config:Get("skinLook")
@@ -4868,7 +4870,7 @@ test("Fenster und Skins: head with the skins' switch and a tile, look of all win
     f = P.Build()
     f.SetArea("look")
     local clear = clearButton(f)
-    assert(clear and clear.hintText, "own values: the button with its hint")
+    assert(clear and clear.flatCell.help, "own values: the button with its hint")
     ns.Skin.ApplyAllLooks()
     assert(filled[#filled] == 0.5, "the window's own opacity still counts")
     f:Refresh()
@@ -4876,9 +4878,8 @@ test("Fenster und Skins: head with the skins' switch and a tile, look of all win
     clear.scripts.OnClick(clear)
     assert(next(o.per) == nil and filled[#filled] == o.alpha and clear.disabled, "follows all windows again")
     -- All windows: the shared value.
-    local all = cardRows(f, "All Blizzard windows")
     local a0 = o.alpha
-    press(all.Opacity, "–")
+    press(control(f, "look", "Opacity"), "–")
     assert(math.abs(o.alpha - (a0 - 0.05)) < 1e-6, "opacity of all windows")
     o.alpha = a0
     for k in pairs(P) do P[k] = page[k] end
@@ -4887,13 +4888,13 @@ end)
 
 test("Fenster und Skins: skin lists by group with filter, all on/off after a question, links for chat and Edit Mode", function()
     local St, P = ns.Settings, ns.WindowsPage
-    local f = pageCheck("windows", P, "blizzard", { "Character", "System" })
-    insideCards(f, "windows")
+    St:Open("windows", "blizzard")
+    local f = St.Page("windows")
     -- Every skin a label and a sentence; chat and Edit Mode lead to their pages instead of a switch.
     local links = {}
     for _, g in ipairs(P.groups) do
         for _, cell in ipairs(g.grid.cells) do
-            assert(cell.sentence.text ~= "", "sentence for " .. cell.skin.name)
+            assert(cell.tip ~= "", "sentence for " .. cell.skin.name)
             if cell.skin.page then links[cell.skin.name] = cell end
         end
     end
@@ -4933,7 +4934,7 @@ test("Fenster und Skins: skin lists by group with filter, all on/off after a que
     -- The search finds a skin by its sentence's words and opens its area.
     f.SetArea("look")
     local hit = hitOn("windows", "Macros")
-    assert(hit and hit.page:find("Blizzard's windows"), "hit names its area: " .. tostring(hit and hit.page))
+    assert(hit and hit.page:find("System"), "hit names its group: " .. tostring(hit and hit.page))
     St:GoTo(hit)
     assert(f.area == "blizzard" and hit.obj:IsShown(), "search opened the skin list")
     -- Other addons: their group and the windows added by hand, each with "Forget".
@@ -30783,7 +30784,7 @@ test("Paket C: sidebar groups and pages, Komfort, /boro <page> [area], help in o
     assert(page == "overview" and area == nil, "the old area Module leads to the overview")
     assert(St.Resolve("modules") == "overview", "so does the old page Module")
     assert(not names["Fenster und Blizzard"], "the group is gone")
-    for _, a in ipairs(ns.WindowsPage.AREAS) do assert(a[1] ~= "npc", "no merchant area on the windows page") end
+    assert(not St.Page("windows").spots.npc, "no merchant area on the windows page")
     -- Komfort: merchant, trainer, loot, gossip; no module gate, no head.
     St:Open("comfort")
     local cf = St.Page("comfort")
@@ -37838,6 +37839,18 @@ test("chat page: every old setting has its row", function()
     keepsAll("chat", { chatskin = "surface alpha surfaceShow head font size fadeText parts input inputPos" },
         { "Reiter", "Chat-Knöpfe", "Scroll-Leiste", "Kopieren-Knopf", "Kopierfenster öffnen", "Eingabe zeigen", "Zeitstempel",
             "Namen in Klassenfarbe", "Flüstern", "Mausrad scrollt den Chat", "Platz und Größe …", "Verschieben" })
+    BorometerSettings:Hide()
+end)
+
+test("windows page: every old setting has its row, every skin its line", function()
+    keepsAll("windows", { skinLook = "alpha border qualityStroke questDark questFont" },
+        { "Eigene Fenster", "Im Spiel zeigen" })
+    local listed = {}
+    for _, g in ipairs(ns.WindowsPage.groups) do for _, c in ipairs(g.grid.cells) do listed[c.skin.name] = c.obj end end
+    for _, sk in ipairs(ns.Skin:List()) do
+        -- Without a label: registered by a test after the page was built.
+        if ns.SkinLabels.skins[sk.name] then assert(listed[sk.name], "no line for the skin " .. sk.name) end
+    end
     BorometerSettings:Hide()
 end)
 
