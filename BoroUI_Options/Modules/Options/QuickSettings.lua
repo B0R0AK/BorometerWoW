@@ -134,20 +134,6 @@ local KINDS = {
             shared(XO.HEIGHT, g("height"), s("height"), px, apply),
         }
     end },
-    { "^PlayerAuras_(.+)$", function(_, kind)
-        local all = ns.Config:Get("playerauras")
-        local o = all[kind]
-        if type(o) ~= "table" then return end
-        local function g(k) return function() return o[k] end end
-        local function s(k) return function(v) o[k] = v end end
-        local function apply() if ns.PlayerAurasModule then ns.PlayerAurasModule:Apply() end end
-        local AP = ns.AurasPage
-        return {
-            shared(AP.SIZE, g("size"), s("size"), px, apply),
-            shared(AP.PER_ROW, g("perRow"), s("perRow"), function(v) return ("%d"):format(v) end, apply),
-            shared(AP.SPACING, g("spacing"), s("spacing"), px, apply),
-        }
-    end },
     { "^Holder_(.+)$", function(_, key)
         local H = ns.Holder
         if not H or not H:Scales(key) then return end

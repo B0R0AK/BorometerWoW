@@ -72,9 +72,14 @@ function P.HolderRows(s, f, key, o)
         return
     end
     local b = s.action("Platz und Größe …", 190, "", function() ns.Settings:Open("move") end)
+    local function who()
+        return L(P.HolderOn(key) and "BoroUI platziert diesen Teil; umstellen auf der Seite „Verschieben“"
+            or "Blizzards Edit Mode platziert diesen Teil; umstellen auf der Seite „Verschieben“")
+    end
+    -- The older sheet shows the sentence beside the button, the flat one in the row's tooltip.
+    local cell = not b.hintText and f.cells[#f.cells]
     function b:Refresh()
-        self.hintText:SetText(L(P.HolderOn(key) and "BoroUI platziert diesen Teil; umstellen auf der Seite „Verschieben“"
-            or "Blizzards Edit Mode platziert diesen Teil; umstellen auf der Seite „Verschieben“"))
+        if cell then cell.help = who() else self.hintText:SetText(who()) end
     end
     s.watch(b)
     b:Refresh()
@@ -165,10 +170,11 @@ end
 
 -- Card for Blizzard's own buff and debuff symbols, page "Buffs und Debuffs".
 function P.Buffs(s, f)
-    local own = "BoroUIs eigene Buff-Fenster sind an; Blizzards Symbole ruhen. Platz und Größe stehen bei den eigenen Fenstern."
-    s.section("Blizzards Buffs und Debuffs", "Blizzards Symbole oben rechts, wenn BoroUIs eigene Fenster aus sind")
+    s.section("Blizzards Buffs und Debuffs")
     local spec = specOf("buffs")
-    if spec and spec.skipIf and spec.skipIf() then return s.note(own) end
+    if spec and spec.skipIf and spec.skipIf() then
+        return s.text("BoroUIs eigene Buff-Fenster sind an; Blizzards Symbole ruhen. Platz und Größe stehen bei den eigenen Fenstern.")
+    end
     s.sub("Buffs")
     P.HolderRows(s, f, "buffs", {})
     s.sub("Debuffs")

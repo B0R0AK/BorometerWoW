@@ -535,7 +535,8 @@ PAGES = {
         areaOf = function(id) return ns.ActionBarsPage and ns.ActionBarsPage.AreaOf(id) end },
     { "auras", "Buffs und Debuffs", "Eigene Fenster: Raster, Zeit, Sortierung, Filter",
         function() return ns.AurasPage and ns.AurasPage.Build() end,
-        module = "PlayerAuras", toggle = true, addons = { "ElvUI" }, areaOf = function(id) return ns.AurasPage and ns.AurasPage.AreaOf(id) end },
+        -- headSwitch: border and colours style Blizzard's icons as well.
+        module = "PlayerAuras", headSwitch = true, toggle = true, addons = { "ElvUI" }, areaOf = function(id) return ns.AurasPage and ns.AurasPage.AreaOf(id) end },
     { "cooldowns", "Abklingzeiten", "Blizzards Cooldown Manager: Symbole, Balken, Schrift",
         function() return ns.CooldownsPage and ns.CooldownsPage.Build() end, module = "Skins", toggle = "CooldownManager", addons = {},
         moved = { swing = { "swing" } } },

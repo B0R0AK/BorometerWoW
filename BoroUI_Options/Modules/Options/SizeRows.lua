@@ -105,6 +105,29 @@ function R.CastBar(key)
     }
 end
 
+-- kind: a buff window or a function giving one. "max" is the number of icons: per row times rows.
+function R.PlayerAuras(kind)
+    local PA = ns.PlayerAurasModule
+    local function k() return type(kind) == "function" and kind() or kind end
+    local function o() return PA.KindConfig(k()) end
+    local function rows() return math.max(1, math.ceil((o().max or 1) / math.max(1, o().perRow or 1))) end
+    local function row(label, min, max, fmt, get, set)
+        return { kind = "stepper", label = label, min = min, max = max, step = 1, fmt = fmt, get = get, set = set,
+            apply = function() PA:Apply() end, needs = "Eigene Buff- und Debuff-Fenster", when = function()
+                return ns.ModulesPage.FeatureOn("PlayerAuras") and (k() ~= "highlight" or ns.Config:Get("playerauras").highlightOn) and true or false
+            end }
+    end
+    return {
+        row("Symbolgröße", 16, 64, px, function() return o().size end, function(v) o().size = v end),
+        row("Je Reihe", 1, 24, tostring, function() return o().perRow end, function(v)
+            local w = o()
+            w.max, w.perRow = v * rows(), v
+        end),
+        row("Reihen", 1, 10, tostring, rows, function(v) o().max = v * o().perRow end),
+        row("Abstand der Symbole", 0, 20, px, function() return o().spacing end, function(v) o().spacing = v end),
+    }
+end
+
 -- Element of the edit mode -> its rows, nil for one that has no list here yet.
 local LISTS = {
     { "^Unit_(player)$", R.Unit }, { "^Unit_(target)$", R.Unit }, { "^Unit_(tot)$", R.Unit },
@@ -112,6 +135,7 @@ local LISTS = {
     { "^InfoBar$", R.InfoBar },
     { "^Unit_(raid.*)$", raidBlock }, { "^Unit_(party)", R.Party },
     { "^CastBar_(%l+)$", R.CastBar },
+    { "^PlayerAuras_(%l+)$", R.PlayerAuras },
 }
 function R.For(id)
     for _, e in ipairs(LISTS) do

@@ -4264,6 +4264,17 @@ local function pageCheck(key, P, pick, titles)
     St:Open(key)
     local f = St.Page(key)
     assert(f.switch, key .. ": main switch in the head")
+    if f.SetArea and f.cells then  -- the flat page: picks in its head
+        for _, c in ipairs(f.head.chips.chips) do if c.key == pick then c.scripts.OnClick(c) end end
+        assert(f.area == pick and P.area == pick, key .. ": the pick opens " .. pick)
+        local seen = {}
+        for _, sec in ipairs(f.sections) do if sec.visible then seen[ns.L(sec.key)] = true end end
+        for _, title in ipairs(titles) do assert(seen[title], key .. ": " .. pick .. " holds " .. title) end
+        for _, c in ipairs(f.cells) do
+            if c.only and not c.only[pick] then assert(not c.shown, key .. ": row of another pick hidden") end
+        end
+        return f
+    end
     local hot = 0
     for _, t in ipairs(f.tiles) do
         if t.hot then hot = hot + 1 end
@@ -4293,7 +4304,7 @@ local function pageCheck(key, P, pick, titles)
 end
 local function control(f, area, label)
     for i, it in ipairs(f.items) do
-        if it.sec and it.sec.area == area and it.obj.text == label and f.items[i + 1] then return f.items[i + 1].obj end
+        if it.sec and S.inArea(f, it, area) and it.obj.text == label and f.items[i + 1] then return f.items[i + 1].obj end
     end
 end
 -- A choice row of a page: the option with value `v` clicked (also when the row is a dropdown).
@@ -4314,8 +4325,8 @@ end
 
 test("Buffs und Debuffs: head with switch and tiles, an area per window, search and movers open the area", function()
     local St, P = ns.Settings, ns.AurasPage
-    local f = pageCheck("auras", P, "debuffs", { "Grid", "Time left", "Sorting and filters" })
-    assert(f.tiles.move.title.text == "Move windows" and not f.tiles.move.hot)
+    local f = pageCheck("auras", P, "debuffs", { "Size and place", "Time left", "Sorting and filters" })
+    assert(f.head.buttons.move and f.head.buttons.list)
     -- "Je Reihe" and "Reihen" keep the window's count together (as on the unit frames).
     local k = ns.PlayerAurasModule.KindConfig("debuffs")
     local keep = { k.perRow, k.max }
@@ -4325,10 +4336,10 @@ test("Buffs und Debuffs: head with switch and tiles, an area per window, search 
     assert(press(control(f, "debuffs", "Per line"), "–"), "per row stepper")
     assert(k.perRow == 7 and k.max == 21, "rows stay: " .. k.max)
     k.perRow, k.max = keep[1], keep[2]
-    -- Search: the same label in three windows is three hits; a hit opens its area.
+    -- Search: one row for the picked window, found by the words of its older label too.
     local ownOnly = 0
-    for _, e in ipairs(St:Search(ns.L("Dauerhafte ausblenden (ohne Ablaufzeit)"))) do if e.key == "auras" then ownOnly = ownOnly + 1 end end
-    assert(ownOnly == 3, "one hit per window: " .. ownOnly)
+    for _, e in ipairs(St:Search(ns.L("Dauerhafte ausblenden"))) do if e.key == "auras" then ownOnly = ownOnly + 1 end end
+    assert(ownOnly == 1, "one hit: " .. ownOnly)
     f.SetArea("general")
     local hit
     for _, e in ipairs(St:Search("show highlighted buffs")) do if e.key == "auras" then hit = e end end
@@ -16214,6 +16225,9 @@ end)
 
 test("sheet: a master switch dims its rows at once; choices refresh their dependents", function()
     local St, L = ns.Settings, ns.L
+    local own = ns.Config:Get("playerauras")
+    local ownWas = own.enabled
+    own.enabled = true  -- off, the window's rows are dim anyway
     St:Open("auras", "buffs")
     local f = St.Page("auras")
     local k = ns.PlayerAurasModule.KindConfig("buffs")
@@ -16227,7 +16241,7 @@ test("sheet: a master switch dims its rows at once; choices refresh their depend
     assert(k.timer == false and place.disabled and same(label.tc, ns.Theme.color.dimmer), "off: rows and labels dimmed")
     master.scripts.OnClick(master)
     assert(k.timer == true and not place.disabled, "on again")
-    k.timer = was
+    k.timer, own.enabled = was, ownWas
     -- Quest tracker: the dimmed opacity only while the tracker dims in combat.
     St:Open("questtracker", "behavior")
     local qf = St.Page("questtracker")
@@ -16344,7 +16358,7 @@ test("quick settings take label, limits and choices from the page", function()
     assert(count and count.max == 12, "twelve buttons on a bar")
     local cp = Q.RowsFor("Unit_classpower")[1]
     assert(cp.label == ns.OwnFramesPage.CLASSPOWER_POS[1] and cp.label == "Platz", "class resources: Platz")
-    local sp = row("PlayerAuras_buffs", "Abstand")
+    local sp = row("PlayerAuras_buffs", "Abstand der Symbole")
     assert(sp and sp.max == 20, "aura spacing like the page")
 end)
 
@@ -34760,18 +34774,18 @@ test("apply to all: the three buff windows; the button takes no width from a row
             for f, v in pairs(fields) do w["buffs." .. f], w["highlight." .. f] = v, v end
             return w
         end
-        click("playerauras", "auras", "debuffs/Raster", "Größe", want({ size = 41 }))
-        click("playerauras", "auras", "debuffs/Raster", "Je Reihe", want({ perRow = 7, max = 14 }))
-        click("playerauras", "auras", "debuffs/Restzeit", "Restzeit zeigen", want({ timer = false }))
-        assert(button("auras", "debuffs/Restzeit", "Größe").disabled, "the size of a hidden time is dim")
-        click("playerauras", "auras", "debuffs/Sortierung und Filter", "Sortieren nach", want({ sort = "name" }))
-        click("playerauras", "auras", "debuffs/Sortierung und Filter", "Erst bei Maus darüber zeigen", want({ fade = true }))
-        without("auras", "debuffs/Sortierung und Filter", "Nur eigene (von dir oder deinem Begleiter)")
-        without("auras", "debuffs/Sortierung und Filter", "Dauerhafte ausblenden (ohne Ablaufzeit)")
-        without("auras", "general/Für alle Fenster", "Größe der Stapelzahl")
+        click("playerauras", "auras", "Größe und Platz", "Symbolgröße", want({ size = 41 }))
+        click("playerauras", "auras", "Größe und Platz", "Je Reihe", want({ perRow = 7, max = 14 }))
+        click("playerauras", "auras", "Restzeit", "Restzeit zeigen", want({ timer = false }))
+        assert(button("auras", "Restzeit", "Schriftgröße").disabled, "the size of a hidden time is dim")
+        click("playerauras", "auras", "Sortierung und Filter", "Sortieren nach", want({ sort = "name" }))
+        click("playerauras", "auras", "Verhalten", "Erst bei Maus darüber zeigen", want({ fade = true }))
+        without("auras", "Sortierung und Filter", "Nur eigene")
+        without("auras", "Sortierung und Filter", "Dauerhafte ausblenden")
+        without("auras", "Texte", "Größe der Stapelzahl")
         local f = ns.Settings.Page("auras")
         for _, it in ipairs(f.items) do
-            if it.obj.control then assert(it.x + ns.ApplyAll.W <= f.inner + f.cardPX, "inside the card") end
+            if it.obj.control then assert(it.x + ns.ApplyAll.W <= f.inner + (f.cardPX or 0), "inside the card") end
         end
     end)
     BorometerSettings:Hide()
@@ -34974,7 +34988,7 @@ undoTest("apply to all is one step", function()
     St.Page("auras"):Refresh()
     local before, b = snap(o), nil
     for i, it in ipairs(St.Page("auras").items) do
-        if it.sec and it.sec.key == "debuffs/Raster" and it.obj.control and it.obj.control.undoName == ns.L("Größe") then b = it.obj end
+        if it.sec and it.sec.key == "Größe und Platz" and it.obj.control and it.obj.control.undoName == ns.L("Symbolgröße") then b = it.obj end
     end
     click(assert(b, "the button"))
     assert(PA.KindConfig("buffs").size == 32 and PA.KindConfig("highlight").size == 32)
@@ -34984,7 +34998,7 @@ undoTest("apply to all is one step", function()
     GameTooltip.SetText = function(_, text) tip = text end
     fireHooks(U.buttons[1], "OnEnter")
     GameTooltip.SetText = tips
-    assert(tip:find(ns.L("Rückgängig") .. ": ", 1, true) == 1 and tip:find(ns.L("Auf alle anwenden") .. ": " .. ns.L("Größe"), 1, true),
+    assert(tip:find(ns.L("Rückgängig") .. ": ", 1, true) == 1 and tip:find(ns.L("Auf alle anwenden") .. ": " .. ns.L("Symbolgröße"), 1, true),
         "the tooltip names the step: " .. tip)
     U.Undo()
     assert(not differs(before, o, "playerauras"), "all siblings back")
@@ -35267,6 +35281,8 @@ test("cogwheel: on every page left of its row, nothing is stored by opening it",
     for _, key in ipairs(pageKeys()) do
         St:Open(key)
         local f = St.Page(key)
+        -- The flat pages have the same rows under "Alles" instead of a cogwheel.
+        for _, c in ipairs(f and f.cells or {}) do if c.more then rows = rows + 1 end end
         if f and f.fines then
             local before = ns.MenuUndo.Snapshot()
             for _, g in ipairs(f.fines) do
@@ -37813,6 +37829,33 @@ test("cast bar page: every old setting has its row", function()
     short(f, 4, 20)
     quickRows(f, "CastBar_target", "target")
     assert(f.tickBox.flatCell, "the list of ticks per spell")
+    BorometerSettings:Hide()
+end)
+
+test("aura page: every old setting has its row", function()
+    local own = "perRow max size spacing growX growY timer timerSize timerPos sort ownOnly hidePermanent fade"
+    local PA, o = ns.PlayerAurasModule, ns.Config:Get("playerauras")
+    for _, k in ipairs({ "buffs", "debuffs", "highlight" }) do PA.KindConfig(k) end
+    local f = everyKey("auras", {
+        auralook = "border durationColor", dispellook = "style", playerauras = "highlightOn enabled",
+        ["playerauras.buffs"] = own .. " timerFormat countSize bg bgAlpha dispel swipe expiry",
+        ["playerauras.debuffs"] = own, ["playerauras.highlight"] = own .. " maxDur",
+    })
+    order(f, "Größe und Platz", "Verhalten")
+    short(f, 8, 20)
+    quickRows(f, "PlayerAuras_highlight", "highlight")
+    -- Module off: the page stays, border and colours work, the windows' rows are dim.
+    local was = o.enabled
+    o.enabled = false
+    local dim = {}
+    for _, area in ipairs({ "buffs", "general" }) do
+        f.SetArea(area)
+        f:Refresh()
+        for _, c in ipairs(f.cells) do if c.shown and c.control and c.name then dim[c.name] = c.control.disabled and true or false end end
+    end
+    o.enabled = was
+    f:Refresh()
+    assert(St.GateReason(St.PageEntry("auras")) == nil and dim[ns.L("Rand")] == false and dim[ns.L("Symbolgröße")] and dim[ns.L("Größe der Stapelzahl")], "without the module")
     BorometerSettings:Hide()
 end)
 end

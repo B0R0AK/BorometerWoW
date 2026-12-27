@@ -1,17 +1,13 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- Settings page "Buffs und Debuffs": "Allgemein" and an area per buff window.
+-- Settings page "Buffs und Debuffs": a pick per buff window, and "Für alle".
 local P = {}
 ns.AurasPage = P
 
-P.AREAS = { { "general", "Allgemein" }, { "buffs", "Buffs" }, { "debuffs", "Debuffs" },
-    { "highlight", "Hervorgehobene Buffs" } }
-P.area = "general"
--- Shared with the quick settings (QuickSettings.lua): label, min, max, step.
-P.SIZE = { "Größe", 16, 64, 1 }
-P.PER_ROW = { "Je Reihe", 1, 24, 1 }
-P.SPACING = { "Abstand", 0, 20, 1 }
+P.AREAS = { { "buffs", "Buffs" }, { "debuffs", "Debuffs" }, { "highlight", "Hervorgehobene" }, { "general", "Für alle" } }
+P.area = "buffs"
+local KINDS, ALL = { "buffs", "debuffs", "highlight" }, { "general" }
 
 -- Mover ids to areas.
 function P.AreaOf(id)
@@ -22,7 +18,6 @@ end
 
 local function cfgGet(section, key) return function() return ns.Config:Get(section)[key] end end
 local function cfgSet(section, key) return function(v) ns.Config:Get(section)[key] = v end end
-local px = ns.Theme.Px
 local function pt(v) return ("%s pt"):format(v) end
 local function n(v) return ("%d"):format(v) end
 
@@ -31,7 +26,6 @@ local GROW = { { "right", "Nach rechts, unten" }, { "left", "Nach links, unten" 
     { "right_up", "Nach rechts, oben" }, { "left_up", "Nach links, oben" } }
 
 -- What is the same in all three windows: reads the first one, writes into all of them.
-local KINDS = { "buffs", "debuffs", "highlight" }
 local function sharedGet(k) return function() return ns.PlayerAurasModule.KindConfig(KINDS[1])[k] end end
 local function sharedSet(k)
     return function(v) for _, kind in ipairs(KINDS) do ns.PlayerAurasModule.KindConfig(kind)[k] = v end end
@@ -48,53 +42,31 @@ function P.SetGround(v)
     if GROUND_ALPHA[v] then sharedSet("bgAlpha")(GROUND_ALPHA[v]) end
 end
 
-local function sharedCard(s, f, apply)
-    local UI = ns.UI
-    s.section("Für alle Fenster", "Einmal für Buffs, Debuffs und hervorgehobene Buffs")
-    s.needs(function() return ns.ModulesPage.FeatureOn("PlayerAuras") end)
-    s.row("Format der Restzeit", UI.Choice(f, { { "short", "Kurz (45s, 2m)" }, { "long", "Lang (1 Min 30 Sek)" } },
-        sharedGet("timerFormat"), sharedSet("timerFormat"), apply))
-    s.row("Größe der Stapelzahl", UI.Stepper(f, sharedGet("countSize"), sharedSet("countSize"), 9, 24, 0.5, pt, apply))
-    s.row("Hintergrund der Fenster", UI.Choice(f, P.GROUNDS, P.Ground, P.SetGround, apply))
-    s.check("Rand in Typfarbe", sharedGet("dispel"), sharedSet("dispel"), apply)
-    s.check("Ablauf-Spirale", sharedGet("swipe"), sharedSet("swipe"), apply)
-    s.check("Pulsieren vor Ablauf", sharedGet("expiry"), sharedSet("expiry"), apply)
-    s.note("Gezeigt wird der Wert der Buffs; ein Klick setzt ihn in allen drei Fenstern. Typfarbe: Magie, Fluch, Gift und Krankheit haben je eine Farbe.")
-end
+local OWN = "Eigene Buff- und Debuff-Fenster"
+local function own() return ns.ModulesPage.FeatureOn("PlayerAuras") end
 
--- All settings of one window (kind: buffs | debuffs | highlight). master: the window's own
--- switch (highlight), the rows follow it.
-local function windowArea(s, f, kind, apply, master)
-    local UI = ns.UI
-    local PA = ns.PlayerAurasModule
-    local window, peers = ns.ApplyAll.Peers("Buffs, Debuffs und hervorgehobene Buffs", kind, function() return KINDS end)
+-- The rows of the picked window. window(): buffs | debuffs | highlight.
+-- Returns a function that adds the section "Verhalten", the last one of the page.
+local function windowRows(s, f, window, apply)
+    local UI, PA = ns.UI, ns.PlayerAurasModule
+    local peers
+    window, peers = ns.ApplyAll.Peers("Buffs, Debuffs und hervorgehobene Buffs", window, function() return KINDS end)
     local function kc() return PA.KindConfig(window()) end
     local function g(k) return function() return kc()[k] end end
     local function st(k) return function(v) kc()[k] = v end end
-    local function rows(o) return math.max(1, math.ceil((o.max or 1) / math.max(1, o.perRow or 1))) end
-    -- A row's predicate: its master switch and the window's.
-    local function on(k)
-        if not k then return master end
-        return function() return (not master or master()) and kc()[k] and true or false end
-    end
-    local section = s.section
-    local function sec(text, note)
-        section(text, note)
-        s.needs(master)
-        s.peers(peers)
-    end
+    local function on() return own() and (window() ~= "highlight" or ns.Config:Get("playerauras").highlightOn) and true or false end
 
-    sec("Raster", "Wie viele Symbole, wie groß und in welche Richtung; den Abstand stellst du beim Verschieben ein")
-    -- Icons per row and rows.
-    s.row(P.PER_ROW[1], UI.Stepper(f, g("perRow"), function(v)
-        local o = kc()
-        o.max = v * rows(o)
-        o.perRow = v
-    end, P.PER_ROW[2], P.PER_ROW[3], P.PER_ROW[4], n, apply))
-    s.row("Reihen", UI.Stepper(f, function() return rows(kc()) end, function(v)
-        local o = kc()
-        o.max = v * o.perRow
-    end, 1, 10, 1, n, apply))
+    s.only(KINDS)
+    s.section("Größe und Platz")
+    s.only({ "highlight" })
+    s.needs(own, OWN)
+    s.check("Hervorgehobene Buffs zeigen", cfgGet("playerauras", "highlightOn"), cfgSet("playerauras", "highlightOn"))
+    s.reload()
+    s.note("Kurze eigene Buffs (Procs) zusätzlich groß; sie stehen auch bei den Buffs")
+    s.only(KINDS)
+    s.peers(peers)
+    s.rows(ns.SizeRows.PlayerAuras(window))
+    s.needs(on, OWN)
     s.fine()
     s.row("Wachsen nach", UI.Choice(f, GROW, function()
         local o = kc()
@@ -104,94 +76,104 @@ local function windowArea(s, f, kind, apply, master)
         o.growX, o.growY = (v:gsub("_up$", "")), v:find("_up$") and "up" or "down"
     end, apply))
     s.fineEnd()
-    s.row(P.SIZE[1], UI.Stepper(f, g("size"), st("size"), P.SIZE[2], P.SIZE[3], P.SIZE[4], px, apply))
 
-    sec("Restzeit", "Zahl unter oder auf dem Symbol")
+    s.section("Restzeit")
+    s.needs(on, OWN)
+    s.peers(peers)
     s.check("Restzeit zeigen", g("timer"), st("timer"), apply)
-    s.needs(on("timer"))
-    s.fine()
-    s.row("Größe", UI.Stepper(f, g("timerSize"), st("timerSize"), 8, 20, 0.5, pt, apply))
-    s.fineEnd()
+    s.needs(function() return on() and kc().timer and true or false end, "Restzeit zeigen")
     s.row("Platz", UI.Choice(f, { { "below", "Unter dem Symbol" }, { "on", "Auf dem Symbol" } }, g("timerPos"),
         st("timerPos"), apply))
+    s.row("Schriftgröße", UI.Stepper(f, g("timerSize"), st("timerSize"), 8, 20, 0.5, pt, apply))
 
-    sec("Sortierung und Filter", kind == "highlight" and "Nur kurze eigene Buffs; welche und in welcher Reihenfolge"
-        or "Welche zu sehen sind und in welcher Reihenfolge")
+    s.section("Sortierung und Filter")
+    s.needs(on, OWN)
+    s.peers(peers)
     s.row("Sortieren nach", UI.Choice(f, { { "time", "Restzeit" }, { "name", "Name" }, { "default", "Blizzard" } },
         g("sort"), st("sort"), apply))
     -- What a window filters is its own.
     s.peers(nil)
-    if kind == "highlight" then
-        -- Blizzard's container has no "longer than" filter.
-        s.row("Höchstens so lang", UI.Stepper(f, g("maxDur"), st("maxDur"), 5, 300, 5,
-            function(v) return ("%d\194\160s"):format(v) end, apply))
+    s.only({ "highlight" })
+    -- Blizzard's container has no "longer than" filter.
+    s.row("Höchstens so lang", UI.Stepper(f, g("maxDur"), st("maxDur"), 5, 300, 5,
+        function(v) return ("%d\194\160s"):format(v) end, apply))
+    s.only(KINDS)
+    s.check("Nur eigene", g("ownOnly"), st("ownOnly"), apply)
+    s.note("Von dir oder deinem Begleiter")
+    s.check("Dauerhafte ausblenden", g("hidePermanent"), st("hidePermanent"), apply)
+    s.note("Alles ohne Ablaufzeit")
+
+    return function()
+        s.only(KINDS)
+        s.section("Verhalten")
+        s.needs(on, OWN)
+        s.peers(peers)
+        s.check("Erst bei Maus darüber zeigen", g("fade"), st("fade"), apply)
     end
-    s.check("Nur eigene (von dir oder deinem Begleiter)", g("ownOnly"), st("ownOnly"), apply)
-    s.check("Dauerhafte ausblenden (ohne Ablaufzeit)", g("hidePermanent"), st("hidePermanent"), apply)
-    s.peers(peers)
-    s.check("Erst bei Maus darüber zeigen", g("fade"), st("fade"), apply)
+end
+
+local function sharedRows(s, f, apply)
+    local UI = ns.UI
+    s.only(ALL)
+    s.section("Rand und Farben")
+    -- These style Blizzard's icons too, so they work without the own windows.
+    local both = "Gilt ohne eigene Fenster auch für Blizzards Symbole"
+    s.row("Rand", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "none", "Ohne" } },
+        cfgGet("auralook", "border"), cfgSet("auralook", "border"), apply))
+    s.note(both)
+    s.row("Farbe der Zeit", UI.Choice(f, { { "soft", "Hell" }, { "accent", "Akzent" }, { "white", "Weiß" } },
+        cfgGet("auralook", "durationColor"), cfgSet("auralook", "durationColor"), apply))
+    s.note(both)
+    s.row("Debuff-Typ als", UI.Choice(f, ns.DispelLook.STYLES, cfgGet("dispellook", "style"), cfgSet("dispellook", "style"),
+        function() ns.DispelLook.RefreshAll() s.refresh() end))
+    s.needs(own, OWN)
+    s.check("Rand in Typfarbe", sharedGet("dispel"), sharedSet("dispel"), apply)
+    s.note("Magie, Fluch, Gift und Krankheit haben je eine Farbe")
+
+    s.section("Darstellung")
+    s.needs(own, OWN)
+    s.row("Hintergrund der Fenster", UI.Choice(f, P.GROUNDS, P.Ground, P.SetGround, apply))
+    s.check("Ablauf-Spirale", sharedGet("swipe"), sharedSet("swipe"), apply)
+    s.check("Pulsieren vor Ablauf", sharedGet("expiry"), sharedSet("expiry"), apply)
+    s.section("Texte")
+    s.needs(own, OWN)
+    s.row("Format der Restzeit", UI.Choice(f, { { "short", "Kurz" }, { "long", "Lang" } },
+        sharedGet("timerFormat"), sharedSet("timerFormat"), apply))
+    s.note("Kurz: 45s, 2m. Lang: 1 Min 30 Sek.")
+    s.row("Größe der Stapelzahl", UI.Stepper(f, sharedGet("countSize"), sharedSet("countSize"), 9, 24, 0.5, pt, apply))
+    s.needs(nil)
+    ns.BlizzardPage.Buffs(s, f)
 end
 
 function P.Build()
-    local UI = ns.UI
-    local Head = ns.PageHead
+    local kind = P.area ~= "general" and P.area or "buffs"  -- the picked window; under "Für alle" the one before
+    local s, f = ns.FlatSheet.Sheet({ parent = ns.Settings.Body(), areas = P.AREAS, area = P.area, shared = "general" })
     local function apply()
         if ns.Skin.ApplyAuras then ns.Skin.ApplyAuras() end
         if ns.PlayerAurasModule then ns.PlayerAurasModule:Apply() end
+        s.refresh()
     end
-    local s, f = Head.Sheet({
-        page = "auras", areas = P.AREAS,
-        get = function() return P.area end, set = function(k) P.area = k end,
+    local behaviour = windowRows(s, f, function() return kind end, apply)
+    sharedRows(s, f, apply)
+    behaviour()
+
+    ns.FlatHead.Attach(s, f, {
+        title = "Buffs und Debuffs",
         -- One state with the switch on the overview (ModulesPage.FEATURES).
-        switch = { label = "Eigene Buff- und Debuff-Fenster (Blizzards aus)",
-            get = function() return ns.ModulesPage.FeatureOn("PlayerAuras") end,
+        switch = { label = OWN, reload = true, get = own, onChange = ns.Settings.RefreshNav,
             set = function(v) ns.ModulesPage.SetFeature("PlayerAuras", v) end,
-            hint = "Blizzard ordnet, filtert und aktualisiert die Auren auch im Kampf. Ein- und Ausschalten wirkt nach /reload." },
-        tiles = {
-            -- The open area's window; without own windows Blizzard's buffs in their holder.
-            ns.BlizzardPage.MoveTile("Fenster verschieben", "Buffs, Debuffs und hervorgehobene Buffs an ihren Platz ziehen",
-                function()
-                    if not ns.ModulesPage.FeatureOn("PlayerAuras") then return "Holder_buffs" end
-                    return "PlayerAuras_" .. (P.area ~= "general" and P.area or "buffs")
-                end),
-            { "list", "Auren auflisten", "Namen und Zauber-IDs von allem, was gerade auf dir liegt, im Chat",
-                function() if SlashCmdList and SlashCmdList.BOROMETER then SlashCmdList.BOROMETER("auras") end end },
+            hint = "Aus: Blizzards Symbole; ihre Größe und Reihen stellt dann der Edit Mode ein." },
+        buttons = {
+            -- The picked window; without own windows Blizzard's buffs in their holder.
+            { "move", "Verschieben", 84, function() ns.BlizzardPage.MoveOne(own() and "PlayerAuras_" .. kind or "Holder_buffs") end,
+                "Buffs, Debuffs und hervorgehobene Buffs an ihren Platz ziehen" },
+            { "list", "Auflisten", 84, function() if SlashCmdList and SlashCmdList.BOROMETER then SlashCmdList.BOROMETER("auras") end end,
+                "Namen und Zauber-IDs von allem, was gerade auf dir liegt, im Chat" },
         },
+        onArea = function(k)
+            P.area = k
+            if k ~= "general" then kind = k end
+        end,
     })
-    local function applyAll() apply() s.refresh() end
-
-    -- Allgemein: also styles Blizzard's icons, so free under the gate.
-    s.area("general", "Allgemein", { free = true })
-    s.section("Rand und Zeit", "Für alle Fenster; ohne eigene Fenster auch für Blizzards Symbole")
-    s.row("Rand", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "none", "Ohne" } },
-        cfgGet("auralook", "border"), cfgSet("auralook", "border"), applyAll))
-    s.row("Farbe der Zeit", UI.Choice(f, { { "soft", "Hell" }, { "accent", "Akzent" }, { "white", "Weiß" } },
-        cfgGet("auralook", "durationColor"), cfgSet("auralook", "durationColor"), applyAll))
-    -- Look of the debuff type.
-    s.row("Debuff-Typ als", UI.Choice(f, ns.DispelLook.STYLES, cfgGet("dispellook", "style"), cfgSet("dispellook", "style"),
-        function() ns.DispelLook.RefreshAll() s.refresh() end))
-    s.note("Rechtsklick auf einen Buff bricht ihn ab. Waffenverzauberungen stehen bei den Buffs. Änderungen am Aussehen "
-        .. "wirken außerhalb des Kampfes. Ohne eigene Fenster gelten Rand und Farbe der Zeit für Blizzards Symbole, "
-        .. "Größe und Reihen dann im Edit Mode.")
-    sharedCard(s, f, applyAll)
-    ns.BlizzardPage.Buffs(s, f)
-
-    s.area("buffs", "Buffs")
-    windowArea(s, f, "buffs", applyAll)
-
-    s.area("debuffs", "Debuffs")
-    windowArea(s, f, "debuffs", applyAll)
-
-    -- Highlighted buffs.
-    s.area("highlight", "Hervorgehobene Buffs")
-    s.section("Fenster", "Kurze eigene Buffs (Procs) zusätzlich groß; sie stehen auch bei den Buffs")
-    local hlStart = ns.Config:Get("playerauras").highlightOn
-    local hl = s.check("Hervorgehobene Buffs zeigen", cfgGet("playerauras", "highlightOn"),
-        cfgSet("playerauras", "highlightOn"))
-    hl.Refresh0 = hl.Refresh
-    function hl:Refresh() self:Refresh0(ns.Config:Get("playerauras").highlightOn ~= hlStart and L("nach /reload") or nil) end
-    s.note("Ein- und Ausschalten wirkt nach /reload. Welche Buffs: „Höchstens so lang“ unter „Sortierung und Filter“.")
-    windowArea(s, f, "highlight", applyAll, cfgGet("playerauras", "highlightOn"))
-
-    return ns.PageHead.Finish(s, f, P.area)
+    return s.finish()
 end
