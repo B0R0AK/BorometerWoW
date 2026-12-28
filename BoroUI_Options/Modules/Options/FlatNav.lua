@@ -105,6 +105,44 @@ function N.Attach(f, nameOf, refresh, layout)
         f.smallSec, f.marked, f.area = cell.sec, cell.sec, cell.sec.area or f.area
         if cell.more and not ns.SettingsWindow.All() then ns.SettingsWindow.SetAll(true) else layout() end
     end
+    -- The row that locks a greyed-out one: the switch right above it, or the row named in s.needs. The
+    -- name may be "Label: value" or "Label „value“". This page first; else a
+    -- hit of the search with exactly this text. Returns { obj, key, area } like a hit, nil when none is known.
+    function f.BlockerOf(cell)
+        if cell.blocker then return { obj = cell.blocker } end
+        local reason = cell.reason
+        if not reason then return nil end
+        local names = { reason }
+        names[#names + 1] = reason:match("^(.-): ")
+        names[#names + 1] = reason:match("^(.-) „.+“$") or reason:match("^(.-) “.+”$")  -- German or English quotes
+        for _, name in ipairs(names) do
+            local found, best = nil, -1
+            for _, other in ipairs(cells) do
+                -- A row of the picked window before one of another window, the same section before another.
+                local score = (Row.Allowed(other, f.area) and 2 or 0) + (other.sec == cell.sec and 1 or 0)
+                if other ~= cell and other.counts and other.name == name and score > best then found, best = other, score end
+            end
+            if found then return { obj = found } end
+        end
+        -- Another page: looked up once. Not in combat, the first search reads every page.
+        if cell.far == nil and not InCombatLockdown() then
+            cell.far = false
+            for _, name in ipairs(names) do
+                for _, e in ipairs(ns.Settings:Search(name)) do
+                    if not cell.far and e.text == name and e.obj and f.CellOf(e.obj) ~= cell then cell.far = e end
+                end
+            end
+        end
+        return cell.far or nil
+    end
+    -- Scrolls to that row and lets it blink. False: there is none.
+    function f.ToBlocker(cell)
+        local to = f.BlockerOf(cell)
+        if not to then return false end
+        local page = ns.Settings.Current()
+        ns.Settings:GoTo(to.key and to or { key = page and page[1], obj = to.obj })
+        return true
+    end
     -- Puts every changed row of the open window back, or those of one section. One step to undo.
     function f.ResetRows(control, sec)
         ns.UI.Edit(control, function()

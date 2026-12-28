@@ -4,7 +4,8 @@ local ns = BoroUI_NS
 -- the element's settings page (s.rows) and the quick settings beside the element (QuickSettings.lua).
 -- A row: kind, label, get, set, apply, and min, max, step, fmt or choices. More: help, when (works
 -- only while it is true) with needs (the setting it needs), only (the picked windows that have it).
--- list.steps: the ready sizes over these rows (SizeSteps.lua).
+-- list.steps: the ready sizes over these rows (SizeSteps.lua). list.switch, list.design: the element's
+-- switch and its design, for the card beside the element; they write what the page's own rows write.
 local R = {}
 ns.SizeRows = R
 local px, pct = ns.Theme.Px, ns.Theme.Pct
@@ -45,6 +46,8 @@ function R.Unit(key)
         { "text", frameRow(frame, "textSize", "Schriftgröße", 0, 30, 1, autoPt) },
         { "portrait", frameRow(frame, "portraitSize", "Größe des Porträts", 0, 160, 1, autoPx,
             { when = function() return OF.DesignName() == "round" end }) } } })
+    rows.design = { kind = "choice", label = "Design", choices = OF.DesignChoices("player"), get = OF.DesignName, set = OF.PickDesign,
+        apply = rows[1].apply }
     return rows
 end
 
@@ -62,6 +65,8 @@ function R.InfoBar()
             get = function() return bar().vertical == true end, set = function(v) bar().vertical = v end,
             apply = function() ns.InfoBar:Apply() end, when = function() return bar().enabled end, needs = "Infoleiste zeigen" },
     }
+    rows.switch = { kind = "check", label = "Infoleiste zeigen", get = function() return bar().enabled end,
+        set = function(v) bar().enabled = v end, apply = rows[1].apply }
     rows.steps = Steps.Of({ values = function() return V.infobar end, apply = rows[1].apply, when = rows[1].when, needs = rows[1].needs,
         parts = { { "height", rows[1] }, { "space", rows[2] }, { "size", row("size", "Größe der Zahl", 9, 24, pt) },
             { "labelSize", row("labelSize", "Größe der Bezeichnung", 8, 18, pt) } } })
@@ -71,6 +76,7 @@ end
 -- The party: the sizes of its four windows and their gap.
 function R.Party()
     local rows = R.Unit("party")
+    rows.design = nil  -- the party's page has no design of its own
     local function o() return ns.Config:Get("ownframes") end
     rows[4].more = true
     rows[5] = { kind = "stepper", label = "Abstand der Fenster", min = 0, max = 60, step = 1, fmt = px,
@@ -101,6 +107,8 @@ function R.Raid(tier)
         frameRow(frame, "scale", "Größe der Stufe", 0.5, 2, 0.05, pct, { help = "Wird mit „Größe aller Fenster“ malgenommen", more = true }),
     }
     for _, r in ipairs(rows) do r.when, r.needs = function() return OF.Raid.Config().enabled end, "Raidfenster zeigen" end
+    rows.design = { kind = "choice", label = "Design", choices = OF.TIER_DESIGNS, get = function() return OF.DesignOf(id()) end,
+        set = function(v) OF.SetDesign(id(), v) end, apply = rows[1].apply, when = rows[1].when, needs = rows[1].needs }
     rows.steps = Steps.Of({ values = function() return V.raid[id()] or V.raid.raid20 end, apply = rows[1].apply,
         when = rows[1].when, needs = rows[1].needs, parts = { { "width", rows[1] }, { "health", rows[2] }, { "power", rows[7] },
             { "gap", rows[5] }, { "groupGap", rows[6] } } })
@@ -130,6 +138,7 @@ function R.CastBar(key)
             help = "Gilt für alle Zauberleisten, solange sie aussehen wie die des Spielers",
             get = function() return CL.Layout(k()).height end, set = function(v) CL.Layout(k()).height = v end, apply = apply },
     }
+    rows.switch = { kind = "check", label = "Zauberleiste zeigen", get = on, set = function(v) CL.Config()[k()] = v end, apply = apply }
     rows.steps = Steps.Of({ values = function() return V.cast[k()] end, apply = apply, when = on, needs = "Zauberleiste zeigen",
         parts = { { "width", rows[2] }, { "height", rows[3] } } })
     return rows
@@ -318,7 +327,7 @@ function R.For(id)
         local key = id:match(e[1])
         if key then
             local rows = e[2](key)
-            local out = { steps = rows.steps }
+            local out = { steps = rows.steps, switch = rows.switch, design = rows.design }
             for _, r in ipairs(rows) do
                 local fits = r.only == nil
                 for _, k in ipairs(r.only or {}) do fits = fits or k == key end

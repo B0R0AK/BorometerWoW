@@ -68,11 +68,30 @@ function F.PutDefault(cell, area)
     return cell.redraw or cell.src.onChange
 end
 
+-- A greyed-out row --------------------------------------------------------------------------
+-- The row that locks this one (FlatNav.lua), nil when it is not known.
+local function blocker(cell)
+    local page = cell:GetParent()
+    return cell.off and page and page.BlockerOf and page.BlockerOf(cell) or nil
+end
+-- A click on a greyed-out row leads to the row that locks it.
+function F.Jump(cell)
+    if not blocker(cell) then return end
+    GameTooltip:Hide()
+    cell:GetParent().ToBlocker(cell)
+end
+
 -- Tooltip -----------------------------------------------------------------------------------
 local function tip(cell)
     local lines = {}
     if cell.help then lines[1] = cell.help end
-    if cell.off then lines[#lines + 1] = L("Braucht: %s"):format(cell.reason or L("eine andere Einstellung in diesem Abschnitt")) end
+    local to = blocker(cell)
+    if to then
+        lines[#lines + 1] = L("Braucht „%s“"):format(cell.reason or to.obj.name)
+        lines[#lines + 1] = L("Klick: dorthin springen")
+    elseif cell.off then
+        lines[#lines + 1] = L("Braucht: %s"):format(cell.reason or L("eine andere Einstellung in diesem Abschnitt"))
+    end
     if cell.reload then lines[#lines + 1] = L("Wirkt nach dem Neuladen (/reload).") end
     if cell.changed then lines[#lines + 1] = L("Geändert. Rechtsklick stellt die Vorgabe wieder her.") end
     local short = cell.label and cell.label.IsTruncated and cell.label:IsTruncated()
@@ -174,6 +193,7 @@ local function number(control)
         part:SetScript("OnMouseWheel", wheel)
     end
 end
+F.Number = number  -- the card beside an element (QuickSettings.lua) has the same sliders
 
 -- The row under the mouse -------------------------------------------------------------------
 -- F.OnHover(fn): fn(row, true or false) runs when the mouse enters or leaves a row (row.name, row.sec.key,
@@ -203,7 +223,9 @@ local function listen(cell, obj, depth)
     if kind == "Button" or kind == "EditBox" or kind == "Slider" then
         obj:HookScript("OnEnter", function() tip(cell) hover(cell, true) end)
         obj:HookScript("OnLeave", function() GameTooltip:Hide() hover(cell, false) end)
-        obj:HookScript("OnMouseUp", function(_, mouse) if mouse == "RightButton" then cell.Reset() end end)
+        obj:HookScript("OnMouseUp", function(_, mouse)
+            if mouse == "RightButton" then cell.Reset() elseif mouse == "LeftButton" and cell.control.disabled then F.Jump(cell) end
+        end)
     end
     if depth < 3 and obj.GetChildren then
         for _, kid in ipairs({ obj:GetChildren() }) do listen(cell, kid, depth + 1) end
@@ -220,7 +242,9 @@ function F.Cell(parent, name, reset)
     cell.Reset = function() if cell.changed and not cell.off then reset(cell) end end
     cell:SetScript("OnEnter", function() tip(cell) hover(cell, true) end)
     cell:SetScript("OnLeave", function() GameTooltip:Hide() hover(cell, false) end)
-    cell:SetScript("OnMouseUp", function(_, mouse) if mouse == "RightButton" then cell.Reset() end end)
+    cell:SetScript("OnMouseUp", function(_, mouse)
+        if mouse == "RightButton" then cell.Reset() elseif mouse == "LeftButton" then F.Jump(cell) end
+    end)
     cell.mark = cell:CreateTexture(nil, "ARTWORK")
     cell.mark:SetTexture(Theme.bar)
     cell.mark:SetSize(3, 14)

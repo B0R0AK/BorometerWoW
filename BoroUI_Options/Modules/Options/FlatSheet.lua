@@ -58,6 +58,7 @@ function S.Sheet(opts)
 
     -- What the next rows get.
     local cur, last, only, pred, reason, peers, more, join
+    local blocker  -- the switch the next rows need, when s.needs names none
 
     local layout, refresh
 
@@ -88,6 +89,7 @@ function S.Sheet(opts)
         if not cur then api.section("") end
         local cell = Row.Cell(f, name, reset)
         cell.sec, cell.only, cell.more, cell.pred, cell.reason = cur, only, more, pred, reason
+        cell.blocker = pred and blocker or nil
         cells[#cells + 1] = cell
         cur.cells[#cur.cells + 1] = cell
         last = cell
@@ -219,7 +221,7 @@ function S.Sheet(opts)
         for _, r in ipairs(list) do
             local before = only
             if r.only then api.only(r.only) end
-            pred, reason = r.when, r.needs and L(r.needs) or nil
+            pred, reason, blocker = r.when, r.needs and L(r.needs) or nil, nil
             local apply = function() if r.apply then r.apply() end refresh() end
             if r.kind == "stepper" then
                 api.row(r.label, ns.UI.Stepper(f, r.get, r.set, r.min, r.max, r.step, r.fmt, apply))
@@ -237,7 +239,7 @@ function S.Sheet(opts)
 
     -- The ready sizes of a list (SizeSteps.lua). They repeat the rows below: no mark "changed" of their own.
     function api.steps(o)
-        pred, reason = o.when, o.needs and L(o.needs) or nil
+        pred, reason, blocker = o.when, o.needs and L(o.needs) or nil, nil
         api.row(o.label, ns.SizeSteps.Control(f, o, o.apply))
         last.wide, last.src = true, nil
         pred, reason = nil, nil
@@ -255,10 +257,12 @@ function S.Sheet(opts)
     -- s.more(true): rows that show only under "Alles".
     function api.more(on) more = on or nil end
     -- s.needs(pred, "Name"): rows that work only while pred() is true; the name of the setting they
-    -- need stands in the tooltip. Without a name it is the switch right above.
+    -- need stands in the tooltip, and a click on such a row leads to the row of that name (FlatNav.lua).
+    -- Without a name it is the switch right above.
     function api.needs(fn, name)
         pred = fn
-        reason = fn and (name and L(name) or last and last.switch and last.name) or nil
+        blocker = fn and not name and last and last.switch and last or nil
+        reason = fn and (name and L(name) or blocker and blocker.name) or nil
     end
     function api.peers(spec) peers = spec end
     -- The row built last works only after a reload.
@@ -296,12 +300,12 @@ function S.Sheet(opts)
     end
     function api.section(text, note)
         if join and cur then
-            pred, reason, peers = nil, nil, nil
+            pred, reason, peers, blocker = nil, nil, nil, nil
             api.sub(text)
             if note then api.note(note) end
             return cur
         end
-        pred, reason, peers, before, more, last = nil, nil, nil, nil, nil, nil
+        pred, reason, peers, before, more, last, blocker = nil, nil, nil, nil, nil, nil, nil
         for _, sec in ipairs(sections) do
             if sec.key == text then cur = sec return sec end
         end

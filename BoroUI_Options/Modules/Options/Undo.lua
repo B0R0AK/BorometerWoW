@@ -76,16 +76,16 @@ end
 
 -- Which control: its name and its place in the window. undoName and undoSec come from the sheet (FlatSheet.lua).
 local function label(control)
-    local full = control.undoLabel
-    if type(full) == "function" then full = full() end
-    if full then return full end
-    local name, sec
+    local full, name, sec
     local at = control
     while at do
+        full = full or at.undoLabel  -- a whole name, its own or of the row it stands in
         name = name or at.undoName
         sec = sec or at.undoSec
         at = at:GetParent()
     end
+    if type(full) == "function" then full = full() end
+    if full then return full end
     local page = ns.Settings.Current()
     local out, seen = {}, {}
     for _, part in ipairs({ page and L(page[2]) or "", sec and sec.areaLabel or "", sec and sec.title or "",
@@ -98,16 +98,17 @@ local function label(control)
     return table.concat(out, " › ")
 end
 
+-- The settings window, or the card beside an element in the edit mode (QuickSettings.lua).
 local function inWindow(control)
-    local window = rawget(_G, "BorometerSettings")
-    while control and window do
-        if control == window then return true end
+    local window, card = rawget(_G, "BorometerSettings"), rawget(_G, "BorometerQuickSettings")
+    while control do
+        if control == window or control == card then return true end
         control = control:GetParent()
     end
     return false
 end
 
--- Runs fn, the change of a control. Only controls of the settings window make a step.
+-- Runs fn, the change of a control. Only controls of the settings window and of the card make a step.
 -- session: changes with the same session are one step however long they take (colour picker, typing).
 function UI.Edit(control, fn, session)
     control = control.undoOf or control

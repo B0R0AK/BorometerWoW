@@ -3802,6 +3802,9 @@ T["Noch einmal klicken: „%s“ wird wieder wie in dieser Sicherung. Der jetzig
 
 -- Settings window: flat pages, "Simple / Everything", the strip at the edge
 T["Braucht: %s"] = "Needs: %s"
+T["Braucht „%s“"] = "Needs “%s”"
+T["Klick: dorthin springen"] = "Click: jump there"
+T["Alles …"] = "All …"
 T["eine andere Einstellung in diesem Abschnitt"] = "another setting in this section"
 T["Wirkt nach dem Neuladen (/reload)."] = "Takes effect after a reload (/reload)."
 T["Geändert. Rechtsklick stellt die Vorgabe wieder her."] = "Changed. A right click brings the default back."

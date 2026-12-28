@@ -37809,6 +37809,234 @@ test("flat row: a row that needs another one says so; reload plate; no mark with
     end)
 end)
 
+-- Greyed-out rows explain themselves (FlatRow.lua, FlatNav.lua) ------------------------------------
+test("flat row: a greyed-out row names the row that locks it, and a click jumps there", function()
+    fresh(function()
+        local M = ns.SettingsMotion
+        local function tipOf(cell)
+            local lines, add = {}, GameTooltip.AddLine
+            GameTooltip.AddLine = function(_, text) lines[#lines + 1] = text end
+            fire(cell, "OnEnter")
+            GameTooltip.AddLine = add
+            return table.concat(lines, "|")
+        end
+        local function plain(text) return function(s) return s:find(ns.L(text), 1, true) ~= nil end end
+        local needs, jump = ns.L("Braucht „%s“"), plain("Klick: dorthin springen")
+        -- The switch stands in the page's head: found through the search.
+        local f = open("hud")
+        local o = ns.Config:Get("infobar")
+        local was = o.enabled
+        o.enabled = false
+        f:Refresh()
+        local cell = cellOf(f, "Höhe der Kacheln")
+        local to = f.BlockerOf(cell)
+        assert(cell.off and to and to.key == "hud" and to.text == ns.L("Infoleiste zeigen"), "the switch of the page")
+        local text = tipOf(cell)
+        assert(text:find(needs:format(ns.L("Infoleiste zeigen")), 1, true) and jump(text), "the tooltip names it and offers the jump: " .. text)
+        M.flash:Hide()
+        fire(cell, "OnMouseUp", "LeftButton")
+        -- A row is lit as a tile; a part of the head as a line across the page.
+        assert(M.flash.shown and M.flash.points[3][2] == f.switch, "a click lights the switch up")
+        -- A row that works has neither line, and a click on it jumps nowhere.
+        o.enabled = true
+        f:Refresh()
+        M.flash:Hide()
+        fire(cell, "OnMouseUp", "LeftButton")
+        text = tipOf(cell)
+        assert(not cell.off and f.BlockerOf(cell) and not M.flash.shown and not jump(text) and not text:find(ns.L("Braucht"), 1, true), "on: nothing")
+        o.enabled = was
+        ns.InfoBar:Apply()
+
+        -- "Design „Rund“": the row "Design" of the same page, under another pick.
+        local OF = ns.OwnFramesModule
+        local design = OF.DesignName()
+        OF.PickDesign("flat")
+        local uf = open("ownframes", "player")
+        uf:Refresh()
+        local size = cellOf(uf, "Größe des Porträts", "Porträt")
+        local row
+        for _, c in ipairs(uf.cells) do if c.name == ns.L("Design") and c.sec.key == "Größe und Platz" then row = c end end
+        assert(size.off and row and uf.BlockerOf(size).obj == row, "the row the name stands for")
+        text = tipOf(size)
+        assert(text:find(needs:format(ns.L("Design „Rund“")), 1, true) and jump(text), text)
+        fire(size, "OnMouseUp", "LeftButton")
+        assert(M.flash.points[1][2] == row and row:IsShown() and ns.FlatRow.Allowed(row, uf.area), "jumped to it, its pick opened")
+        fire(size, "OnMouseUp", "RightButton")  -- the right click stays the reset: nothing to reset, no error
+        OF.PickDesign(design)
+        OF:ApplyChanged()
+        uf.SetArea("player")
+
+        -- No name given: the switch right above.
+        local gf = open("groupframes", "party")
+        local order = cellOf(gf, "Anordnung")
+        assert(order.blocker == cellOf(gf, "Gruppenfenster zeigen") and gf.BlockerOf(order).obj == order.blocker, "the switch above")
+
+        -- A reason that is no row: only the reason, no jump.
+        local mf = open("minimap")
+        local mo = ns.Config:Get("minimap")
+        local shape = mo.shape
+        mo.shape = "round"
+        mf:Refresh()
+        local high
+        for _, c in ipairs(mf.cells) do if c.reason == ns.L("eine Form außer „Rund“ und „Minimap in BoroUIs Rahmen“") then high = high or c end end
+        assert(high and high.off and mf.BlockerOf(high) == nil and mf.ToBlocker(high) == false, "no row of that name")
+        text = tipOf(high)
+        assert(text:find(ns.L("Braucht: %s"):format(high.reason), 1, true) and not jump(text), "the reason alone: " .. text)
+        M.flash:Hide()
+        fire(high, "OnMouseUp", "LeftButton")
+        assert(not M.flash.shown, "and no jump")
+        -- In combat the other pages are not read for it.
+        high.far = nil
+        local searched, search = 0, St.Search
+        St.Search = function(...) searched = searched + 1 return search(...) end
+        S.inCombat = true
+        assert(mf.BlockerOf(high) == nil and searched == 0, "no search in combat")
+        S.inCombat = false
+        assert(mf.BlockerOf(high) == nil and searched > 0 and high.far == false, "afterwards once")
+        St.Search = search
+        mo.shape = shape
+        mf:Refresh()
+        for _, k in ipairs({ "Braucht „%s“", "Klick: dorthin springen", "Alles …" }) do assert(ns.LocaleEN[k], "translated: " .. k) end
+    end)
+end)
+
+-- The card beside an element in the edit mode (QuickSettings.lua) -----------------------------------
+test("edit mode card: a click opens it with the element's name, sliders, switch, design and 'Alles …'", function()
+    fresh(function()
+        local Mover, Q, U = ns.Mover, ns.QuickSettings, ns.MenuUndo
+        local function labels(id)
+            local out = {}
+            for _, r in ipairs(Q.CardRows(id)) do out[#out + 1] = r.label end
+            return table.concat(out, ",")
+        end
+        assert(labels("Unit_player") == "Design,Breite,Lebensbalken,Kraftbalken,Größe dieses Fensters", labels("Unit_player"))
+        assert(#Q.CardRows("Unit_player").buttons == 1 and Q.CardRows("Unit_player").steps, "the cast bar's designer and the ready sizes stay")
+        assert(labels("CastBar_player") == "Zauberleiste zeigen,Platz,Breite,Höhe", labels("CastBar_player"))
+        assert(labels("InfoBar") == "Infoleiste zeigen,Höhe der Kacheln,Abstand der Kacheln,Richtung", labels("InfoBar"))
+        assert(labels("ActionBar1") == "Knöpfe,Je Reihe,Knopfgröße,Abstand der Knöpfe,Deckkraft im Kampf", "rows of 'Alles' come last: " .. labels("ActionBar1"))
+        assert(labels("Unit_party"):find("Design", 1, true) == nil, "the party has no design row")
+        Mover:SetUnlocked(true)
+        for id in pairs(Mover.Overlays()) do assert(#Q.CardRows(id) <= Q.MOST, id .. ": five rows at most") end
+
+        -- A click on the handle: the card with title, link and sliders.
+        local o = Mover._overlay("XPBar")
+        local function click(h)
+            h:GetScript("OnMouseDown")(h, "LeftButton")
+            h:GetScript("OnMouseUp")(h, "LeftButton")
+        end
+        click(o)
+        local win = BorometerQuickSettings
+        assert(Q.IsOpen() and win.title:GetText() == ns.Theme.Upper(ns.L(o.entry.label)), "the title is the element's name")
+        assert(win.all:IsShown() and win.all.text == ns.L("Alles …") and win.all.points[1][1] == "TOPRIGHT", "'Alles …' at the top right")
+        local sliders, choices = 0, 0
+        for _, c in ipairs(Q.Built()) do
+            if rawget(c, "slider") then sliders = sliders + 1 elseif rawget(c, "isChoice") then choices = choices + 1 end
+        end
+        assert(sliders == 2 and choices == 2, ("width and height as sliders, direction and the ready sizes: %d, %d"):format(sliders, choices))
+        for _, c in ipairs(Q.Built()) do
+            if rawget(c, "slider") then assert(c.w == win.w - 144 and win.w >= 300, "sliders reach the card's right edge") end
+        end
+        tap(win.all)
+        assert(not Q.IsOpen() and BorometerSettings:IsShown() and St.Current()[1] == Q.PageOf("XPBar"), "'Alles …' opens the element's page")
+        BorometerSettings:Hide()
+        Mover:SetUnlocked(true)
+
+        -- Deselecting and the end of the edit mode close it.
+        click(o)
+        Mover.Select(nil)
+        assert(not Q.IsOpen(), "closed with the selection")
+        click(o)
+        Mover:SetUnlocked(false)
+        assert(not Q.IsOpen(), "closed with the edit mode")
+
+        -- No card in combat, also not by a click that would have to load the options first.
+        Mover:SetUnlocked(true)
+        o = Mover._overlay("XPBar")
+        S.inCombat = true
+        Q.Open(o)
+        assert(not Q.IsOpen(), "no card in combat")
+        S.inCombat = false
+        local load, asked = ns.LoadOptions, 0
+        ns.QuickSettings = nil
+        ns.LoadOptions = function() asked = asked + 1 return nil end
+        click(o)
+        assert(asked == 1 and not Q.IsOpen() and Mover.SelectedOverlay() == o, "options not loaded and in combat: selected, no card, no error")
+        ns.LoadOptions = function()
+            asked = asked + 1
+            ns.QuickSettings = Q
+            return true
+        end
+        click(o)
+        assert(asked == 2 and Q.IsOpen(), "the first click loads the options and opens the card")
+        ns.LoadOptions = load
+        Mover:SetUnlocked(false)
+        U.Clear()
+    end)
+end)
+
+test("edit mode card: writes what the page writes, one drag is one undo step, marks follow; pinned while a slider is dragged", function()
+    fresh(function()
+        local Q, U, Px = ns.QuickSettings, ns.MenuUndo, ns.Theme.Px
+        local o = ns.Config:Get("infobar")
+        local keep = ns.Copy(o)
+        o.enabled = true
+        local f = open("hud")
+        local cell = cellOf(f, "Höhe der Kacheln")
+        local ok, def = ns.FlatRow.Default(cell.src.get)
+        assert(ok)
+        o.height = def
+        f:Refresh()
+        U.Clear()
+        local anchor = { entry = { id = "InfoBar", label = "Infoleiste" }, GetLeft = function() return 100 end, GetRight = function() return 200 end,
+            GetTop = function() return 300 end, GetBottom = function() return 260 end, GetEffectiveScale = function() return 1 end }
+        Q.Open(anchor)
+        local high, switch
+        for _, c in ipairs(Q.Built()) do
+            if rawget(c, "undoLabel") == ns.L("Infoleiste") .. " › " .. ns.L("Höhe der Kacheln") then high = c end
+            if rawget(c, "box") then switch = c end
+        end
+        assert(high and high.slider and switch and switch.checked, "the height as a slider, the switch on")
+        assert(switch.w == 272 and BorometerQuickSettings.w == 130 + 14 + high.w, "the switch does not widen the card")
+        assert(high.min == cell.control.min and high.max == cell.control.max and high.step == cell.control.step, "limits of the page")
+        local marks = Q.Marked
+        local before = marks()
+        -- One drag: several values, one step.
+        local bar = high.slider
+        fire(bar, "OnMouseDown", "LeftButton")
+        bar.scripts.OnValueChanged(bar, def + 2, true)
+        S.runTimers()
+        assert(o.height == def + 2 and cell.src.get() == def + 2, "the page's row reads what the card wrote")
+        bar.scripts.OnValueChanged(bar, def + 4, true)
+        fire(bar, "OnMouseUp", "LeftButton")
+        assert(o.height == def + 4 and high.value:GetText() == Px(def + 4) and U.Count() == 1, "one drag, one step")
+        assert(cell.changed and cell.mark.shown and cell.control.get() == def + 4, "the open page shows the value and its mark")
+        assert(marks() == before + 1, "and the card marks the changed row")
+        assert(U.Undo() and o.height == def and high.value:GetText() == Px(def) and marks() == before, "undo: value and mark go back on the card too")
+        -- The switch is a step of its own and greys the rows out.
+        S.clock = S.clock + 5
+        tap(switch)
+        assert(o.enabled == false and high.disabled and U.Count() == 1, "off: one step, the sliders are greyed out")
+        U.Undo()
+        assert(o.enabled == true and not high.disabled, "and back")
+
+        -- While a slider is dragged the card does not follow the element that changes its size.
+        local win = BorometerQuickSettings
+        win.left, win.bottom, win.h = 208, 100, 200
+        assert(win.points[1][2] == anchor, "beside the element")
+        fire(bar, "OnMouseDown", "LeftButton")
+        assert(win.points[1][2] == UIParent and win.points[1][4] == 208 and win.points[1][5] == 300, "pinned to the screen where it stood")
+        Q.Follow()
+        assert(win.points[1][2] == UIParent, "stays while the mouse is down")
+        fire(bar, "OnMouseUp", "LeftButton")
+        assert(win.points[1][2] == anchor, "released: beside the element again")
+        win.left, win.bottom = nil, nil
+        Q.Close()
+        for k, v in pairs(keep) do o[k] = v end
+        ns.InfoBar:Apply()
+        U.Clear()
+    end)
+end)
+
 test("unit frame page: every old setting has its row, the drawing leads to the sections", function()
     fresh(function()
         ns.SettingsWindow.SetAll(true)
@@ -39072,7 +39300,7 @@ test("ready sizes: the quick settings of the edit mode have them, from the same 
         T.Control, ns.UI.Stepper = Control, Stepper
         assert(made and made.get() == "slim", "first row beside the element")
         press(made, "large")
-        assert(ns.Config:Get("infobar").height == 29 and first.input:GetText() == ns.Theme.Px(29), "the rows below follow")
+        assert(ns.Config:Get("infobar").height == 29 and first.value:GetText() == ns.Theme.Px(29), "the rows below follow")
         first.Commit(30)
         for _, b in ipairs(made.items) do assert(not b.active, "and the mark follows them") end
         BorometerQuickSettings:Hide()
