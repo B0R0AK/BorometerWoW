@@ -32325,7 +32325,6 @@ test("alerts: dressed after Blizzard's set-up, again on every show; plate once, 
     m.Background, m.Name = w(), m:CreateFontString()
     m.Icon = CreateFrame("Frame", nil, m)
     m.Icon.Texture = m.Icon:CreateTexture()
-    m.Icon.Texture.GetNumMaskTextures = function() return 1 end
     m.Icon.Texture.SetTexCoord = function() error("Cannot set tex coords when texture has mask.") end
     local before = #ns.Debug.errors
     AchievementAlertSystem.setUpFunction(m)

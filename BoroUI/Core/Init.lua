@@ -15,14 +15,11 @@ end
 
 function ns.IsPlain(v) return not ns.IsSecret(v) and v ~= nil end
 
--- Sets a texture's tex coords (the part of the picture that is shown), unless it has a mask: a mask cuts
--- a texture into a shape, and the game throws an error on new tex coords for such a texture.
+-- Sets a texture's tex coords (the part of the picture that is shown). A texture with a mask (a mask
+-- cuts it into a shape) makes the game throw an error here; pcall catches it and the texture stays as it is.
 -- Returns false when it was left alone.
 function ns.TexCoord(tex, ...)
-    local masks = tex.GetNumMaskTextures and tex:GetNumMaskTextures()
-    if type(masks) == "number" and masks > 0 then return false end
-    tex:SetTexCoord(...)
-    return true
+    return (pcall(tex.SetTexCoord, tex, ...))
 end
 
 -- Hides a Blizzard frame with the widget's own Hide.
