@@ -18,8 +18,9 @@ local HP, POWER = 12300, 4200
 -- State, label, filled part of the health bar.
 S.STATES = { { "full", "Voll", 1 }, { "low", "Wenig Leben", 0.18 }, { "aggro", "Aggro", 0.7 }, { "cast", "Zaubert", 1 },
     { "dead", "Tot", 0 }, { "offline", "Offline", 1 } }
--- "sample": the preview of the settings page. Some health is missing, so the empty lane shows too.
-local HEALTH = { sample = 0.8 }
+-- Only in the preview of the settings page: "sample", at rest (some health is missing, so the empty
+-- lane shows too), and "fight", everything at once.
+local HEALTH = { sample = 0.8, fight = 0.46 }
 for _, st in ipairs(S.STATES) do HEALTH[st[1]] = st[3] end
 -- Sample icons of the aura blocks.
 local ICONS = {
@@ -49,18 +50,21 @@ local spots, spotsOf = {}, nil
 function S.Spot(key) return spotsOf == D.Current() and spots[key] or nil end
 
 -- The settings page (UnitPreview.lua) draws with the same functions, on its own frames. set:
--- frames, spots, name, castAt (the place of a cast bar that stands free). Afterwards the
+-- frames, spots, name, state, castAt (the place of a cast bar that stands free). Afterwards the
 -- designer has its own window, frames and state back.
 local loan
 function S.Borrow(key, set, fn, ...)
     local f0, p0, of0, state0 = frames, spots, spotsOf, S.state
-    frames, spots, spotsOf, S.state, loan = set.frames, set.spots, key, "sample", set
+    frames, spots, spotsOf, S.state, loan = set.frames, set.spots, key, set.state or "sample", set
     D.With(key, fn, ...)
     frames, spots, spotsOf, S.state, loan = f0, p0, of0, state0, nil
 end
 
 -- States ----------------------------------------------------------------------------------------
 local NEVER_OFFLINE = { player = true, pet = true, boss = true }
+function S.CanBeOffline(key) return not NEVER_OFFLINE[key] end
+-- What belongs to combat (debuffs, the cast) is faint in the settings page's calm scenes.
+local function combatAlpha() return (not loan or S.state == "fight") and 1 or 0.35 end
 -- Can this frame show that state?
 function S.Knows(state)
     local key = D.Current()
@@ -70,7 +74,7 @@ function S.Knows(state)
     elseif state == "cast" then
         return D.CastPlace(key, OF.Geometry(key)) ~= nil
     elseif state == "offline" then
-        return not NEVER_OFFLINE[key]
+        return S.CanBeOffline(key)
     end
     return true
 end
@@ -142,7 +146,7 @@ local function fill(bar, value, c)
 end
 
 local function paintThreat(f)
-    local on, edge, c = S.state == "aggro", f.threatEdge, f.threatColor
+    local on, edge, c = S.state == "aggro" or S.state == "fight" and S.Knows("aggro"), f.threatEdge, f.threatColor
     if on then
         c[1], c[2], c[3] = 1, 0, 0
         if GetThreatStatusColor then c[1], c[2], c[3] = GetThreatStatusColor(3) end
@@ -271,6 +275,7 @@ local function paintBlizzardAuras(f, g, n)
         t.icon:SetTexture("Interface\\Icons\\" .. art[i % 3 + 1])
         t.count:Hide()
         t.time:Hide()
+        t:SetAlpha(i < 3 and 1 or combatAlpha())
         t:Show()
     end
     return n
@@ -299,6 +304,7 @@ local function paintAuras(f, key, n)
         t.time:SetFont(Theme.body, math.max(7, math.floor(size * 0.42)), Theme:Flags("OUTLINE"))
         t.time:SetText(tostring(6 + i * 3))
         t.time:SetShown(key ~= "private" and OF.AuraValue(e, key, "time") and true or false)
+        t:SetAlpha(key == "buffs" and 1 or combatAlpha())
         t:Show()
     end
     return n
@@ -339,6 +345,7 @@ local function paintCast(f, g)
     local col = CL.Color("cast")
     c.bar:GetStatusBarTexture():SetVertexColor(col[1], col[2], col[3], veil and CL.VEIL_ALPHA or 1)
     c.spark:SetShown(c.spark.on)
+    c:SetAlpha(combatAlpha())
 end
 
 -- Measures where the design puts the texts. A text aligned to the right or the middle fills only a

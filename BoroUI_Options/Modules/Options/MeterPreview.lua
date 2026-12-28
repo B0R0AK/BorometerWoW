@@ -5,12 +5,13 @@ local ns = BoroUI_NS
 -- skin gives window 2 and 3 their own head and frame. Nothing is read from the damage meter.
 local V = {}
 ns.MeterPreview = V
-local ROWS = 3
+local ROWS = { few = 3, many = 5 }
+local SCENES = { { "few", "Wenige Zeilen" }, { "many", "Viele Zeilen" } }
 
 function V.Build(head, page)
     local DMS = ns.DamageMeterSkin
     local S = DMS.RowStage
-    local function draw(v)
+    local function draw(v, scene)
         for _, win in pairs(v.windows) do win:Hide() end
         local win = v.windows[page.area]
         if not win then
@@ -21,7 +22,7 @@ function V.Build(head, page)
         -- The designer's state ("Knapp beieinander") stays its own.
         local state = S.state
         S.state = "full"
-        local ok, err, w, h = pcall(S.Paint, win, "row", nil, nil, ROWS)
+        local ok, err, w, h = pcall(S.Paint, win, "row", nil, nil, ROWS[scene])
         S.state = state
         if not ok then error(err, 0) end
         local Over, parts, own = ns.HeadPreview.Over, v.parts, win.rows[2]
@@ -38,7 +39,7 @@ function V.Build(head, page)
         return w, h, nil, not ns.Config:IsModuleEnabled("DamageMeterSkin")
             and "Der Skin des Damage Meters ist aus. Der Schalter steht oben neben dem Titel." or nil
     end
-    local v = ns.HeadPreview.New(head, page, draw)
+    local v = ns.HeadPreview.New(head, page, draw, nil, SCENES)
     v.windows = {}
     v.Part("window", "Fenster")
     v.Part("head", "Kopf", nil, { "Hintergrund" })

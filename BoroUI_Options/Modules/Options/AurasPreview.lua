@@ -13,6 +13,15 @@ local ICONS = { "Spell_Nature_Regeneration", "Spell_Holy_WordFortitude", "Spell_
 -- Time in seconds, stacks, and the kind of a debuff.
 local SAMPLES = { { 45, 3, "Magic" }, { 8, nil, "Curse" }, { 150, nil, "Poison" }, { 90, 2, "Disease" }, { 1800, nil, "Magic" } }
 
+local SCENES = { { "many", "Viele" }, { "few", "Wenige" }, { "stacks", "Mit Stapeln" }, { "short", "Kurze Restzeit" } }
+-- What a scene changes at an icon: { time, stacks, kind }.
+local function sample(i, scene)
+    local spec = SAMPLES[(i - 1) % #SAMPLES + 1]
+    if scene == "stacks" then return { spec[1], i % 5 + 2, spec[3] } end
+    if scene == "short" then return { 9 - i % 8, spec[2], spec[3] } end
+    return spec
+end
+
 local function timeText(s, long)
     if long then
         if s < 60 then return L("%d Sek."):format(s) end
@@ -90,13 +99,14 @@ local function dress(b, o, kind, spec)
 end
 
 function V.Build(head, page)
-    local function draw(v)
+    local function draw(v, scene)
         -- "Für alle": the debuffs, they show most of the shared settings.
         local kind = page.area == "general" and "debuffs" or page.area
         local o = ns.PlayerAurasModule.KindConfig(kind)
         local cols = math.min(COLS, o.perRow)
         local count = math.min(o.max, cols * ROWS)
-        local rows = math.ceil(count / cols)
+        local rows = math.ceil(count / cols)  -- also with few icons: the room the window keeps
+        if scene == "few" then count = math.min(count, 3) end
         local below = o.timer and o.timerPos == "below"
         local line = o.size + (below and math.max(o.rowSpacing, o.timerSize + 4) or o.rowSpacing)
         local left, up = o.growX == "left", o.growY == "up"
@@ -112,7 +122,7 @@ function V.Build(head, page)
                 b:ClearAllPoints()
                 b:SetPoint(pt, v.stage, pt, (i - 1) % cols * (o.size + o.spacing) * (left and -1 or 1),
                     math.floor((i - 1) / cols) * line * (up and 1 or -1) + (up and below and line - o.size or 0))
-                dress(b, o, kind, SAMPLES[(i - 1) % #SAMPLES + 1])
+                dress(b, o, kind, sample(i, scene))
             end
         end
         v.ground:SetShown(o.bg and true or false)
@@ -127,7 +137,7 @@ function V.Build(head, page)
             or kind == "highlight" and not ns.Config:Get("playerauras").highlightOn and "Dieses Fenster ist ausgeschaltet." or nil
         return cols * (o.size + o.spacing) - o.spacing, (rows - 1) * line + o.size + (below and o.timerSize + 4 or 0), nil, reason
     end
-    local v = ns.HeadPreview.New(head, page, draw)
+    local v = ns.HeadPreview.New(head, page, draw, nil, SCENES)
     v.icons = {}
     v.ground = Theme:Plate(v.stage, { radius = Theme.radius.popover, fill = C.pitch, alpha = 0.6, ring = C.hair, inset = -PAD })
     v.Part("window", "Größe und Platz"):SetAllPoints(v.stage)

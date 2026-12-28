@@ -1,7 +1,7 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- The picture in the head of the page "Tooltips": an invented player and an invented item. A drawing
+-- The picture in the head of the page "Tooltips": an invented player, item and NPC. A drawing
 -- after the same settings as the real tooltips (Skins/Tooltips.lua, TooltipHead.lua, Modules/Tooltips);
 -- those need Blizzard's tooltip, which stays untouched.
 local V = {}
@@ -10,6 +10,7 @@ local Theme = ns.Theme
 local C = Theme.color
 local PAD, GAP, WIDE = 10, 16, 21  -- room inside, between the two, width in font sizes
 local DOT = " \194\183 "
+local SCENES = { { "both", "Beide" }, { "unit", "Spieler" }, { "item", "Gegenstand" }, { "npc", "NPC" } }
 
 -- A line: part, left text, its ink, right text, its ink.
 local function unitLines(o)
@@ -33,6 +34,16 @@ local function unitLines(o)
     if o.targetedBy then add("target", L("Im Ziel von"), C.dim, "Lunaria, Tannenhall", C.text) end
     if o.mount then add("mount", L("Reittier"), C.dim, L("Schwarzer Widder"), C.text) end
     return out, first, mage
+end
+local function npcLines(o, ids)
+    local out = { { "name", "Borok", C.pos }, { "guild", "<" .. L("Rüstmeister") .. ">", C.text } }
+    local level, kind = L("Stufe %d"):format(72), L("Humanoid")
+    if o.kindLine then out[3] = { "kind", level .. DOT .. kind, C.dim }
+    else out[3], out[4] = { "kind", level, C.text }, { "kind", kind, C.text } end
+    local first = #out + 1
+    if o.target then out[#out + 1] = { "target", L("Ziel"), C.dim, L("DICH"), C.neg } end
+    if ids then out[#out + 1] = { "ids", "ID", C.dim, "31146", C.text } end
+    return out, first, C.pos
 end
 local function itemLines(o, ids)
     local epic = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[4]
@@ -138,27 +149,43 @@ local function paint(t, lines, first, ink, number, health)
 end
 
 function V.Build(head, page)
-    local function draw(v)
+    local function draw(v, scene)
         local o, info, parts = ns.Config:Get("tooltips"), ns.Config:Get("tipinfo"), v.parts
         local Over = ns.HeadPreview.Over
-        local lines, first, ink = unitLines(info)
-        local w, h1 = paint(v.unit, lines, first, ink, info.healthText and "64\194\160%" or "80", true)
-        lines, first, ink = itemLines(info, ns.Config:Get("spellids").tooltips)
-        local _, h2 = paint(v.item, lines, first, ink, "684")
-        v.unit:SetPoint("TOPLEFT")
-        v.item:SetPoint("TOPLEFT", w + GAP, 0)
-        for _, key in ipairs({ "name", "guild", "kind", "target", "mount" }) do Over(parts[key], v.unit.at[key]) end
-        for _, key in ipairs({ "quiet", "count", "quest", "ids" }) do Over(parts[key], v.item.at[key]) end
-        Over(parts.number, o.band and v.unit.num or nil)
-        Over(parts.health, v.unit.track:IsShown() and v.unit.track or nil)
-        Over(parts.font, v.item.at.item and v.item.lines[3] or nil)
-        return w * 2 + GAP, math.max(h1, h2) + (o.bar == "below" and 8 or 0), o.scale,
+        local ids = ns.Config:Get("spellids").tooltips
+        local unitOn, itemOn = scene ~= "item", scene == "both" or scene == "item"
+        v.unit:SetShown(unitOn)
+        v.item:SetShown(itemOn)
+        local w, h, x = 0, 0, 0
+        if unitOn then
+            local lines, first, ink
+            if scene == "npc" then lines, first, ink = npcLines(info, ids) else lines, first, ink = unitLines(info) end
+            w, h = paint(v.unit, lines, first, ink, info.healthText and "64\194\160%" or "80", true)
+            v.unit:SetPoint("TOPLEFT")
+            x = itemOn and w + GAP or 0
+        end
+        if itemOn then
+            local lines, first, ink = itemLines(info, ids)
+            local wide, high = paint(v.item, lines, first, ink, "684")
+            v.item:SetPoint("TOPLEFT", x, 0)
+            w, h = x + wide, math.max(h, high)
+        end
+        local unit, item = unitOn and v.unit or nil, itemOn and v.item or nil
+        for _, key in ipairs({ "name", "guild", "kind", "target", "mount" }) do Over(parts[key], unit and unit.at[key]) end
+        for _, key in ipairs({ "quiet", "count", "quest" }) do Over(parts[key], item and item.at[key]) end
+        Over(parts.ids, (item or unit).at.ids)
+        Over(parts.ground, unit or item)
+        Over(parts.place, item or unit)
+        Over(parts.number, unit and o.band and unit.num or nil)
+        Over(parts.health, unit and unit.track:IsShown() and unit.track or nil)
+        Over(parts.font, (item or unit).lines[3])
+        return w, h + (o.bar == "below" and unitOn and 8 or 0), o.scale,
             not ns.ModulesPage.FeatureOn("Tooltips") and "BoroUIs Tooltips sind aus. Der Schalter steht oben neben dem Titel." or nil
     end
-    local v = ns.HeadPreview.New(head, page, draw)
+    local v = ns.HeadPreview.New(head, page, draw, nil, SCENES)
     v.unit, v.item = card(v), card(v)
-    v.Part("ground", "Aussehen", nil, { "Deckkraft", "Zeilenabstand", "Zeilen anderer Addons absetzen" }):SetAllPoints(v.unit)
-    v.Part("place", "Größe und Platz"):SetAllPoints(v.item)
+    v.Part("ground", "Aussehen", nil, { "Deckkraft", "Zeilenabstand", "Zeilen anderer Addons absetzen" })
+    v.Part("place", "Größe und Platz")
     v.Part("name", "Einheiten", "Name", { "Spielernamen in Klassenfarbe", "Titel im Namen zeigen", "Realm im Namen" })
     v.Part("guild", "Einheiten", "Gilde", { "Gildenrang zeigen", "Eigene Gilde hervorheben" })
     v.Part("kind", "Einheiten", "Volk und Klasse", { "Volk und Klasse in einer Zeile", "Fraktions- und PvP-Zeile" })
