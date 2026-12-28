@@ -12,10 +12,11 @@ V.H = 144
 local TOP, BOTTOM, SIDE, GAP = 26, 10, 120, 44  -- free strips (sentence, button) and room between two frames
 local PALE = 0.35
 
--- The parts that can be clicked: key, section, name. Later ones lie on top.
+-- The parts that can be clicked: key, section, name, rows. Later ones lie on top.
 local PARTS = { { "health", "Leben" }, { "power", "Kraft" }, { "portrait", "Porträt" }, { "cast", "Zauberleiste" },
     { "auras", "Auren" }, { "debuffs", "Auren" }, { "buffs", "Auren" }, { "private", "Auren" },
-    { "name", "Texte", "Name" }, { "text", "Texte", "Lebenstext" }, { "level", "Texte", "Stufe" } }
+    { "name", "Texte", "Name", { "Name", "Namensfarbe" } },
+    { "text", "Texte", "Lebenstext", { "Lebenstext", "Zustand statt Leben" } }, { "level", "Texte", "Stufe", { "Stufe" } } }
 
 -- Why this frame does not show in the game, or nil.
 local function offReason(key)
@@ -38,20 +39,7 @@ local function figure(v, page)
         b:SetFrameLevel(fig.holder:GetFrameLevel() + 40 + i)  -- the frame's highest part lies 30 levels up
         b.plate = Theme:Plate(b, { radius = Theme.radius.control, fill = C.pitch, alpha = 0, ring = C.ctlEdge,
             keepRing = true, inset = -2 })
-        ns.DesignKit.PaintGlass(b, false, false)
-        b:SetScript("OnClick", function() page.ShowSection(p[2]) end)
-        b:SetScript("OnEnter", function(self)
-            self.over = true
-            ns.DesignKit.PaintGlass(self, false, true)
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText(L(p[3] or p[2]))
-            GameTooltip:Show()
-        end)
-        b:SetScript("OnLeave", function(self)
-            self.over = false
-            ns.DesignKit.PaintGlass(self, false, false)
-            GameTooltip:Hide()
-        end)
+        ns.HeadPreview.Link(v, page, b, p[2], p[3], p[4])
         fig.parts[p[1]] = b
     end
     return fig

@@ -54,6 +54,13 @@ Modules\Options\FlatLayout.lua
 Modules\Options\FlatNav.lua
 Modules\Options\FlatSheet.lua
 Modules\Options\FlatHead.lua
+Modules\Options\HeadPreview.lua
+Modules\Options\CastPreview.lua
+Modules\Options\AurasPreview.lua
+Modules\Options\InfoBarPreview.lua
+Modules\Options\TooltipPreview.lua
+Modules\Options\MeterPreview.lua
+Modules\Options\MinimapPreview.lua
 Modules\Options\FieldTable.lua
 Modules\Options\RowTable.lua
 Modules\Options\GeneralPage.lua

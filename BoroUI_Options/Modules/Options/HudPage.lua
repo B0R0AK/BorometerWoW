@@ -95,6 +95,7 @@ function P.Build()
             onChange = ns.Settings.RefreshNav,
             hint = "Uhr, Gold, Taschen und mehr als kleine dunkle Kacheln an einem festen Platz. Ein Klick auf ein Feld öffnet, was dazugehört." },
         buttons = { { "move", "Verschieben", 84, function() ns.BlizzardPage.MoveOne("InfoBar") end, "Die Leiste an ihren Platz ziehen" } },
+        preview = ns.InfoBarPreview.Build,
     })
     return s.finish()
 end

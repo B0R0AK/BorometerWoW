@@ -1,7 +1,8 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- The stage of the row designer: a small meter window with invented names and numbers. Its frames
+-- The stage of the row designer: a small meter window with invented names and numbers; the head of the
+-- page "Damage Meter" shows windows of the same make (MeterPreview.lua). Its frames
 -- have the parts and names of Blizzard's, so the real skin (DamageMeterSkin.lua, Entries.lua,
 -- RowDesign.lua) dresses them. Nothing is read from the damage meter.
 local DMS, Theme = ns.DamageMeterSkin, ns.Theme
@@ -106,8 +107,10 @@ local function newWindow(parent)
 end
 
 -- A window with Blizzard's head: arrow and title, session letter, gear, minimize, time.
-local function newMeter(parent)
+-- name: the skin reads the window's number from it; nil: the settings of all windows.
+local function newMeter(parent, name)
     local win = newWindow(parent)
+    if name then function win:GetName() return name end end
     win.Header = CreateFrame("Frame", nil, win)
     win.Header:SetPoint("TOPLEFT")
     win.Header:SetPoint("TOPRIGHT")
@@ -157,6 +160,9 @@ local function newBreakdown(parent)
     DMS.StageSource(win)
     return win
 end
+
+-- A window of its own beside the designer's; S.Paint fills it.
+S.NewWindow = newMeter
 
 function S.Build(canvas, mid)
     for view, make in pairs({ row = newMeter, spellRow = newBreakdown }) do
@@ -227,16 +233,17 @@ local function identity(e, i, view, class)
     e.StatusBar.Name:SetText(e:GetNameText())
 end
 
--- Draws the view ("row" | "spellRow"); ghost: a switched-off part to show faintly; dragging: a part
--- under the mouse is not cut off at the row's edge. Returns the window and its size.
-function S.Draw(view, ghost, dragging)
-    local win, bd = windows[view], view == "spellRow"
-    windows[bd and "row" or "spellRow"]:Hide()
+-- Fills a window in the view ("row" | "spellRow") with `count` rows (nil: all) and returns it and its
+-- size. ghost: a switched-off part to show faintly; dragging: a part under the mouse is not cut off
+-- at the row's edge.
+function S.Paint(win, view, ghost, dragging, count)
+    local bd = view == "spellRow"
+    count = count or ROWS
     win:Show()
     local h, w, scale = dims(view)
     local gap = layoutValue("padding") or 4
     local x, y = bd and BD or LEFT, bd and -BD or -HEAD - 2
-    local W, H = w + x + (bd and BD or RIGHT), -y + ROWS * h + (ROWS - 1) * gap + (bd and BD or 6)
+    local W, H = w + x + (bd and BD or RIGHT), -y + count * h + (count - 1) * gap + (bd and BD or 6)
     win:SetSize(W, H)
     if not bd then win.MinimizeContainer.Background:SetAlpha((layoutValue("background") or 80) / 100) end
     local amounts = AMOUNTS[S.state] or AMOUNTS.full
@@ -245,7 +252,7 @@ function S.Draw(view, ghost, dragging)
     local _, class = UnitClass("player")
     class = plainStr(class) and class or "PRIEST"
     for i, e in ipairs(win.rows) do
-        e:SetShown(i == 1 or S.state ~= "one")
+        e:SetShown(i <= count and (i == 1 or S.state ~= "one"))
         e:SetSize(w, h)
         e:ClearAllPoints()
         e:SetPoint("TOPLEFT", win, "TOPLEFT", x, y - (i - 1) * (h + gap))
@@ -270,6 +277,11 @@ function S.Draw(view, ghost, dragging)
         if part then part:SetAlpha(0.4) end
     end
     return win, W, H
+end
+-- The designer's window of a view; the other one goes.
+function S.Draw(view, ghost, dragging)
+    windows[view == "spellRow" and "row" or "spellRow"]:Hide()
+    return S.Paint(windows[view], view, ghost, dragging)
 end
 
 -- The first row carries the designer's boxes.

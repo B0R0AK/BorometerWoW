@@ -1,0 +1,175 @@
+local ns = BoroUI_NS
+local L = ns.L
+
+-- The picture in the head of the page "Tooltips": an invented player and an invented item. A drawing
+-- after the same settings as the real tooltips (Skins/Tooltips.lua, TooltipHead.lua, Modules/Tooltips);
+-- those need Blizzard's tooltip, which stays untouched.
+local V = {}
+ns.TooltipPreview = V
+local Theme = ns.Theme
+local C = Theme.color
+local PAD, GAP, WIDE = 10, 16, 21  -- room inside, between the two, width in font sizes
+local DOT = " \194\183 "
+
+-- A line: part, left text, its ink, right text, its ink.
+local function unitLines(o)
+    local mage = Theme.series[1]
+    local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS.MAGE
+    if c then mage = { c.r, c.g, c.b } end
+    local name = o.title and L("Erzmagier Borok") or "Borok"
+    if o.realm ~= "hide" then name = name .. (o.realm == "short" and " (*)" or "-Nebelforst") end
+    local out = { { "name", name, o.classColor and mage or C.text } }
+    local function add(...) out[#out + 1] = { ... } end
+    add("guild", "<Eisenwacht>", o.guildOwn and C.info or C.text, o.guildRank and L("Veteran") or nil, C.dim)
+    local kind, faction = L("Zwerg Magier"), L("Allianz")
+    if o.playerLine then
+        add("kind", kind .. (o.faction ~= "hide" and DOT .. faction or ""), C.dim)
+    else
+        add("kind", kind, C.text)
+        if o.faction ~= "hide" then add("kind", faction, o.faction == "dim" and C.dimmer or C.text) end
+    end
+    local first = #out + 1
+    if o.target then add("target", L("Ziel"), C.dim, L("DICH"), C.neg) end
+    if o.targetedBy then add("target", L("Im Ziel von"), C.dim, "Lunaria, Tannenhall", C.text) end
+    if o.mount then add("mount", L("Reittier"), C.dim, L("Schwarzer Widder"), C.text) end
+    return out, first, mage
+end
+local function itemLines(o, ids)
+    local epic = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[4]
+    epic = epic and { epic.r, epic.g, epic.b } or Theme.series[8]
+    local quiet = o.quietLines and C.dim or C.text
+    local out = { { "item", L("Haube der Eisenwacht"), epic }, { "quiet", L("Kopf"), quiet, L("Seelengebunden"), quiet },
+        { "item", "+412 " .. L("Intelligenz"), C.text } }
+    local first = #out + 1
+    if o.itemCount then out[#out + 1] = { "count", L("Im Besitz"), C.dim, "1 (" .. L("Bank") .. " 2)", C.text } end
+    if o.questItem then out[#out + 1] = { "quest", L("Benötigt für"), C.dim, L("Alte Rüstung") .. " (3/8)", C.text } end
+    if ids then out[#out + 1] = { "ids", "ID", C.dim, "212065", C.text } end
+    return out, first, epic
+end
+
+local function card(v)
+    local t = CreateFrame("Frame", nil, v.stage)
+    t.plate = Theme:Plate(t, { radius = Theme.radius.nest, grad = Theme.grad.surfTip, ring = C.hairStrong, lit = true, keepRing = true })
+    t.lines = {}
+    t.num = Theme:Text(t, 14, C.gold, "headline")
+    local function strip()
+        local s = t:CreateTexture(nil, "ARTWORK")
+        s:SetTexture(Theme.bar)
+        return s
+    end
+    t.rule, t.foot, t.track, t.health = strip(), strip(), strip(), strip()
+    return t
+end
+
+-- Paints one tooltip; number: the gold one; health: it has a health bar. Returns its size.
+local function paint(t, lines, first, ink, number, health)
+    local o, info = ns.Config:Get("tooltips"), ns.Config:Get("tipinfo")
+    local size = o.font and (tonumber(o.size) or 11) or 12
+    local w, gap, y = size * WIDE, ns.TooltipSkin.Gap(), PAD
+    local edge = o.outline ~= "all" and o.outline or nil
+    local function text(fs, head, c, s)
+        Theme:ApplyOutline(fs, head and Theme.bodyBold or Theme.body, size + (head and 2 or 0), edge, "", 1)
+        fs:SetTextColor(c[1], c[2], c[3])
+        fs:SetText(s)
+    end
+    t.rule:SetShown(o.band)
+    t.foot:Hide()
+    t.at = {}
+    for i, line in ipairs(lines) do
+        local r = t.lines[i]
+        if not r then
+            r = CreateFrame("Frame", nil, t)
+            r.left, r.right = Theme:Text(r, nil, C.text, "label"), Theme:Text(r, nil, C.text, "label")
+            r.left:SetPoint("LEFT")
+            r.right:SetPoint("RIGHT")
+            t.lines[i] = r
+        end
+        local h = math.floor((size + (i == 1 and 2 or 0)) * 1.2 + 0.5)
+        r:SetPoint("TOPLEFT", PAD, -y)
+        r:SetSize(w - PAD * 2, h)
+        text(r.left, i == 1, line[3], line[2])
+        text(r.right, false, line[5] or C.text, line[4] or "")
+        r:Show()
+        t.at[line[1]] = t.at[line[1]] or r
+        if i == first and info.foot then
+            t.foot:ClearAllPoints()
+            t.foot:SetPoint("TOPLEFT", 1, -y + 1)
+            t.foot:SetSize(w - 2, 1)
+            t.foot:SetVertexColor(C.hairStrong[1], C.hairStrong[2], C.hairStrong[3], C.hairStrong[4])
+            t.foot:Show()
+        end
+        y = y + h + gap
+        if i == 1 then
+            t.rule:ClearAllPoints()
+            t.rule:SetPoint("TOPLEFT", 1, -y + math.floor(gap / 2) + 1)
+            t.rule:SetSize(w - 2, health and 2 or 1)
+        end
+    end
+    for i = #lines + 1, #t.lines do t.lines[i]:Hide() end
+    y = y - gap + PAD
+    t:SetSize(w, y)
+    local coloured = o.edge ~= "off"
+    t.rule:SetVertexColor(ink[1], ink[2], ink[3], coloured and 0.85 or 0.2)
+    t.plate:SetFill(Theme.grad.surfTip, o.alpha)
+    -- Without the head line the ring carries the colour.
+    if o.band or not coloured then t.plate:SetRing(C.hairStrong) else t.plate:SetRing(ink, 0.85) end
+    t.num:SetPoint("RIGHT", t, "TOPRIGHT", -PAD, -PAD - math.floor((size + 2) * 0.6))
+    t.num:SetText(o.band and number or "")
+    -- The health: on the head line, at the foot or under the tooltip.
+    local on = health and o.bar ~= "off"
+    t.track:SetShown(on)
+    t.health:SetShown(on)
+    if on then
+        local below = o.bar == "below"
+        local x = below and 4 or o.band and 1 or 9
+        t.track:ClearAllPoints()
+        if below then t.track:SetPoint("TOPLEFT", t, "BOTTOMLEFT", x, -3)
+        elseif o.band then t.track:SetPoint("TOPLEFT", t.rule, "TOPLEFT")
+        else t.track:SetPoint("BOTTOMLEFT", x, 4) end
+        t.track:SetSize(w - x * 2, below and 4 or 2)
+        t.track:SetVertexColor(C.wellDeep[1], C.wellDeep[2], C.wellDeep[3], 1)
+        t.health:ClearAllPoints()
+        t.health:SetPoint("TOPLEFT", t.track, "TOPLEFT")
+        t.health:SetPoint("BOTTOMLEFT", t.track, "BOTTOMLEFT")
+        t.health:SetWidth((w - x * 2) * 0.64)
+        t.health:SetVertexColor(C.pos[1], C.pos[2], C.pos[3], 1)
+    end
+    return w, y
+end
+
+function V.Build(head, page)
+    local function draw(v)
+        local o, info, parts = ns.Config:Get("tooltips"), ns.Config:Get("tipinfo"), v.parts
+        local Over = ns.HeadPreview.Over
+        local lines, first, ink = unitLines(info)
+        local w, h1 = paint(v.unit, lines, first, ink, info.healthText and "64\194\160%" or "80", true)
+        lines, first, ink = itemLines(info, ns.Config:Get("spellids").tooltips)
+        local _, h2 = paint(v.item, lines, first, ink, "684")
+        v.unit:SetPoint("TOPLEFT")
+        v.item:SetPoint("TOPLEFT", w + GAP, 0)
+        for _, key in ipairs({ "name", "guild", "kind", "target", "mount" }) do Over(parts[key], v.unit.at[key]) end
+        for _, key in ipairs({ "quiet", "count", "quest", "ids" }) do Over(parts[key], v.item.at[key]) end
+        Over(parts.number, o.band and v.unit.num or nil)
+        Over(parts.health, v.unit.track:IsShown() and v.unit.track or nil)
+        Over(parts.font, v.item.at.item and v.item.lines[3] or nil)
+        return w * 2 + GAP, math.max(h1, h2) + (o.bar == "below" and 8 or 0), o.scale,
+            not ns.ModulesPage.FeatureOn("Tooltips") and "BoroUIs Tooltips sind aus. Der Schalter steht oben neben dem Titel." or nil
+    end
+    local v = ns.HeadPreview.New(head, page, draw)
+    v.unit, v.item = card(v), card(v)
+    v.Part("ground", "Aussehen", nil, { "Deckkraft", "Zeilenabstand", "Zeilen anderer Addons absetzen" }):SetAllPoints(v.unit)
+    v.Part("place", "Größe und Platz"):SetAllPoints(v.item)
+    v.Part("name", "Einheiten", "Name", { "Spielernamen in Klassenfarbe", "Titel im Namen zeigen", "Realm im Namen" })
+    v.Part("guild", "Einheiten", "Gilde", { "Gildenrang zeigen", "Eigene Gilde hervorheben" })
+    v.Part("kind", "Einheiten", "Volk und Klasse", { "Volk und Klasse in einer Zeile", "Fraktions- und PvP-Zeile" })
+    v.Part("target", "Einheiten", "Ziel", { "Ziel der Einheit zeigen", "Im Ziel der Gruppe zeigen" })
+    v.Part("mount", "Einheiten", "Reittier", { "Reittier zeigen" })
+    v.Part("quiet", "Gegenstände", nil, { "Nebenzeilen leiser" })
+    v.Part("count", "Gegenstände", "Im Besitz", { "Anzahl im Besitz" })
+    v.Part("quest", "Gegenstände", "Quest", { "Passende Quest zeigen" })
+    v.Part("ids", "Auren und IDs", nil, { "IDs zeigen" })
+    v.Part("font", "Schrift")
+    v.Part("number", "Aussehen", "Zahl im Kopf", { "Kopfzeile mit Linie", "Leben in Prozent" })
+    v.Part("health", "Aussehen", "Lebensbalken", { "Lebensbalken" })
+    return v
+end

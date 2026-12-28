@@ -180,7 +180,8 @@ end
 -- its page: row:GetParent()).
 local hoverers = {}
 function F.OnHover(fn) hoverers[#hoverers + 1] = fn end
-local function hover(cell, on)
+-- The light plate of a row.
+function F.Light(cell, on)
     if on and not cell.wash then
         cell.wash = CreateFrame("Frame", nil, cell)
         cell.wash:SetPoint("TOPLEFT", -11, 1)
@@ -189,6 +190,9 @@ local function hover(cell, on)
         Theme:Plate(cell.wash, { radius = Theme.radius.nest, fill = C.hair, ring = false })
     end
     if cell.wash then cell.wash:SetShown(on) end
+end
+local function hover(cell, on)
+    F.Light(cell, on)
     for _, fn in ipairs(hoverers) do fn(cell, on) end
 end
 

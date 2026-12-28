@@ -355,6 +355,7 @@ local function build()
                 or "Blizzards eingebautes Meter in BoroUIs Farben und Flächen" },
         buttons = buttons,
         onArea = function(k) Options.area, target = k, tonumber(k) end,
+        preview = not details and ns.MeterPreview.Build or nil,
     })
     local move = head.buttons.move
     if move then

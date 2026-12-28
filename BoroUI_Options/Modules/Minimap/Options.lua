@@ -390,6 +390,7 @@ local function build()
             hint = "Eckige Karte mit Kopfleiste, Knöpfen und Addon-Tasche. Ein- und Ausschalten wirkt nach /reload." },
         buttons = { { "move", "Verschieben", 84, function() ns.BlizzardPage.MoveOne("Minimap") end,
             "Die Karte mit ihrer Kopfleiste an ihren Platz ziehen" } },
+        preview = ns.MinimapPreview.Build,
     })
     return s.finish()
 end
