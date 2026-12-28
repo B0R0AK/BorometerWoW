@@ -286,6 +286,7 @@ function P.Build()
     s.custom(tileGrid(s, f))
     s.section("Geändert gegenüber der Vorgabe", "Deine eigenen Werte, einzeln zurück")
     f.changed = s.custom(ns.ChangedList.Build(s, f))
+    f.changed.flatCell.keep = true  -- stays under "Geändert"
     s.section("Hinweise", "Was auf ein Neuladen wartet, und was ein anderes Addon übernommen hat")
     s.custom(noticeList(s, f))
     ns.FlatHead.Attach(s, f, { title = "Übersicht", reset = false, preview = function(head) return headBar(s, f, head) end })

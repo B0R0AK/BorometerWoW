@@ -20,6 +20,7 @@ function N.Attach(f, nameOf, refresh, layout)
         end
         if not nameOf[key] or f.area == key then return end
         f.area = key
+        if key ~= f.shared then f.window = key end
         for _, sec in ipairs(sections) do sec.areaLabel = #f.areas > 1 and L(nameOf[key]) or nil end
         if f.onArea then f.onArea(key) end
         refresh()
@@ -31,15 +32,22 @@ function N.Attach(f, nameOf, refresh, layout)
         refresh()
         layout()
     end
-    -- Runs fn as if that window were picked: getters and setters follow the picked one.
+    f.window = f.area ~= f.shared and f.area or nil  -- the window picked last
+    for _, a in ipairs(f.areas) do if not f.window and a.key ~= f.shared then f.window = a.key end end
+    -- Runs fn as if that window were picked: getters and setters follow the picked one. quiet: the head stays as it is.
     function f.At(key, fn)
         local was = f.area
         if key == nil or key == was then return fn() end
-        f.area = key
+        f.area, f.quiet = key, true
         if f.onArea then f.onArea(key) end
         local ok, v = pcall(fn)
         f.area = was
-        if f.onArea then f.onArea(was) end
+        if f.onArea then
+            -- A page remembers its last window also under "Für alle".
+            if was == f.shared and f.window then f.onArea(f.window) end
+            f.onArea(was)
+        end
+        f.quiet = nil
         if not ok then error(v, 0) end
         return v
     end
@@ -50,6 +58,8 @@ function N.Attach(f, nameOf, refresh, layout)
             sec = nil
             for _, other in ipairs(sections) do if other.key == key then sec = other end end
         end
+        -- "Geändert" hides the section: show it.
+        if sec and not sec.exists and ns.SettingsWindow.Only() then ns.SettingsWindow.SetAll(ns.SettingsWindow.All()) end
         if not (sec and sec.exists) then return end
         if sec.area then f.area = sec.area end
         if f.small then
@@ -57,14 +67,15 @@ function N.Attach(f, nameOf, refresh, layout)
             layout()
         end
         f.marked = sec
-        ns.Settings.ScrollTo(-(sec.y or 0) - 4 + (f.gateOffset or 0), sec.head)
+        ns.Settings.ScrollTo(-(sec.y or 0) - 4 + (f.gateOffset or 0), sec.card)
         if f.onCount then f.onCount() end
     end
     -- The section at the top of the view.
     function f.SectionAt(scroll)
         local found
         for _, sec in ipairs(sections) do
-            if sec.visible and (not found or -sec.y <= scroll + 30) then found = sec end
+            -- Of two cards side by side the left one.
+            if sec.visible and (not found or -sec.y <= scroll + 30 and sec.y ~= found.y) then found = sec end
         end
         return found
     end
@@ -80,6 +91,7 @@ function N.Attach(f, nameOf, refresh, layout)
     -- Search: picks a window that has the row, switches to "Alles" if it needs that.
     function f.RevealObj(obj)
         local cell = f.CellOf(obj)
+        if ns.SettingsWindow.Only() then ns.SettingsWindow.SetAll(ns.SettingsWindow.All()) end
         if not cell.sec then
             for _, sec in ipairs(sections) do
                 if sec.head == obj then f.smallSec, f.area = sec, sec.area or f.area end
@@ -106,6 +118,7 @@ function N.Attach(f, nameOf, refresh, layout)
             for fn in pairs(redraw) do fn() end
             refresh()
         end)
+        if ns.SettingsWindow.Only() then layout() end
     end
     -- Under the gate of a switched-off module (Settings.lua) only the free sections show, whole.
     function f.HasFree() return next(f.freeAreas) ~= nil end

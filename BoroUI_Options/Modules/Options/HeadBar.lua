@@ -1,12 +1,12 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- The settings window's top bar (search, "Einfach / Alles", undo, picking in the game, edit mode,
+-- The settings window's top bar (search, "Einfach / Alles / Geändert", undo, picking in the game, edit mode,
 -- "Klein") and its foot.
 local Settings, UI, Theme = ns.Settings, ns.UI, ns.Theme
 local C = Theme.color
 local wide = {}          -- parts the small window leaves out
-local level, small       -- the switch "Einfach / Alles", the button "Klein"
+local level, small       -- the switch "Einfach / Alles / Geändert", the button "Klein"
 
 local function tooltip(b, title, text)
     b:HookScript("OnEnter", function(self)
@@ -48,15 +48,16 @@ function Settings.BuildBar(frame, over, buildSearch, footH, barH)
     redo:SetWidth(90)
     redo:SetPoint("RIGHT", pick, "LEFT", -6, 0)
 
-    -- "Einfach" shows the everyday settings of a page, "Alles" every one.
-    level = UI.Choice(over, { { false, "Einfach" }, { true, "Alles" } }, Win.All, Win.SetAll)
+    -- "Einfach" shows the everyday settings of a page, "Alles" every one, "Geändert" those that differ.
+    level = UI.Choice(over, { { false, "Einfach" }, { true, "Alles" }, { "changed", "Geändert" } }, Win.View, Win.SetView)
     level:SetPoint("RIGHT", undo, "LEFT", -10, 0)
     level:EnableMouse(true)
     tooltip(level, "Einfach oder alles", function()
         return level.disabled and "Diese Seite zeigt immer alles." or "Einfach: was man im Alltag braucht. Alles: jede Einstellung. Die Suche findet immer alles."
     end)
     for _, b in ipairs(level.items) do
-        tooltip(b, "Einfach oder alles", "Einfach: was man im Alltag braucht. Alles: jede Einstellung. Die Suche findet immer alles.")
+        if b.value == "changed" then tooltip(b, "Nur Geändertes", "Zeigt auf jeder Seite nur, was du gegenüber der Vorgabe geändert hast.")
+        else tooltip(b, "Einfach oder alles", "Einfach: was man im Alltag braucht. Alles: jede Einstellung. Die Suche findet immer alles.") end
     end
     -- The search takes the room that is left.
     local search = buildSearch(side)

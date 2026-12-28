@@ -42,6 +42,7 @@ local function scale(s, f)
         s.refresh()
         apply()
     end, { edit = true }))
+    step.late = true
     s.note("Gilt für die ganze Benutzeroberfläche, auch für Blizzards Fenster")
     -- Changed: BoroUI sets the scale. The default is Blizzard's slider.
     s.mark({ get = function() return o().mode ~= "off" and o().value or false end,
@@ -122,7 +123,7 @@ function P.Build()
 
     s.section("Dieses Fenster")
     s.row("Größe der Einstellungen", UI.Stepper(f, cfgGet("elementScale", "settings"), cfgSet("elementScale", "settings"),
-        0.5, 2, 0.05, pct, function() if ns.UIScale then ns.UIScale:ApplyElements() end end))
+        0.5, 2, 0.05, pct, function() if ns.UIScale then ns.UIScale:ApplyElements() end end)).late = true
     s.note("Minimap und Addon-Tasche, Damage Meter, Einheitenfenster, Buffs und Leisten: auf ihren Seiten oder im Edit Mode")
 
     T.EditMode(s, f)

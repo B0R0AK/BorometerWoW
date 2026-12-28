@@ -42,26 +42,58 @@ function X.Watch(shown, done)
     end, X)
 end
 
+-- Changed rows per built page, for the sidebar.
+X.counts = {}
+
+-- Runs fn(cell, area, i) for every changed row of a page over all its windows, and counts them.
+local function each(f, fn)
+    local n = 0
+    for i = 1, math.max(1, #f.areas) do
+        local area = f.areas[i] and f.areas[i].key
+        f.At(area, function()
+            for _, cell in ipairs(f.cells) do
+                -- A row for all windows counts once.
+                if cell.src and (cell.only and cell.only[area] or not cell.only and i == 1) and Row.IsChanged(cell, area) then
+                    n = n + 1
+                    if fn then fn(cell, area, i) end
+                end
+            end
+        end)
+    end
+    X.counts[f.key] = n
+end
+
+-- A page read its values again: its number in the sidebar follows a moment later, once for many changes.
+local due, waiting = {}, false
+function X.Soon(f)
+    if not f.key then return end
+    due[f.key] = f
+    if waiting then return end
+    waiting = true
+    C_Timer.After(0.2, function()
+        waiting = false
+        for key, page in pairs(due) do
+            due[key] = nil
+            each(page)
+        end
+        ns.Settings.PaintCounts()
+    end)
+end
+
 -- { f, key, cell, area } for every changed row, in the order of the sidebar.
 function X.Rows()
     local out = {}
     for _, p in ipairs(ns.Settings.PAGES) do
         local f = not p.header and ns.Settings.Page(p[1])
         if f and f.flat then
-            for i = 1, math.max(1, #f.areas) do
-                local area = f.areas[i] and f.areas[i].key
-                f.At(area, function()
-                    for _, cell in ipairs(f.cells) do
-                        -- A row for all windows counts once.
-                        if cell.src and (cell.only and cell.only[area] or not cell.only and i == 1) and Row.IsChanged(cell, area) then
-                            out[#out + 1] = { f = f, key = p[1], cell = cell, area = area, page = L(p[2]),
-                                window = #f.areas > 1 and cell.only and L(f.areas[i].label) or nil, value = Row.ValueText(cell) }
-                        end
-                    end
-                end)
-            end
+            each(f, function(cell, area, i)
+                out[#out + 1] = { f = f, key = p[1], cell = cell, area = area, page = L(p[2]),
+                    window = #f.areas > 1 and cell.only and L(f.areas[i].label) or nil, value = Row.ValueText(cell) }
+            end)
+            due[p[1]] = nil
         end
     end
+    ns.Settings.PaintCounts()
     return out
 end
 

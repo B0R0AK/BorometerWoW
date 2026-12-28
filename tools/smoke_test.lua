@@ -37368,11 +37368,11 @@ test("flat row: mouse wheel, fine steps, typing, scrolling goes first", function
         S.clock = S.clock + 1
         fire(hot, "OnMouseWheel", 1)
         assert(o.width == width + 9, "after a moment the number again")
-        -- A double click types a number; a percentage is typed as one.
+        -- A click types a number; a percentage is typed as one.
         o.scale = 1
         f:Refresh()
         if s.hot then
-            fire(s.hot, "OnDoubleClick")
+            fire(s.hot, "OnClick")
             assert(s.typeBox.shown and s.typeBox.text == "100", "typed over: " .. tostring(s.typeBox.text))
             s.typeBox.text = "85"
             s.typeBox.scripts.OnEnterPressed(s.typeBox)
@@ -37381,6 +37381,257 @@ test("flat row: mouse wheel, fine steps, typing, scrolling goes first", function
         o.width, o.scale = width, scale
         ns.OwnFramesModule:ApplyChanged()
         f:Refresh()
+    end)
+end)
+
+test("cards: every section on every page has one, rows stay inside, none overlap, short ones share a line", function()
+    fresh(function()
+        local shared = 0
+        for _, all in ipairs({ false, true }) do
+            ns.SettingsWindow.SetAll(all)
+            for _, p in ipairs(St.PAGES) do
+                local f = not p.header and St.EnsurePage(p)
+                if f and f.flat then
+                    for _, w in ipairs({ 648, 588, 1100, 296 }) do
+                        f.SetSheetWidth(w, w < 300)
+                        local last, bottom
+                        for _, sec in ipairs(f.sections) do
+                            local at = p[1] .. " " .. w .. " " .. sec.key
+                            assert(sec.card.shown == sec.visible and sec.head.shown == sec.visible, at)
+                            if sec.visible then
+                                local x, y = sec.card.points[1][4], sec.card.points[1][5]
+                                assert(x >= 0 and x + sec.card.w <= w, at .. ": inside the page")
+                                if last and last.y == sec.y then
+                                    shared = shared + 1
+                                    assert(x >= last.card.w + 12 and last.card.h == sec.card.h and w > 600, at .. ": beside")
+                                elseif last then assert(-y >= bottom + 12, at .. ": below the last card") end
+                                last, bottom = sec, -y + sec.card.h
+                                for _, c in ipairs(sec.cells) do
+                                    if c.shown then
+                                        local cx, cy = c.points[1][4], c.points[1][5]
+                                        assert(cx >= x + 12 and cx + c.w <= x + sec.card.w and -cy + c.h <= bottom, at .. ": " .. tostring(c.name))
+                                    end
+                                end
+                                assert(sec.head.sign.sign and sec.head.text.text == ns.Theme.Upper(sec.title), at .. ": sign and title")
+                            end
+                        end
+                    end
+                    f.SetSheetWidth(648, false)
+                end
+            end
+        end
+        assert(shared > 0, "two cards side by side somewhere")
+    end)
+end)
+
+test("cards: the number of changed rows stands in the head, in gold, only when there are some", function()
+    fresh(function()
+        local f = open("ownframes", "tot")
+        local cell, sec = cellOf(f, "Breite"), sectionOf(f, "Größe und Platz")
+        f.ResetRows(f.head.reset)
+        local count = sec.head.count
+        assert(count.text == "" and count.tc[1] == ns.Theme.color.gold[1], "nothing changed: no number")
+        cell.control.Commit(cell.control.get() + 7)
+        assert(count.text == ns.L("%d geändert"):format(1), "one: " .. tostring(count.text))
+        fire(cell, "OnMouseUp", "RightButton")
+        assert(count.text == "", "back: gone")
+    end)
+end)
+
+test("slider: dragged in steps inside its limits, one step to undo; a scale waits for the release", function()
+    fresh(function()
+        local f = open("ownframes", "focus")
+        local o = ns.OwnFramesModule.FrameConfig("focus")
+        local width = o.width
+        local c = cellOf(f, "Breite").control
+        local bar, range = c.slider, nil
+        assert(bar and bar.kind == "Slider" and bar.min == c.min and bar.max == c.max, "the limits of the row")
+        assert(not c.minus.shown and not c.plus.shown and bar.value == width and not bar.scripts.OnUpdate, "at the stored value, no OnUpdate")
+        ns.MenuUndo.Clear()
+        S.runTimers()
+        S.clock = S.clock + 5
+        local function drag(v) bar.scripts.OnValueChanged(bar, v, true) end
+        bar.scripts.OnValueChanged(bar, 111, false)
+        S.runTimers()
+        assert(o.width == width, "the page itself moves the knob: nothing is stored")
+        drag(width + 3)
+        assert(o.width == width and c.value.text == c.fmt(width + 3), "the number at once")
+        S.runTimers()
+        assert(o.width == width + 3, "the value a moment later")
+        S.clock = S.clock + 5
+        drag(width + 6)
+        drag(width + 9)
+        bar.scripts.OnMouseUp(bar)
+        assert(o.width == width + 9 and ns.MenuUndo.Count() == 1, "one drag, one step: " .. ns.MenuUndo.Count())
+        S.runTimers()
+        drag(c.max + 500)
+        bar.scripts.OnMouseUp(bar)
+        assert(o.width == c.max, "never past the limit")
+        S.mouseDown = "RightButton"
+        drag(c.min)
+        S.mouseDown = nil
+        bar.scripts.OnMouseUp(bar)
+        assert(o.width == c.max, "the right button does not drag")
+        o.width = width
+        f:Refresh()
+        assert(bar.value == width, "follows the stored value")
+        c:SetEnabled(false)
+        drag(width + 9)
+        bar.scripts.OnMouseUp(bar)
+        c:SetEnabled(true)
+        assert(o.width == width, "greyed out: nothing")
+        ns.OwnFramesModule:ApplyChanged()
+        -- The window's own scale: only on release.
+        local g = open("general")
+        local es = ns.Config:Get("elementScale")
+        local was = es.settings
+        local s = cellOf(g, "Größe der Einstellungen").control
+        s.slider.scripts.OnValueChanged(s.slider, 1.25, true)
+        S.runTimers()
+        assert(es.settings == was, "not while dragging")
+        s.slider.scripts.OnMouseUp(s.slider)
+        assert(math.abs(es.settings - 1.25) < 0.001, "on release")
+        es.settings = was
+        ns.UIScale:ApplyElements()
+        -- No sensible limits: the number field stays.
+        local plain = UI.Stepper(g, function() return 5 end, function() end, 0, 100000, 1, tostring)
+        assert(ns.OptionSlider.Attach(plain) == nil and plain.plus.shown, "a number field")
+    end)
+end)
+
+test("sidebar: a sign per page and the number of changed settings of the pages built so far", function()
+    fresh(function()
+        local f = open("ownframes", "tot")
+        for key, nav in pairs(St.navs) do assert(nav.sign.sign == ns.Signs.PAGES[key], key .. ": a sign") end
+        local nav, cell = St.navs.ownframes, cellOf(f, "Breite")
+        f.ResetRows(f.head.reset)
+        S.runTimers()
+        local before = ns.ChangedList.counts.ownframes
+        assert(nav.count.text == (before > 0 and tostring(before) or ""), "counted")
+        f.ShowSection("Texte")
+        cell.control.Commit(cell.control.get() + 5)
+        assert(ns.ChangedList.counts.ownframes == before, "a moment later")
+        S.runTimers()
+        assert(nav.count.text == tostring(before + 1) and nav.count.tc[1] == ns.Theme.color.gold[1], "one more")
+        assert(f.area == "tot" and f.marked.key == "Texte", "counting leaves the page as it is")
+        local n = 0
+        for _, r in ipairs(ns.ChangedList.Rows()) do if r.key == "ownframes" then n = n + 1 end end
+        assert(n == before + 1, "the same number as in the list of the overview")
+        f.ResetRows(f.head.reset)
+        S.runTimers()
+        assert(ns.ChangedList.counts.ownframes == before)
+    end)
+end)
+
+test("filter: 'Geändert' leaves only changed rows and their cards, a sentence without any; not in the profile", function()
+    fresh(function(o)
+        local W = ns.SettingsWindow
+        local f = open("ownframes", "tot")
+        f.ResetRows(f.head.reset)
+        local cell = cellOf(f, "Breite")
+        cell.control.Commit(cell.control.get() + 5)
+        local button = St.level.items[3]
+        button.scripts.OnClick(button)
+        assert(W.Only() and button.active and o.all ~= true, "on")
+        for k, v in pairs(o) do assert(v ~= "changed", "not stored: " .. k) end
+        for _, c in ipairs(f.cells) do
+            assert(not c.shown or c.changed or c.isSub, "unchanged and in sight: " .. tostring(c.name))
+        end
+        assert(cell.shown and sectionOf(f, "Größe und Platz").card.shown and not sectionOf(f, "Texte").card.shown, "one card")
+        -- Put back by a right click: the row goes; undone: it is there again.
+        S.clock = S.clock + 5
+        fire(cell, "OnMouseUp", "RightButton")
+        assert(not cell.shown and f.empty.shown, "nothing left: a sentence")
+        ns.MenuUndo.Undo()
+        assert(cell.shown and not f.empty.shown, "undone: back")
+        -- A way to a hidden section or row switches the filter off.
+        f.ShowSection("Texte")
+        assert(not W.Only() and sectionOf(f, "Texte").visible, "a jump shows everything")
+        W.SetOnly(true)
+        St:GoTo({ key = "ownframes", area = "tot", obj = cellOf(f, "Schriftgröße") })
+        assert(not W.Only() and cellOf(f, "Schriftgröße").shown, "the search too")
+        W.SetOnly(true)
+        local v = open("overview")
+        assert(v.changed.flatCell.shown and not sectionOf(v, "Elemente").card.shown, "the overview keeps its list of changes")
+        BorometerSettings:Hide()
+        assert(not W.Only(), "off when the window opens again")
+        open("ownframes", "tot")
+        f.ResetRows(f.head.reset)
+    end)
+end)
+
+test("a page's preview stands in the head and does not scroll", function()
+    fresh(function()
+        for _, key in ipairs({ "ownframes", "look" }) do
+            local f = open(key)
+            local at = f.head.preview
+            while at and at ~= f.head do at = at.parent end
+            assert(f.head.preview.shown and at == f.head, key .. ": part of the head")
+            while at do
+                assert(at ~= St.Body(), key .. ": outside what scrolls")
+                at = at.parent
+            end
+        end
+    end)
+end)
+
+test("row under the mouse: a light plate, also over its control; a page can listen", function()
+    fresh(function()
+        local f = open("ownframes", "tot")
+        local cell, seen = cellOf(f, "Breite"), {}
+        ns.FlatRow.OnHover(function(row, on) if row == cell then seen[#seen + 1] = on end end)
+        fire(cell, "OnEnter")
+        assert(cell.wash.shown and seen[1] == true, "light")
+        fire(cell, "OnLeave")
+        assert(not cell.wash.shown and seen[2] == false, "gone")
+        -- Over the slider too: the row listens to the parts of its control.
+        local c = UI.Stepper(f, function() return 5 end, function() end, 0, 10, 1, tostring)
+        local row = ns.FlatRow.Cell(f, "x", function() end)
+        function c:GetChildren() return self.slider end
+        local make = CreateFrame
+        CreateFrame = function(kind, ...)
+            local w = make(kind, ...)
+            w.GetObjectType = function() return kind end
+            return w
+        end
+        ns.FlatRow.Fill(row, c, "x")
+        CreateFrame = make
+        fire(c.slider, "OnEnter")
+        assert(row.wash.shown and c.slider.hover, "light and a bright knob")
+        fire(c.slider, "OnLeave")
+        assert(not row.wash.shown and not c.slider.hover)
+        row:Hide()
+    end)
+end)
+
+test("motion: scrolling glides and ends, quick turns add up, a new page fades in, a jump blinks", function()
+    fresh(function()
+        local M, moved = ns.SettingsMotion, 0
+        local at = 0
+        local box = { GetVerticalScroll = function() return at end, SetVerticalScroll = function(_, v) at = v end }
+        S.clock = S.clock + 5
+        M.Scroll(box, 100, function() moved = moved + 1 end)
+        assert(at == 0 and M.Goal() == 100, "starts")
+        S.clock = S.clock + M.GLIDE / 2
+        S.update(0.01)
+        assert(at > 50 and at < 100, "on the way, fast first: " .. at)
+        S.clock = S.clock + M.GLIDE
+        S.update(0.01)
+        assert(at == 100 and M.Goal() == nil and moved == 2, "there")
+        S.update(0.01)
+        assert(moved == 2, "nothing runs any more")
+        local f = open("ownframes", "tot")
+        St.Body().fadeIn.playing = false
+        open("ownframes")
+        assert(not St.Body().fadeIn.playing, "the same page: no fade")
+        open("look")
+        assert(St.Body().fadeIn.playing, "another page fades in")
+        open("ownframes", "tot")
+        M.flash:Hide()
+        f.ShowSection("Texte")
+        assert(M.flash.shown and M.flash.points[1][2] == sectionOf(f, "Texte").card, "a jump lights the card up")
+        St:GoTo({ key = "ownframes", area = "tot", obj = cellOf(f, "Breite") })
+        assert(M.flash.points[1][2] == cellOf(f, "Breite"), "the search the row")
     end)
 end)
 

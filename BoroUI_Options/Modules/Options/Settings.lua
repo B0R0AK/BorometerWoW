@@ -5,6 +5,7 @@ local L = ns.L
 -- on first use.
 local Settings = {}
 ns.Settings = Settings
+local Motion = ns.SettingsMotion
 local Theme = ns.Theme
 local C = Theme.color
 local R = Theme.radius
@@ -12,7 +13,7 @@ local R = Theme.radius
 -- Padding; the window's size is SettingsWindow.lua's. PAGE: width of the card that stands in for a
 -- page (the gate). RAIL: width of the sidebar with its gap.
 local PAGE, PAD = 666, 20
-local RAIL, TITLE, STATUS, GAP, HEAD = 190, 38, 26, 8, 66
+local RAIL, TITLE, STATUS, GAP, HEAD = 210, 38, 26, 8, 66
 local frame, title, hint, scroll, body, current
 local navs, built = {}, {}
 
@@ -185,7 +186,7 @@ local function ensurePage(p)
     f = p[4]()
     if not f then return nil end
     f:SetPoint("TOPLEFT", 0, 0)
-    built[p[1]] = f
+    built[p[1]], f.key = f, p[1]
     f:Hide()
     return f
 end
@@ -317,6 +318,7 @@ local function showGate(p, reason, addon, free)
     gate:SetPoint("TOPLEFT", 0, -2)
     gate:Show()
     body:SetHeight(gh + 10)
+    Motion.Stop()
     scroll:SetVerticalScroll(0)
     return gh
 end
@@ -336,6 +338,14 @@ local function refreshNav()
 end
 
 Settings.RefreshNav = refreshNav  -- the overview has the same switches
+
+-- The number of changed settings behind each page built so far (ChangedList.lua).
+function Settings.PaintCounts()
+    for key, nav in pairs(navs) do
+        local n = ns.ChangedList.counts[key] or 0
+        nav.count:SetText(n > 0 and tostring(n) or "")
+    end
+end
 
 local showGroup  -- below, with the sidebar
 local flat  -- the open page; nil while the gate stands in its place
@@ -380,22 +390,25 @@ end
 function Settings.Wheel(delta)
     if not scroll then return end
     Settings.wheelAt = GetTime()
-    local range = scroll:GetVerticalScrollRange() or 0
-    scroll:SetVerticalScroll(math.max(0, math.min(range, Settings.Scroll() - delta * 40)))
     if flat then flat.marked = nil end
-    scrolled()
+    -- Quick turns add up.
+    Settings.ScrollTo((Motion.Goal() or Settings.Scroll()) - delta * 60)
 end
 -- y: from the top of the page; obj, if given, lights up.
-local lightUp  -- below, with the search
 function Settings.ScrollTo(y, obj)
     if scroll.UpdateScrollChildRect then scroll:UpdateScrollChildRect() end
-    scroll:SetVerticalScroll(math.max(0, math.min(scroll:GetVerticalScrollRange() or 0, y)))
-    scrolled()
-    if obj then lightUp(obj) end
+    Motion.Scroll(scroll, math.max(0, math.min(scroll:GetVerticalScrollRange() or 0, y)), scrolled)
+    if obj then Motion.Flash(body, obj) end
+end
+-- At once, for another page.
+local function toTop()
+    Motion.Stop()
+    scroll:SetVerticalScroll(0)
 end
 local function showPage(key)
     if Settings.searchResults then Settings.searchResults:Hide() end
     local p = page(key) or PAGES[2]
+    if current ~= p[1] then Motion.FadeIn(body) end
     current = p[1]
     refreshNav()
     for k, nav in pairs(navs) do nav:SetActive(k == (p.under or current)) end
@@ -438,8 +451,9 @@ local function showPage(key)
     f.head:Show()
     Settings.Fit()
     if f.Refresh then f:Refresh() end
+    if ns.SettingsWindow.Only() then f.Relayout() end  -- its rows may have changed since
     body:SetHeight(math.max(1, f:GetHeight() or 0))
-    scroll:SetVerticalScroll(0)
+    toTop()
 end
 
 -- The open page's entry in PAGES.
@@ -592,37 +606,6 @@ function Settings:Search(query, skip)
     return out, #hits
 end
 
-local flash
-lightUp = function(obj)
-    if not flash then
-        flash = CreateFrame("Frame", nil, body)
-        flash.plate = Theme:Plate(flash, { radius = R.nest, fill = C.pickWash, ring = C.gold })
-        local ag = flash:CreateAnimationGroup()
-        local a = ag:CreateAnimation("Alpha")
-        a:SetFromAlpha(1)
-        a:SetToAlpha(0)
-        a:SetDuration(0.9)
-        a:SetStartDelay(1.1)
-        ag:SetScript("OnFinished", function() flash:Hide() end)
-        flash.anim = ag
-    end
-    flash:ClearAllPoints()
-    if obj.isTile then  -- not the whole line: other tiles stand beside it
-        flash:SetPoint("TOPLEFT", obj, "TOPLEFT", -4, 4)
-        flash:SetPoint("BOTTOMRIGHT", obj, "BOTTOMRIGHT", 4, -4)
-    else
-        flash:SetPoint("TOPLEFT", body, "TOPLEFT", -6, 0)
-        flash:SetPoint("RIGHT", body, "RIGHT", 4, 0)
-        flash:SetPoint("TOP", obj, "TOP", 0, 5)
-        flash:SetPoint("BOTTOM", obj, "BOTTOM", 0, -5)
-    end
-    flash:SetFrameLevel(body:GetFrameLevel() + 1)
-    flash:SetAlpha(1)
-    flash:Show()
-    flash.anim:Stop()
-    flash.anim:Play()
-end
-
 -- Opens a hit.
 function Settings:GoTo(e)
     if not e then return end
@@ -634,19 +617,13 @@ function Settings:GoTo(e)
     local obj = e.obj.flatRow or f.CellOf(e.obj)
     if obj.full and not obj.isSub then obj = e.obj end
     local bt, ot = body:GetTop(), obj:GetTop()
-    if bt and ot then
-        if scroll.UpdateScrollChildRect then scroll:UpdateScrollChildRect() end
-        local range = scroll:GetVerticalScrollRange() or 0
-        scroll:SetVerticalScroll(math.max(0, math.min(range, bt - ot - 40)))
-        scrolled()
-    end
-    lightUp(obj)
+    if bt and ot then Settings.ScrollTo(bt - ot - 40, obj) else Motion.Flash(body, obj) end
 end
 
--- Sidebar row of a page: quiet text, the open page on a gold field. icon: a group's symbol.
+-- Sidebar row of a page: sign, name, the number of changed settings; the open page on a gold field.
 local NAV_H, NAV_W = 19, RAIL - GAP * 2 - 12
 local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\"
-local function navButton(parent, label, key, icon)
+local function navButton(parent, label, key)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(NAV_W, NAV_H)
     -- The open page: a quiet gold field with a short stroke at its left.
@@ -659,24 +636,22 @@ local function navButton(parent, label, key, icon)
     b.wash = Theme:Plate(b, { radius = R.control, fill = C.tintSoft, ring = false, base = 1 })
     b.fs = Theme:Text(b, nil, C.inkSoft, "label")
     b.fs:SetPoint("LEFT", 28, 0)
-    -- One line that ends before the switch.
-    b.fs:SetWidth(NAV_W - 28 - 34)
+    -- One line that ends before number and switch.
+    b.fs:SetWidth(NAV_W - 28 - 54)
     b.fs:SetJustifyH("LEFT")
     b.fs:SetWordWrap(false)
     b.fs:SetText(L(label))
-    if icon then
-        b.icon = b:CreateTexture(nil, "ARTWORK")
-        b.icon:SetTexture(MEDIA .. "nav-" .. icon .. ".tga")
-        b.icon:SetSize(14, 14)
-        b.icon:SetPoint("LEFT", 8, 0)
-    end
+    b.sign = ns.Signs.New(b, ns.Signs.PAGES[key])
+    b.sign:SetPoint("LEFT", 8, 0)
+    b.count = Theme:Text(b, nil, C.gold, "labelBold")
+    b.count:SetPoint("RIGHT", -36, 0)
     local function paint()
         local ink = b.active and C.lite or (b.hover and C.inkHi or (b.muted and C.dimmer or C.inkSoft))
         b.on:SetShown(b.active and true or false)
         b.mark:SetShown(b.active and true or false)
         b.wash:SetShown(b.hover and not b.active or false)
         Theme:SetRole(b.fs, b.active and "labelBold" or "label", ink)
-        if b.icon then b.icon:SetVertexColor(ink[1], ink[2], ink[3], 1) end
+        b.sign:SetInk(ink)
     end
     function b:SetActive(v) self.active = v and true or false paint() end
     function b:SetMuted(v) self.muted = v and true or false paint() end
@@ -718,10 +693,6 @@ local function navToggle(b, p)
     toggleStart[p[1]] = toggleOn(p)
     t:Paint()
     b.toggle = t
-    -- The name ends before the switch.
-    b.fs:SetPoint("RIGHT", t, "LEFT", -4, 0)
-    b.fs:SetJustifyH("LEFT")
-    b.fs:SetWordWrap(false)
 end
 
 -- Sidebar head of a group: symbol, name in capitals, a sign that tells folded from open.
@@ -841,7 +812,7 @@ local function build()
         end)
         for _, p in ipairs(g.pages) do
             if not p.under and not (p.hide and p.hide()) then
-                navs[p[1]] = navButton(bar, p[2], p[1], #g.pages == 1 and g.icon or nil)
+                navs[p[1]] = navButton(bar, p[2], p[1])
                 if p.toggle then navToggle(navs[p[1]], p) end
             end
         end
@@ -898,7 +869,7 @@ function Settings:Open(key, area)
     showPage(key or current or "overview")
     local f = area and built[current]
     if f then
-        scroll:SetVerticalScroll(0)  -- first: the page may scroll on to a section
+        toTop()  -- first: the page may scroll on to a section
         f.SetArea(area)
         if not (f.spots[area] or f.places[area]) then f.ShowSection(area) end  -- ignored when the area is a window
     end
@@ -924,7 +895,7 @@ function Settings.OpenPage(key, area)
         for _, a in ipairs(f.areas) do
             if a.key == area then
                 f.SetArea(area)
-                scroll:SetVerticalScroll(0)
+                toTop()
                 break
             end
         end

@@ -17,7 +17,7 @@ S.own = {
     ApplyChanged = true, ApplyElements = true, ApplyHidden = true, ApplyInset = true, ApplyModes = true,
     ApplyOutline = true, ApplyShadow = true, Arm = true, Arrange = true, At = true, Attach = true,
     Backup = true, Backups = true, Band = true, BarChoices = true, BarFile = true, BarPath = true,
-    Box = true, Build = true, CellOf = true, CheckBox = true, Code = true, Config = true,
+    Box = true, Build = true, CellOf = true, CheckBox = true, Code = true, Commit = true, Config = true,
     Copy = true, CopyProfile = true, DecodeProfile = true, Defaults = true, Defer = true,
     DeleteBackup = true, DeleteProfile = true, Disarm = true, DispelColorMap = true, Display = true,
     Draw = true, DropdownGroup = true, DuplicateProfile = true, DynHeight = true,
@@ -25,7 +25,7 @@ S.own = {
     Every = true, ExportProfile = true, Field = true, Fill = true, Filter = true, Fit = true, FitTo = true,
     FitWidth = true, Flags = true, Flush = true, FontChoices = true, FontObject = true, FontPath = true,
     Full = true, GoTo = true, Hairline = true, Heading = true, Hold = true, Holder = true,
-    ImportProfile = true, Info = true, InlineGroup = true, KeepTop = true, Later = true, Layout = true,
+    ImportProfile = true, Info = true, SetInk = true, InlineGroup = true, KeepTop = true, Later = true, Layout = true,
     Light = true, List = true, LoadOptions = true, MapShape = true, MergeIntoCurrent = true,
     MigrateProfile = true, MoveTo = true, New = true, NewModule = true, NewProfile = true, Next = true,
     OutlineChoices = true, Paint = true, Pending = true, Pick = true, PinTop = true, PixelLine = true,
@@ -878,6 +878,7 @@ function S.AuraUtil()
 end
 S.clock = S.clock or 1000
 function GetTime() return S.clock end
+function IsMouseButtonDown(b) return S.mouseDown == b end
 GameTooltip = GameTooltip or S.newWidget()
 for _, m in ipairs({ "SetOwner", "IsOwned", "SetText", "AddLine", "AddDoubleLine", "Show", "Hide" }) do GameTooltip[m] = GameTooltip[m] or function() end end
 function CompactUnitFrame_SetUnit(frame, unit) frame.unit = unit end

@@ -351,8 +351,8 @@ function UI.Stepper(parent, get, set, min, max, step, fmt, onChange, opts)
     local row = CreateFrame("Frame", nil, parent)
     row:SetSize(opts and opts.edit and 132 or 120, 24)
     local value
-    -- by: a finer step than the row's own (the mouse wheel with Shift).
-    local function commit(v, by)
+    -- by: a finer step than the row's own (the mouse wheel with Shift). session: see Undo.lua.
+    local function commit(v, by, session)
         by = by or step
         v = math.floor(v / by + 0.5) * by
         UI.Edit(row, function()
@@ -360,7 +360,7 @@ function UI.Stepper(parent, get, set, min, max, step, fmt, onChange, opts)
             row:Refresh()
             if onChange then onChange() end
             if row.changed then row.changed() end
-        end)
+        end, session)
     end
     local function change(d) commit(get() + d) end
     local minus = UI.Button(row, "–", 24, function() change(-step) end)
@@ -413,7 +413,7 @@ function UI.Stepper(parent, get, set, min, max, step, fmt, onChange, opts)
             Theme:SetRole(value, "labelBold", ink)
         end
     end
-    row.Commit = commit
+    row.Commit, row.minus, row.plus = commit, minus, plus
     row.get, row.set, row.onChange = get, set, onChange  -- ApplyAll.lua
     row.min, row.max, row.step, row.fmt, row.value = min, max, step, fmt, value  -- FlatRow.lua
     return row
