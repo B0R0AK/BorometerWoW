@@ -147,7 +147,10 @@ function Card.Build(button, onToggle)
     local a = {}
     a.ready = action(global("READY_CHECK", L("Bereitschaftscheck")), PAD, y, bw, function() C_PartyInfo.DoReadyCheck() end)
     a.ready:SetHot(true)
-    a.poll = action(global("ROLE_POLL", L("Rollenabfrage")), x2, y, bw, function() InitiateRolePoll() end)
+    a.poll = action(global("ROLE_POLL", L("Rollenabfrage")), x2, y, bw, function()
+        -- The game answers false when it does not start the poll; say so instead of staying silent.
+        if InitiateRolePoll() == false then ns.Debug.Print(L("Das Spiel hat die Rollenabfrage nicht gestartet.")) end
+    end)
     y = y + ACTION_H + GAP
     a.countdown = action(L("Countdown"), PAD, y, bw, function() C_PartyInfo.DoCountdown(10) end)
     a.convert = action(global("CONVERT_TO_RAID", L("In Raid umwandeln")), x2, y, bw, convert)
