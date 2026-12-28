@@ -32203,6 +32203,16 @@ test("alerts: dressed after Blizzard's set-up, again on every show; plate once, 
     LootAlertSystem.setUpFunction(l)
     assert(AL.Plate(l) and l.Background.alpha == 0, "loot alert")
     assert(l.ItemName.font[1] == ns.Theme.bodyBold and l.ItemName.tc[1] == 0.1, "quality colour stays")
+    -- A round icon (cut by a mask): the game throws on new tex coords, so the skin leaves it.
+    local m = CreateFrame("Frame")
+    m.Background, m.Name = w(), m:CreateFontString()
+    m.Icon = CreateFrame("Frame", nil, m)
+    m.Icon.Texture = m.Icon:CreateTexture()
+    m.Icon.Texture.GetNumMaskTextures = function() return 1 end
+    m.Icon.Texture.SetTexCoord = function() error("Cannot set tex coords when texture has mask.") end
+    local before = #ns.Debug.errors
+    AchievementAlertSystem.setUpFunction(m)
+    assert(#ns.Debug.errors == before and AL.Plate(m), "no error, the alert is dressed all the same")
     AchievementAlertSystem, LootAlertSystem = nil, nil
 end)
 
