@@ -332,6 +332,7 @@ function U.Paint()
         local steps = b.steps()
         local top = steps[#steps]
         b:SetEnabled(top ~= nil and not InCombatLockdown())
+        b:EnableMouse(true)  -- pale, but its tooltip still says what it is; a click does nothing then
         if b.tip then b:Tip(top) end
     end
 end
@@ -340,14 +341,9 @@ local function button(parent, text, steps, act)
     local b = UI.Button(parent, text, 96, act)
     b.steps = steps
     function b:Tip(top)
-        if self.disabled then
-            self.tip = nil
-            GameTooltip:Hide()
-            return
-        end
         self.tip = true
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:SetText(L(text) .. ": " .. top.label)
+        GameTooltip:SetText(L(text) .. (top and ": " .. top.label or ""))
         GameTooltip:Show()
     end
     b:HookScript("OnEnter", function(self) self:Tip(self.steps()[#self.steps()]) end)

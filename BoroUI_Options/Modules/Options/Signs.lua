@@ -1,6 +1,6 @@
 local ns = BoroUI_NS
 
--- Small signs for the sidebar and the cards, drawn from plain strokes on a field of 14 by 14.
+-- Small signs for the sidebar, the cards and the top bar, drawn from plain strokes on a field of 14 by 14.
 local G = {}
 ns.Signs = G
 local Theme = ns.Theme
@@ -32,6 +32,12 @@ local SHAPES = {
     bubble = { { "box", 1, 1, 12, 9 }, { 3, 10, 2, 3 } },
     atlas = { { "box", 1, 2, 12, 10 }, { 5, 2, 1, 10 }, { 9, 2, 1, 10 } },
     coin = { { "ring", 1, 1, 12 }, { 6, 4, 2, 6 } },
+    -- The top bar: back and again (an arrow whose tail bends round), pick, a strip at the edge, the whole window.
+    undo = { { 1, 4, 1, 2 }, { 2, 3, 1, 4 }, { 3, 2, 1, 6 }, { 4, 1, 1, 8 }, { 5, 4, 8, 2 }, { 11, 6, 2, 5 }, { 6, 11, 7, 2 } },
+    redo = { { 12, 4, 1, 2 }, { 11, 3, 1, 4 }, { 10, 2, 1, 6 }, { 9, 1, 1, 8 }, { 1, 4, 8, 2 }, { 1, 6, 2, 5 }, { 1, 11, 7, 2 } },
+    pick = { { "ring", 2, 2, 10 }, { 6, 0, 2, 4 }, { 6, 10, 2, 4 }, { 0, 6, 4, 2 }, { 10, 6, 4, 2 } },
+    strip = { { "box", 0, 1, 14, 12 }, { 9, 3, 3, 8 } },
+    whole = { { "box", 0, 1, 14, 12 }, { 2, 3, 10, 8 } },
     plain = { { "box", 2, 2, 10, 10 }, { 5, 6, 4, 2 } },
 }
 

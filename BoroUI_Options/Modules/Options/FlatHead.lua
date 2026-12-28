@@ -48,7 +48,8 @@ function H.EditMode(s, f, text) return H.MacroTile(s, f, "Edit Mode öffnen", te
 
 -- o.title; o.switch = { label, get, set, hint, reload }; o.buttons = { { id, "Text", width,
 -- onClick, "Satz" } }; o.copy = { choices(), run(from) }; o.preview(head, f) gives a frame with
--- Fit(width), which returns its height, and, if it draws values, Paint(); o.reset = false: no button "Zurücksetzen …".
+-- Fit(width), which returns its height, and, if it draws values, Paint(); o.reset = false: no button "Zurücksetzen …";
+-- o.jump = false: no list "Auf dieser Seite".
 -- o.second = { label, area, choices, get, set }: a second picker beside the first, only for one area.
 -- s, f: the sheet of the page (FlatSheet.lua).
 function H.Attach(s, f, o)
@@ -57,6 +58,7 @@ function H.Attach(s, f, o)
     if ns.Settings.surface then head:SetFrameLevel(ns.Settings.surface:GetFrameLevel() + 4) end
     head:Hide()
     f.head = head
+    head.side = o.jump == false and 0 or H.JUMP_W + 16  -- what the list "Auf dieser Seite" takes from the rows
     local title = Theme:Display(head, "section", C.text)
     Theme:SetRole(title, "section", C.text, Theme.fs.xl)
     title:SetPoint("TOPLEFT", 0, -12)
@@ -217,7 +219,7 @@ function H.Attach(s, f, o)
         title:SetWidth(small and w or 0)  -- 0: as wide as its text
         for _, b in ipairs(list) do b:SetShown(not small) end
         head.part:SetShown(small)
-        jump:SetShown(not small)
+        jump:SetShown(not small and head.side > 0)
         if head.preview then head.preview:SetShown(not small) end
         local y = -46
         if head.chips then

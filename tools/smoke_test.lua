@@ -4248,7 +4248,7 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     -- Cast bars: a page of their own, one card for what all share and one per window.
     St:Open("ownframes", "cast")
     local cb = St.Page("castbars")
-    assert(cb and cb:IsShown() and cb.head.buttons.designer and cb.switch and St.navs.castbars.toggle, "the cast bars' page, with a switch at its line")
+    assert(cb and cb:IsShown() and cb.head.buttons.designer and cb.switch and St.navs.castbars, "the cast bars' page, with a line and a switch in its head")
     assert(#cb.head.chips.chips == 6 and cb.area == "player", "a pick per bar and one for all")
     for _, a in ipairs({ "player", "target", "focus", "pet", "boss" }) do
         cb.SetArea(a)
@@ -9909,8 +9909,8 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     assert(groups == 4, "four groups")
     -- Design revision 02.12.2026: a rail of symbols, the group's pages as a row of switches.
     St:Open("minimap")
-    assert(#St.GROUPS == 4 and St.rails["Start"] and St.rails["Auf dem Bildschirm"], "one head per group")
-    assert(St.rails["Auf dem Bildschirm"].icon.texture:find("nav%-bars"), "the group's symbol")
+    assert(#St.GROUPS == 4, "four groups")
+    for _, g in ipairs(St.GROUPS) do assert(St.navHeads[g.name].text == ns.Theme.Upper(ns.L(g.name)), "a heading per group") end
     assert(St.surface, "content on its own surface")
     St:Open("meter")
     BorometerSettings:Hide()
@@ -15346,18 +15346,15 @@ test("overview: a tile per part with sentence, state and a way to its page; the 
     end
     for name in pairs(ns.modules) do assert(listed[name] or name == "Dummy", "a module without a tile: " .. name) end
     for _, b in ipairs(f.tiles) do assert(b.points[1][2] + b.w <= f.sheetW, "tile inside the page") end
-    -- Every line of the sidebar with a switch has a tile.
+    -- Every page that sets up a part has a tile with its switch.
     for key, nav in pairs(St.navs) do
         local p = St.PageEntry(key)
-        -- A page with a switch of its own form (info bar, rest mode): the tile that leads to it.
-        local name = p.toggle == true and p.module or p.toggle
-        if type(name) == "table" then for _, m in ipairs(P.MODULES) do if m[4] == key then name = m[1] end end end
-        if nav.toggle then assert(f.tiles[name], "tile for " .. key) end
+        local part = p.part or p.module
+        if part and key ~= "groupframes" and key ~= "character" then assert(f.tiles[part].switch, "tile for " .. key) end
     end
     -- A switch: "after /reload" on the tile, a notice below, the reload in the title bar glows; back: nothing waits.
     -- Earlier tests switched parts and the look: the state at login is the one now.
     for name in pairs(P.started) do P.started[name] = P.FeatureOn(name) end
-    for key in pairs(St.toggleStart) do St.toggleStart[key] = St.ToggleOn(St.PageEntry(key)) end
     ns.Look.inUse = ns.Look.inUse or {}
     for k, v in pairs(Cfg:Get("look")) do ns.Look.inUse[k] = v end
     f:Refresh()
@@ -15365,12 +15362,12 @@ test("overview: a tile per part with sentence, state and a way to its page; the 
     local xp = f.tiles.XPBar
     local ink = xp.name.tc[1]
     xp.switch.scripts.OnClick(xp.switch)
-    assert(not Cfg:IsModuleEnabled("XPBar") and St.reload.hot and not St.navs.xpbar.toggle.on, "off, one state with the sidebar")
+    assert(not Cfg:IsModuleEnabled("XPBar") and St.reload.hot and St.navs.xpbar.off and St.navs.xpbar.state.shown, "off, one state with the sidebar")
     assert(xp.word.text:find(L("aus"), 1, true) and xp.word.text:find(L("nach /reload"), 1, true), "the tile says it: " .. xp.word.text)
     assert(not xp.on and xp.name.tc[1] ~= ink, "a part that is off is quiet")
     assert(f.notices[1].shown and f.notices[1].onClick == ReloadUI, "the notice offers the reload")
     xp.switch.scripts.OnClick(xp.switch)
-    assert(Cfg:IsModuleEnabled("XPBar") and not St.reload.hot and not f.notices[1].shown and xp.word.text == "", "on again, nothing waits")
+    assert(Cfg:IsModuleEnabled("XPBar") and not St.reload.hot and not f.notices[1].shown and xp.word.text == L("an") and not St.navs.xpbar.off, "on again, nothing waits")
     -- A skin without a line in the sidebar makes the reload glow too.
     local micro = f.tiles.MicroMenu.switch
     micro.scripts.OnClick(micro)
@@ -15430,7 +15427,8 @@ test("overview: the word on a tile comes from the settings", function()
     own.style, mini.shape, tip.band, S.cvars.combinedBags = "flat", "round", false, "0"
     f:Refresh()
     assert(f.tiles.OwnFrames.word.text == L("Design %s"):format(L("Flach")) and f.tiles.Minimap.word.text == L("Rund"))
-    assert(f.tiles.Tooltips.word.text == "" and f.tiles.Bags.word.text == "", "nothing to say: empty")
+    assert(f.tiles.Tooltips.word.text == L("an") and f.tiles.Bags.word.text == L("an"), "nothing to say: on")
+    for _, b in ipairs(f.tiles) do assert(b.word.text ~= "" and b.h == f.tiles[1].h, "every tile has its second line and the same height") end
     own.style, mini.shape, tip.band, S.cvars.combinedBags = was[1], was[2], was[3], was[4]
     BorometerSettings:Hide()
 end)
@@ -32549,7 +32547,7 @@ test("overview: the head has the profile, the colour theme and the ways to edit 
     St:Open("overview")
     local f = St.Page("overview")
     assert(f.profile.label.text == ns.Config:ProfileName(), "the profile in the dropdown: " .. tostring(f.profile.label.text))
-    assert(f.theme.text ~= "" and not f.edit.hot and not f.preview.hot and f.blizzard.attr.macrotext, "none hot: only a reload that waits is; Blizzard's is a secure one")
+    assert(f.theme.text ~= "" and not f.preview.hot and f.blizzard.attr.macrotext, "none hot: only a reload that waits is; Blizzard's is a secure one")
     local OF = ns.OwnFramesModule
     f.preview.scripts.OnClick(f.preview)
     assert(OF.IsPreview() and f.preview.label.text:find(ns.L("An"), 1, true), "the preview is on")
@@ -32557,9 +32555,9 @@ test("overview: the head has the profile, the colour theme and the ways to edit 
     assert(not OF.IsPreview() and f.preview.label.text == ns.L("Vorschau"), "and off")
     local movers0, opened = ns.Hub.ToggleMovers, 0
     ns.Hub.ToggleMovers = function() opened = opened + 1 end
-    f.edit.scripts.OnClick(f.edit)
+    St.edit.scripts.OnClick(St.edit)
     ns.Hub.ToggleMovers = movers0
-    assert(opened == 1, "Bearbeiten opens BoroUI's edit mode")
+    assert(opened == 1 and not f.edit, "Bearbeiten stands in the window's top bar only")
     -- Notices: a changed look waits for a reload.
     local look = ns.Config:Get("look")
     local was = look.surface
@@ -32573,31 +32571,44 @@ test("overview: the head has the profile, the colour theme and the ways to edit 
     BorometerSettings:Hide()
 end)
 
-test("settings: a switch at the sidebar line turns the page's part on and off; the reload button glows", function()
-    local St, Cfg = ns.Settings, ns.Config
+test("settings: the switch of a part stands in the head of its page, not in the sidebar; the reload button glows", function()
+    local St, Cfg, MP, L = ns.Settings, ns.Config, ns.ModulesPage, ns.L
     St:Open("overview")
-    local nav = St.navs.xpbar
-    local p = St.PageEntry("xpbar")
-    assert(nav.toggle and nav.toggle.on == Cfg:IsModuleEnabled("XPBar"), "the line shows the module's state")
-    assert(not St.navs.actionbars.toggle and not St.navs.look.toggle and not St.navs.general.toggle, "no switch where nothing turns off")
     -- Earlier tests switched modules: the state "at login" is the one now.
-    for key in pairs(St.toggleStart) do St.toggleStart[key] = St.ToggleOn(St.PageEntry(key)) end
-    for name in pairs(ns.ModulesPage.started) do ns.ModulesPage.started[name] = ns.ModulesPage.FeatureOn(name) end
-    local was = St.ToggleOn(p)
-    nav.toggle.scripts.OnClick(nav.toggle)
-    assert(St.ToggleOn(p) == not was and nav.toggle.on == not was, "a click flips it")
-    assert(St.TogglePending() and St.reload.hot, "the change waits for a reload: the button glows")
-    assert(St.GateReason(p) == (was and "off" or nil), "the page is gated while its module is off")
-    nav.toggle.scripts.OnClick(nav.toggle)
-    assert(St.ToggleOn(p) == was and not St.TogglePending() and not St.reload.hot, "back: nothing waits")
-    -- A skin's line: on only while the module Skins is on too; switching it on turns both on.
-    local chat = St.PageEntry("chat")
-    local skins, one = Cfg:IsModuleEnabled("Skins"), Cfg:Get("skins").enabled.Chat
+    for name in pairs(MP.started) do MP.started[name] = MP.FeatureOn(name) end
+    local skins = Cfg:IsModuleEnabled("Skins")
+    Cfg:SetModuleEnabled("Skins", true)
+    MP.started.Skins = true
+    local apply = ns.InfoBar.Apply
+    ns.InfoBar.Apply = function() end  -- a later test wants the bar not built yet
+    for _, key in ipairs({ "ownframes", "castbars", "actionbars", "micromenu", "auras", "cooldowns", "swing", "meter", "minimap",
+        "questtracker", "hud", "xpbar", "tooltips", "chat", "windows", "worldmap" }) do
+        local p = St.PageEntry(key)
+        local part, nav, c = p.part or p.module, St.navs[key], St.EnsurePage(p).switch
+        assert(c and (not nav or not nav.toggle and not nav.count), key .. ": the switch in the head only")
+        if nav and MP.Known(part) then
+            local was = MP.FeatureOn(part)
+            c.scripts.OnClick(c)
+            assert(MP.FeatureOn(part) == not was and nav.off == was and nav.state.shown == was, key .. ": the head turns it, the line follows")
+            assert(not was or nav.muted and nav.state.text == L("aus") and not nav.dot.shown, key .. ": pale, with its word")
+            if MP.started[part] ~= nil then assert(St.Waits() and St.reload.hot, key .. ": waits for a reload") end
+            c.scripts.OnClick(c)
+            assert(MP.FeatureOn(part) == was and nav.off == not was, key .. ": and back")
+        end
+    end
+    ns.InfoBar.Apply = apply
+    -- A page whose module is off stands behind its gate; a skin's line is off with the module Skins.
+    local on = MP.FeatureOn("XPBar")
+    MP.SetFeature("XPBar", false)
+    assert(St.GateReason(St.PageEntry("xpbar")) == "off")
+    MP.SetFeature("XPBar", on)
+    local one = Cfg:Get("skins").enabled.Chat
     Cfg:SetModuleEnabled("Skins", false)
-    assert(not St.ToggleOn(chat), "off with the module")
-    St.SetToggle(chat, true)
+    St.RefreshNav()
+    assert(St.navs.chat.off and St.navs.character.off, "off with the module")
+    MP.SetFeature("Chat", true)
     assert(Cfg:IsModuleEnabled("Skins") and Cfg:Get("skins").enabled.Chat == true, "on turns the module on too")
-    St.SetToggle(chat, false)
+    MP.SetFeature("Chat", false)
     assert(Cfg:IsModuleEnabled("Skins") and Cfg:Get("skins").enabled.Chat == false, "off only turns this skin off")
     Cfg:SetModuleEnabled("Skins", skins)
     Cfg:Get("skins").enabled.Chat = one
@@ -32605,26 +32616,52 @@ test("settings: a switch at the sidebar line turns the page's part on and off; t
     BorometerSettings:Hide()
 end)
 
--- Sidebar (05.12.2026): groups with their pages as a list, a click on the name folds a group.
-test("settings: the sidebar lists every page; a group folds, the open page's group opens again", function()
-    local St = ns.Settings
+-- Sidebar (28.12.2026): only for finding one's way; groups are set apart by room and a heading.
+test("settings: the sidebar lists every page under small headings, whole names, nothing folds", function()
+    local St, C = ns.Settings, ns.Theme.color
     St:Open("ownframes")
     assert(St.navs.ownframes.active and St.navs.ownframes.on.fill.shown, "the open page is raised")
-    assert(St.navs.overview.shown and St.rails["Start"].shown, "the overview in the group Start")
-    assert(St.navs.character.shown and St.navs.general.shown, "the pages that were areas have lines of their own")
-    assert(St.navs.minimap.shown and St.rails["Auf dem Bildschirm"].sign.text == "–", "groups start open")
-    St:Open("windows")
-    St.rails["Auf dem Bildschirm"]:GetScript("OnClick")()
-    assert(not St.navs.ownframes.shown and St.rails["Auf dem Bildschirm"].sign.text == "+", "a click folds the group")
-    local below = St.rails["Fenster und Karte"].points[1][5]
-    St:Open("ownframes")
-    assert(St.navs.ownframes.shown and St.navs.ownframes.active, "opening a page unfolds its group")
-    assert(St.rails["Fenster und Karte"].points[1][5] < below, "the group below moves down again")
-    -- The whole list fits the sidebar.
-    local low = 0
-    for _, b in pairs(St.navs) do if b.shown then low = math.min(low, b.points[1][5]) end end
-    -- Room for one more line: the swing timer has one in WoW Forever only.
-    assert(-low + 2 * 20 <= 700 - 38 - 26, "the last line is inside the window: " .. low)
+    for _, g in ipairs(St.GROUPS) do
+        assert(not St.navHeads[g.name].scripts or not St.navHeads[g.name].scripts.OnClick, "a heading takes no click")
+        for _, p in ipairs(g.pages) do
+            local nav = St.navs[p[1]]
+            if nav then
+                assert(nav.shown and nav.fs.text == ns.L(p[2]), "in sight with its name: " .. p[1])
+                -- 132: "Mikromenü und Taschen", the longest, bold in BoroUI's font.
+                assert(nav.fs.w >= 132 and 26 + nav.fs.w < nav.w - 26, "room for the whole name, before dot and word")
+            end
+        end
+    end
+    -- The whole list fits the sidebar, at the first size and at the smallest; larger windows give more room.
+    local function low()
+        local y = 0
+        for _, b in pairs(St.navs) do y = math.min(y, b.points[1][5] - b.h) end
+        return -y
+    end
+    local W, o = ns.SettingsWindow, ns.Config:Get("settingsopen")
+    local w, h = o.w, o.h
+    local tall = {}
+    for _, size in ipairs({ W.MIN_H, 1000 }) do
+        o.w, o.h = W.WIDTH, size
+        St.Fit()
+        assert(low() <= size - 38 - 26 - 4, "the last line is inside: " .. low() .. " of " .. size)
+        tall[#tall + 1] = St.navs.look.h
+    end
+    assert(tall[2] > tall[1], "more room, more air")
+    o.w, o.h = w, h
+    St.Fit()
+    -- A cut name (a larger font) stands whole in the tooltip.
+    local nav, tips, tip = St.navs.profiles, GameTooltip.SetText, nil
+    GameTooltip.SetText = function(_, text) tip = text end
+    nav.changed = 0
+    nav.scripts.OnEnter(nav)
+    assert(tip == nil, "nothing to add: no tooltip")
+    nav.fs.IsTruncated = function() return true end
+    nav.scripts.OnEnter(nav)
+    nav.fs.IsTruncated = nil
+    nav.scripts.OnLeave(nav)
+    GameTooltip.SetText = tips
+    assert(tip == ns.L("Profile"))
     BorometerSettings:Hide()
 end)
 
@@ -35046,10 +35083,10 @@ undoTest("the frames follow, and a module's switch in the sidebar", function()
     local on = ns.Config:IsModuleEnabled("XPBar")
     wait()
     U.Clear()
-    local toggle = St.navs.xpbar.toggle
+    local toggle = St.EnsurePage(St.PageEntry("xpbar")).switch
     toggle.scripts.OnClick(toggle)
     assert(ns.Config:IsModuleEnabled("XPBar") ~= on)
-    steps(1, 0, "the sidebar")
+    steps(1, 0, "the switch in the head")
     U.Undo()
     assert(ns.Config:IsModuleEnabled("XPBar") == on, "the module is back")
 end)
@@ -37499,7 +37536,7 @@ test("slider: dragged in steps inside its limits, one step to undo; a scale wait
     end)
 end)
 
-test("sidebar: a sign per page and the number of changed settings of the pages built so far", function()
+test("sidebar: a sign per page, a grey dot at the pages with changed settings, their number in the tooltip", function()
     fresh(function()
         local f = open("ownframes", "tot")
         for key, nav in pairs(St.navs) do assert(nav.sign.sign == ns.Signs.PAGES[key], key .. ": a sign") end
@@ -37507,12 +37544,37 @@ test("sidebar: a sign per page and the number of changed settings of the pages b
         f.ResetRows(f.head.reset)
         S.runTimers()
         local before = ns.ChangedList.counts.ownframes
-        assert(nav.count.text == (before > 0 and tostring(before) or ""), "counted")
+        assert(nav.changed == before and nav.dot.shown == (before > 0 and not nav.off), "counted")
         f.ShowSection("Texte")
         cell.control.Commit(cell.control.get() + 5)
         assert(ns.ChangedList.counts.ownframes == before, "a moment later")
         S.runTimers()
-        assert(nav.count.text == tostring(before + 1) and nav.count.tc[1] == ns.Theme.color.gold[1], "one more")
+        assert(nav.changed == before + 1 and nav.dot.shown, "one more: the dot")
+        local tint, dim = nav.dot.vcolor, ns.Theme.color.dim
+        assert(tint[1] == dim[1] and tint[2] == dim[2], "grey, not gold")
+        local line
+        local tipLine = ns.Theme.TipLine
+        ns.Theme.TipLine = function(_, _, text) line = text end
+        nav.scripts.OnEnter(nav)
+        ns.Theme.TipLine = tipLine
+        nav.scripts.OnLeave(nav)
+        assert(line == ns.L("%d geändert"):format(before + 1), "the tooltip has the number: " .. tostring(line))
+        -- The overview says it in a line under the tiles; its parts lead to the lists. No list at the right there.
+        local v = open("overview")
+        local pages = 0
+        for _, c in pairs(ns.ChangedList.counts) do if c > 0 then pages = pages + 1 end end
+        local sum = v.summary
+        assert(sum.changed.text == (pages == 1 and ns.L("1 Seite geändert") or ns.L("%d Seiten geändert"):format(pages)), sum.changed.text)
+        local m = #ns.OverviewPage.Notices()
+        assert(sum.notices.text == (m == 1 and ns.L("1 Hinweis") or ns.L("%d Hinweise"):format(m)), sum.notices.text)
+        sum.changed.scripts.OnClick(sum.changed)
+        assert(v.marked.key == "Geändert gegenüber der Vorgabe")
+        sum.notices.scripts.OnClick(sum.notices)
+        assert(v.marked.key == "Hinweise")
+        assert(not v.head.jump.shown and v.sheetW > f.sheetW + 100, "the overview uses the whole width")
+        open("ownframes", "tot")
+        assert(f.head.jump.shown, "the other pages keep their list")
+        f.ShowSection("Texte")
         assert(f.area == "tot" and f.marked.key == "Texte", "counting leaves the page as it is")
         local n = 0
         for _, r in ipairs(ns.ChangedList.Rows()) do if r.key == "ownframes" then n = n + 1 end end
@@ -37520,6 +37582,31 @@ test("sidebar: a sign per page and the number of changed settings of the pages b
         f.ResetRows(f.head.reset)
         S.runTimers()
         assert(ns.ChangedList.counts.ownframes == before)
+    end)
+end)
+
+test("top bar: undo, redo, picking and the strip are small signs with a tooltip; the search has the room", function()
+    fresh(function()
+        open("ownframes", "player")
+        local U = ns.MenuUndo
+        U.Clear()
+        for i, b in ipairs({ U.buttons[1], U.buttons[2], St.pick, St.small }) do
+            assert(b.w <= 28 and b.label.text == "", "a sign, no word: " .. i)
+            local tip
+            local tips = GameTooltip.SetText
+            GameTooltip.SetText = function(_, text) tip = text end
+            fireHooks(b, "OnEnter")
+            GameTooltip.SetText = tips
+            fireHooks(b, "OnLeave")
+            assert(tip and tip ~= "", "its tooltip says what it does: " .. i)
+        end
+        assert(U.buttons[1].disabled and U.buttons[1]:IsMouseEnabled(), "nothing to undo: pale, the tooltip still comes")
+        U.buttons[1].scripts.OnClick(U.buttons[1])
+        assert(St.small.strip.shown and not St.small.whole.shown)
+        St.small.scripts.OnClick(St.small)
+        assert(St.small.whole.shown and not St.small.strip.shown, "in the strip the sign for the whole window")
+        St.small.scripts.OnClick(St.small)
+        assert(St.edit.label.text == ns.L("Bearbeiten"), "the one button with a word")
     end)
 end)
 
@@ -38764,7 +38851,7 @@ test("overview: the only hot button is a reload that waits", function()
         g.language = was == "de" and "en" or "de"
         page("overview")
         assert(St.Waits() and St.reload.hot and f.notices[1].shown and f.notices[1].button.hot, "a changed language waits")
-        assert(not (f.edit.hot or f.preview.hot or f.blizzard.hot), "nothing else glows")
+        assert(not (St.edit.hot or f.preview.hot or f.blizzard.hot), "nothing else glows")
         g.language = was
         f.Refresh()
     end)

@@ -3,7 +3,7 @@ local L = ns.L
 
 -- Settings page "Übersicht": a tile for every part of BoroUI with its state and switch (list and
 -- switches: ModulesPage.lua), then the changed settings (ChangedList.lua) and what waits. In the head
--- the profile and the ways to edit mode and preview.
+-- the profile, the preview and Blizzard's Edit Mode; BoroUI's own is in the window's top bar.
 local P = {}
 ns.OverviewPage = P
 local Theme = ns.Theme
@@ -19,7 +19,8 @@ local function loaded(addon)
     return C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(addon)
 end
 
--- What a tile says about a part that is on, by module, skin or page; a part without an entry says nothing.
+-- What a tile says about a part that is on, by module, skin or page;
+-- a part without an entry, or with nothing to tell, says "an".
 P.WORDS = {
     OwnFrames = function()
         local name = nameOf(ns.OwnFramesModule.DESIGNS, ns.OwnFramesModule.DesignName())
@@ -98,30 +99,35 @@ local function newTile(parent, m, onChange)
         b.switch:SetPoint("RIGHT", -10, 0)
         b.switch.undoLabel = L(m[2])
     end
+    -- A part that is off has a faint edge.
+    local function ring() plate:SetRing(b.over and C.ctlEdgeHi or C.ctlEdge, not b.on and not b.over and 0.4 or nil) end
     function b:Refresh()
         -- A part without a switch goes with the module of its page.
         local on
         if name then on = MP.FeatureOn(name) else on = St.GateReason(page) ~= "off" end
         local addon = St.TakenBy(page)
         local word = P.WORDS[name or m[4]]
-        local text = not on and L("aus") or addon and L("%s übernimmt"):format(St.AddonTitle(addon)) or word and word() or ""
+        local text = not on and L("aus") or addon and L("%s übernimmt"):format(St.AddonTitle(addon)) or word and word() or L("an")
         if name and MP.Waits(name) then text = L(on and "an" or "aus") .. " · " .. L("nach /reload") end
         self.word:SetText(text)
         self.on = on
+        ring()
         Theme:SetRole(self.name, "labelBold", on and C.text or C.dimmer)
         Theme:SetRole(self.word, "hint", on and C.dim or C.dimmer)
         if self.switch then self.switch:Refresh() end
     end
     b:SetScript("OnClick", function() St:Open(m[4], m[5]) end)
     b:SetScript("OnEnter", function(self)
-        plate:SetRing(C.ctlEdgeHi)
+        self.over = true
+        ring()
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(L(m[2]))
         Theme:TipLine(GameTooltip, L(m[3]), true)
         GameTooltip:Show()
     end)
-    b:SetScript("OnLeave", function()
-        plate:SetRing(C.ctlEdge)
+    b:SetScript("OnLeave", function(self)
+        self.over = false
+        ring()
         GameTooltip:Hide()
     end)
     return b
@@ -133,7 +139,7 @@ local function newNotice(parent, i)
     row:SetHeight(NOTICE_H)
     row:SetPoint("TOPLEFT", 0, -(i - 1) * (NOTICE_H + 6))
     row:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
-    Theme:Plate(row, { radius = R.nest, fill = C.wellDeep, ring = C.amber, keepRing = true })
+    Theme:Plate(row, { radius = R.nest, fill = C.wellDeep, ring = C.ctlEdge, keepRing = true })
     row.text = Theme:Text(row, nil, C.text, "labelBold")
     row.text:SetPoint("LEFT", 12, 0)
     row.sub = Theme:Text(row, nil, C.dimmer, "hint")
@@ -146,8 +152,8 @@ local function newNotice(parent, i)
     return row
 end
 
--- The profile of this character (another one is used after a reload), the colour theme, and the three
--- ways to arrange and see: BoroUI's edit mode, the preview, Blizzard's Edit Mode.
+-- The profile of this character (another one is used after a reload), the colour theme, the preview
+-- (the unit frames with sample values) and Blizzard's Edit Mode.
 local function headBar(s, f, head)
     local UI, Cfg, OF = ns.UI, ns.Config, ns.OwnFramesModule
     local bar = CreateFrame("Frame", nil, head)
@@ -174,15 +180,12 @@ local function headBar(s, f, head)
         f.Refresh()
     end)
     f.preview:SetPoint("RIGHT", f.blizzard, "LEFT", -6, 0)
-    f.edit = UI.Button(bar, "Bearbeiten", 84, function() ns.Hub:ToggleMovers() end)
-    f.edit:SetPoint("RIGHT", f.preview, "LEFT", -6, 0)
     f.theme = Theme:Text(bar, nil, C.dimmer, "hint")
     f.theme:SetPoint("LEFT", all, "RIGHT", 12, 0)
-    f.theme:SetPoint("RIGHT", f.edit, "LEFT", -8, 0)
+    f.theme:SetPoint("RIGHT", f.preview, "LEFT", -8, 0)
     f.theme:SetJustifyH("LEFT")
     f.theme:SetWordWrap(false)
     s.search("Profil", f.profile)
-    s.search("Bearbeiten", f.edit)
     s.search("Vorschau", f.preview)
     s.search("Blizzards Edit Mode", f.blizzard)
     function bar:Refresh()
@@ -249,6 +252,31 @@ local function tileGrid(s, f)
     return grid
 end
 
+-- "3 Seiten geändert · 2 Hinweise" under the tiles; each part leads to its section below.
+local CHANGED, NOTICES = "Geändert gegenüber der Vorgabe", "Hinweise"
+local function summary(f)
+    local line = CreateFrame("Frame", nil, f)
+    line:SetSize(300, 22)
+    line.minWidth = 0
+    local changed = ns.FlatSheet.Link(line, function() f.ShowSection(CHANGED) end)
+    local dot = Theme:Text(line, nil, C.dimmer, "hint")
+    local notices = ns.FlatSheet.Link(line, function() f.ShowSection(NOTICES) end)
+    changed:SetPoint("LEFT", 0, 0)
+    dot:SetPoint("LEFT", changed, "RIGHT", 6, 0)
+    dot:SetText("·")
+    notices:SetPoint("LEFT", dot, "RIGHT", 6, 0)
+    changed:Show()
+    notices:Show()
+    line.changed, line.notices = changed, notices  -- tests
+    function line:Count()
+        local n, m = 0, #P.Notices()
+        for _, count in pairs(ns.ChangedList.counts) do if count > 0 then n = n + 1 end end
+        changed:SetText(n == 1 and L("1 Seite geändert") or L("%d Seiten geändert"):format(n))
+        notices:SetText(m == 1 and L("1 Hinweis") or L("%d Hinweise"):format(m))
+    end
+    return line
+end
+
 local function noticeList(s, f)
     local box = CreateFrame("Frame", nil, f)
     box:SetSize(s.inner, 24)
@@ -284,12 +312,14 @@ function P.Build()
     local s, f = ns.FlatSheet.Sheet({ parent = ns.Settings.Body() })
     s.section("Elemente", "Klick öffnet die Seite")
     s.custom(tileGrid(s, f))
-    s.section("Geändert gegenüber der Vorgabe", "Deine eigenen Werte, einzeln zurück")
+    f.summary = s.custom(summary(f))
+    s.section(CHANGED, "Deine eigenen Werte, einzeln zurück")
     f.changed = s.custom(ns.ChangedList.Build(s, f))
     f.changed.flatCell.keep = true  -- stays under "Geändert"
-    s.section("Hinweise", "Was auf ein Neuladen wartet, und was ein anderes Addon übernommen hat")
+    s.section(NOTICES, "Was auf ein Neuladen wartet, und was ein anderes Addon übernommen hat")
     s.custom(noticeList(s, f))
-    ns.FlatHead.Attach(s, f, { title = "Übersicht", reset = false, preview = function(head) return headBar(s, f, head) end })
+    s.watch({ Refresh = function() f.summary:Count() end })  -- after the list of changes has counted
+    ns.FlatHead.Attach(s, f, { title = "Übersicht", reset = false, jump = false, preview = function(head) return headBar(s, f, head) end })
     f:HookScript("OnShow", function()
         ns.ChangedList.Watch(function() return f:IsVisible() end, f.Refresh)
     end)

@@ -275,7 +275,7 @@ function P.Build()
         title = "Spieler, Ziel, Fokus",
         switch = { label = "Eigene Einheitenfenster (Blizzards aus)", reload = true,
             get = function() return ns.ModulesPage.FeatureOn("OwnFrames") end,
-            set = function(v) ns.ModulesPage.SetFeature("OwnFrames", v) end,
+            set = function(v) ns.ModulesPage.SetFeature("OwnFrames", v) end, onChange = ns.Settings.RefreshNav,
             hint = "Spieler, Ziel, Fokus, Begleiter, Gruppe, Raid und Boss. Ein- und Ausschalten wirkt nach /reload." },
         buttons = {
             { "preview", "Im Spiel zeigen", 116, function() if OF.SetPreview then OF.SetPreview(not OF.IsPreview()) end end,

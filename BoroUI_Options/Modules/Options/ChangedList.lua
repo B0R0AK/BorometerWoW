@@ -63,7 +63,7 @@ local function each(f, fn)
     X.counts[f.key] = n
 end
 
--- A page read its values again: its number in the sidebar follows a moment later, once for many changes.
+-- A page read its values again: its dot in the sidebar follows a moment later, once for many changes.
 local due, waiting = {}, false
 function X.Soon(f)
     if not f.key then return end
