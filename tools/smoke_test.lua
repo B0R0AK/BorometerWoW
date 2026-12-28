@@ -37562,7 +37562,7 @@ end)
 
 test("a page's preview stands in the head and does not scroll", function()
     fresh(function()
-        for _, key in ipairs({ "ownframes", "look" }) do
+        for _, key in ipairs({ "ownframes", "look", "castbars", "actionbars", "auras", "hud", "tooltips", "meter", "minimap" }) do
             local f = open(key)
             local at = f.head.preview
             while at and at ~= f.head do at = at.parent end
@@ -37572,6 +37572,154 @@ test("a page's preview stands in the head and does not scroll", function()
                 at = at.parent
             end
         end
+    end)
+end)
+
+-- The pages whose head shows a picture linked to the rows: { page, config sections it reads }.
+local PICTURES = {
+    { "ownframes", "ownframes" },
+    { "castbars", "ownframes" }, { "actionbars", "actionbars" }, { "auras", "playerauras", "auralook", "dispellook" },
+    { "hud", "infobar" }, { "tooltips", "tooltips", "tipinfo", "spellids" }, { "meter", "meter" }, { "minimap", "minimap" },
+}
+test("page previews: every pick draws without an error and leaves the profile as it is; each part leads to its rows and back", function()
+    fresh(function()
+        for _, p in ipairs(PICTURES) do
+            local f = open(p[1])
+            local v = f.head.preview
+            for _, a in ipairs(#f.areas > 0 and f.areas or { {} }) do
+                if a.key then f.SetArea(a.key) end
+                S.runTimers()
+                local before, errors = {}, #ns.Debug.errors
+                for i = 2, #p do before[i] = ns.Copy(ns.Config:Get(p[i])) end
+                f:Refresh()
+                S.runTimers()
+                assert(#ns.Debug.errors == errors, p[1] .. ": " .. tostring(ns.Debug.errors[#ns.Debug.errors]))
+                assert(p[1] == "ownframes" or v.fit > 0 and v.stage.w > 1 and v.stage.h > 1, p[1] .. ": something is drawn")
+                for i = 2, #p do same(ns.Config:Get(p[i]), before[i], p[1] .. " writes " .. p[i]) end
+            end
+            for _, b in ipairs(v.links) do
+                local sec = sectionOf(f, b.link.section)
+                assert(sec, p[1] .. ": no section " .. b.link.section)
+                for name in pairs(b.link.rows) do
+                    local row, sub
+                    for _, cell in ipairs(sec.cells) do
+                        if cell.name == name then row = cell end
+                    end
+                    assert(row, p[1] .. ": no row " .. name .. " in " .. b.link.section)
+                    if not row.isSub then
+                        fire(row, "OnEnter")
+                        assert(b.lit, p[1] .. ": " .. name .. " lights its part")
+                        fire(row, "OnLeave")
+                        assert(not b.lit, p[1] .. ": " .. name .. " takes the light back")
+                    end
+                end
+                fire(b, "OnEnter")
+                assert(f.cardLight == nil or f.cardLight.shown == (sec.visible and true or false), p[1] .. ": the card lights up")
+                fire(b, "OnLeave")
+                assert(not (f.cardLight and f.cardLight.shown), p[1] .. ": the card's light goes")
+                fire(b, "OnClick")
+                assert(f.here.key == b.link.section, p[1] .. ": a click leads to " .. b.link.section)
+            end
+        end
+    end)
+end)
+
+test("page previews: they follow a changed setting", function()
+    fresh(function()
+        local function with(section, page, area, set, look)
+            local o = ns.Config:Get(section)
+            local keep = ns.Copy(o)
+            local f = open(page)
+            if area then f.SetArea(area) end
+            local v = f.head.preview
+            f:Refresh()
+            S.runTimers()
+            local before = look(v)
+            set(o)
+            if section == "meter" then ns.DamageMeterSkin.ApplyAll() end
+            f:Refresh()
+            S.runTimers()
+            local after = look(v)
+            wipe(o)
+            for k, x in pairs(keep) do o[k] = x end
+            if section == "meter" then ns.DamageMeterSkin.ApplyAll() end
+            f:Refresh()
+            S.runTimers()
+            assert(before ~= after, page .. ": unchanged, " .. tostring(before))
+            assert(look(v) == before, page .. ": back")
+        end
+        with("tooltips", "tooltips", nil, function(o) o.size, o.font = (o.size or 11) + 4, true end, function(v) return v.unit.w end)
+        with("tooltips", "tooltips", nil, function(o) o.band = not o.band end, function(v) return v.unit.rule.shown end)
+        with("tipinfo", "tooltips", nil, function(o) o.mount = not o.mount end, function(v) return v.parts.mount.shown end)
+        with("minimap", "minimap", nil, function(o) o.mapSize = 300 end, function(v) return v.map.w end)
+        with("minimap", "minimap", nil, function(o) o.show.clock = o.show.clock == false end, function(v) return v.clock.text end)
+        with("minimap", "minimap", nil, function(o) o.coords = not o.coords end, function(v) return v.coords.shown end)
+        with("meter", "meter", "1", function(o) o.nameSize = 19 end, function(v) return v.windows["1"].rows[1].StatusBar.Name.font[2] end)
+        with("meter", "meter", "2", function(o) o.win = { [2] = { titleSize = 20 } } end,
+            function(v) return v.windows["2"].DamageMeterTypeDropdown.TypeName.font[2] end)
+        with("actionbars", "actionbars", "1", function(o) o.bars[1].columns = 4 end, function(v) return v.stage.w end)
+        with("playerauras", "auras", "debuffs", function(o) o.debuffs.size = o.debuffs.size + 9 end, function(v) return v.icons[1].w end)
+        with("ownframes", "castbars", "target", function(o) o.cast.target = not o.cast.target end, function(v) return v.caption.text end)
+        with("infobar", "hud", nil, function(o) o.height = o.height + 9 end, function(v) return v.stage.h end)
+    end)
+end)
+
+test("page previews: every look draws", function()
+    fresh(function()
+        -- { config section, page, pick, { key, values … } … }: each value alone, the page's other settings as they are.
+        for _, p in ipairs({
+            { "minimap", "minimap", nil, { "surface", "card", "head", "glass", "none" }, { "headPos", "top", "bottom", "over", "ring" },
+                { "headStyle", "band", "dark", "flat" }, { "zoneSub", "line", "tip" }, { "borderColor", "hair", "accent", "class" },
+                { "rim", 0, 12 }, { "buttonsPos", "foot" }, { "head", false }, { "headMirror", true }, { "ringRow2", false },
+                { "accentLine", "none", "gold" }, { "north", true, false } },
+            { "tooltips", "tooltips", nil, { "bar", "track", "below", "off" }, { "band", true, false }, { "edge", "off" },
+                { "outline", "OUTLINE", "all" }, { "font", true } },
+            { "tipinfo", "tooltips", nil, { "realm", "show", "short", "hide" }, { "faction", "show", "dim", "hide" },
+                { "playerLine", true, false }, { "foot", true, false }, { "healthText", true, false } },
+            { "infobar", "hud", nil, { "vertical", true, false }, { "plate", false }, { "fields", {}, { clock = true } } },
+            { "actionbars", "actionbars", "general", { "frame", "sharp", "round", "none" } },
+        }) do
+            local o = ns.Config:Get(p[1])
+            local shapes = p[1] == "minimap" and { "round", "rounded", "square" } or { false }
+            for _, shape in ipairs(shapes) do
+                local keep = ns.Copy(o)
+                if shape then o.shape, o.square = shape, true end
+                local f = open(p[2], p[3])
+                for i = 4, #p do
+                    local key = p[i][1]
+                    local was = o[key]
+                    for n = 2, #p[i] do
+                        o[key] = p[i][n]
+                        local errors = #ns.Debug.errors
+                        f:Refresh()
+                        S.runTimers()
+                        assert(#ns.Debug.errors == errors, p[1] .. "." .. key .. " " .. tostring(p[i][n]) .. ": " .. tostring(ns.Debug.errors[#ns.Debug.errors]))
+                    end
+                    o[key] = was
+                end
+                wipe(o)
+                for k, x in pairs(keep) do o[k] = x end
+                f:Refresh()
+                S.runTimers()
+            end
+        end
+    end)
+end)
+
+test("damage meter preview: windows of its own, the row designer stays as it is", function()
+    fresh(function()
+        local RS = ns.DamageMeterSkin.RowStage
+        local state, windows = RS.state, RS.windows
+        local f = open("meter")
+        local v = f.head.preview
+        for _, a in ipairs({ "1", "2", "3" }) do
+            f.SetArea(a)
+            local win = v.windows[a]
+            assert(win.shown and win ~= (windows and windows.row), "a window of its own")
+            assert(win.rows[3].shown and not win.rows[4].shown, "three rows")
+            for b, other in pairs(v.windows) do assert(b == a or not other.shown, "only the picked one") end
+        end
+        assert(RS.state == state and RS.windows == windows, "the designer is untouched")
     end)
 end)
 

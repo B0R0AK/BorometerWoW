@@ -176,6 +176,7 @@ function P.Build()
             P.area = k
             if k ~= "general" then kind = k end
         end,
+        preview = ns.AurasPreview.Build,
     })
     return s.finish()
 end

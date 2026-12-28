@@ -1,67 +1,125 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- Live sample for the page "Aktionsleisten": three buttons of BoroUI's own, styled by the same
--- code as Blizzard's buttons.
+-- The picture in the head of the page "Aktionsleisten": the start of the picked bar with buttons of
+-- BoroUI's own, styled by the same code as Blizzard's buttons (ActionButton.lua, ActionText.lua,
+-- ActionState.lua). Plain buttons, not protected: harmless in combat.
 local PV = {}
 ns.ActionBarsPreview = PV
 local Theme = ns.Theme
-local C = Theme.color
 
-local SIZE, GAP = 44, 14
+local SIZE = 45      -- the client's size of a button; the bar's size is a scale, as in the game
+local COLS, ROWS = 12, 3
+local PLATE = 5      -- how far the ground reaches around the buttons (Visibility.lua)
+local ICON = "Interface\\Icons\\"
+-- What the first buttons show; the others are filled and at rest.
 local SAMPLES = {
-    { icon = "Interface\\Icons\\Spell_Nature_HealingTouch", key = { "c-1", "C1" }, count = "3", name = "Makro" },
-    { icon = "Interface\\Icons\\Ability_Warrior_OffensiveStance", key = { "s-2", "S2" }, checked = true },
+    { icon = "Spell_Nature_HealingTouch", key = { "c-1", "C1" }, count = "3", name = "Makro" },
+    { icon = "Ability_Warrior_OffensiveStance", key = { "s-2", "S2" }, checked = true },
     { key = { "3", "3" } },
+    { icon = "Spell_Frost_FrostBolt02", key = { "4", "4" }, far = true },
+    { icon = "Spell_Fire_Fireball02", key = { "5", "5" }, proc = true },
+    { icon = "Ability_Warrior_Charge", key = { "s-6", "S6" }, wait = "8" },
 }
+local REST = { icon = "Spell_Nature_HealingTouch", key = { "", "" } }
 
-local function sample(parent, spec)
-    local b = CreateFrame("CheckButton", nil, parent)
+local function sample(v, i)
+    local spec = SAMPLES[i] or REST
+    local b = CreateFrame("CheckButton", nil, v.stage)
     b:SetSize(SIZE, SIZE)
+    b:EnableMouse(false)
     b.icon = b:CreateTexture(nil, "BACKGROUND")
     b.icon:SetAllPoints(b)
-    if spec.icon then b.icon:SetTexture(spec.icon) else b.icon:Hide() end
+    if spec.icon then b.icon:SetTexture(ICON .. spec.icon) else b.icon:Hide() end
     -- With a font object from the start: SetText without a font is an error.
-    b.HotKey = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    b.Count = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    b.Name = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    for _, key in ipairs({ "HotKey", "Count", "Name", "Wait" }) do
+        b[key] = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    end
     b.Count:SetText(spec.count or "")
     b.Name:SetText(spec.name and L(spec.name) or "")
+    b.Wait:SetText(spec.wait or "")
+    -- The cooldown numbers belong to the cooldown in the game; here a plain text takes their look.
+    local cd = CreateFrame("Frame", nil, b)
+    cd:SetAllPoints(b)
+    function cd:GetCountdownFontString() return b.Wait end
+    b.cooldown = cd
     b.spec = spec
-    -- A sample does nothing: the check mark stays.
-    b:SetScript("OnClick", function(self) self:SetChecked(spec.checked == true) end)
     b:SetChecked(spec.checked == true)
     return b
 end
 
-function PV.Build(parent, width)
-    local pv = CreateFrame("Frame", nil, parent)
-    pv:SetSize(width, SIZE + 30)
-    Theme:Plate(pv, { radius = Theme.radius.nest, fill = C.well, ring = C.hair })
-    pv.buttons = {}
-    for i, spec in ipairs(SAMPLES) do
-        local b = sample(pv, spec)
-        b:SetPoint("LEFT", pv, "LEFT", 18 + (i - 1) * (SIZE + GAP), 0)
-        pv.buttons[i] = b
-    end
-    local hint = Theme:Text(pv, nil, C.dimmer, "hint")
-    hint:SetPoint("LEFT", pv.buttons[#SAMPLES], "RIGHT", 18, 0)
-    hint:SetPoint("RIGHT", pv, "RIGHT", -14, 0)
-    hint:SetJustifyH("LEFT")
-    hint:SetWordWrap(true)
-    hint:SetText(L("Belegt, aktiv (goldener Rand) und leer. Zeiger und Klick zeigen Schimmer und Druck."))
-    pv.hint = hint
+-- bar: the settings of the picked bar, nil under "Für alle".
+local function dress(b, bar)
+    local o, spec = ns.Config:Get("actionbars"), b.spec
+    local ST = ns.ActionStateSkin
+    ns.ActionButtonSkin.Style(b)
+    ns.ActionTextSkin.Apply(b)
+    b.HotKey:SetText(spec.key[o.shortKeys ~= false and 2 or 1])
+    -- A bar can switch a text off for its own buttons.
+    if bar and bar.hotkey == false then b.HotKey:SetAlpha(0) end
+    if bar and bar.counts == false then b.Count:SetAlpha(0) end
+    if bar and bar.macro == false then b.Name:SetAlpha(0) end
+    local s = ST.Prepare(b)
+    s.out, s.lit = false, false  -- at rest for ActionState.lua: the target in the game changes nothing here
+    s.range:SetShown(spec.far == true and o.rangeTint ~= false)
+    local lit = spec.proc == true and o.procGlow == "ember"
+    s.proc:SetShown(lit)
+    s.glow:SetShown(lit)
+    b.icon:SetDesaturated(spec.wait ~= nil and o.cdDesaturate == true)
+end
 
-    function pv:Refresh()
-        local AS, AT = ns.ActionButtonSkin, ns.ActionTextSkin
-        if not (AS and AT) then return end
-        local short = ns.Config:Get("actionbars").shortKeys ~= false
-        for _, b in ipairs(self.buttons) do
-            AS.Style(b)
-            AT.Apply(b)
-            b.HotKey:SetText(b.spec.key[short and 2 or 1])
+-- key(): the number of the picked bar, also under "Für alle".
+function PV.Build(head, page, key)
+    local function draw(v)
+        local own = page.area ~= "general"
+        -- "Für alle": the first bar stands for its size.
+        local o = ns.ActionBarsModule.BarConfig(own and key() or 1)
+        local count = own and math.max(1, math.min(12, o.count or 12)) or #SAMPLES
+        local cols = own and math.max(1, math.min(count, o.columns or 12, COLS)) or count
+        local rows = math.min(ROWS, math.ceil(count / cols))
+        local size, gap, k = o.size, o.spacing, o.size / SIZE
+        local left, up = o.grow == "left_down" or o.grow == "left_up", o.grow == "right_up" or o.grow == "left_up"
+        local pt = (up and "BOTTOM" or "TOP") .. (left and "RIGHT" or "LEFT")
+        count = math.min(count, cols * rows)
+        for i = 1, math.max(count, #v.buttons) do
+            local b = v.buttons[i]
+            if not b then
+                b = sample(v, i)
+                v.buttons[i] = b
+            end
+            b:SetShown(i <= count)
+            if i <= count then
+                local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
+                b:SetScale(k)
+                b:ClearAllPoints()
+                b:SetPoint(pt, v.stage, pt, col * (size + gap) / k * (left and -1 or 1), row * (size + gap) / k * (up and 1 or -1))
+                b:SetAlpha(own and o.alpha or 1)
+                dress(b, own and o or nil)
+            end
         end
+        v.ground:SetShown(own and o.plate == true)
+        for name, i in pairs({ filled = 1, empty = 3, far = 4, proc = 5, wait = 6 }) do
+            ns.HeadPreview.Over(v.parts[name], i <= count and v.buttons[i] or nil)
+        end
+        for name, text in pairs({ hotkey = "HotKey", count = "Count", name = "Name" }) do
+            local fs = v.buttons[1][text]
+            ns.HeadPreview.Over(v.parts[name], fs:GetAlpha() > 0 and fs or nil)
+        end
+        return cols * (size + gap) - gap, rows * (size + gap) - gap, nil,
+            own and not o.enabled and "Diese Leiste steht an Blizzards Platz." or nil
     end
-    pv:Refresh()
-    return pv
+    local v = ns.HeadPreview.New(head, page, draw)
+    v.buttons = {}
+    v.ground = Theme:Plate(v.stage, { radius = Theme.radius.popover, grad = Theme.grad.bar, ring = Theme.color.hairStrong,
+        lit = true, inset = -PLATE })
+    v.Part("bar", "Größe und Platz", "Leiste"):SetAllPoints(v.stage)
+    v.Part("filled", "Knöpfe", nil, { "Rand" })
+    v.Part("empty", "Knöpfe", "Leere Plätze", { "Leere Plätze" })
+    v.Part("far", "Reichweite und Procs", "Außer Reichweite", { "Rot, wenn das Ziel außer Reichweite ist" })
+    v.Part("proc", "Reichweite und Procs", "Glühen bei Procs", { "Glühen bei Procs", "Goldener Rand, wenn eine Fähigkeit nutzbar wird" })
+    v.Part("wait", "Abklingzeit")
+    v.Part("hotkey", "Texte", "Tastenbelegung", { "Tastenbelegung" })
+    v.Part("count", "Texte", "Anzahl", { "Anzahl", "Anzahl und Ladungen" })
+    v.Part("name", "Texte", "Makroname", { "Makroname", "Makronamen" })
+    return v
 end

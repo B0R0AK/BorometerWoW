@@ -219,10 +219,6 @@ local function lookRows(s, f)
     end
     local function on(key) return function() return ns.Config:Get("actionbars")[key] ~= false end end
     s.section("Knöpfe")
-    local pv = ns.ActionBarsPreview.Build(f, s.inner)
-    pv.minWidth = 300
-    function pv:FitWidth(w) self:SetWidth(math.min(w, s.inner)) end
-    s.custom(pv, (pv:GetHeight() or 74) + 8)
     s.row("Rand", UI.Choice(f, AS.FRAMES, cfgGet("actionbars", "frame"), cfgSet("actionbars", "frame"), look))
     s.note("Auch für Haltungs-, Begleiter- und Besitzleiste")
     s.row("Leere Plätze", UI.Choice(f, AS.EMPTY, cfgGet("actionbars", "empty"), cfgSet("actionbars", "empty"), look))
@@ -284,6 +280,7 @@ function P.Build()
             P.area = k
             if k ~= "general" then P.bar = tonumber(k) end
         end,
+        preview = function(h) return ns.ActionBarsPreview.Build(h, f, function() return P.bar end) end,
     })
     -- A bar Blizzard does not show right now stands back.
     s.watch({ Refresh = function()

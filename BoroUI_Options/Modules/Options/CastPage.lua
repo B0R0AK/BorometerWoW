@@ -48,6 +48,7 @@ function P.BuildCast()
             P.castArea = k
             if k ~= "general" then bar = k end
         end,
+        preview = function(head) return ns.CastPreview.Build(head, f, function() return bar end) end,
     })
     return s.finish()
 end

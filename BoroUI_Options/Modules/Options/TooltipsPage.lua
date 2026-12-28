@@ -167,6 +167,7 @@ function P.Build()
                 .. "die Zeilen aus „Einheiten“, „Gegenstände“ und „Auren und IDs“ kommen auch ohne den Skin dazu." },
         buttons = { { "move", "Verschieben", 84, function() ns.BlizzardPage.MoveOne("Tooltip") end,
             "Bei „An fester Stelle“: den Griff „Tooltip“ dorthin ziehen, wo er erscheinen soll" } },
+        preview = ns.TooltipPreview.Build,
     })
     return s.finish()
 end
