@@ -24,20 +24,23 @@ function SHOW.font(tile, value, look)
     pcall(tile.sample.SetFont, tile.sample, look(value), Theme.fs.md, "")  -- a broken font file keeps ours
     tile.sample:SetText("Ag 12")
 end
--- A design is drawn from boxes: { x, y, w, h, ink, alpha, round }, in a field of 76 x 36.
-function SHOW.plan(tile, value, look)
-    local boxes = look[value] or {}
+-- Draws boxes { x, y, w, h, ink, alpha, round, file } on a frame: x to the right and y down from (left, top),
+-- k times as large. Later boxes lie on top. round: a circle; file: a picture instead of the plain white one.
+local LAYERS = { "BORDER", "ARTWORK", "OVERLAY" }  -- 16 levels each
+function UI.DrawPlan(owner, parts, boxes, left, top, k)
     for i, b in ipairs(boxes) do
-        local t = tile.parts[i] or tile:CreateTexture(nil, "ARTWORK", nil, i - 8)
-        tile.parts[i] = t
-        t:SetTexture(b[7] and Theme.shape.round.fill or Theme.bar)
+        local t = parts[i] or owner:CreateTexture(nil, LAYERS[math.min(3, math.ceil(i / 16))], nil, (i - 1) % 16 - 8)
+        parts[i] = t
+        t:SetTexture(b[8] or b[7] and Theme.shape.round.fill or Theme.bar)
         t:ClearAllPoints()
-        t:SetPoint("TOPLEFT", 4 + b[1], -4 - b[2])
-        t:SetSize(b[3], b[4])
+        t:SetPoint("TOPLEFT", left + b[1] * k, -top - b[2] * k)
+        t:SetSize(b[3] * k, b[4] * k)
         t:SetVertexColor(b[5][1], b[5][2], b[5][3], b[6] or 1)
     end
-    for i, t in ipairs(tile.parts) do t:SetShown(boxes[i] ~= nil) end
+    for i, t in ipairs(parts) do t:SetShown(boxes[i] ~= nil) end
 end
+-- A design is drawn from boxes, in a field of 76 x 36.
+function SHOW.plan(tile, value, look) UI.DrawPlan(tile, tile.parts, look[value] or {}, 4, 4, 1) end
 
 local function ring(tile)
     tile.plate:SetRing(tile.active and C.gold or tile.over and C.ctlEdgeHi or C.ctlEdge)

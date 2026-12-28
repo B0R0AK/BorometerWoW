@@ -1,15 +1,16 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- Settings page "Übersicht": a tile for every part of BoroUI with its state and switch (list and
--- switches: ModulesPage.lua), then the changed settings (ChangedList.lua) and what waits. In the head
+-- Settings page "Übersicht": a tile for every part of BoroUI with a small picture (TilePictures.lua),
+-- its state and its switch (list and switches: ModulesPage.lua), then the changed settings (ChangedList.lua) and what waits. In the head
 -- the profile, the preview and Blizzard's Edit Mode; BoroUI's own is in the window's top bar.
 local P = {}
 ns.OverviewPage = P
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
 
-local GAP, TILE_H, TILE_W, HEAD_H, NOTICE_H = 8, 42, 190, 24, 34
+local GAP, TILE_H, TILE_W, HEAD_H, NOTICE_H = 8, 42, 190, 24, 34  -- TILE_H: the texts; the picture stands above
+local PICTURE_H = ns.TilePictures.H + 14
 
 -- The name of a value in a list of choices { { value, "Name" }, ... }.
 local function nameOf(choices, value)
@@ -83,8 +84,8 @@ local function newTile(parent, m, onChange)
     b.isTile = true  -- the search lights only the tile
     local plate = Theme:Plate(b, { radius = R.nest, fill = C.wellDeep, ring = C.ctlEdge, keepRing = true })
     b.name = Theme:Text(b, nil, C.text, "labelBold")
-    b.name:SetPoint("TOPLEFT", 10, -6)
-    b.name:SetPoint("TOPRIGHT", -42, -6)
+    b.name:SetPoint("BOTTOMLEFT", 10, 21)
+    b.name:SetPoint("BOTTOMRIGHT", -42, 21)
     b.name:SetJustifyH("LEFT")
     b.name:SetWordWrap(false)
     b.name:SetText(L(m[2]))
@@ -93,14 +94,19 @@ local function newTile(parent, m, onChange)
     b.word:SetPoint("BOTTOMRIGHT", -42, 6)
     b.word:SetJustifyH("LEFT")
     b.word:SetWordWrap(false)
+    b.picture = ns.TilePictures.New(b, name or m[4], m[4])
+    b.picture:SetPoint("TOP", 0, -10)
     if name then
         b.switch = ns.UI.Check(b, 26, "", function() return MP.FeatureOn(name) end,
             function(v) MP.SetFeature(name, v) end, onChange)
-        b.switch:SetPoint("RIGHT", -10, 0)
+        b.switch:SetPoint("RIGHT", b, "BOTTOMRIGHT", -10, TILE_H / 2)
         b.switch.undoLabel = L(m[2])
     end
-    -- A part that is off has a faint edge.
-    local function ring() plate:SetRing(b.over and C.ctlEdgeHi or C.ctlEdge, not b.on and not b.over and 0.4 or nil) end
+    -- A part that is off has a faint edge; under the mouse a tile is lighter.
+    local function ring()
+        plate:SetRing(b.over and C.ctlEdgeHi or C.ctlEdge, not b.on and not b.over and 0.4 or nil)
+        plate:SetFill(b.over and C.hair or C.wellDeep)
+    end
     function b:Refresh()
         -- A part without a switch goes with the module of its page.
         local on
@@ -114,6 +120,7 @@ local function newTile(parent, m, onChange)
         ring()
         Theme:SetRole(self.name, "labelBold", on and C.text or C.dimmer)
         Theme:SetRole(self.word, "hint", on and C.dim or C.dimmer)
+        self.picture:SetAlpha(on and 1 or ns.HeadPreview.PALE)
         if self.switch then self.switch:Refresh() end
     end
     b:SetScript("OnClick", function() St:Open(m[4], m[5]) end)
@@ -201,12 +208,29 @@ local function headBar(s, f, head)
     return bar
 end
 
--- The tiles in the groups and the order of the sidebar, as many side by side as fit.
+-- The tiles in the groups and the order of the sidebar, as many side by side as fit. Where only one
+-- fits (the small strip), the tiles have no picture.
+local PER_FRAME = 8  -- pictures drawn in one frame of the game, so opening the page stays quick
 local function tileGrid(s, f)
     local St, MP = ns.Settings, ns.ModulesPage
     local grid = CreateFrame("Frame", nil, f)
     grid.minWidth = 0
     local groups, tiles, height = {}, {}, 0
+    local task, nextTile, pictures
+    -- Draws all pictures anew, spread over the next few frames. Many calls in one frame draw once.
+    local function redraw()
+        nextTile = 1
+        if task or not pictures then return end
+        task = ns.Scheduler:Every(0, function()
+            local from = nextTile
+            nextTile = from + PER_FRAME  -- counted on first: a drawing that fails is not tried again and again
+            if nextTile > #tiles or not pictures then
+                ns.Scheduler:Cancel(task)
+                task = nil
+            end
+            for i = from, math.min(from + PER_FRAME - 1, #tiles) do tiles[i].picture:Draw() end
+        end, grid)
+    end
     local function onChange()
         St.RefreshNav()
         f.Refresh()
@@ -232,20 +256,28 @@ local function tileGrid(s, f)
     function grid:FitWidth(w)
         local cols = math.max(1, math.floor((w + GAP) / (TILE_W + GAP)))
         local tw, y = math.floor((w - (cols - 1) * GAP) / cols), 0
+        local had = pictures
+        pictures = cols > 1
+        local th = TILE_H + (pictures and PICTURE_H or 0)
         for _, group in ipairs(groups) do
             group.head:SetPoint("TOPLEFT", 0, -y - 4)
             y = y + HEAD_H
             for i, b in ipairs(group) do
-                b:SetWidth(tw)
-                b:SetPoint("TOPLEFT", ((i - 1) % cols) * (tw + GAP), -y - math.floor((i - 1) / cols) * (TILE_H + GAP))
+                b:SetSize(tw, th)
+                b.picture:SetShown(pictures)
+                b:SetPoint("TOPLEFT", ((i - 1) % cols) * (tw + GAP), -y - math.floor((i - 1) / cols) * (th + GAP))
             end
-            y = y + math.ceil(#group / cols) * (TILE_H + GAP) + 4
+            y = y + math.ceil(#group / cols) * (th + GAP) + 4
         end
         self:SetWidth(w)
         height = y
+        if pictures and not had then redraw() end
     end
     function grid:DynHeight() return height end
-    function grid:Refresh() for _, b in ipairs(tiles) do b:Refresh() end end
+    function grid:Refresh()
+        for _, b in ipairs(tiles) do b:Refresh() end
+        redraw()
+    end
     grid:FitWidth(s.inner)
     grid:SetHeight(height)
     f.tiles = tiles
@@ -321,7 +353,11 @@ function P.Build()
     s.watch({ Refresh = function() f.summary:Count() end })  -- after the list of changes has counted
     ns.FlatHead.Attach(s, f, { title = "Übersicht", reset = false, jump = false, preview = function(head) return headBar(s, f, head) end })
     f:HookScript("OnShow", function()
-        ns.ChangedList.Watch(function() return f:IsVisible() end, f.Refresh)
+        -- A page built in the background changes only the counts, not the tiles.
+        ns.ChangedList.Watch(function() return f:IsVisible() end, function()
+            f.changed:Refresh()
+            f.summary:Count()
+        end)
     end)
     return s.finish()
 end

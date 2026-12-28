@@ -15433,6 +15433,124 @@ test("overview: the word on a tile comes from the settings", function()
     BorometerSettings:Hide()
 end)
 
+-- Draws the pictures of the overview's tiles: the scheduler spreads them over a few frames.
+local function drawTiles() for _ = 1, 10 do ns.Scheduler._driver.scripts.OnUpdate(ns.Scheduler._driver, 0.01) end end
+
+test("overview: every tile has a picture or a large sign that follows the settings and writes nothing", function()
+    local St, Cfg, TP = ns.Settings, ns.Config, ns.TilePictures
+    St:Open("overview")
+    local f = St.Page("overview")
+    drawTiles()
+    for _, m in ipairs(ns.ModulesPage.MODULES) do
+        local key = m[1] or m[4]
+        local b = f.tiles[key]
+        if b then
+            local pic = b.picture
+            assert(pic.shown and (pic.sign ~= nil) == (TP.DRAW[key] == nil), "a picture or a sign: " .. key)
+            assert(pic.sign or #pic.boxes > 0 and pic.parts[1].shown, "drawn: " .. key)
+            for _, box in ipairs(pic.boxes) do
+                assert(box[1] >= -2 and box[2] >= -2 and box[1] + box[3] <= 78 and box[2] + box[4] <= 38, "inside its field: " .. key)
+                assert(type(box[5]) == "table" and box[5][3], "with a colour: " .. key)
+            end
+        end
+    end
+    -- Another value of a setting: another picture, once the page reads its values again.
+    local function dump(key)
+        local out = {}
+        for _, box in ipairs(f.tiles[key].picture.boxes) do
+            for i = 1, 8 do out[#out + 1] = type(box[i]) == "table" and table.concat(box[i], ",") or tostring(box[i]) end
+        end
+        return table.concat(out, " ")
+    end
+    local function follows(key, section, name, one, two)
+        local o = Cfg:Get(section)
+        local was = o[name]
+        o[name] = one
+        f.Refresh() drawTiles()
+        local before = dump(key)
+        o[name] = two
+        f.Refresh() drawTiles()
+        assert(dump(key) ~= before, key .. " follows " .. section .. "." .. name)
+        o[name] = was
+    end
+    follows("OwnFrames", "ownframes", "style", "flat", "round")
+    follows("OwnFrames", "ownframes", "barTexture", "flat", "blizzard")
+    follows("groupframes", "ownframes", "partyStyle", "list", "tiles")
+    follows("Minimap", "minimap", "shape", "square", "round")
+    follows("Minimap", "minimap", "head", true, false)
+    follows("MicroMenu", "micromenu", "style", "bar", "icons")
+    follows("CooldownManager", "cooldowns", "shape", "square", "round")
+    follows("DamageMeterSkin", "meter", "colorMode", "amber", "series")
+    follows("XPBar", "xpbar", "orientation", "horizontal", "vertical")
+    follows("QuestTracker", "questtracker", "style", "list", "thread")
+    follows("Chat", "chatskin", "surface", "card", "none")
+    follows("Tooltips", "tooltips", "band", true, false)
+    follows("InfoBar", "infobar", "vertical", true, false)
+    local bar = Cfg:Get("actionbars").bars[1]
+    local cols = bar.columns
+    local function buttons(n)
+        bar.columns = n
+        f.Refresh() drawTiles()
+        return dump("ActionBars")
+    end
+    assert(buttons(12) ~= buttons(6), "action bars follow the number of columns")
+    bar.columns = cols
+    -- Drawing only reads.
+    local function copyOf(v)
+        if type(v) ~= "table" then return tostring(v) end
+        local keys, out = {}, {}
+        for k in pairs(v) do keys[#keys + 1] = k end
+        table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+        for _, k in ipairs(keys) do out[#out + 1] = tostring(k) .. "=" .. copyOf(v[k]) end
+        return "{" .. table.concat(out, ",") .. "}"
+    end
+    local saved = copyOf(BorometerDB)
+    for _, draw in pairs(TP.DRAW) do draw() end
+    assert(copyOf(BorometerDB) == saved, "nothing is written to the profile")
+    f.Refresh() drawTiles()
+    BorometerSettings:Hide()
+end)
+
+test("overview: the picture is pale when off, a click opens the page, many changes draw once, the strip has no pictures", function()
+    local St, Cfg = ns.Settings, ns.Config
+    St:Open("overview")
+    local f = St.Page("overview")
+    drawTiles()
+    local xp = f.tiles.XPBar
+    assert(xp.picture.alpha == 1)
+    xp.switch.scripts.OnClick(xp.switch)
+    assert(not Cfg:IsModuleEnabled("XPBar") and xp.picture.alpha < 0.5, "off: pale")
+    xp.switch.scripts.OnClick(xp.switch)
+    assert(Cfg:IsModuleEnabled("XPBar") and xp.picture.alpha == 1, "on again")
+    drawTiles()
+    -- Bundled: drawn a moment later, once, and then the scheduler rests.
+    local draws, draw0 = 0, xp.picture.Draw
+    xp.picture.Draw = function(...) draws = draws + 1 return draw0(...) end
+    f.Refresh() f.Refresh() f.Refresh()
+    assert(draws == 0, "not at once")
+    drawTiles()
+    assert(draws == 1, "three changes, one drawing: " .. draws)
+    drawTiles()
+    assert(draws == 1, "no timer goes on")
+    xp.picture.Draw = draw0
+    -- A click anywhere on the tile, picture included, opens the page.
+    f.tiles.Minimap.scripts.OnClick(f.tiles.Minimap)
+    assert(St.Current()[1] == "minimap")
+    St:Open("overview")
+    -- One tile beside another needs room; in the strip the tiles are text again.
+    local tall, w = xp.h, f.sheetW
+    f.SetSheetWidth(300, true)
+    assert(not xp.picture.shown and xp.h < tall and xp.w <= 300, "narrow: no picture")
+    f.SetSheetWidth(1000, false)
+    assert(xp.picture.shown and xp.h == tall, "wide: the picture is back")
+    for _, b in ipairs(f.tiles) do
+        assert(b.h == tall and b.w == f.tiles[1].w and b.points[1][2] + b.w <= 1000, "all tiles alike and inside the page")
+    end
+    f.SetSheetWidth(w, false)
+    drawTiles()
+    BorometerSettings:Hide()
+end)
+
 -- Settings package B (03.12.2026): disabled look, one segmented control, hover without gold,
 -- one switch per feature, free areas under a gate, shared quick-settings limits, missing addons.
 do
@@ -16436,6 +16554,7 @@ test("perf: counts at a stub event, areas by owner, nested sites counted once", 
     local boom = function() error("boom", 0) end
     Perf:Site("Skins", "perf-boom", function() return boom end, function(fn) boom = fn end)
     local plainInner = T.inner
+    for _ = 1, 10 do S.update(0.2) end  -- pictures the overview still had to draw
     Perf.Start()
     for _ = 1, 3 do S.fire("PERF_EVENT", "x", 7) end
     assert(#seen == 3 and seen[1] == "x7", "arguments passed through")
