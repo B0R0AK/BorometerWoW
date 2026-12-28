@@ -24,7 +24,7 @@ local function paint(button)
     local o = cfg()
     local icon = button.Icon
     if Skin.IsWidget(icon) and type(icon.SetTexCoord) == "function" then
-        if o.crop then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) else icon:SetTexCoord(0, 1, 0, 1) end
+        if o.crop then ns.TexCoord(icon, 0.08, 0.92, 0.08, 0.92) else ns.TexCoord(icon, 0, 1, 0, 1) end
     end
     if plate then plate:SetRing(ringColor()) end
     local ink = (o.durationColor == "accent" and C.lite) or (o.durationColor == "white" and C.inkHi) or C.inkSoft

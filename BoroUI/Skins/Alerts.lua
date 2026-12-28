@@ -50,11 +50,8 @@ end
 local icons = setmetatable({}, { __mode = "k" })
 local function icon(owner, tex)
     if not isWidget(tex) or type(tex.SetTexCoord) ~= "function" then return end
-    -- A mask cuts a texture into a shape (here: round). The game refuses new tex coords on such an icon,
-    -- so it stays as Blizzard made it.
-    local masks = tex.GetNumMaskTextures and tex:GetNumMaskTextures()
-    if type(masks) == "number" and masks > 0 then return end
-    tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    -- A round icon (cut by a mask) stays as Blizzard made it: no crop, no square edge.
+    if not ns.TexCoord(tex, 0.08, 0.92, 0.08, 0.92) then return end
     if icons[tex] then return end
     icons[tex] = Theme:Plate(owner, { anchor = tex, inset = -1, fill = C.comb, ring = C.hairStrong, keepRing = true,
         base = 3 })

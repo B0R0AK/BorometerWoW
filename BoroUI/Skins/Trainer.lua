@@ -27,13 +27,13 @@ local function skillRow(row)
     local sel = row.selectedTex
     if CS.IsTexture(sel) then
         sel:SetTexture(Theme.bar)
-        sel:SetTexCoord(0, 1, 0, 1)
+        ns.TexCoord(sel, 0, 1, 0, 1)
         sel:SetVertexColor(C.tint[1], C.tint[2], C.tint[3], 1)
         sel:SetAlpha(C.tint[4])
         sel:SetBlendMode("BLEND")
     end
     if CS.IsTexture(row.icon) then
-        row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        ns.TexCoord(row.icon, 0.08, 0.92, 0.08, 0.92)
         Theme:Plate(row, { anchor = row.icon, fill = C.pitch, ring = C.hairStrong, inset = -1, keepRing = true })
     end
     Skin.Font(row.name, "label", C.text)

@@ -82,7 +82,7 @@ local function bankTab(tab)
             checked:SetAlpha(0.26)
             checked:SetBlendMode("BLEND")
         end
-        if CS.IsTexture(b.IconTexture) then b.IconTexture:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+        if CS.IsTexture(b.IconTexture) then ns.TexCoord(b.IconTexture, 0.08, 0.92, 0.08, 0.92) end
         Theme:Plate(b, { fill = C.pitch, ring = C.hairStrong, inset = -1, keepRing = true })
     end
     CS.SideTab(tab, b:GetChecked() and true or false)

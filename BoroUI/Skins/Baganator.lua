@@ -396,7 +396,7 @@ local function sideTab(t)
     if once(t) then
         local h = type(t.GetHighlightTexture) == "function" and t:GetHighlightTexture()
         if CS.IsTexture(h) then Parts.Wash(h, 2) end
-        if CS.IsTexture(t.Icon) then t.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+        if CS.IsTexture(t.Icon) then ns.TexCoord(t.Icon, 0.08, 0.92, 0.08, 0.92) end
     end
     CS.SideTab(t)
 end

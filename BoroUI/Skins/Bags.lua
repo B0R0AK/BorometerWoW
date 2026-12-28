@@ -23,7 +23,7 @@ local function styleItem(button)
     if not Skin.IsWidget(icon) or type(button.HasItem) ~= "function" then return end
     if button:HasItem() then
         icon:SetAlpha(1)
-        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)  -- Blizzard's empty picture resets the crop
+        ns.TexCoord(icon, 0.08, 0.92, 0.08, 0.92)  -- Blizzard's empty picture resets the crop
     else
         icon:SetAlpha(0)
     end

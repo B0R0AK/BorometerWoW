@@ -188,7 +188,7 @@ local function item(f)
     end
     local atlas = type(tex.GetAtlas) == "function" and tex:GetAtlas()
     d.empty = ns.IsPlain(atlas) and type(atlas) == "string" and atlas ~= ""
-    if not d.empty then tex:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP) end
+    if not d.empty then ns.TexCoord(tex, CROP, 1 - CROP, CROP, 1 - CROP) end
     local shape = o.shape == "round" and SHAPES.round or SHAPES.rounded
     -- The shape's files only when the shape changed. d.shape is BoroUI's own note.
     if d.shape ~= shape then

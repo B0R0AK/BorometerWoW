@@ -18,7 +18,7 @@ function LC.Apply()
     Skin.Hide(f.RedLineBottom)
 
     if isWidget(f.Icon) then
-        f.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        ns.TexCoord(f.Icon, 0.08, 0.92, 0.08, 0.92)
         local edge = CreateFrame("Frame", nil, f)
         edge:SetPoint("TOPLEFT", f.Icon, "TOPLEFT", -1, 1)
         edge:SetPoint("BOTTOMRIGHT", f.Icon, "BOTTOMRIGHT", 1, -1)

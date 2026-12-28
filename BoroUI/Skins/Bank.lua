@@ -41,7 +41,7 @@ end
 local function symbolTab(b)
     if not usable(b) or tabs[b] then return end
     Skin.Hide(b.Border)
-    if CS.IsTexture(b.Icon) then b.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    if CS.IsTexture(b.Icon) then ns.TexCoord(b.Icon, 0.08, 0.92, 0.08, 0.92) end
     local sel = b.SelectedTexture
     if CS.IsTexture(sel) then
         sel:SetTexture(Theme.bar)

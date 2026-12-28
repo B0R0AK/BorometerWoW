@@ -23,7 +23,7 @@ local function is(f, kind) return type(f.IsObjectType) == "function" and f:IsObj
 local function itemSquare(b)
     if not AP.Once(b) then return end
     Skin.Hide(b.EmptySlot)
-    if CS.IsTexture(b.Icon) then b.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    if CS.IsTexture(b.Icon) then ns.TexCoord(b.Icon, 0.08, 0.92, 0.08, 0.92) end
     Theme:Plate(b, { fill = C.pitch, ring = C.hairStrong, inset = -1, keepRing = true })
 end
 

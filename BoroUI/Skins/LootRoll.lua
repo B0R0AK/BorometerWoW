@@ -30,7 +30,7 @@ local function build(f)
     local icon = f.IconFrame
     if isWidget(icon) then
         Skin.Hide(icon.Border)
-        if CS.IsTexture(icon.Icon) then icon.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+        if CS.IsTexture(icon.Icon) then ns.TexCoord(icon.Icon, 0.08, 0.92, 0.08, 0.92) end
         p.slot = Theme:Plate(icon, { fill = C.pitch, ring = C.hairStrong, inset = -1, keepRing = true })
     end
     local timer = f.Timer

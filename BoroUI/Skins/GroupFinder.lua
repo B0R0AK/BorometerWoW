@@ -51,7 +51,7 @@ local function roleSign(tex, key, tone)
     if not CS.IsTexture(tex) or not r then return end
     tone = tone or r[2]
     tex:SetTexture(UNIT .. r[1] .. ".tga")
-    tex:SetTexCoord(0, 1, 0, 1)
+    ns.TexCoord(tex, 0, 1, 0, 1)
     tex:SetVertexColor(tone[1], tone[2], tone[3], 1)
     signed[tex] = key
 end
@@ -105,7 +105,7 @@ local function entry(row)
         -- "Friendly to new players": BoroUI's sprout in Blizzard's picture, which has a fixed size.
         if CS.IsTexture(row.NewPlayerFriendlyIcon) then
             row.NewPlayerFriendlyIcon:SetTexture("Interface\\AddOns\\BoroUI\\Media\\role-newcomer.tga")
-            row.NewPlayerFriendlyIcon:SetTexCoord(0, 1, 0, 1)
+            ns.TexCoord(row.NewPlayerFriendlyIcon, 0, 1, 0, 1)
             Skin.Tint(row.NewPlayerFriendlyIcon, C.inkSoft)
         end
     end

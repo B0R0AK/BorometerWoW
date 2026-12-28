@@ -98,7 +98,7 @@ local function icon(host, tex, cooldown, stack, outOfRange, v)
         end
         d.light = rim(host, tex, 2, 1)
         d.dark = rim(host, tex, 1, 2)
-        tex:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP)
+        ns.TexCoord(tex, CROP, 1 - CROP, CROP, 1 - CROP)
     end
     d.v = version
     local round = o.shape == "round"

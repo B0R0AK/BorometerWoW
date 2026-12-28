@@ -115,7 +115,7 @@ local function entry(row)
             end
         end
         if isWidget(content) then
-            if isTexture(content.CurrencyIcon) then content.CurrencyIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+            if isTexture(content.CurrencyIcon) then ns.TexCoord(content.CurrencyIcon, 0.08, 0.92, 0.08, 0.92) end
             Skin.Tint(content.WatchedCurrencyCheck, C.gold, true)
         end
     end
@@ -162,7 +162,7 @@ local function sidePane(p)
             face(row.Value, "labelBold")
         end
         Skin.Hide(row.IconSlot)
-        if isTexture(row.Icon) and once(row.Icon) then row.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+        if isTexture(row.Icon) and once(row.Icon) then ns.TexCoord(row.Icon, 0.08, 0.92, 0.08, 0.92) end
     end
     for _, key in ipairs(CHECKS) do check(p[key]) end
     CS.Button(p.ViewRenownButton)

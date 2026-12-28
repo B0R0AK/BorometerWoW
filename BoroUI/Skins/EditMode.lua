@@ -67,7 +67,7 @@ local function wash(tex, inset)
     if not isWidget(tex) then return end
     local w = C.pickWash
     tex:SetTexture(Theme.bar)
-    tex:SetTexCoord(0, 1, 0, 1)
+    ns.TexCoord(tex, 0, 1, 0, 1)
     tex:SetVertexColor(w[1], w[2], w[3], 1)
     tex:SetAlpha(w[4] or 0.18)
     tex:SetBlendMode("BLEND")
@@ -85,7 +85,7 @@ local function button(b, hot)
         -- Under the pointer the gold gets lighter.
         if isWidget(h) then
             h:SetTexture(Theme.bar)
-            h:SetTexCoord(0, 1, 0, 1)
+            ns.TexCoord(h, 0, 1, 0, 1)
             h:SetVertexColor(1, 1, 1, 1)
             h:SetAlpha(0.24)
             h:SetBlendMode("ADD")

@@ -48,7 +48,7 @@ local function button(b, hot)
         for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture", "GetHighlightTexture" }) do
             local t = type(b[get]) == "function" and b[get](b)
             if CS.IsTexture(t) then
-                t:SetTexCoord(0, 1, 0, 1)
+                ns.TexCoord(t, 0, 1, 0, 1)
                 if get ~= "GetHighlightTexture" then t:SetAlpha(0) end
             end
         end

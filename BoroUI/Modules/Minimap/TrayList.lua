@@ -303,7 +303,7 @@ function TL.Restore(b)
     if o.iconPoints and type(icon) == "table" then
         icon:ClearAllPoints()
         for _, p in ipairs(o.iconPoints) do icon:SetPoint(unpack(p)) end
-        if o.coords and #o.coords >= 4 then icon:SetTexCoord(unpack(o.coords)) end
+        if o.coords and #o.coords >= 4 then ns.TexCoord(icon, unpack(o.coords)) end
     end
     local key = TL.keyOf[b]
     local lib = ldb()

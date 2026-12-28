@@ -47,7 +47,7 @@ end
 local function wash(tex, color, alpha)
     if not CS.IsTexture(tex) then return end
     tex:SetTexture(Theme.bar)
-    tex:SetTexCoord(0, 1, 0, 1)
+    ns.TexCoord(tex, 0, 1, 0, 1)
     tex:SetVertexColor(color[1], color[2], color[3], 1)
     tex:SetAlpha(alpha)
     tex:SetBlendMode("BLEND")
@@ -71,13 +71,13 @@ function ML.Slot(b, keep)
         end
         CS.Strip(b, stay)
         local icon = CS.IsTexture(b.Icon) and b.Icon or b.icon
-        if CS.IsTexture(icon) then icon:SetTexCoord(unpack(CROP)) end
+        if CS.IsTexture(icon) then ns.TexCoord(icon, unpack(CROP)) end
         if type(b.GetHighlightTexture) == "function" then Parts.Wash(b:GetHighlightTexture(), 0) end
         if type(b.GetCheckedTexture) == "function" then wash(b:GetCheckedTexture(), C.gold, 0.22) end
         slots[b] = Theme:Plate(b, { fill = C.pitch, ring = C.hairStrong, inset = -1, keepRing = true })
     end
     local normal = type(b.GetNormalTexture) == "function" and b:GetNormalTexture()
-    if CS.IsTexture(normal) then normal:SetTexCoord(unpack(CROP)) end
+    if CS.IsTexture(normal) then ns.TexCoord(normal, unpack(CROP)) end
 end
 function ML.SlotOf(b) return slots[b] end  -- tests
 

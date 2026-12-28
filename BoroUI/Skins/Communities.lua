@@ -15,7 +15,7 @@ end
 local function wash(tex, color)
     if not isWidget(tex) or type(tex.SetTexture) ~= "function" then return end
     tex:SetTexture(Theme.bar)
-    tex:SetTexCoord(0, 1, 0, 1)
+    ns.TexCoord(tex, 0, 1, 0, 1)
     tex:SetVertexColor(color[1], color[2], color[3], 1)
     tex:SetAlpha(color[4] or 0.18)
     tex:SetBlendMode("BLEND")
@@ -36,7 +36,7 @@ local function rightTab(tab)
     local function paint() Skin.RailPaint(t, tab:GetChecked()) end
     hooksecurefunc(tab, "SetChecked", paint)
     paint()
-    if isTexture(tab.Icon) then tab.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    if isTexture(tab.Icon) then ns.TexCoord(tab.Icon, 0.08, 0.92, 0.08, 0.92) end
 end
 
 local filled = setmetatable({}, { __mode = "k" })

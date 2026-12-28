@@ -73,7 +73,7 @@ Skin:Register("CalendarDetails", "Blizzard_Calendar", function()
     if isWidget(CalendarWeekdaySelectedTexture) then
         local t = CalendarWeekdaySelectedTexture
         t:SetTexture(Theme.bar)
-        t:SetTexCoord(0, 1, 0, 1)
+        ns.TexCoord(t, 0, 1, 0, 1)
         t:SetBlendMode("BLEND")
         t:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
         t:SetAlpha(C.tint[4] or 0.12)

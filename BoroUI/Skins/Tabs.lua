@@ -118,6 +118,6 @@ function Skin.SideTab(tab)
         hooksecurefunc(tab, "SetChecked", function(_, checked) Skin.RailPaint(t, checked) end)
     end
     Skin.RailPaint(t, isWidget(tab.SelectedTexture) and tab.SelectedTexture:IsShown())
-    if isWidget(tab.Icon) then tab.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    if isWidget(tab.Icon) then ns.TexCoord(tab.Icon, 0.08, 0.92, 0.08, 0.92) end
 end
 function Skin.SideTabState(tab) return railTabs[tab] end  -- tests

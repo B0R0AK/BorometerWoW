@@ -99,7 +99,7 @@ local function apply(b, p)
     if icon then
         -- Square symbol: the rounded mask off, the edges cropped.
         if isRegion(b.IconMask) and type(icon.RemoveMaskTexture) == "function" then icon:RemoveMaskTexture(b.IconMask) end
-        if o.crop ~= false then icon:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP) else icon:SetTexCoord(0, 1, 0, 1) end
+        if o.crop ~= false then ns.TexCoord(icon, CROP, 1 - CROP, CROP, 1 - CROP) else ns.TexCoord(icon, 0, 1, 0, 1) end
         local e = units(b, EDGE[style])
         icon:ClearAllPoints()
         icon:SetPoint("TOPLEFT", b, "TOPLEFT", e, -e)

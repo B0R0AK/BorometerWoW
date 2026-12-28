@@ -110,7 +110,7 @@ local function style(b)
         icon:ClearAllPoints()
         icon:SetPoint("TOPLEFT", 3, -3)
         icon:SetPoint("BOTTOMRIGHT", -3, 3)
-        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        ns.TexCoord(icon, 0.08, 0.92, 0.08, 0.92)
     end
     local p = plates[b]
     if p then p:SetShown(true) return end

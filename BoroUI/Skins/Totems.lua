@@ -82,7 +82,7 @@ local function tile(b)
     if not usable(tex) or type(tex.SetTexCoord) ~= "function" then return end
     Skin.Hide(b.Border)
     if usable(icon.TextureMask) and type(tex.RemoveMaskTexture) == "function" then tex:RemoveMaskTexture(icon.TextureMask) end
-    tex:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP)
+    ns.TexCoord(tex, CROP, 1 - CROP, CROP, 1 - CROP)
     local cd = icon.Cooldown
     if usable(cd) and type(cd.SetSwipeTexture) == "function" then cd:SetSwipeTexture(Theme.bar) end
     -- BoroUI's own frame in the button, under the symbol (which shares the button's level).

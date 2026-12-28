@@ -234,7 +234,7 @@ local function setRow(row)
             end
         end
         Skin.Tint(row.Check, C.gold, true)
-        if isTexture(row.icon) then row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+        if isTexture(row.icon) then ns.TexCoord(row.icon, 0.08, 0.92, 0.08, 0.92) end
     end
     CS.Face(row.text, "label")  -- red (pieces lost) stays Blizzard's
 end

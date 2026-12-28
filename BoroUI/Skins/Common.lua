@@ -75,7 +75,7 @@ end
 function Skin.Veil(tex, inset)
     if not isWidget(tex) then return end
     tex:SetTexture(Theme.bar)
-    tex:SetTexCoord(0, 1, 0, 1)
+    ns.TexCoord(tex, 0, 1, 0, 1)
     tex:SetBlendMode("ADD")
     tex:SetVertexColor(C.text[1], C.text[2], C.text[3], 1)
     tex:SetAlpha(0.14)
@@ -145,7 +145,7 @@ function Skin.SignFile(sign) return SIGN_PATH .. sign .. ".tga" end
 local function signPicture(button, tex, sign, size, right, color)
     if not isWidget(tex) then return end
     local m = MIRRORED[sign]
-    if m then tex:SetTexCoord(m[2], m[3], m[4], m[5]) else tex:SetTexCoord(0, 1, 0, 1) end
+    if m then ns.TexCoord(tex, m[2], m[3], m[4], m[5]) else ns.TexCoord(tex, 0, 1, 0, 1) end
     tex:SetVertexColor(color[1], color[2], color[3], 1)
     tex:SetAlpha(1)
     tex:ClearAllPoints()
@@ -198,7 +198,7 @@ end
 -- A light veil the game shows by itself while the mouse is on the button.
 local function signHover(tex, button, box)
     tex:SetTexture(Theme.bar)
-    tex:SetTexCoord(0, 1, 0, 1)
+    ns.TexCoord(tex, 0, 1, 0, 1)
     tex:SetBlendMode("ADD")
     tex:SetVertexColor(C.text[1], C.text[2], C.text[3], 0.12)
     tex:SetAlpha(1)
@@ -439,7 +439,7 @@ function Skin.ItemSlot(button, square)
     if type(button.GetNormalTexture) == "function" then Skin.Hide(button:GetNormalTexture()) end
     local place = square or button
     local icon = isWidget(button.icon) and button.icon or button.Icon
-    if isWidget(icon) then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    if isWidget(icon) then ns.TexCoord(icon, 0.08, 0.92, 0.08, 0.92) end
     -- Blizzard's quality frame becomes the stroke: it keeps colouring, showing and hiding it;
     -- only its place and the piece of the picture it shows (the frame's lower edge) are ours.
     local border = button.IconBorder
@@ -448,7 +448,7 @@ function Skin.ItemSlot(button, square)
         border:SetPoint("BOTTOMLEFT", place, "BOTTOMLEFT", 2, 1)
         border:SetPoint("BOTTOMRIGHT", place, "BOTTOMRIGHT", -2, 1)
         border:SetHeight(3)
-        border:SetTexCoord(0.3, 0.7, 0.95, 0.98)
+        ns.TexCoord(border, 0.3, 0.7, 0.95, 0.98)
     end
     -- With `square` the button has a box of its own; the slot lies above it.
     local plate = Theme:Plate(button, { anchor = place, base = square and 4, fill = C.pitch, ring = C.hairStrong,

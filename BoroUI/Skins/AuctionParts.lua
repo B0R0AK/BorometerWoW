@@ -34,7 +34,7 @@ local function glow(tex, color, own)
     local a = color[4] or 0.18
     if own then
         tex:SetTexture(Theme.bar)
-        tex:SetTexCoord(0, 1, 0, 1)
+        ns.TexCoord(tex, 0, 1, 0, 1)
     else
         tex:SetDesaturated(true)  -- Blizzard sets the atlas again; desaturation and colour stay
     end
@@ -73,7 +73,7 @@ local function cell(c)
         local fs = c[key]
         if isWidget(fs) and type(fs.SetFont) == "function" then fs:SetFont(Theme.body, Theme.fs.sm, Theme:Flags("")) end
     end
-    if CS.IsTexture(c.Icon) and once(c.Icon) then c.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    if CS.IsTexture(c.Icon) and once(c.Icon) then ns.TexCoord(c.Icon, 0.08, 0.92, 0.08, 0.92) end
 end
 
 -- A result row: no stripes, pointer as a shimmer, chosen row as the gold tint. Called for every fill.
@@ -95,7 +95,7 @@ function AP.Row(row)
     Skin.RowBand(row)
     local own = row.Text
     if isWidget(own) and type(own.SetFont) == "function" then own:SetFont(Theme.body, Theme.fs.sm, Theme:Flags("")) end
-    if CS.IsTexture(row.Icon) and once(row.Icon) then row.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    if CS.IsTexture(row.Icon) and once(row.Icon) then ns.TexCoord(row.Icon, 0.08, 0.92, 0.08, 0.92) end
     for _, c in ipairs(Parts.ChildrenInto(rowCells, row)) do cell(c) end
 end
 
