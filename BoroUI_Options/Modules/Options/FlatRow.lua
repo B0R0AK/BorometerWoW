@@ -2,7 +2,7 @@ local ns = BoroUI_NS
 local L = ns.L
 
 -- One row of a flat settings page (FlatSheet.lua): label left, control right, and around them the
--- mark for a changed value, the tooltip, the reset by right click and the mouse wheel on numbers.
+-- mark for a changed value, the tooltip, the reset by right click, the slider and the wheel on numbers.
 local F = {}
 ns.FlatRow = F
 local Theme = ns.Theme
@@ -12,6 +12,7 @@ F.H = 30           -- from one row to the next
 F.SLOT = 18        -- free room at the right end, for the button "apply to all"
 F.LABEL = 110      -- a label gets at least this much, else it stands above its control
 F.ROOM = 168       -- widest control that fits beside a label in a half row
+F.SLIDE = 122      -- a slider with its number gets at least this much
 
 -- Whether the row exists for the picked window (s.only in FlatSheet.lua).
 function F.Allowed(cell, area) return cell.only == nil or cell.only[area] == true end
@@ -121,13 +122,15 @@ function F.Turn(control, delta)
     end
 end
 
--- A double click on a number without an input box of its own opens one over it.
+-- A click on a number without an input box of its own opens one over it.
 local function typeOver(control)
     local percent = control.fmt(1):find("100") ~= nil
     local box = control.typeBox
     if not box then
-        box = ns.UI.Input(control, control:GetWidth() - 52)
-        box:SetPoint("CENTER")
+        box = ns.UI.Input(control, 40)
+        box:SetAllPoints(control.hot)
+        box:SetTextInsets(3, 3, 0, 0)
+        box:SetJustifyH("CENTER")
         box:SetFrameLevel(control:GetFrameLevel() + 4)
         box:HookScript("OnEditFocusLost", function(self)
             self:Hide()
@@ -149,27 +152,53 @@ local function typeOver(control)
 end
 
 local function number(control)
+    local slider = ns.OptionSlider.Attach(control)
     local hot = control.input
     if not hot then
         hot = CreateFrame("Button", nil, control)
-        hot:SetPoint("TOPLEFT", 25, 0)
-        hot:SetPoint("BOTTOMRIGHT", -25, 0)
-        hot:SetScript("OnDoubleClick", function() if not control.disabled then typeOver(control) end end)
+        if slider then
+            hot:SetPoint("TOPRIGHT", 0, 0)
+            hot:SetPoint("BOTTOMLEFT", control, "BOTTOMRIGHT", -control.numberW, 0)
+        else
+            hot:SetPoint("TOPLEFT", 25, 0)
+            hot:SetPoint("BOTTOMRIGHT", -25, 0)
+        end
+        hot:SetScript("OnClick", function() if not control.disabled then typeOver(control) end end)
         control.hot = hot
     end
-    hot:EnableMouseWheel(true)
-    hot:SetScript("OnMouseWheel", function(_, delta)
+    local function wheel(_, delta)
         if control.disabled then ns.Settings.Wheel(delta) else F.Turn(control, delta) end
-    end)
+    end
+    for _, part in ipairs({ hot, slider }) do
+        part:EnableMouseWheel(true)
+        part:SetScript("OnMouseWheel", wheel)
+    end
+end
+
+-- The row under the mouse -------------------------------------------------------------------
+-- F.OnHover(fn): fn(row, true or false) runs when the mouse enters or leaves a row (row.name, row.sec.key,
+-- its page: row:GetParent()).
+local hoverers = {}
+function F.OnHover(fn) hoverers[#hoverers + 1] = fn end
+local function hover(cell, on)
+    if on and not cell.wash then
+        cell.wash = CreateFrame("Frame", nil, cell)
+        cell.wash:SetPoint("TOPLEFT", -11, 1)
+        cell.wash:SetPoint("BOTTOMRIGHT", 4, -1)
+        cell.wash:SetFrameLevel(cell:GetFrameLevel())  -- under the row's parts
+        Theme:Plate(cell.wash, { radius = Theme.radius.nest, fill = C.hair, ring = false })
+    end
+    if cell.wash then cell.wash:SetShown(on) end
+    for _, fn in ipairs(hoverers) do fn(cell, on) end
 end
 
 -- The cell ----------------------------------------------------------------------------------
 -- Hooks tooltip and right click onto the parts of a control that take the mouse.
 local function listen(cell, obj, depth)
     local kind = obj.GetObjectType and obj:GetObjectType()
-    if kind == "Button" or kind == "EditBox" then
-        obj:HookScript("OnEnter", function() tip(cell) end)
-        obj:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    if kind == "Button" or kind == "EditBox" or kind == "Slider" then
+        obj:HookScript("OnEnter", function() tip(cell) hover(cell, true) end)
+        obj:HookScript("OnLeave", function() GameTooltip:Hide() hover(cell, false) end)
         obj:HookScript("OnMouseUp", function(_, mouse) if mouse == "RightButton" then cell.Reset() end end)
     end
     if depth < 3 and obj.GetChildren then
@@ -185,8 +214,8 @@ function F.Cell(parent, name, reset)
     cell.isTile = true  -- the search lights up the row, not the whole line
     cell:EnableMouse(true)
     cell.Reset = function() if cell.changed and not cell.off then reset(cell) end end
-    cell:SetScript("OnEnter", tip)
-    cell:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    cell:SetScript("OnEnter", function() tip(cell) hover(cell, true) end)
+    cell:SetScript("OnLeave", function() GameTooltip:Hide() hover(cell, false) end)
     cell:SetScript("OnMouseUp", function(_, mouse) if mouse == "RightButton" then cell.Reset() end end)
     cell.mark = cell:CreateTexture(nil, "ARTWORK")
     cell.mark:SetTexture(Theme.bar)
@@ -275,6 +304,11 @@ function F.Arrange(cell, w)
     -- A list may get narrower.
     if control.source and not control.swatch then
         cw = math.max(110, math.min(cell.natural, inner - F.LABEL))
+        control:SetWidth(cw)
+    elseif control.slider then
+        -- As long as the label allows.
+        local text = cell.label:GetStringWidth() or 0
+        cw = math.max(F.SLIDE, math.min(inner > 420 and 260 or F.ROOM, inner - badge - 16 - text))
         control:SetWidth(cw)
     end
     local room = inner - cw - extra(control) - badge - 8

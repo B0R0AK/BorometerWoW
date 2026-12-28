@@ -12,6 +12,7 @@ W.SMALL_W, W.SMALL_H = 344, 560
 W.SMALL_GATE_W = 742                                    -- the strip while the gate's card stands in for a page
 
 local frame
+local only = false
 local function state() return ns.Config:Get("settingsopen") end
 
 function W.All() return state().all == true end
@@ -19,8 +20,19 @@ function W.IsSmall() return state().small == true end
 
 function W.SetAll(on)
     state().all = on and true or false
+    only = false
     ns.Settings.Fit()
 end
+
+-- "Geändert": only rows that differ from the default. Kept until the window closes, never in the profile.
+function W.Only() return only end
+function W.SetOnly(on)
+    only = on and true or false
+    ns.Settings.Fit()
+end
+-- What the switch in the top bar shows: false, true or "changed".
+function W.View() return only and "changed" or W.All() end
+function W.SetView(v) if v == "changed" then W.SetOnly(true) else W.SetAll(v) end end
 
 -- The screen in the window's own units (it has a scale of its own).
 local function screen()
@@ -75,6 +87,7 @@ end
 
 function W.SetSmall(on)
     state().small = on and true or false
+    only = false  -- the strip has no switch for it
     ns.Settings.Fit()
 end
 
@@ -140,6 +153,9 @@ function W.Setup(f)
         ns.Settings.Fit()
     end
     grip:SetScript("OnMouseUp", stop)
-    f:HookScript("OnHide", stop)  -- closed with Esc while dragging
+    f:HookScript("OnHide", function()
+        stop()  -- closed with Esc while dragging
+        only = false
+    end)
     W.grip = grip  -- tests
 end

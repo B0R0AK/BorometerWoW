@@ -2,7 +2,7 @@ local ns = BoroUI_NS
 local L = ns.L
 
 -- The part of a flat page that does not scroll: title, switch, buttons, the picker of the window
--- and a preview; right of the rows the list "Auf dieser Seite".
+-- and a preview, which so stays in sight; right of the rows the list "Auf dieser Seite".
 local H = {}
 ns.FlatHead = H
 local Theme = ns.Theme
@@ -205,6 +205,7 @@ function H.Attach(s, f, o)
     local onArea = o.onArea
     f.onArea = function(key)
         if onArea then onArea(key) end
+        if f.quiet then return end
         f.marked = nil
         if head.chips then head.chips:Refresh() head.pick:Refresh() end
         for _, b in ipairs(list) do if b.Refresh then b:Refresh() end end

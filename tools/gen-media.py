@@ -103,6 +103,10 @@ for radius in (5, 6, 9, 11):
     write_shape(f"round{radius}.tga", 0.5 - d)                        # filled, 1px AA edge
     write_shape(f"ring{radius}.tga", np.clip(0.5 - d, 0, 1) * np.clip(d + 1.5, 0, 1))  # 1px ring
 
+# Circle in the small signs of the settings (Options/Signs.lua): thick enough to show at 12 px.
+d = rounded_sdf(32, 16)
+write_shape("sign-ring.tga", np.clip(0.5 - d, 0, 1) * np.clip(d + 3.2, 0, 1))
+
 # Round ends of the edit bar and its pills (Theme.radius.bar and pill).
 for radius in (14, 26):
     d = rounded_sdf(64, radius)

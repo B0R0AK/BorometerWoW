@@ -52,7 +52,7 @@ function S.Sheet(opts)
     end
     f.area = opts.area or (f.areas[1] and f.areas[1].key)
     f.sheetW = 640
-    f.places = opts.places or {}
+    f.places, f.shared = opts.places or {}, opts.shared
     f.spots = {}  -- old name of an area (s.area) -> the first section after it
     local spot
 
@@ -82,6 +82,7 @@ function S.Sheet(opts)
             if redraw then redraw() end
             refresh()
         end)
+        if ns.SettingsWindow.Only() then layout() end  -- "Geändert": the row goes
     end
     local function add(name)
         if not cur then api.section("") end
@@ -307,16 +308,23 @@ function S.Sheet(opts)
         local sec = { key = text, title = L(text), index = #sections + 1, cells = {}, area = spot and spot.key, free = spot and spot.free }
         sections[#sections + 1] = sec
         cur = sec
+        -- The card lies under the rows, which are the page's own children.
+        local card = CreateFrame("Frame", nil, f)
+        card.isTile = true
+        Theme:Plate(card, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong, keepRing = true })
+        sec.card = card
         local head = CreateFrame("Frame", nil, f)
         head:SetHeight(24)
         head.isTile = true
         sec.head = head
+        head.sign = ns.Signs.New(head, ns.Signs.OfSection(text))
+        head.sign:SetPoint("LEFT", 0, 0)
+        head.sign:SetInk(C.dim)
         head.text = Theme:Text(head, nil, C.text, "headline")
-        head.text:SetPoint("LEFT", 0, 0)
+        head.text:SetPoint("LEFT", 22, 0)
         head.text:SetText(Theme.Upper(sec.title))
         head.count = Theme:Text(head, nil, C.gold, "hint")
-        head.count:SetPoint("LEFT", head.text, "RIGHT", 10, -1)
-        Theme:Hairline(head, head, "bottom", C.hairStrong)
+        head.count:SetPoint("RIGHT", 0, 0)
         footer(sec)
         if text ~= "" then
             local kept = only
@@ -339,6 +347,14 @@ function S.Sheet(opts)
         end
         for _, o in ipairs(watched) do o:Refresh() end
         ns.FlatLayout.Count(f, opts)
+        ns.ChangedList.Soon(f)
+        -- "Geändert": a row that differs now appears. One that does not any more stays until the page is laid
+        -- out again, so a slider never vanishes under the mouse.
+        if f.laidOut and ns.SettingsWindow.Only() then
+            for _, cell in ipairs(cells) do
+                if cell.changed and not cell.wants and Row.Allowed(cell, f.area) then return layout() end
+            end
+        end
     end
     api.refresh = refresh
     function f.Refresh() refresh() end
@@ -346,8 +362,8 @@ function S.Sheet(opts)
 
     -- The window's size or mode changed.
     function f.SetSheetWidth(w, small)
-        if f.sheetW == w and f.small == small and f.laidAll == ns.SettingsWindow.All() then return end
-        f.sheetW, f.small, f.laidAll = w, small, ns.SettingsWindow.All()
+        if f.sheetW == w and f.small == small and f.laidView == ns.SettingsWindow.View() then return end
+        f.sheetW, f.small, f.laidView = w, small, ns.SettingsWindow.View()
         layout()
     end
     ns.FlatNav.Attach(f, nameOf, refresh, layout)
