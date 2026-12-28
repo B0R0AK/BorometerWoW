@@ -59,7 +59,7 @@ local function compare(old, new, path, out)
     end
 end
 
-local function changesSince(before)
+function U.ChangesSince(before)
     local out = {}
     for name in pairs(sections()) do
         compare(before[name], ns.Config:Get(name), { name }, out)
@@ -124,7 +124,7 @@ function UI.Edit(control, fn, session)
     fn()
     editingAt = nil
     if version ~= started then return end
-    local changes = changesSince(before)
+    local changes = U.ChangesSince(before)
     if grow then
         top.changes, top.time = changes, now
         if #changes == 0 then undo[#undo] = nil end
@@ -300,6 +300,7 @@ end
 local function walk(from, to, a, b)
     -- In combat many parts cannot be redrawn: the steps wait.
     if InCombatLockdown() or #from == 0 then return false end
+    UI.EndPreview()
     local step = table.remove(from)
     step.before = nil
     to[#to + 1] = step

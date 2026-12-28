@@ -71,7 +71,8 @@ local function buildRows(s, f, onChange)
         table.insert(out, 3, { "fade", "Auslaufend" })
         return out
     end
-    s.row("Textur", UI.Dropdown(f, 220, barChoices, getter("barTexture"), setter("barTexture"), onChange))
+    s.row("Textur", UI.SwatchPick(f, "bar", barChoices, getter("barTexture"), setter("barTexture"), onChange))
+    s.wide()
     s.row("Symbole", UI.Choice(f, { { "frame", "Mit Rand" }, { "round", "Rund" }, { "plain", "Ohne Rand" },
         { "hide", "Aus" } }, getter("iconStyle"), setter("iconStyle"), onChange))
     s.row("Eigene Zeile", UI.Choice(f, { { "off", "Aus" }, { "edge", "Goldkante" }, { "wash", "Schimmer" } },
@@ -264,8 +265,8 @@ local function buildWindow(s, f, onChange)
     local UI = ns.UI
     s.section("Fenster")
     s.only(nil)
-    s.row("Stil", UI.Choice(f, { { "card", "BoroUI-Karte" }, { "bare", "Nur Kopf" }, { "flat", "Flach" } },
-        winGet("chrome"), winSet("chrome"), onChange))
+    s.row("Stil", UI.SwatchPick(f, "plan", { { "card", "BoroUI-Karte" }, { "bare", "Nur Kopf" }, { "flat", "Flach" } },
+        winGet("chrome"), winSet("chrome"), onChange, UI.PLANS.meter))
     s.needs(notBare, NOT_BARE)
     s.row("Deckkraft", UI.Stepper(f, winGet("cardAlpha"), winSet("cardAlpha"), 0, 1, 0.05,
         function(v) return v <= 0 and L("Durchsichtig") or pct(v) end, onChange))

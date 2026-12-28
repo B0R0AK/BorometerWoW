@@ -24,11 +24,12 @@ local function build()
     s.section("Aussehen")
     s.row("Farbe", UI.Choice(f, { { "glut", "Glut" }, { "class", "Klasse" }, { "classic", "Klassisch" } },
         getter("color"), setter("color"), apply))
-    s.row("Textur", UI.Dropdown(f, 220, function()
+    s.row("Textur", UI.SwatchPick(f, "bar", function()
         local out = { { "metal", "Metall" } }
         for _, c in ipairs(ns.Look:BarChoices()) do if c[1] ~= "gradient" then out[#out + 1] = c end end
         return out
     end, getter("texture"), setter("texture"), apply))
+    s.wide()
     s.row("Hintergrund und Rand", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" },
         { "none", "Ohne" } }, getter("borderColor"), setter("borderColor"), apply))
 

@@ -68,8 +68,9 @@ local function numSizeSet(name)
 end
 
 local function textureRow(s, f, o, key, apply)
-    s.row("Textur", ns.UI.Dropdown(f, 200, function() return ns.Look:BarChoices() end,
+    s.row("Textur", ns.UI.SwatchPick(f, "bar", function() return ns.Look:BarChoices() end,
         function() return o()[key] end, function(v) o()[key] = v end, apply))
+    s.wide()
 end
 
 function P.Build()

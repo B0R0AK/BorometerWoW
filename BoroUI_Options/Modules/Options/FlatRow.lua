@@ -257,6 +257,7 @@ function F.Arrange(cell, w)
         cell.peer:SetPoint("TOPRIGHT", 0, -1)
     end
     if cell.full or not control then return cell.height or F.H end
+    if control.isPictures then return ns.UI.ArrangePictures(cell, inner, badge) end  -- SwatchPick.lua
     control:ClearAllPoints()
     if cell.switch then
         control:SetPoint("TOPLEFT", 0, -2)

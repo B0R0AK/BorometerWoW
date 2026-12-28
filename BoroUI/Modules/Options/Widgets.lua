@@ -8,6 +8,8 @@ ns.UI = UI
 
 -- Runs a control's change. The options addon replaces this with one that also records the step for undo.
 function UI.Edit(_, fn) fn() end
+-- Ends the look at a colour that is only tried (ColorPalette.lua of the options addon).
+function UI.EndPreview() end
 local Theme = ns.Theme
 local C = Theme.color
 local R = Theme.radius
@@ -508,7 +510,7 @@ local function popupFrame()
     return popup
 end
 
--- Colour swatch that opens Blizzard's colour picker. get() returns { r, g, b } or nil;
+-- Colour swatch that opens Blizzard's colour picker, with BoroUI's palette under it (ColorPalette.lua). get() returns { r, g, b } or nil;
 -- active() rings it gold.
 function UI.ColorSwatch(parent, get, set, onChange, active)
     local b = UI.Button(parent, "Eigene Farbe", 130, nil)
@@ -526,13 +528,19 @@ function UI.ColorSwatch(parent, get, set, onChange, active)
         end
     end
     local session  -- one per opening of the picker: dragging in it is one step to undo
-    local function take(r, g, bl)
-        UI.Edit(b, function()
-            set({ r, g, bl })
-            b:Refresh()
-            if onChange then onChange() end
-        end, session)
+    local function redraw()
+        b:Refresh()
+        if onChange then onChange() end
     end
+    local function show(rgb)
+        set(rgb)
+        redraw()
+    end
+    local function take(r, g, bl)
+        UI.EndPreview()
+        UI.Edit(b, function() show({ r, g, bl }) end, session)
+    end
+    b:HookScript("OnHide", function() UI.EndPreview() end)
     b.source = { get = get, set = set, onChange = onChange }  -- FlatRow.lua
     -- The hover paints the ring: the gold ring of the active swatch comes back.
     b:HookScript("OnLeave", function() b:Refresh() end)
@@ -553,6 +561,7 @@ function UI.ColorSwatch(parent, get, set, onChange, active)
         P:SetFrameStrata("FULLSCREEN_DIALOG")
         P:SetToplevel(true)
         P:Raise()
+        if UI.OpenPalette then UI.OpenPalette(P, show, redraw, take) end
     end)
     b:Refresh()
     return b

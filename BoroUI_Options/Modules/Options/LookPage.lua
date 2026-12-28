@@ -100,10 +100,10 @@ end
 local function fonts(s, f, changed)
     local UI, Look = ns.UI, ns.Look
     s.section("Schriften", "Eigene Schriften anderer Addons erscheinen hier, wenn LibSharedMedia geladen ist")
-    s.row("Überschriften und Zahlen", UI.Dropdown(f, 240, function() return Look:FontChoices() end,
+    s.row("Überschriften und Zahlen", UI.SwatchPick(f, "font", function() return Look:FontChoices() end,
         cfgGet("display"), cfgSet("display"), changed, function(k) return Look.FaceFile(k, "display") end))
     s.note("Eigene Schriften anderer Addons erscheinen hier, wenn LibSharedMedia geladen ist")
-    s.row("Text", UI.Dropdown(f, 240, function() return Look:FontChoices() end, cfgGet("body"), cfgSet("body"),
+    s.row("Text", UI.SwatchPick(f, "font", function() return Look:FontChoices() end, cfgGet("body"), cfgSet("body"),
         changed, function(k) return Look.FaceFile(k, "body") end))
     s.row("Schriftgröße", UI.Stepper(f, cfgGet("scale"), cfgSet("scale"), 0.8, 1.4, 0.05, pct, changed))
     s.row("Kontur", UI.Dropdown(f, 240, function()

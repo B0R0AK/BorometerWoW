@@ -69,6 +69,7 @@ function K.History(snapshot, restore, copy, limit)
         self.last = snapshot()
     end
     function h:Record(merge)
+        if ns.UI.previewing then return end  -- a colour that is only tried
         if not (merge and self.merge == merge and #self.undo > 0) then
             self.undo[#self.undo + 1] = self.last or {}
             if #self.undo > limit then table.remove(self.undo, 1) end

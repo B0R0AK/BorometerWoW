@@ -13,8 +13,11 @@
 ## X-Website: https://github.com/B0R0AK/BorometerWoW
 
 Modules\Options\Undo.lua
+Modules\Options\ColorPalette.lua
 Modules\Options\ApplyAll.lua
 Modules\Options\Tiles.lua
+Modules\Options\SwatchPick.lua
+Modules\Options\SwatchPlans.lua
 Modules\Options\DesignBench.lua
 Modules\Options\SizeSteps.lua
 Modules\Options\SizeRows.lua

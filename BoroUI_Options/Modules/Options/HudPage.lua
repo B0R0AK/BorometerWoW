@@ -54,9 +54,9 @@ function P.Build()
 
     s.section("Schrift")
     s.needs(on, ON)
-    -- Each entry of the list is written in its own font.
+    -- Each picture is written in its own font.
     local function fonts(key)
-        return UI.Dropdown(f, 240, function() return Look:TextFontChoices() end, g(key), st(key), apply,
+        return UI.SwatchPick(f, "font", function() return Look:TextFontChoices() end, g(key), st(key), apply,
             function(k) return Look:FontPath(k) end)
     end
     s.row("Schrift der Zahl", fonts("valueFont"))
@@ -70,13 +70,13 @@ function P.Build()
 
     s.section("Aussehen")
     s.needs(on, ON)
-    s.row("Hintergrund", UI.Choice(f, { { "off", "Aus" }, { "light", "Leicht" }, { "strong", "Kräftig" } }, function()
+    s.row("Hintergrund", UI.SwatchPick(f, "plan", { { "off", "Aus" }, { "light", "Leicht" }, { "strong", "Kräftig" } }, function()
         if not bar().plate then return "off" end
         return bar().alpha < 0.65 and "light" or "strong"
     end, function(v)
         bar().plate = v ~= "off"
         if v ~= "off" then bar().alpha = v == "light" and 0.45 or 0.85 end
-    end, apply))
+    end, apply, UI.PLANS.info))
     s.note("Warnfarben: Taschen fast voll, Rüstung unter 50 % oder Latenz über 200 ms färben Rand und Text hell, "
         .. "volle Taschen, Rüstung unter 25 % oder Latenz über 400 ms rot.")
 

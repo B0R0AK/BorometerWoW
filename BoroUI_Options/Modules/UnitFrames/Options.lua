@@ -77,8 +77,9 @@ local function look(s, f, onChange)
     s.area("look", "Aussehen")
     s.section("Balken und Rand")
     s.needs(styled, "BoroUI-Rahmen")
-    s.row("Textur", UI.Dropdown(f, 168, function() return ns.Look:BarChoices() end,
+    s.row("Textur", UI.SwatchPick(f, "bar", function() return ns.Look:BarChoices() end,
         getter("barTexture"), setter("barTexture"), onChange))
+    s.wide()
     s.row("Gegner und NPCs", UI.Choice(f, { { "reaction", "Reaktion" }, { "accent", "Akzent" },
         { "blizzard", "Blizzard" } }, getter("npcColor"), setter("npcColor"), onChange))
     s.row("Kraft", UI.Choice(f, { { "borometer", "Ruhig" }, { "blizzard", "Blizzard" } },

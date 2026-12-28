@@ -29,7 +29,7 @@ local function sizeAndPlace(s, f, apply)
     s.only(WINDOWS)
     s.steps(rows.steps)
     s.only(ALL)
-    s.row("Design", UI.Choice(f, OF.DesignChoices("player"), OF.DesignName, OF.PickDesign, apply))
+    s.row("Design", UI.SwatchPick(f, "plan", OF.DesignChoices("player"), OF.DesignName, OF.PickDesign, apply, UI.PLANS.unit))
     s.note("Im Designer verschobene Texte gehören zu dem Design, in dem du sie verschoben hast; ein anderes Design zeigt seine eigenen Plätze.")
     s.row("Größe aller Fenster", UI.Stepper(f, function() return get("allScale")() or 0.85 end, set("allScale"),
         0.5, 1.5, 0.05, ns.Theme.Pct, apply))
@@ -59,8 +59,9 @@ local function health(s, f, apply)
         local o = ns.Config:Get("ownframes")
         if OF.FIXED[v] then o.colorMode, o.fixedColor = "fixed", v else o.colorMode = v end
     end, apply))
-    s.row("Balkentextur", UI.Dropdown(f, 220, function() return ns.Look:BarChoices() end, get("barTexture"),
+    s.row("Balkentextur", UI.SwatchPick(f, "bar", function() return ns.Look:BarChoices() end, get("barTexture"),
         set("barTexture"), apply))
+    s.wide()
     s.check("Heilvorhersage: eingehende Heilung (eigene kräftiger) und Heilabsorption", get("healPrediction"),
         set("healPrediction"), apply)
     s.more(true)

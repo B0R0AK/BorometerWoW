@@ -38729,4 +38729,150 @@ test("edit mode: an action bar switched off in Blizzard's options has no handle"
     ns.ActionBarsModule:Layout()
 end)
 
+-- Pictures instead of lists (SwatchPick.lua) and the look at a colour (ColorPalette.lua).
+do
+    local St = ns.Settings
+    local function click(b) b.scripts.OnClick(b) end
+    local function cellOf(key, area, german)
+        St:Open(key, area)
+        local f = St.Page((St.Resolve(key, area)))
+        for _, c in ipairs(f.cells) do if c.name == ns.L(german) then return c, f end end
+        error("no row " .. german)
+    end
+    local function active(row)
+        local out
+        for _, t in ipairs(row.items) do if t.active then assert(not out, "one chosen picture") out = t end end
+        return out
+    end
+
+    test("pictures: a click sets the value, Refresh shows it, mark and right click work as on a list", function()
+        local o = ns.Config:Get("ownframes")
+        local was = o.barTexture
+        o.barTexture = ns.Config:Defaults("ownframes").barTexture
+        local cell, f = cellOf("ownframes", "general", "Balkentextur")
+        local row = cell.control
+        f:Refresh()
+        assert(row.isPictures and active(row).value == o.barTexture and not cell.changed, "the default is chosen, no mark")
+        local glas
+        for _, t in ipairs(row.items) do if t.value == "glas" then glas = t end end
+        assert(glas.bar.texture == ns.Look:BarPath("glas") and not glas.name.shown, "the real texture; only the chosen one is named")
+        click(glas)
+        assert(o.barTexture == "glas" and active(row) == glas and glas.name.shown and cell.changed, "set, shown, marked")
+        assert(glas.plate.ring[1].vcolor[1] == ns.Theme.color.gold[1], "gold ring")
+        glas.scripts.OnMouseUp(glas, "RightButton")
+        assert(o.barTexture == ns.Config:Defaults("ownframes").barTexture and not cell.changed, "right click: the default")
+        o.barTexture = "stahl"
+        f:Refresh()
+        assert(active(row).value == "stahl", "Refresh reads the value")
+        o.barTexture = "Gone addon bar"
+        f:Refresh()
+        assert(active(row).title == "Gone addon bar", "a texture that is not on offer still has its picture")
+        o.barTexture = was
+        f:Refresh()
+        assert(ns.FlatRow.ValueText(cell) ~= "", "its value in words")
+        BorometerSettings:Hide()
+    end)
+
+    test("pictures: fonts, designs, the info bar and the meter; every picture has a drawing", function()
+        for _, e in ipairs({ { "look", nil, "Überschriften und Zahlen", "font" }, { "hud", "info", "Schrift der Zahl", "font" },
+            { "hud", "info", "Hintergrund", "plan" }, { "ownframes", "general", "Design", "plan" }, { "micromenu", nil, "Stil", "plan" },
+            { "meter", nil, "Stil", "plan" }, { "meter", nil, "Textur", "bar" }, { "xpbar", nil, "Textur", "bar" },
+            { "unitframes", nil, "Textur", "bar" }, { "cooldowns", nil, "Textur", "bar" } }) do
+            local row = cellOf(e[1], e[2], e[3]).control
+            row:Refresh()
+            assert(row.kind == e[4] and #row.items > 1, e[3])
+            for _, t in ipairs(row.items) do
+                assert(e[4] ~= "font" or t.sample.font[1] == row.look(t.value), "in its own font")
+                assert(e[4] ~= "plan" or #row.look[t.value] > 0 and t.name.shown, "drawn and named: " .. tostring(t.value))
+            end
+        end
+        BorometerSettings:Hide()
+    end)
+
+    test("pictures: more than two rows go into the grid behind the button", function()
+        local v, calls, many = "k1", 0, {}
+        for i = 1, 40 do many[i] = { "k" .. i, "Name " .. i } end
+        local row = ns.UI.SwatchPick(UIParent, "bar", function() return many end, function() return v end,
+            function(x) v = x end, function() calls = calls + 1 end)
+        row:FitTo(264)  -- three beside each other
+        row:Refresh()
+        assert(#row.items == 5 and row.all.shown and row.h == 80, "five and the button in two rows")
+        click(row.all)
+        local g = BorometerSwatchGrid
+        assert(g.shown and #g.tiles.bar == 24 and g.tiles.bar[2].name.shown, "a grid with every name")
+        g.scripts.OnMouseWheel(g, -100)
+        assert(g.tiles.bar[24].value == "k40", "the wheel reaches the last one")
+        click(g.tiles.bar[24])
+        assert(v == "k40" and calls == 1 and not g.shown, "taken, closed")
+        assert(#row.items == 5 and active(row).value == "k40", "the chosen one is in sight")
+        row:FitTo(3600)
+        assert(#row.items == 40 and not row.all.shown, "wide enough: no button")
+        row:FitTo(264)
+        click(row.all)
+        row:SetEnabled(false)
+        assert(not g.shown and not row.items[1]:IsMouseEnabled(), "off: closed, no clicks")
+    end)
+
+    test("colour preview: the mouse over a colour shows it in the game, leaving puts it back, a click keeps it", function()
+        local o, U = ns.Config:Get("ownframes"), ns.MenuUndo
+        local keep, picker = { o.lane, o.laneRGB }, ColorPickerFrame
+        o.lane, o.laneRGB = "comb", nil
+        local info
+        ColorPickerFrame = { SetupColorPickerAndShow = function(_, i) info = i end, SetFrameStrata = function() end,
+            SetToplevel = function() end, Raise = function() end, GetColorRGB = function() return 0.5, 0.5, 0.5 end }
+        local row = cellOf("ownframes", "general", "Hintergrund").control
+        click(row.swatch)
+        assert(info.swatchFunc, "Blizzard's picker as before")
+        U.Clear()
+        local box = ns.UI.paletteBox
+        local a, b = box.tiles[8], box.tiles[9]
+        local before = U.Snapshot()
+        local applied, seen, apply = 0, nil, ns.OwnFramesModule.ApplyChanged
+        ns.OwnFramesModule.ApplyChanged = function(...) applied, seen = applied + 1, o.laneRGB return apply(...) end
+        local function clean(what) assert(#U.ChangesSince(before) == 0 and U.Count() == 0 and not ns.UI.previewing, what) end
+        a.scripts.OnEnter(a)
+        assert(o.lane == "custom" and applied > 0 and seen[1] == a.color[1], "shown in the game")
+        a.scripts.OnLeave(a)
+        assert(seen == nil, "drawn with the stored colour again")
+        clean("leaving: the profile is as before")
+        b.scripts.OnEnter(b)
+        box:Hide()
+        clean("the window closed under the mouse")
+        box:Show()
+        b.scripts.OnEnter(b)
+        S.fire("PLAYER_LOGOUT")
+        clean("logging out")
+        b.scripts.OnEnter(b)
+        S.fire("PLAYER_REGEN_DISABLED")
+        clean("combat begins")
+        S.inCombat = true
+        b.scripts.OnEnter(b)
+        clean("no preview in combat")
+        S.inCombat = false
+        S.fire("PLAYER_REGEN_ENABLED")
+        S.clock = S.clock + 5
+        b.scripts.OnEnter(b)
+        click(b)
+        b.scripts.OnLeave(b)
+        assert(o.lane == "custom" and o.laneRGB[2] == b.color[2] and U.Count() == 1, "a click keeps it, one step to undo")
+        U.Undo()
+        clean("undone")
+        ns.OwnFramesModule.ApplyChanged = apply
+        box:Hide()
+        U.Clear()
+        o.lane, o.laneRGB, ColorPickerFrame = keep[1], keep[2], picker
+        BorometerSettings:Hide()
+    end)
+
+    test("colour preview: the designer keeps no undo step of a colour that is only tried", function()
+        local h = ns.DesignKit.History(function() return {} end, function() end)
+        ns.UI.previewing = true
+        h:Record()
+        ns.UI.previewing = nil
+        assert(#h.undo == 0, "only tried")
+        h:Record()
+        assert(#h.undo == 1, "a change")
+    end)
+end
+
 print(("OK %d tests"):format(passed))
