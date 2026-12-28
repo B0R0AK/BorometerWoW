@@ -427,20 +427,12 @@ local function createOverlay(entry)
             ns.Hub:EndPick(entry.id)
             return
         end
-        -- A click selects the element and opens its quick settings beside it. Where handles
+        -- A click selects the element and opens its card of settings beside it. Where handles
         -- overlap, the next click on the same spot takes the one behind.
         local pick = ns.MoverLook.Pick(self)
         Mover.Select(pick)
-        if ns.QuickSettings then
-            ns.QuickSettings.Open(pick)
-        elseif button == "RightButton" then
-            local key = pageOf(pick.entry.id)
-            if key and ns.Settings then
-                if ns.Hub then ns.Hub.returnToSettings = false end
-                Mover:SetUnlocked(false)
-                ns.Settings:Open(key)
-            end
-        end
+        -- The card is part of the options addon: the first click loads it, but never in combat.
+        if ns.QuickSettings or ns.LoadOptions() then ns.QuickSettings.Open(pick) end
     end)
     return o
 end

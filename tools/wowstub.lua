@@ -16,7 +16,7 @@ S.own = {
     Active = true, ActiveCount = true, AdoptHeader = true, AdoptLate = true, After = true, Apply = true,
     ApplyChanged = true, ApplyElements = true, ApplyHidden = true, ApplyInset = true, ApplyModes = true,
     ApplyOutline = true, ApplyShadow = true, Arm = true, Arrange = true, At = true, Attach = true,
-    Backup = true, Backups = true, Band = true, BarChoices = true, BarFile = true, BarPath = true,
+    Backup = true, Backups = true, Band = true, BlockerOf = true, ToBlocker = true, BarChoices = true, BarFile = true, BarPath = true,
     Box = true, Build = true, CellOf = true, CheckBox = true, Code = true, Commit = true, Config = true,
     Copy = true, CopyProfile = true, Count = true, DecodeProfile = true, Defaults = true, Defer = true,
     DeleteBackup = true, DeleteProfile = true, Disarm = true, DispelColorMap = true, Display = true,
