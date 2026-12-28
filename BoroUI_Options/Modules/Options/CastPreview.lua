@@ -6,6 +6,7 @@ local L = ns.L
 local V = {}
 ns.CastPreview = V
 local GAP, WIDE = 14, 190
+local SCENES = { { "cast", "Zauber" }, { "channel", "Kanalisieren" }, { "failed", "Unterbrochen" }, { "locked", "Nicht unterbrechbar" } }
 
 local function bar(v)
     local c = CreateFrame("Frame", nil, v.stage)
@@ -33,13 +34,14 @@ local function paint(c, key, state, name, w, veil)
     c.shield:SetAlpha(state == "locked" and c.shield.on and 1 or 0)
     local ticks = state == "channel" and key == "player" and CL.Config().ticks ~= false
     ns.CastBarModule.DrawTicks(c, ticks and 3 or 0)
+    c.flash:Hide()
     c:Show()
 end
 
 -- key(): the picked bar, also under "Für alle".
 function V.Build(head, page, key)
     local CL = ns.CastLayout
-    local function draw(v)
+    local function draw(v, scene)
         for _, c in ipairs(v.bars) do c:Hide() end
         for _, b in pairs(v.parts) do b:Hide() end
         local function put(i, x, y)
@@ -67,10 +69,15 @@ function V.Build(head, page, key)
             w, veil, h = g.barW, g.health, g.health
         end
         local c = put(1, 0, 0)
-        paint(c, k, "cast", "Zaubername", w, veil)
+        paint(c, k, scene, "Zaubername", w, veil)
+        if scene == "failed" then
+            c.spark:Hide()
+            ns.CastBarModule.PaintEnd(c, scene, L("Unterbrochen"))
+        end
         ns.HeadPreview.Over(v.parts.bar, c)
-        -- The player's ticks show on a channelled spell only.
-        if k == "player" then
+        -- The player's ticks show on a channelled spell only: beside a plain cast as a second bar.
+        if k == "player" and scene == "channel" then ns.HeadPreview.Over(v.parts.ticks, c)
+        elseif k == "player" and scene == "cast" then
             local t = put(2, 0, h + GAP)
             paint(t, k, "channel", "Kanalisiert", w, veil)
             ns.HeadPreview.Over(v.parts.ticks, t)
@@ -82,7 +89,8 @@ function V.Build(head, page, key)
         local OF = ns.OwnFramesModule
         return w, h, place ~= "free" and OF.ScaleOf(OF.FrameConfig(k)) or nil, reason
     end
-    local v = ns.HeadPreview.New(head, page, draw)
+    local v = ns.HeadPreview.New(head, page, draw, nil, SCENES)
+    function v.offers() return page.area ~= "general" end  -- "Für alle" shows every state at once
     v.bars = {}
     for i = 1, #CL.STATES do v.bars[i] = bar(v) end
     v.Part("bar", "Größe und Platz", "Zauberleiste", { "Breite", "Höhe", "Platz", "Zauberleiste zeigen" })

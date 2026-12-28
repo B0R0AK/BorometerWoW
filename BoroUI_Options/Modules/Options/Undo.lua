@@ -115,6 +115,7 @@ function UI.Edit(control, fn, session)
     -- A change inside a change belongs to the outer one. The time instead of a flag: an error in fn
     -- cannot leave it set for longer than this frame.
     if editingAt == now or not inWindow(control) then return fn() end
+    UI.EndPreview()  -- a change belongs to the real settings, not to those only shown
     local key, top = session or control, undo[#undo]
     -- top.before is there only while the top step can still grow.
     local grow = top and top.before and top.key == key and (session or now - top.time < U.MERGE)
@@ -274,24 +275,43 @@ local function read(path)
     return t
 end
 
+-- Brings the game up to date with changed settings.
+local function redraw(changes)
+    local sections = {}
+    for _, c in ipairs(changes) do
+        if c.path[1] == "modules" then ns.Debug.Guard("Undo", module, c.path[2]) end
+        if c.path[1] ~= "movers" then sections[c.path[1]] = true end
+    end
+    for section in pairs(sections) do
+        if U.REDRAW[section] then ns.Debug.Guard("Undo", U.REDRAW[section]) end
+    end
+end
+
+-- The same for settings that are only shown for a moment (ColorPalette.lua). Drawing a part may
+-- store something, such as its place: afterwards the settings are again exactly the copy `want`.
+function U.Settle(changes, want)
+    redraw(changes)
+    local places = false
+    for _, c in ipairs(changes) do places = places or c.path[1] == "movers" end
+    for _, c in ipairs(want and U.ChangesSince(want) or {}) do
+        write(c.path, c.old)
+        places = places or c.path[1] == "movers"
+    end
+    if places then ns.Mover:Reapply() end
+end
+
 local function put(changes, from, to)
-    local places, redraw = {}, {}
+    local places = {}
     for _, c in ipairs(changes) do
         local section = c.path[1]
         if section ~= "movers" then
             write(c.path, c[to])
-            redraw[section] = true
         elseif same(read(c.path), c[from]) then  -- an element dragged since then stays where it is
             write(c.path, c[to])
             places[#places + 1] = c
         end
     end
-    for _, c in ipairs(changes) do
-        if c.path[1] == "modules" then ns.Debug.Guard("Undo", module, c.path[2]) end
-    end
-    for section in pairs(redraw) do
-        if U.REDRAW[section] then ns.Debug.Guard("Undo", U.REDRAW[section]) end
-    end
+    redraw(changes)
     -- A window that changes its size shifts its own place while it is drawn: the places once more.
     for _, c in ipairs(places) do write(c.path, c[to]) end
     if #places > 0 then ns.Mover:Reapply() end

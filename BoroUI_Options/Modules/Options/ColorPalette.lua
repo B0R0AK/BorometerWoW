@@ -8,7 +8,15 @@ local C = Theme.color
 -- Trying a colour -------------------------------------------------------------------------
 -- The parts of BoroUI read their colours from the settings, so the tried colour stands there for as long
 -- as the mouse is on it. The old values are kept and put back into the same tables.
-local tried  -- { values = { { table, key, old } }, sections, redraw }
+-- "Vorher zeigen" (HeadPreview.lua) shows older settings the same way.
+local tried  -- { values = { { table, key, stored value } }, changes, before = copy of the settings, redraw }
+
+-- The table a changed value stands in, and its key there.
+local function placeOf(path)
+    local t = ns.Config:Get(path[1])
+    for i = 2, #path - 1 do t = t[path[i]] end
+    return t, path[#path]
+end
 
 -- change(): what a click would do. redraw(): brings the control up to date.
 local function try(change, redraw)
@@ -17,14 +25,36 @@ local function try(change, redraw)
     if InCombatLockdown() then return end
     local before = U.Snapshot()
     UI.previewing = true  -- the designers keep no undo step (DesignKit.lua)
-    tried = { values = {}, sections = {}, redraw = redraw }
+    tried = { values = {}, before = before, redraw = redraw }
     ns.Debug.Guard("ColorPreview", change)
-    for _, c in ipairs(U.ChangesSince(before)) do
-        local t = ns.Config:Get(c.path[1])
-        for i = 2, #c.path - 1 do t = t[c.path[i]] end
-        table.insert(tried.values, { t, c.path[#c.path], c.old })
-        tried.sections[c.path[1]] = true
+    tried.changes = U.ChangesSince(before)
+    for _, c in ipairs(tried.changes) do
+        local t, key = placeOf(c.path)
+        table.insert(tried.values, { t, key, c.old })
     end
+end
+
+-- What differs from the copy `old`. The modules' switches stay as they are now: many start or stop
+-- only with a /reload, so a short look must not touch them.
+function UI.OldChanges(old)
+    old.modules = ns.Copy(ns.Config:Get("modules"))
+    return U.ChangesSince(old)
+end
+
+-- Shows the settings of the copy `old` in the game until UI.EndPreview. redraw(): the caller's follow-up.
+function UI.ShowOld(old, redraw)
+    UI.EndPreview()
+    if InCombatLockdown() then return end
+    local changes = UI.OldChanges(old)
+    UI.previewing = true
+    tried = { values = {}, changes = changes, before = U.Snapshot(), redraw = redraw }
+    for _, c in ipairs(changes) do
+        local t, key = placeOf(c.path)
+        table.insert(tried.values, { t, key, t[key] })  -- a table itself, no copy: parts of BoroUI may hold it
+        t[key] = c.old
+    end
+    U.Settle(changes, old)
+    ns.Debug.Guard("ColorPreview", redraw)
 end
 
 function UI.EndPreview()
@@ -32,11 +62,11 @@ function UI.EndPreview()
     if not was then return end
     tried, UI.previewing = nil, nil
     for _, v in ipairs(was.values) do v[1][v[2]] = v[3] end
+    -- Redrawn only after combat: what changed until then stays.
+    local want = not InCombatLockdown() and was.before or nil
     ns.Combat:Defer(function()
         UI.previewing = true
-        for section in pairs(was.sections) do
-            if U.REDRAW[section] then ns.Debug.Guard("ColorPreview", U.REDRAW[section]) end
-        end
+        U.Settle(was.changes, want)
         ns.Debug.Guard("ColorPreview", was.redraw)
         UI.previewing = nil
     end)

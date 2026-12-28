@@ -3,14 +3,16 @@ local L = ns.L
 
 -- What the pictures in the head of a settings page share: the frame that fits a picture in, and the
 -- link between a part of it and its rows. Mouse on a row: its part lights up. Mouse on a part: its
--- card and rows light up, a click scrolls there. The pictures show invented values only.
+-- card and rows light up, a click scrolls there. The pictures show invented values only. Above the
+-- picture: its scenes (rest, combat ...) and "Vorher zeigen", the settings as they were on opening.
 local P = {}
 ns.HeadPreview = P
 local Theme = ns.Theme
 local C = Theme.color
-P.H = 144
-local TOP, BOTTOM, SIDE = 26, 10, 16  -- free strips around the picture
-local PALE = 0.35
+P.H = 162
+P.TOP, P.BOTTOM, P.SIDE = 34, 20, 16  -- free strips around the picture
+P.PALE = 0.35
+local TOP, BOTTOM, SIDE = P.TOP, P.BOTTOM, P.SIDE
 
 -- Part and rows ----------------------------------------------------------------------------
 local function paintPart(b)
@@ -114,49 +116,122 @@ ns.FlatRow.OnHover(function(row, on)
     end
 end)
 
+-- Before and after -----------------------------------------------------------------------------
+-- base: a copy of the settings, made when the settings window opened; nil while it is closed.
+local UI, U = ns.UI, ns.MenuUndo
+local base, window
+local frames = {}
+local function keep() base = U.Snapshot() end
+hooksecurefunc(ns.Settings, "Open", function()
+    if window then return end
+    window = _G.BorometerSettings
+    window:HookScript("OnShow", keep)
+    window:HookScript("OnHide", function()
+        UI.EndPreview()
+        base = nil
+    end)
+    keep()
+end)
+
+-- The button works outside combat and only if something has changed since.
+local function paintBefore(v)
+    if UI.previewing then return end  -- held right now: it must get the release of the mouse
+    v.before:SetEnabled(base ~= nil and not InCombatLockdown() and #UI.OldChanges(base) > 0)
+end
+ns.Events:Register("PLAYER_REGEN_DISABLED", P, function()
+    for _, v in ipairs(frames) do v.before:SetEnabled(false) end
+end)
+ns.Events:Register("PLAYER_REGEN_ENABLED", P, function()
+    for _, v in ipairs(frames) do paintBefore(v) end
+end)
+
+local function beforeButton(v)
+    local b = UI.Button(v, "Vorher zeigen", 110)
+    b:SetPoint("TOPRIGHT", -8, -6)
+    b:SetScript("OnMouseDown", function(_, mouse)
+        if mouse == "LeftButton" and base then UI.ShowOld(base, function() v:Paint() end) end
+    end)
+    b:SetScript("OnMouseUp", function() UI.EndPreview() end)
+    b:HookScript("OnHide", function() UI.EndPreview() end)
+    b:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(L("Vorher zeigen"))
+        Theme:TipLine(GameTooltip, L("Gedrückt halten: Vorschau und Spiel zeigen den Stand vom Öffnen der Einstellungen. Loslassen: wieder der jetzige."), true)
+        GameTooltip:Show()
+    end)
+    b:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    return b
+end
+
+-- Scenes ---------------------------------------------------------------------------------------
+-- One small button per scene. v.scene is the picked one, kept until the next login or /reload.
+local function sceneButtons(v, scenes)
+    v.scene, v.chips = scenes[1] and scenes[1][1], {}
+    for i, sc in ipairs(scenes) do
+        local b = UI.Segment(v, sc[2])
+        b.scene = sc[1]
+        b:SetScript("OnClick", function()
+            v.scene = sc[1]
+            v.DrawNow()
+        end)
+        v.chips[i] = b
+    end
+end
+-- The scene to draw: the picked one, or the first if this window cannot show it.
+function P.Scene(v)
+    if v.offers and not v.offers(v.scene) then return v.chips[1].scene end
+    return v.scene
+end
+local function paintScenes(v)
+    local x, now = 8, P.Scene(v)
+    for _, b in ipairs(v.chips) do
+        local on = not v.offers or v.offers(b.scene)
+        b:SetShown(on)
+        b:SetActive(b.scene == now)
+        if on then
+            b:SetPoint("TOPLEFT", x, -5)
+            x = x + b.natural + 2
+        end
+    end
+end
+
 -- The frame ----------------------------------------------------------------------------------
--- draw(v) paints on v.stage and returns width and height, the scale in the game (nil: 1) and, if the
--- thing is off, a sentence why. It runs when the page opens and once after changed settings.
--- high: the height of the frame, nil: P.H.
-function P.New(head, page, draw, high)
-    high = high or P.H
+-- What all pictures share. paint(v) draws and returns how far it was scaled down (1: not at all), a
+-- sentence why the thing is off, or a sentence about the scene.
+-- scenes: { { key, "Name" }, ... }, the first one shows at the start; v.offers(key), if set, says
+-- whether the picked window can show a scene.
+function P.Frame(head, page, high, scenes, paint)
     local v = CreateFrame("Frame", nil, head)
     v.parts = {}
     Theme:Plate(v, { radius = Theme.radius.popover, fill = C.wellDeep, ring = C.hair })
     v.caption = Theme:Text(v, nil, C.dimmer, "hint")
-    v.caption:SetPoint("TOPLEFT", 12, -8)
+    v.caption:SetPoint("BOTTOMLEFT", 12, 6)
     v.small = Theme:Text(v, nil, C.dimmer, "hint")
-    v.small:SetPoint("TOPRIGHT", -12, -8)
-    v.stage = CreateFrame("Frame", nil, v)
-    v.stage:SetPoint("CENTER", 0, (BOTTOM - TOP) / 2)
-    v.stage:SetSize(1, 1)
+    v.small:SetPoint("BOTTOMRIGHT", -12, 6)
+    v.before = beforeButton(v)
+    frames[#frames + 1] = v
+    sceneButtons(v, scenes or {})
 
     local drawn  -- the pick and the width drawn last
     local function pick() return (page.area or "") .. v.wide end
     local function drawNow()
         if not (v.wide and v:IsVisible()) then return end
         drawn = pick()
-        local w, h, scale, reason = draw(v)
-        w, h = math.max(1, w), math.max(1, h)
-        -- As large as in the game, whatever the scale of the settings window, but never cut.
-        local full = (scale or 1) * (UIParent:GetEffectiveScale() or 1) / (v:GetEffectiveScale() or 1)
-        local fit = math.min(1, (v.wide - SIDE * 2) / (w * full), (high - TOP - BOTTOM) / (h * full))
+        paintScenes(v)
+        local fit, reason, note = paint(v)
         v.fit = fit
-        v.stage:SetSize(w, h)
-        v.stage:SetScale(full * fit)
-        v.stage:ClearAllPoints()
-        v.stage:SetPoint("CENTER", v, "CENTER", 0, (BOTTOM - TOP) / 2 / (full * fit))
-        v.stage:SetAlpha(reason and PALE or 1)
         v.small:SetText(fit < 0.995 and L("Verkleinert: %d\194\160%%"):format(math.floor(fit * 100 + 0.5)) or "")
-        v.caption:SetText(L(reason or "Ein Klick auf einen Teil führt zu seinen Einstellungen"))
-        Theme:SetRole(v.caption, "hint", reason and C.text or C.dimmer)
+        v.caption:SetText(L(reason or note or "Ein Klick auf einen Teil führt zu seinen Einstellungen"))
+        Theme:SetRole(v.caption, "hint", (reason or note) and C.text or C.dimmer)
+        paintBefore(v)
     end
-    local function now() ns.Debug.Guard("HeadPreview", drawNow) end
-    local queue = ns.DesignKit.Batch(now).Queue
-    -- Another pick or width shows at once, changed values with the next frame, all in one drawing.
+    function v.DrawNow() ns.Debug.Guard("HeadPreview", drawNow) end
+    -- However many values change at once: one drawing, in the next frame.
+    v.Queue = ns.DesignKit.Batch(v.DrawNow).Queue
+    -- Another pick or width shows at once, changed values with the next frame.
     function v:Paint()
         if not self.wide then return end
-        if drawn == pick() then queue() else now() end
+        if drawn == pick() then v.Queue() else v.DrawNow() end
     end
     function v:Fit(w)
         self.wide = w
@@ -165,6 +240,30 @@ function P.New(head, page, draw, high)
         return high
     end
     v:SetScript("OnShow", v.Paint)
+    return v
+end
+
+-- draw(v, scene) paints on v.stage and returns width and height, the scale in the game (nil: 1), a sentence
+-- why the thing is off, and one about the scene. It runs when the page opens and once after changed settings.
+-- high: the height of the frame, nil: P.H.
+function P.New(head, page, draw, high, scenes)
+    high = high or P.H
+    local v = P.Frame(head, page, high, scenes, function(v)
+        local w, h, scale, reason, note = draw(v, P.Scene(v))
+        w, h = math.max(1, w), math.max(1, h)
+        -- As large as in the game, whatever the scale of the settings window, but never cut.
+        local full = (scale or 1) * (UIParent:GetEffectiveScale() or 1) / (v:GetEffectiveScale() or 1)
+        local fit = math.min(1, (v.wide - SIDE * 2) / (w * full), (high - TOP - BOTTOM) / (h * full))
+        v.stage:SetSize(w, h)
+        v.stage:SetScale(full * fit)
+        v.stage:ClearAllPoints()
+        v.stage:SetPoint("CENTER", v, "CENTER", 0, (BOTTOM - TOP) / 2 / (full * fit))
+        v.stage:SetAlpha(reason and P.PALE or 1)
+        return fit, reason, note
+    end)
+    v.stage = CreateFrame("Frame", nil, v)
+    v.stage:SetPoint("CENTER", 0, (BOTTOM - TOP) / 2)
+    v.stage:SetSize(1, 1)
 
     -- A part that can be clicked; P.Over puts it over what is drawn. Later ones lie on top.
     local count = 0

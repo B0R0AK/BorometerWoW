@@ -37624,6 +37624,235 @@ test("page previews: every pick draws without an error and leaves the profile as
     end)
 end)
 
+test("page previews: every scene draws and stores nothing; it is kept per page for the session", function()
+    fresh(function()
+        local SCENES = { ownframes = 5, castbars = 4, actionbars = 5, auras = 4, tooltips = 4, meter = 2, hud = 0, minimap = 0 }
+        local profile = BorometerDB.profiles[ns.Config:ProfileName()]
+        for _, p in ipairs(PICTURES) do
+            local f = open(p[1])
+            local v = f.head.preview
+            assert(#v.chips == SCENES[p[1]], p[1] .. ": " .. #v.chips .. " scenes")
+            for _, a in ipairs(#f.areas > 0 and f.areas or { {} }) do
+                if a.key then f.SetArea(a.key) end
+                S.runTimers()
+                local before, errors = ns.Copy(profile), #ns.Debug.errors
+                for _, b in ipairs(v.chips) do
+                    if b.shown then
+                        fire(b, "OnClick")
+                        assert(b.active and v.scene == b.scene and v.fit > 0, p[1] .. ": " .. b.scene)
+                        for _, other in ipairs(v.chips) do assert(other == b or not other.active, "one picked") end
+                    end
+                end
+                assert(#ns.Debug.errors == errors, p[1] .. ": " .. tostring(ns.Debug.errors[#ns.Debug.errors] and ns.Debug.errors[#ns.Debug.errors].text))
+                same(profile, before, p[1] .. ": the profile")
+                assert(ns.MenuUndo.Count() == 0, "no step to undo")
+            end
+            -- Another page and back: the scene is still picked.
+            local last = v.scene
+            open("overview")
+            open(p[1])
+            assert(v.scene == last, p[1] .. ": kept")
+            if v.chips[1] then
+                if f.areas[2] then f.SetArea(f.areas[2].key) end
+                fire(v.chips[1], "OnClick")
+            end
+            if f.areas[1] then f.SetArea(f.areas[1].key) end
+        end
+    end)
+end)
+
+test("page previews: what the scenes show", function()
+    fresh(function()
+        local function pick(v, scene)
+            for _, b in ipairs(v.chips) do if b.scene == scene then assert(b.shown, scene) fire(b, "OnClick") return end end
+            error("no scene " .. scene)
+        end
+        local function offered(v, scene) for _, b in ipairs(v.chips) do if b.scene == scene then return b.shown end end end
+        -- Unit frames.
+        local f = open("ownframes", "target")
+        local v = f.head.preview
+        local fig = v.figures[1]
+        local function frame() return fig.frames[fig.key] end
+        assert(frame().health.value == 0.8, "at rest")
+        pick(v, "fight")
+        assert(frame().health.value == 0.46, "fight: health missing")
+        local cast = frame().sampleCast
+        assert(not (cast and cast.shown) or cast.alpha == 1, "the cast runs")
+        f.SetArea("player")
+        assert(frame().health.value == 0.46 and frame().threatEdge.shown == (ns.Config:Get("ownframes").threat ~= false), "the scene stays, threat on the player")
+        pick(v, "dead")
+        assert(frame().health.value == 0 and frame().hpText.text == ns.L("Tot"), "dead")
+        assert(not offered(v, "offline"), "the player is never offline")
+        f.SetArea("target")
+        pick(v, "offline")
+        assert(frame().hpText.text == ns.L("Offline"), "offline")
+        f.SetArea("player")
+        assert(frame().health.value == 0.8 and v.chips[1].active, "a window without the scene is at rest")
+        f.SetArea("general")
+        assert(fig.frames.player.health.value == 0.8 and v.figures[2].frames.target.hpText.text == ns.L("Offline"), "only the target")
+        pick(v, "sample")
+        -- Cast bars.
+        f = open("castbars", "player")
+        v = f.head.preview
+        assert(v.bars[1].shown and v.bars[2].shown, "a cast and a channel")
+        pick(v, "channel")
+        assert(not v.bars[2].shown and v.parts.ticks.shown, "one bar with its ticks")
+        pick(v, "failed")
+        assert(v.bars[1].flash.shown and v.bars[1].name.text == ns.L("Unterbrochen") and not v.parts.ticks.shown, "interrupted")
+        pick(v, "locked")
+        assert(not v.bars[1].flash.shown and v.bars[1].bar:GetStatusBarTexture().vcolor[1] == ns.CastLayout.Color("locked")[1], "its colour")
+        f.SetArea("general")
+        assert(not offered(v, "cast"), "for all: every state at once, no scenes")
+        f.SetArea("player")
+        pick(v, "cast")
+        -- Action bars.
+        f = open("actionbars", "1")
+        v = f.head.preview
+        local ST = ns.ActionStateSkin
+        local o = ns.Config:Get("actionbars")
+        local glow = o.procGlow
+        pick(v, "far")
+        assert(ST.State(v.buttons[1]).range.shown and not ST.State(v.buttons[3]).range.shown, "every filled button")
+        pick(v, "wait")
+        assert(v.buttons[1].Wait.text ~= "" and v.buttons[1].swipe.shown and v.buttons[3].Wait.text == "", "cooldowns")
+        o.procGlow = "blizzard"
+        pick(v, "proc")
+        assert(v.caption.text:find("Blizzard"), "says that the glow is Blizzard's")
+        o.procGlow = "ember"
+        pick(v, "proc")
+        assert(ST.State(v.buttons[1]).proc.shown and not ST.State(v.buttons[2]).proc.shown, "glows")
+        o.procGlow = glow
+        pick(v, "rest")
+        assert(not ST.State(v.buttons[1]).proc.shown and v.buttons[6].Wait.text == "" and not v.buttons[2].checked, "at rest")
+        pick(v, "mixed")
+        assert(v.buttons[6].Wait.text == "8", "mixed again")
+        -- Auras.
+        f = open("auras", "debuffs")
+        v = f.head.preview
+        local function icons() local n = 0 for _, b in ipairs(v.icons) do if b.shown then n = n + 1 end end return n end
+        local many = icons()
+        pick(v, "few")
+        assert(icons() == 3 and many > 3, "three")
+        pick(v, "stacks")
+        assert(icons() == many and v.icons[2].count.text ~= "", "all with stacks")
+        pick(v, "many")
+        assert(v.icons[2].count.text == "", "as before")
+        -- Meter and tooltip.
+        f = open("meter", "1")
+        v = f.head.preview
+        pick(v, "many")
+        assert(v.windows["1"].rows[5].shown, "five rows")
+        pick(v, "few")
+        assert(not v.windows["1"].rows[4].shown, "three rows")
+        f = open("tooltips")
+        v = f.head.preview
+        pick(v, "npc")
+        assert(v.unit.shown and not v.item.shown and v.unit.lines[2].left.text:find("<"), "the NPC alone")
+        pick(v, "item")
+        assert(v.item.shown and not v.unit.shown and not v.parts.name.shown and v.parts.ground.shown, "the item alone")
+        pick(v, "both")
+        assert(v.unit.shown and v.item.shown, "both")
+    end)
+end)
+
+test("before and after: held, preview and game show the settings from the opening; let go, all is exactly as it was", function()
+    fresh(function()
+        BorometerSettings:Hide()
+        local U, OF, o = ns.MenuUndo, ns.OwnFramesModule, ns.Config:Get("ownframes")
+        local profile = BorometerDB.profiles[ns.Config:ProfileName()]
+        local whole, keep = ns.Copy(profile), nil
+        local f = open("ownframes", "target")
+        -- Looking at the pages is no change.
+        for _, p in ipairs(PICTURES) do
+            local g = open(p[1])
+            for _, a in ipairs(g.areas) do g.SetArea(a.key) end
+            S.runTimers()
+            assert(g.head.preview.before.disabled, p[1] .. ": nothing changed, the button is pale")
+        end
+        f = open("ownframes", "target")
+        S.runTimers()
+        local v = f.head.preview
+        local b, frame = v.before, OF.FrameConfig("target")
+        local width, lane = frame.width, o.laneRGB
+        local cell = cellOf(f, "Breite").control
+        cell.Commit(width + 20)
+        o.laneRGB = { 0.1, 0.2, 0.3 }
+        ns.Config:Get("minimap").mapSize = (ns.Config:Get("minimap").mapSize or 200) + 10
+        profile.movers.PreviewTest = { "CENTER", "UIParent", "CENTER", 5, 5 }
+        S.runTimers()
+        assert(not b.disabled, "something changed")
+        profile.modules.PreviewTest = false
+        local steps = U.Count()
+        local list = o.laneRGB
+        keep = ns.Copy(profile)
+        local seen, apply = nil, OF.ApplyChanged
+        OF.ApplyChanged = function(...) seen = frame.width return apply(...) end
+        local function press() fire(b, "OnMouseDown", "LeftButton") S.runTimers() end
+        local function shows(what)
+            assert(frame.width == width and seen == width and o.laneRGB == lane and profile.movers.PreviewTest == nil, what)
+            assert(v.figures[1].frames.target.w == width and not b.disabled, "the picture too")
+            assert(profile.modules.PreviewTest == false, "a module's switch stays")
+        end
+        local function back(what)
+            S.runTimers()
+            same(profile, keep, what)
+            assert(seen == width + 20 and o.laneRGB == list and U.Count() == steps and not ns.UI.previewing, what)
+            assert(v.figures[1].frames.target.w == width + 20 or not BorometerSettings.shown, what .. ": the picture")
+        end
+        fire(b, "OnMouseDown", "RightButton")
+        assert(frame.width == width + 20, "only the left button")
+        press()
+        shows("held")
+        fire(b, "OnMouseUp", "LeftButton")
+        back("let go")
+        -- A part that stores something while it is drawn leaves no trace.
+        OF.ApplyChanged = function(...) seen = frame.width o.traceOfTest = seen profile.movers.trace = { "TOP" } return apply(...) end
+        press()
+        fire(b, "OnMouseUp", "LeftButton")
+        back("nothing left behind")
+        OF.ApplyChanged = function(...) seen = frame.width return apply(...) end
+        press()
+        S.fire("PLAYER_LOGOUT")
+        back("logging out")
+        press()
+        S.fire("PLAYER_REGEN_DISABLED")
+        S.inCombat = true
+        back("combat begins")
+        assert(b.disabled, "locked in combat")
+        press()
+        back("nothing in combat")
+        S.inCombat = false
+        S.fire("PLAYER_REGEN_ENABLED")
+        assert(not b.disabled, "free again")
+        press()
+        open("overview")
+        fire(b, "OnHide")  -- the stub does not hide children with their page
+        back("another page")
+        open("ownframes", "target")
+        press()
+        shows("held again")
+        -- A change made meanwhile (mouse wheel) counts from the real value.
+        S.clock = S.clock + 5
+        cell.Commit(cell.get() + 1)
+        S.runTimers()
+        assert(not ns.UI.previewing and frame.width ~= width and U.Count() == steps + 1, "the change ends it")
+        U.Undo()
+        S.runTimers()
+        press()
+        BorometerSettings:Hide()
+        back("window closed")
+        open("ownframes", "target")
+        S.runTimers()
+        assert(b.disabled, "opened anew: this is the new starting point")
+        OF.ApplyChanged = apply
+        wipe(profile)
+        for k, x in pairs(whole) do profile[k] = x end
+        ns.Config._init()
+        OF:Apply()
+        ns.MinimapOptions.Apply()
+    end)
+end)
+
 test("page previews: they follow a changed setting", function()
     fresh(function()
         local function with(section, page, area, set, look)

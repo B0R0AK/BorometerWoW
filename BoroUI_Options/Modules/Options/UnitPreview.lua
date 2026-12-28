@@ -8,9 +8,11 @@ local V = {}
 ns.UnitPreview = V
 local Theme = ns.Theme
 local C = Theme.color
-V.H = 144
-local TOP, BOTTOM, SIDE, GAP = 26, 10, 120, 44  -- free strips (sentence, button) and room between two frames
-local PALE = 0.35
+local HP = ns.HeadPreview
+V.H = HP.H
+local TOP, BOTTOM, SIDE, GAP = HP.TOP, HP.BOTTOM, HP.SIDE, 44  -- GAP: room between two frames
+-- Names of the states of the stage; "sample" is the frame at rest.
+local SCENES = { { "sample", "Ruhe" }, { "fight", "Kampf" }, { "low", "Wenig Leben" }, { "dead", "Tot" }, { "offline", "Offline" } }
 
 -- The parts that can be clicked: key, section, name, rows. Later ones lie on top.
 local PARTS = { { "health", "Leben" }, { "power", "Kraft" }, { "portrait", "Porträt" }, { "cast", "Zauberleiste" },
@@ -39,7 +41,7 @@ local function figure(v, page)
         b:SetFrameLevel(fig.holder:GetFrameLevel() + 40 + i)  -- the frame's highest part lies 30 levels up
         b.plate = Theme:Plate(b, { radius = Theme.radius.control, fill = C.pitch, alpha = 0, ring = C.ctlEdge,
             keepRing = true, inset = -2 })
-        ns.HeadPreview.Link(v, page, b, p[2], p[3], p[4])
+        HP.Link(v, page, b, p[2], p[3], p[4])
         fig.parts[p[1]] = b
     end
     return fig
@@ -106,46 +108,33 @@ end
 function V.Build(head, page, key)
     local OF = ns.OwnFramesModule
     local Stage = OF.Designer.Stage
-    local v = CreateFrame("Frame", nil, head)
-    Theme:Plate(v, { radius = Theme.radius.popover, fill = C.wellDeep, ring = C.hair })
-    v.figures = { figure(v, page), figure(v, page) }
-    v.parts = v.figures[1].parts
-    v.caption = Theme:Text(v, nil, C.dimmer, "hint")
-    v.caption:SetPoint("TOPLEFT", 12, -8)
-    v.small = Theme:Text(v, nil, C.dimmer, "hint")
-    v.small:SetPoint("BOTTOMLEFT", 12, 12)
-    v.designer = ns.UI.Button(v, "Designer …", 100, function() ns.OwnFramesPage.OpenDesigner(key()) end)
-    v.designer:SetPoint("BOTTOMRIGHT", -10, 10)
-
-    local drawn  -- the pick and the width drawn last
-    local function pick() return page.area .. v:GetWidth() end
-    local function drawNow()
-        if not (v.wide and v:IsVisible()) then return end
-        drawn = pick()
-        -- "Für alle": the player and the target side by side.
-        local keys = page.area == "general" and { "player", "target" } or { key() }
+    -- "Für alle": the player and the target side by side.
+    local function keys() return page.area == "general" and { "player", "target" } or { key() } end
+    local v = HP.Frame(head, page, V.H, SCENES, function(v)
+        local list, scene = keys(), HP.Scene(v)
         local unit = (UIParent:GetEffectiveScale() or 1) / (v:GetEffectiveScale() or 1)
-        local w, h, reason = (#keys - 1) * GAP, 0, nil
+        local w, h, reason = (#list - 1) * GAP, 0, nil
         for i, fig in ipairs(v.figures) do
-            local k = keys[i]
+            local k = list[i]
             fig.key = k
             fig.holder:SetShown(k ~= nil)
             if k then
                 fig.name = L(ns.OwnFramesPage.NAMES[k])
+                fig.state = (scene ~= "offline" or Stage.CanBeOffline(k)) and scene or "sample"
                 Stage.Borrow(k, fig, measure, fig, k)
                 -- As large as in the game, whatever the scale of the settings window.
                 fig.full = OF.ScaleOf(OF.FrameConfig(k)) * unit
                 w = w + (fig.right - fig.left) * fig.full
                 h = math.max(h, (fig.top - fig.bottom) * fig.full)
                 local off = offReason(k)
-                fig.holder:SetAlpha(off and PALE or 1)
+                fig.holder:SetAlpha(off and HP.PALE or 1)
                 reason = reason or off
             end
         end
         local roomW, roomH = v.wide - SIDE * 2, V.H - TOP - BOTTOM
         local fit = math.min(1, roomW / w, roomH / h)
         local x = (v.wide - w * fit) / 2
-        for i, k in ipairs(keys) do
+        for i, k in ipairs(list) do
             local fig = v.figures[i]
             local s = fig.full * fit
             local y = TOP + (roomH - (fig.top - fig.bottom) * s) / 2
@@ -154,27 +143,18 @@ function V.Build(head, page, key)
             Stage.Borrow(k, fig, paint, fig, s)
             x = x + (fig.right - fig.left) * s + GAP * fit
         end
-        v.small:SetText(fit < 0.995 and L("Verkleinert: %d\194\160%%"):format(math.floor(fit * 100 + 0.5)) or "")
-        v.caption:SetText(L(reason or "Ein Klick auf einen Teil führt zu seinen Einstellungen"))
-        Theme:SetRole(v.caption, "hint", reason and C.text or C.dimmer)
+        return fit, reason
+    end)
+    function v.offers(scene)
+        if scene ~= "offline" then return true end
+        for _, k in ipairs(keys()) do if Stage.CanBeOffline(k) then return true end end
+        return false
     end
-    local function draw() ns.Debug.Guard("UnitPreview", drawNow) end
-    -- However many values change at once: one drawing, in the next frame.
-    local queue = ns.DesignKit.Batch(draw).Queue
-
-    -- Another window or width shows at once, a changed value with the next frame.
-    function v:Paint()
-        if not self.wide then return end
-        if drawn == pick() then queue() else draw() end
-    end
-    function v:Fit(w)
-        self.wide = w
-        self:SetSize(w, V.H)
-        self:Paint()
-        return V.H
-    end
-    v:SetScript("OnShow", v.Paint)
+    v.figures = { figure(v, page), figure(v, page) }
+    v.parts = v.figures[1].parts
+    v.designer = ns.UI.Button(v, "Designer …", 100, function() ns.OwnFramesPage.OpenDesigner(key()) end)
+    v.designer:SetPoint("RIGHT", v.before, "LEFT", -6, 0)
     -- Also what the designer, undo or a profile change.
-    hooksecurefunc(OF, "ApplyChanged", queue)
+    hooksecurefunc(OF, "ApplyChanged", v.Queue)
     return v
 end

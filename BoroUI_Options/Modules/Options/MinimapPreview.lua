@@ -8,7 +8,7 @@ local V = {}
 ns.MinimapPreview = V
 local Theme = ns.Theme
 local C = Theme.color
-local HIGH = 176  -- the card is tall: its texts would be too small in the usual height
+local HIGH = 194  -- the card is tall: its texts would be too small in the usual height
 local BUTTONS = { "tracking", "calendar", "compartment" }
 
 local function cfg() return ns.Config:Get("minimap") end

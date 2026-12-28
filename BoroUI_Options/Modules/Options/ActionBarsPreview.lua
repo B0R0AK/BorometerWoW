@@ -22,6 +22,8 @@ local SAMPLES = {
     { icon = "Ability_Warrior_Charge", key = { "s-6", "S6" }, wait = "8" },
 }
 local REST = { icon = "Spell_Nature_HealingTouch", key = { "", "" } }
+-- "mixed": every state once, as the samples say. In the others the filled buttons share one state.
+local SCENES = { { "mixed", "Gemischt" }, { "rest", "Ruhe" }, { "wait", "Abklingzeit" }, { "proc", "Proc" }, { "far", "Außer Reichweite" } }
 
 local function sample(v, i)
     local spec = SAMPLES[i] or REST
@@ -37,20 +39,33 @@ local function sample(v, i)
     end
     b.Count:SetText(spec.count or "")
     b.Name:SetText(spec.name and L(spec.name) or "")
-    b.Wait:SetText(spec.wait or "")
     -- The cooldown numbers belong to the cooldown in the game; here a plain text takes their look.
     local cd = CreateFrame("Frame", nil, b)
     cd:SetAllPoints(b)
     function cd:GetCountdownFontString() return b.Wait end
+    -- The swipe stands still: its dark half.
+    b.swipe = b:CreateTexture(nil, "ARTWORK", nil, 1)
+    b.swipe:SetTexture(Theme.bar)
+    b.swipe:SetVertexColor(0, 0, 0, 0.6)
+    b.swipe:SetPoint("TOPRIGHT", b.icon, "TOPRIGHT")
+    b.swipe:SetPoint("BOTTOMLEFT", b.icon, "BOTTOM")
     b.cooldown = cd
-    b.spec = spec
-    b:SetChecked(spec.checked == true)
+    b.spec, b.nr = spec, i
     return b
 end
 
 -- bar: the settings of the picked bar, nil under "Für alle".
-local function dress(b, bar)
+local function dress(b, bar, scene)
     local o, spec = ns.Config:Get("actionbars"), b.spec
+    local far, proc, wait = spec.far == true, spec.proc == true, spec.wait
+    if scene ~= "mixed" then
+        far = scene == "far" and spec.icon ~= nil
+        proc = scene == "proc" and b.nr % 4 == 1
+        wait = scene == "wait" and spec.icon and tostring(b.nr * 7 % 12 + 2) or nil
+    end
+    b:SetChecked(spec.checked == true and scene == "mixed")
+    b.Wait:SetText(wait or "")
+    b.swipe:SetShown(wait ~= nil)
     local ST = ns.ActionStateSkin
     ns.ActionButtonSkin.Style(b)
     ns.ActionTextSkin.Apply(b)
@@ -61,16 +76,16 @@ local function dress(b, bar)
     if bar and bar.macro == false then b.Name:SetAlpha(0) end
     local s = ST.Prepare(b)
     s.out, s.lit = false, false  -- at rest for ActionState.lua: the target in the game changes nothing here
-    s.range:SetShown(spec.far == true and o.rangeTint ~= false)
-    local lit = spec.proc == true and o.procGlow == "ember"
+    s.range:SetShown(far and o.rangeTint ~= false)
+    local lit = proc and o.procGlow == "ember"
     s.proc:SetShown(lit)
     s.glow:SetShown(lit)
-    b.icon:SetDesaturated(spec.wait ~= nil and o.cdDesaturate == true)
+    b.icon:SetDesaturated(wait ~= nil and o.cdDesaturate == true)
 end
 
 -- key(): the number of the picked bar, also under "Für alle".
 function PV.Build(head, page, key)
-    local function draw(v)
+    local function draw(v, scene)
         local own = page.area ~= "general"
         -- "Für alle": the first bar stands for its size.
         local o = ns.ActionBarsModule.BarConfig(own and key() or 1)
@@ -94,7 +109,7 @@ function PV.Build(head, page, key)
                 b:ClearAllPoints()
                 b:SetPoint(pt, v.stage, pt, col * (size + gap) / k * (left and -1 or 1), row * (size + gap) / k * (up and 1 or -1))
                 b:SetAlpha(own and o.alpha or 1)
-                dress(b, own and o or nil)
+                dress(b, own and o or nil, scene)
             end
         end
         v.ground:SetShown(own and o.plate == true)
@@ -106,9 +121,10 @@ function PV.Build(head, page, key)
             ns.HeadPreview.Over(v.parts[name], fs:GetAlpha() > 0 and fs or nil)
         end
         return cols * (size + gap) - gap, rows * (size + gap) - gap, nil,
-            own and not o.enabled and "Diese Leiste steht an Blizzards Platz." or nil
+            own and not o.enabled and "Diese Leiste steht an Blizzards Platz." or nil,
+            scene == "proc" and ns.Config:Get("actionbars").procGlow ~= "ember" and "Bei Procs leuchtet Blizzards eigener Effekt; er fehlt in diesem Bild." or nil
     end
-    local v = ns.HeadPreview.New(head, page, draw)
+    local v = ns.HeadPreview.New(head, page, draw, nil, SCENES)
     v.buttons = {}
     v.ground = Theme:Plate(v.stage, { radius = Theme.radius.popover, grad = Theme.grad.bar, ring = Theme.color.hairStrong,
         lit = true, inset = -PLATE })
