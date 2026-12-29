@@ -104,6 +104,9 @@ local function place(w, h, k)
         Holder_chat = { "BOTTOMLEFT", "BOTTOMLEFT", 16, 30 },
         Holder_micromenu = { "BOTTOMRIGHT", "BOTTOMRIGHT", -16, 16 },
         Holder_bagbar = { "BOTTOMRIGHT", "BOTTOMRIGHT", -16, 60 },
+        -- The loot window left of the player's number, the durability figure right of the bars: clear of the frames.
+        Holder_loot = { "TOPRIGHT", "CENTER", -bar - 120 * k, row + 30 },
+        Holder_durability = { "BOTTOMLEFT", "BOTTOM", 262 * k + 30, 18 },
     }
     for _, id in ipairs({ "Unit_party", "Unit_raid", "Unit_raid20", "Unit_raid30", "Unit_raid40" }) do
         out[id] = { "TOPLEFT", "TOPLEFT", 40, group }

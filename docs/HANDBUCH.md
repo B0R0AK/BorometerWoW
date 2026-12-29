@@ -417,7 +417,8 @@ Dazu der **Ruhemodus** (Rest mode): Außerhalb des Kampfes werden BoroUIs Teile 
 - Die Plakat-Vorlagen legen ein **neues** Profil an. Dein jetziges bleibt.
 - Sie setzen nicht: Platz und Größe von Blizzards Meter, das Einschalten weiterer Leisten in den Spieloptionen, fremde Addons und Spieleinstellungen.
 - Wählst du Tank, Schaden oder Heiler, stellt BoroUI auch Blizzards Damage Meter an (wenn Details! nicht da ist) und gibt Details! und Questie passende Plätze.
-- Auf einem schmaleren Bildschirm schiebt BoroUI Teile eines Basisprofils auseinander. „Für diesen Bildschirm anordnen“ wiederholt das.
+- Auf einem schmaleren Bildschirm schiebt BoroUI Teile der Profile Tank, Schaden und Heiler auseinander. „Für diesen Bildschirm anordnen“ wiederholt das. Die Plakat-Vorlagen rechnen ihre Plätze gleich für deinen Bildschirm; dort setzt der Knopf die Plätze der Vorlage zurück.
+- Beide Plakat-Vorlagen geben auch dem Beutefenster (links neben deinem Fenster) und der Haltbarkeitsfigur (rechts neben den Aktionsleisten) einen festen Platz.
 
 <sub>**Für Claude:** `BoroUI_Options/Modules/Welcome/` (`Welcome.lua` mit `W.PRESETS`, `StartProfile.lua`, `StartHealer.lua`, `StartPoster.lua`, `StartPoster2.lua`), `BoroUI/Core/Profiles.lua`, `Backups.lua`, `MoverFit.lua`; Seiten `ProfilesPage.lua`, `ProfileBackups.lua`. Gespeichert in `BorometerDB`.</sub>
 
