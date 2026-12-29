@@ -58,6 +58,16 @@ local function itemLines(o, ids)
     return out, first, epic
 end
 
+-- The parts of the design "Plakat", made when it is chosen first: the real flag and card (TooltipPoster.lua).
+local function posterParts(t)
+    if not t.poster then
+        t.poster = ns.TooltipSkin.PosterParts(t)
+        t.kit = ns.OwnFramesModule.Slant.Kit(t)
+        t.kit.slope = 2
+    end
+    return t.poster
+end
+
 local function card(v)
     local t = CreateFrame("Frame", nil, v.stage)
     t.plate = Theme:Plate(t, { radius = Theme.radius.nest, grad = Theme.grad.surfTip, ring = C.hairStrong, lit = true, keepRing = true })
@@ -78,12 +88,14 @@ local function paint(t, lines, first, ink, number, health)
     local size = o.font and (tonumber(o.size) or 11) or 12
     local w, gap, y = size * WIDE, ns.TooltipSkin.Gap(), PAD
     local edge = o.outline ~= "all" and o.outline or nil
+    local poster, tall = o.design == "poster", 0
+    local band, more = o.band or poster, poster and ns.TooltipSkin.POSTER_MORE or 2
     local function text(fs, head, c, s)
-        Theme:ApplyOutline(fs, head and Theme.bodyBold or Theme.body, size + (head and 2 or 0), edge, "", 1)
+        Theme:ApplyOutline(fs, head and (poster and Theme.caps or Theme.bodyBold) or Theme.body, size + (head and more or 0), edge, "", 1)
         fs:SetTextColor(c[1], c[2], c[3])
         fs:SetText(s)
     end
-    t.rule:SetShown(o.band)
+    t.rule:SetShown(o.band and not poster)
     t.foot:Hide()
     t.at = {}
     for i, line in ipairs(lines) do
@@ -95,7 +107,7 @@ local function paint(t, lines, first, ink, number, health)
             r.right:SetPoint("RIGHT")
             t.lines[i] = r
         end
-        local h = math.floor((size + (i == 1 and 2 or 0)) * 1.2 + 0.5)
+        local h = math.floor((size + (i == 1 and more or 0)) * 1.2 + 0.5)
         r:SetPoint("TOPLEFT", PAD, -y)
         r:SetSize(w - PAD * 2, h)
         text(r.left, i == 1, line[3], line[2])
@@ -111,6 +123,7 @@ local function paint(t, lines, first, ink, number, health)
         end
         y = y + h + gap
         if i == 1 then
+            tall = PAD + h
             t.rule:ClearAllPoints()
             t.rule:SetPoint("TOPLEFT", 1, -y + math.floor(gap / 2) + 1)
             t.rule:SetSize(w - 2, health and 2 or 1)
@@ -123,27 +136,54 @@ local function paint(t, lines, first, ink, number, health)
     t.rule:SetVertexColor(ink[1], ink[2], ink[3], coloured and 0.85 or 0.2)
     t.plate:SetFill(Theme.grad.surfTip, o.alpha)
     -- Without the head line the ring carries the colour.
-    if o.band or not coloured then t.plate:SetRing(C.hairStrong) else t.plate:SetRing(ink, 0.85) end
-    t.num:SetPoint("RIGHT", t, "TOPRIGHT", -PAD, -PAD - math.floor((size + 2) * 0.6))
-    t.num:SetText(o.band and number or "")
+    if band or not coloured then t.plate:SetRing(C.hairStrong) else t.plate:SetRing(ink, 0.85) end
+    Theme:SetRole(t.num, "headline", C.gold, poster and math.floor(tall * 0.8) or 14)
+    if poster then Theme:ApplyOutline(t.num, Theme.display, math.floor(tall * 0.8), "outlineshadow") end
+    t.num:SetPoint("RIGHT", t, "TOPRIGHT", -PAD, poster and -tall / 2 or -PAD - math.floor((size + 2) * 0.6))
+    t.num:SetText(band and number or "")
+    t.plate:SetShown(not poster)
+    if poster or t.poster then
+        local s, line = posterParts(t), health and C.gold or ink
+        s.card:SetShown(poster)
+        s.flag:SetShown(poster)
+        s.edge:SetShown(poster)
+        ns.TooltipSkin.PosterHeight(s, tall)
+        s.card:Box(t, 0, -tall, 0, 0)
+        ns.TooltipSkin.PosterFill(s, o.alpha)
+        s.flag:SetPoint("RIGHT", t.lines[1].left, "RIGHT", PAD + tall * Theme.banner.lean, 0)
+        s.edge:SetVertexColor(line[1], line[2], line[3], 1)
+    end
     -- The health: on the head line, at the foot or under the tooltip.
     local on = health and o.bar ~= "off"
     t.track:SetShown(on)
     t.health:SetShown(on)
     if on then
         local below = o.bar == "below"
-        local x = below and 4 or o.band and 1 or 9
+        local x = below and 4 or poster and 0 or o.band and 1 or 9
+        local high = below and 4 or poster and math.min(6, gap) or 2
         t.track:ClearAllPoints()
         if below then t.track:SetPoint("TOPLEFT", t, "BOTTOMLEFT", x, -3)
+        elseif poster then t.track:SetPoint("TOPLEFT", 0, -tall)
         elseif o.band then t.track:SetPoint("TOPLEFT", t.rule, "TOPLEFT")
         else t.track:SetPoint("BOTTOMLEFT", x, 4) end
-        t.track:SetSize(w - x * 2, below and 4 or 2)
+        t.track:SetSize(w - x * 2, high)
         t.track:SetVertexColor(C.wellDeep[1], C.wellDeep[2], C.wellDeep[3], 1)
         t.health:ClearAllPoints()
         t.health:SetPoint("TOPLEFT", t.track, "TOPLEFT")
         t.health:SetPoint("BOTTOMLEFT", t.track, "BOTTOMLEFT")
         t.health:SetWidth((w - x * 2) * 0.64)
-        t.health:SetVertexColor(C.pos[1], C.pos[2], C.pos[3], 1)
+        local life = poster and ink or C.pos
+        t.health:SetVertexColor(life[1], life[2], life[3], 1)
+        if t.kit then
+            local Slant, plan = ns.OwnFramesModule.Slant, {}
+            if poster then
+                for name, strip in pairs({ track = t.track, health = t.health }) do
+                    local _, far = Slant.Ends(t.kit, name, strip, high)
+                    plan[strip] = { far }
+                end
+            end
+            Slant.Cut(t.kit, plan)
+        end
     end
     return w, y
 end
@@ -176,7 +216,7 @@ function V.Build(head, page)
         Over(parts.ids, (item or unit).at.ids)
         Over(parts.ground, unit or item)
         Over(parts.place, item or unit)
-        Over(parts.number, unit and o.band and unit.num or nil)
+        Over(parts.number, unit and (o.band or o.design == "poster") and unit.num or nil)
         Over(parts.health, unit and unit.track:IsShown() and unit.track or nil)
         Over(parts.font, (item or unit).lines[3])
         return w, h + (o.bar == "below" and unitOn and 8 or 0), o.scale,

@@ -46,7 +46,10 @@ P.WORDS = {
     -- Blizzard's own setting: one window for all bags.
     Bags = function() return GetCVar("combinedBags") == "1" and L("kombiniert") end,
     CharacterFrame = function() return ns.Config:Get("character").stage and L("Design „Bühne“") end,
-    Tooltips = function() return ns.Config:Get("tooltips").band and L("Kopfzeile") end,
+    Tooltips = function()
+        local o = ns.Config:Get("tooltips")
+        return o.design == "poster" and L("Plakat") or o.band and L("Kopfzeile")
+    end,
     UIScale = function()
         local scale = ns.UIScale:Target()
         return scale and ("%.2f"):format(scale) or L("Blizzards Regler")

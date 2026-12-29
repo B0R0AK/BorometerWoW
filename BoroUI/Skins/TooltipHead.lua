@@ -20,7 +20,7 @@ local function lineHeight(tooltip)
     local key = tooltip.textLeft1Font  -- Blizzard's name of the font of this tooltip's first line
     local font = rawget(_G, plain(key) and type(key) == "string" and key or "GameTooltipHeaderText")
     local o = cfg()
-    local line = o.font and math.max(9, (tonumber(o.size) or 11) + 2) or 14
+    local line = o.font and math.max(9, (tonumber(o.size) or 11) + (T.Poster() and T.POSTER_MORE or 2)) or 14
     if type(font) == "table" then
         probe = probe or CreateFrame("Frame"):CreateFontString()
         probe:SetFontObject(font)
@@ -34,15 +34,23 @@ T.LineHeight = lineHeight  -- tests
 -- Height of the strip and place of the line: in the room between the first and the second line.
 local function layout(h, tooltip, thick)
     local line = lineHeight(tooltip)
+    local poster = T.Poster()
     h.line = line
     h.box:SetHeight(TEXT_TOP - 1 + line)
+    h.tall = TEXT_TOP + line  -- from the tooltip's top to the end of the first line
     local drop = -math.floor((T.Gap() - thick) / 2)
     h.rule:ClearAllPoints()
     h.rule:SetPoint("TOPLEFT", h.box, "BOTTOMLEFT", 0, drop)
     h.rule:SetPoint("TOPRIGHT", h.box, "BOTTOMRIGHT", 0, drop)
     h.rule:SetHeight(thick)
     h.num:ClearAllPoints()
-    h.num:SetPoint("RIGHT", tooltip, "TOPRIGHT", -10, -(TEXT_TOP + math.floor(line / 2)))
+    h.num:SetPoint("RIGHT", tooltip, "TOPRIGHT", -10, poster and -h.tall / 2 or -(TEXT_TOP + math.floor(line / 2)))
+    if poster then
+        Theme:ApplyOutline(h.num, Theme.display, math.floor(h.tall * 0.8), "outlineshadow")
+    elseif h.poster then
+        Theme:SetRole(h.num, "headline", C.gold, 14)
+    end
+    h.poster = poster
 end
 
 local function head(tooltip)
@@ -64,6 +72,7 @@ local function head(tooltip)
     T.StyleBar(tooltip)  -- the health bar moves from the plate's foot onto the line
     return h
 end
+T.MakeHead = head
 
 local RULE_ALPHA, UNIT_ALPHA = 0.7, 0.85  -- the coloured line is quiet, not a bar
 -- Shows or hides the head line. r, g, b: the colour of the line (plain numbers), nil for the quiet
@@ -75,7 +84,15 @@ local function setHead(tooltip, shown, r, g, b, strong)
         h = head(tooltip)
     end
     h.shown = shown
-    h.rule:SetShown(shown)
+    h.r, h.g, h.b, h.strong = r, g, b, strong
+    local poster = T.Poster()
+    h.rule:SetShown(shown and not poster)
+    if poster then
+        layout(h, tooltip, 2)
+        T.PosterFlag(tooltip, h)
+        if not shown then h.num:Hide() end
+        return
+    end
     if not shown then
         h.num:Hide()
         return
@@ -98,15 +115,17 @@ local function fit(tooltip)
     if not usable(name) then return end
     local height = name:GetStringHeight()
     if plain(height) and type(height) == "number" and height > h.line * 1.5 then
-        h.box:SetHeight(TEXT_TOP - 1 + math.floor(height + 0.5))
+        h.tall = TEXT_TOP + math.floor(height + 0.5)
+        h.box:SetHeight(h.tall - 1)
     end
 end
+T.Fit = fit
 local late, waiting = {}, false
 local function fitAll()
     waiting = false
     for tooltip in pairs(late) do
         late[tooltip] = nil
-        pcall(fit, tooltip)
+        pcall(T.Poster() and T.PosterLook or fit, tooltip)
     end
 end
 local function fitLater(tooltip)
@@ -118,21 +137,23 @@ end
 
 -- Room for the number beside the name, through the tooltip's own minimum width (Blizzard's way;
 -- it ends with the tooltip's lines). The width asked is the name's unwrapped one, so it is the
--- same on every build. false when a width is secret or the name is too long: no number then.
+-- same on every build. Returns that width; nil when a width is secret or the name is too long.
 local ROOM, WIDEST = 70, 340
-local function reserve(tooltip)
+local function reserve(tooltip, room)
     local name = tooltip.TextLeft1
-    if not usable(name) or type(tooltip.GetMinimumWidth) ~= "function" then return false end
+    if not usable(name) or type(tooltip.GetMinimumWidth) ~= "function" then return end
     local text, least = name:GetUnboundedStringWidth(), tooltip:GetMinimumWidth()
-    if not (plain(text) and plain(least)) or type(text) ~= "number" or type(least) ~= "number" then return false end
-    if text + ROOM > WIDEST then return false end
-    if least < text + ROOM then tooltip:SetMinimumWidth(text + ROOM) end
-    return true
+    if not (plain(text) and plain(least)) or type(text) ~= "number" or type(least) ~= "number" then return end
+    if text + room > WIDEST then return end
+    if least < text + room then tooltip:SetMinimumWidth(text + room) end
+    return text
 end
+T.Reserve = reserve
 -- The gold number at the right of the head line; nil or no room hides it.
 local function setNumber(tooltip, text)
-    local num = heads[tooltip].num
-    if not text or not reserve(tooltip) then return num:Hide() end
+    local h = heads[tooltip]
+    local num = h.num
+    if not text or not reserve(tooltip, T.Poster() and T.PosterRoom(h, true) or ROOM) then return num:Hide() end
     num:SetText(text)
     num:Show()
 end
@@ -209,7 +230,7 @@ local function onData(tooltip, data)
     if not usable(tooltip) or not plates[tooltip] or type(data) ~= "table" then return end
     local o = cfg()
     pcall(T.Spacing, tooltip)  -- only sets again should the client have dropped the value
-    if o.band then
+    if T.HasHead() then
         -- Data added under lines that are already there (a reward under a quest): not the head.
         local info = type(tooltip.GetProcessingTooltipInfo) == "function" and tooltip:GetProcessingTooltipInfo()
         local append = type(info) == "table" and info.append
@@ -235,16 +256,20 @@ local function onData(tooltip, data)
             end
         end
     end
-    if not o.band then
+    if not T.HasHead() then
         setHead(tooltip, false)
         return T.Edge(tooltip, r, g, b)
     end
     -- The head needs a body: a tooltip of one line stays a plain plate.
     local lines = data.lines
     T.Edge(tooltip)
-    if type(lines) ~= "table" or lines[2] == nil then return setHead(tooltip, false) end
+    if type(lines) ~= "table" or lines[2] == nil then
+        setHead(tooltip, false, r, g, b, isUnit)  -- "Plakat" keeps the colour: addons may still add lines
+        return fitLater(tooltip)
+    end
     setHead(tooltip, true, r, g, b, isUnit)
     setNumber(tooltip, number)
+    if T.Poster() then T.PosterLook(tooltip) end
     fitLater(tooltip)
 end
 local function reset(tooltip)
@@ -258,7 +283,14 @@ end
 -- Blizzard empties a tooltip: the head line goes, the next data bring it back.
 local function clear(tooltip)
     if not usable(tooltip) then return end
-    if heads[tooltip] then setHead(tooltip, false) end
+    local h = heads[tooltip]
+    if h and h.shown and T.Poster() then
+        -- The flag waits for the new lines, else it would blink at every refill.
+        T.PosterClear(tooltip, h)
+        fitLater(tooltip)
+    elseif h then
+        setHead(tooltip, false)
+    end
     if T.OnClear then T.OnClear(tooltip) end
 end
 function T.Clear(tooltip) return safe(clear, tooltip) end

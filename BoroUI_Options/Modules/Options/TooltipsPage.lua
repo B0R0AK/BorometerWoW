@@ -41,13 +41,20 @@ local function look(s, f)
 
     s.area("look", "Aussehen")
     s.section("Aussehen")
+    s.row("Design", UI.Choice(f, { { "plain", "Wie bisher" }, { "poster", "Plakat" } }, cfgGet("design"), cfgSet("design"), apply))
+    s.also("Design der Tooltips")
+    s.note("„Plakat“: Der Name steht in Großbuchstaben auf einer schräg geschnittenen Fahne, Stufe oder Gegenstandsstufe "
+        .. "groß daneben, das Leben als schräger Streifen darunter, die übrigen Zeilen auf einer Karte ohne Rahmen. "
+        .. "Tooltips mit nur einer Zeile bleiben eine schlichte Karte. Die Schrift der Fahne braucht „BoroUI-Schrift“.")
     s.row("Deckkraft", UI.Stepper(f, cfgGet("alpha"), cfgSet("alpha"), 0.4, 1, 0.05, pct, apply))
     s.also("Hintergrund")
+    s.needs(function() return cfg().design ~= "poster" end, "Design „Wie bisher“")
     s.check("Kopfzeile mit Linie", cfgGet("band"), cfgSet("band"), apply)
     s.also("Kopfzeile mit Linie: Zahl rechts, Farbe als Linie darunter")
     s.note("Rechts neben dem Namen steht in Gold die Gegenstandsstufe oder die Stufe der Einheit, darunter eine feine "
         .. "Linie in Qualitäts-, Klassen- oder Reaktionsfarbe. Gibt das Spiel einen Wert gerade nicht frei (im Kampf, in "
         .. "Instanzen), fehlt die Zahl und die Linie bleibt neutral. Ohne Kopfzeile trägt der Rand die Farbe.")
+    s.needs(nil)
     s.row("Lebensbalken", UI.Choice(f, { { "track", "Linie unter der Kopfzeile" }, { "below", "Unter dem Tooltip" },
         { "off", "Aus" } }, cfgGet("bar"), cfgSet("bar"), apply))
     s.note("Ohne Kopfzeile liegt die Linie unten in der Platte.")
@@ -55,9 +62,9 @@ local function look(s, f)
     s.also("Leben in Prozent am Tooltip")
     s.note("Mit Kopfzeile rechts im Kopf, anstelle der Stufe; sonst unter der rechten Ecke des Tooltips.")
     s.more(true)
-    s.needs(cfgGet("band"), "Kopfzeile mit Linie")
+    s.needs(function() return cfg().band or cfg().design == "poster" end, "Kopfzeile mit Linie")
     s.row("Zeilenabstand", UI.Stepper(f, cfgGet("lineGap"), cfgSet("lineGap"), 2, 8, 1, ns.Theme.Px, apply))
-    s.note("Blizzards Abstand ist 2 px.")
+    s.note("Blizzards Abstand ist 2 px. Im Design „Plakat“ sind es mindestens 4.")
     s.needs(nil)
     info(s, "Zeilen anderer Addons absetzen", "foot")
     s.note("Eine feine Linie trennt Blizzards Zeilen von denen, die Addons anfügen (auch BoroUIs eigene: IDs, Besitz, Ziel).")
@@ -69,7 +76,7 @@ local function look(s, f)
     s.needs(cfgGet("font"), "BoroUI-Schrift")
     s.row("Schriftgröße", UI.Stepper(f, cfgGet("size"), cfgSet("size"), 10, 18, 1,
         function(v) return ("%d pt"):format(v) end, apply))
-    s.note("Gilt für die Fließzeilen; die Kopfzeile ist 2 pt größer, Kleingedrucktes 2 pt kleiner. Die Kontur "
+    s.note("Gilt für die Fließzeilen; die Kopfzeile ist 2 pt größer (im Design „Plakat“ 5 pt), Kleingedrucktes 2 pt kleiner. Die Kontur "
         .. "kommt aus „Aussehen für alles“.")
 end
 

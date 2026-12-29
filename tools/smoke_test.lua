@@ -40974,4 +40974,248 @@ do
     end)
 end
 
+-- Tooltips in the design "Plakat" ---------------------------------------------------------------------
+do
+    local o, was = ns.Config:Get("tooltips"), {}
+    local LT, TT = Enum.TooltipDataLineType, Enum.TooltipDataType
+    local made = 0
+    -- A tooltip with lines; wide: the width of its name (a secret one is hidden from addons).
+    local function newTip(wide)
+        made = made + 1
+        local t = S.tipFrame("BoroPosterTip" .. made)
+        t.NineSlice, t.StatusBar = CreateFrame("Frame"), CreateFrame("StatusBar")
+        t.StatusBar.value = S.secret("health")
+        t.TextLeft1, t.TextRight1 = S.newWidget(), S.newWidget()
+        t.TextRight1.shown = false
+        _G[t.name .. "TextLeft1"], _G[t.name .. "TextRight1"] = t.TextLeft1, t.TextRight1
+        t.TextLeft1.GetText = function() error("name read") end
+        t.TextLeft1.GetUnboundedStringWidth = function() return wide end
+        return t
+    end
+    local function shows(tip) local s = ns.TooltipSkin._posters[tip] s.watch.scripts.OnSizeChanged(s.watch) end
+    local function count(masks) local n = 0 for _ in pairs(masks or {}) do n = n + 1 end return n end
+    local function inks(t, c) return math.abs(t.vcolor[1] - c[1]) < 0.001 and math.abs(t.vcolor[2] - c[2]) < 0.001 end
+    local function run(fn)
+        for _, k in ipairs({ "design", "band", "bar", "edge", "font", "size", "lineGap" }) do was[k] = o[k] end
+        local head = rawget(_G, "GameTooltipHeaderText")
+        CreateFont("GameTooltipHeaderText")
+        -- Stand-ins of earlier tests that raise when their lines are counted sit this out.
+        local plates, away = ns.TooltipSkin._plates, {}
+        for t, p in pairs(plates) do if not pcall(function() t:NumLines() end) then away[t] = p end end
+        for t in pairs(away) do plates[t] = nil end
+        ns.TooltipSkin.lastError = nil
+        local ids = ns.Config:Get("spellids")
+        local idsWere = ids.tooltips
+        ids.tooltips = false  -- no lines of BoroUI's own
+        local ok, err = pcall(fn, ns.TooltipSkin)
+        ids.tooltips = idsWere
+        for k, v in pairs(was) do o[k] = v end
+        ns.TooltipSkin.Apply()
+        S.runTimers(true)
+        GameTooltipHeaderText = head
+        for t, p in pairs(away) do plates[t] = p end
+        if not ok then error(err, 0) end
+        assert(ns.TooltipSkin.lastError == nil, tostring(ns.TooltipSkin.lastError))
+    end
+
+    test("tooltip poster: off by default, nothing is made; chosen on a unit: flag, large number, slanted health, card without a ring; and back", function()
+        assert(ns.Config:Defaults("tooltips").design == "plain" and o.design == "plain", "only by choice")
+        run(function(TS)
+            local Theme = ns.Theme
+            local tip = newTip(100)
+            TS.Style(tip)
+            local bar, plate = tip.StatusBar, TS._plates[tip]
+            assert(TS._posters[tip] == nil and TS._posterBars[bar] == nil and plate.fill.shown ~= false, "as before")
+            TS.Fonts()
+            local font = GameTooltipHeaderText.font[1]
+            assert(font == Theme.bodyBold)
+            local restore = S.world({ mouseover = { guid = "Creature-0-1-2-3-77-0", name = "Wolf", color = { 1, 0, 0 } } })
+            local level = UnitLevel
+            UnitLevel = function() return 7 end
+            local ok, err = pcall(function()
+                o.design = "poster"
+                TS.Apply()
+                local s, h = TS._posters[tip], TS._heads[tip]
+                assert(GameTooltipHeaderText.font[1] == Theme.caps and GameTooltipHeaderText.font[2] == o.size + TS.POSTER_MORE, "name in capitals")
+                assert(plate.fill.shown == false and plate.ring[1].shown == false and plate.lit.shown == false, "no ring")
+                assert(s.card.ring == nil and s.card.fill.shown and s.card.fill.texture == Theme.bar, "a plain card")
+                assert(not s.flag.shown and s.card.fill.points[1][5] == 0, "no lines yet: the card alone")
+                S.tipBuild(tip, { type = TT.Unit, guid = "Creature-0-1-2-3-77-0", lines = {
+                    { type = LT.UnitName, leftText = S.secret("name", "string") }, { type = LT.None, leftText = S.secret("kind", "string") } } })
+                shows(tip)
+                assert(s.flag.shown and s.edge.shown and count(s.flag.masks) == 1 and count(s.edge.masks) == 2, "the flag, cut")
+                assert(s.flag.h == h.tall and s.flag.points[1][2] == tip and #s.flag.points == 1, "hangs on the tooltip, not on a line")
+                assert(s.flag.w > 110 and s.flag.w < 150, "it ends right of the name: " .. tostring(s.flag.w))
+                assert(s.card.fill.points[1][5] == -h.tall, "the card begins under the flag")
+                assert(inks(s.edge, Theme.color.gold), "a gold edge")
+                assert(TS.Number(tip) and h.num.text == "7" and h.num.font[1] == Theme.display and h.num.font[2] >= 18, "the level, large")
+                assert(not h.rule.shown, "no line of the other design")
+                assert(tip:GetMinimumWidth() >= s.flag.w + 40, "room for the number beside the flag")
+                local kit = TS._posterBars[bar]
+                assert(bar.h >= 4 and bar.points[1][2] == h.box and bar.points[1][3] == "BOTTOMLEFT", "health under the flag")
+                assert(count(bar:GetStatusBarTexture().masks) == 1 and count(kit.cover.masks) == 1 and count(TS._tracks[bar].masks) == 1, "slanted")
+                assert(kit.cover.shown and inks(kit.cover, { 1, 0 }), "in the unit's colour")
+                assert(issecretvalue(bar.value), "the value stays Blizzard's")
+                -- Refilled while it is open: the flag waits, colour and number come back with the data.
+                TS.Clear(tip)
+                assert(s.flag.shown and not h.num.shown and inks(kit.cover, Theme.color.pos), "waits for the lines")
+                -- Everything secret (level, colour, width of the name): the flag spans the tooltip.
+                tip.TextLeft1.GetUnboundedStringWidth = function() return S.secret("width") end
+                UnitLevel = function() return S.secret("level") end
+                S.tipBuild(tip, { type = TT.Unit, guid = S.secret("guid", "string"), lines = {
+                    { type = LT.UnitName, leftText = S.secret("name", "string") }, { type = LT.None, leftText = S.secret("kind", "string") } } })
+                shows(tip)
+                S.runTimers(true)
+                assert(s.flag.shown and #s.flag.points == 2 and s.flag.points[2][1] == "TOPRIGHT" and s.flag.points[2][2] == tip, "over the whole width")
+                assert(TS.Number(tip) == nil and TS.lastError == nil, "no number, no error: " .. tostring(TS.lastError))
+                local real = tip.NumLines
+                tip.NumLines = function() return S.secret("lines") end
+                shows(tip)
+                tip.NumLines = real
+                assert(s.flag.shown and TS.lastError == nil, "a secret count is not compared")
+                -- Back: nothing of it is left, also when switched more than once.
+                for _ = 1, 2 do
+                    o.design = "plain"
+                    TS.Apply()
+                    assert(plate.fill.shown and plate.ring[1].shown and not s.flag.shown and not s.edge.shown and not s.card.fill.shown, "plate again")
+                    assert(count(bar:GetStatusBarTexture().masks) == 0 and count(TS._tracks[bar].masks) == 0 and not kit.cover.shown, "straight bar")
+                    assert(GameTooltipHeaderText.font[1] == font, "font again")
+                    shows(tip)
+                    S.runTimers(true)
+                    assert(not s.flag.shown and not s.card.fill.shown, "its frame sleeps")
+                    tip.TextLeft1.GetUnboundedStringWidth = function() return 100 end
+                    UnitLevel = function() return 7 end
+                    S.tipBuild(tip, { type = TT.Unit, guid = "Creature-0-1-2-3-77-0", lines = { { leftText = "Wolf" }, { leftText = "Wild" } } })
+                    assert(h.rule.shown and h.num.font[2] == 14 and bar.h == 2, "head line again")
+                    o.design = "poster"
+                    TS.Apply()
+                    assert(TS._posters[tip] == s and s.card.fill.shown, "the same parts")
+                end
+            end)
+            UnitLevel = level
+            restore()
+            if not ok then error(err, 0) end
+        end)
+    end)
+
+    test("tooltip poster: item in its quality, text tooltips, one line stays a card, crowded and long names span the tooltip", function()
+        run(function(TS)
+            local C = ns.Theme.color
+            local colors, quality = ITEM_QUALITY_COLORS, S.tip.quality
+            ITEM_QUALITY_COLORS, S.tip.quality = { [4] = { r = 0.64, g = 0.21, b = 0.93 } }, { [100] = 4, [101] = 1 }
+            local ok, err = pcall(function()
+                o.design, o.band, o.lineGap = "poster", false, 2
+                assert(TS.Gap() == 4, "room for the health strip")
+                local tip = newTip(120)
+                TS.Style(tip)
+                TS.Fonts()
+                local s = TS._posters[tip]
+                local function item(id, n)
+                    local lines = {}
+                    for i = 1, n do lines[i] = { type = LT.None, leftText = "x" } end
+                    S.tipBuild(tip, { type = TT.Item, id = id, lines = lines })
+                    shows(tip)
+                end
+                item(100, 3)
+                assert(s.flag.shown and inks(s.edge, { 0.64, 0.21 }), "edge in the item's quality, also without the head line's switch")
+                item(101, 3)
+                assert(s.flag.shown and inks(s.edge, C.gold), "common: gold")
+                -- One line: the card alone, over the whole tooltip. A line added later brings the flag, in its colour.
+                item(100, 1)
+                assert(not s.flag.shown and not s.edge.shown and s.card.fill.shown and s.card.fill.points[1][5] == 0, "one line")
+                tip:AddLine("ID 100")
+                shows(tip)
+                assert(s.flag.shown and inks(s.edge, { 0.64, 0.21 }), "a second line")
+                -- Text on the right of the first line, or a name too long for one line.
+                tip.TextRight1.shown = true
+                shows(tip)
+                assert(#s.flag.points == 2, "a rank beside the name: on the flag")
+                tip.TextRight1.shown = false
+                shows(tip)
+                assert(#s.flag.points == 1)
+                tip.TextLeft1.GetUnboundedStringWidth = function() return 900 end
+                tip.TextLeft1.GetStringHeight = function() return TS._heads[tip].line * 2 end
+                shows(tip)
+                assert(#s.flag.points == 2 and s.flag.h > 10 + TS._heads[tip].line * 1.9, "a name on two lines: a higher flag")
+                assert(s.card.fill.points[1][5] == -s.flag.h, "the card follows")
+                -- Plain text without data (a button's hint): BoroUI's frame hears it show.
+                SharedTooltip_SetBackdropStyle(tip)
+                tip:ClearLines()
+                tip.TextLeft1.GetUnboundedStringWidth = function() return 60 end
+                tip.TextLeft1.GetStringHeight = nil
+                tip:AddLine("Titel")
+                shows(tip)
+                assert(not s.flag.shown, "a word: card")
+                tip:AddLine("Text")
+                shows(tip)
+                assert(s.flag.shown and inks(s.edge, C.gold), "title and text: flag")
+                -- The other places of the health keep working.
+                o.bar = "below"
+                TS.Apply()
+                assert(tip.StatusBar.points[1][2] == tip and tip.StatusBar.h == 4)
+                o.bar = "off"
+                TS.Apply()
+                assert(tip.StatusBar.alpha == 0)
+                -- Forbidden and embedded tooltips stay out.
+                local e = newTip(50)
+                e.IsEmbedded = true
+                TS.Style(e)
+                assert(TS._posters[e] == nil, "embedded: nothing")
+                -- No field, no script, no hook on Blizzard's tooltip.
+                for k in pairs(tip) do assert(not tostring(k):find("oster") and k ~= "flag" and k ~= "card", tostring(k)) end
+                assert(#tip.hooks == 0 and next(tip.scripts) == nil, "no script on the tooltip")
+                assert(#tip.StatusBar.hooks == 0 and next(tip.StatusBar.scripts) == nil, "none on its bar")
+            end)
+            ITEM_QUALITY_COLORS, S.tip.quality = colors, quality
+            if not ok then error(err, 0) end
+        end)
+    end)
+
+    test("tooltip poster: page, preview and tile show it", function()
+        run(function()
+            local St = ns.Settings
+            St:Open("tooltips", "look")
+            local f = St.Page("tooltips")
+            local found
+            for _, e in ipairs(St.BuildIndex()) do if e.key == "tooltips" and e.text == ns.L("Design") then found = e end end
+            assert(found, "the choice is on the page")
+            local plainTile = #ns.TilePictures.DRAW.Tooltips()
+            -- The cards of the preview: frames with a plate, a number and a health bar.
+            local cards = {}
+            for _, fr in ipairs(S.frames) do
+                if rawget(fr, "plate") and rawget(fr, "num") and rawget(fr, "health") and rawget(fr, "track") then cards[#cards + 1] = fr end
+            end
+            local function redraw()
+                f.Refresh()
+                for _, c in ipairs(cards) do
+                    local v = c.parent.parent  -- the stage's preview
+                    v.wide = v.wide or 700
+                    v.DrawNow()
+                end
+            end
+            o.design = "poster"
+            redraw()
+            local n = 0
+            for _, c in ipairs(cards) do
+                if rawget(c, "poster") then
+                    n = n + 1
+                    assert(c.poster.flag.shown and c.poster.card.fill.shown and c.plate.fill.shown == false, "flag and card")
+                    assert(c.lines[1].left.font[1] == ns.Theme.caps, "name in capitals")
+                end
+            end
+            assert(n >= 2, "unit and item: " .. n)
+            assert(#ns.TilePictures.DRAW.Tooltips() ~= plainTile, "tile")
+            o.design = "plain"
+            redraw()
+            for _, c in ipairs(cards) do
+                if rawget(c, "poster") then
+                    assert(not c.poster.flag.shown and not c.poster.card.fill.shown and c.plate.fill.shown, "and back")
+                    assert(count(c.health.masks) == 0 and c.lines[1].left.font[1] == ns.Theme.bodyBold)
+                end
+            end
+            BorometerSettings:Hide()
+        end)
+    end)
+end
+
 print(("OK %d tests"):format(passed))

@@ -1659,3 +1659,17 @@ Annahmen: (1) Masken an der Füllung von Blizzards Meter-Balken verhalten sich w
 10. Im Spiel gesehen (29.12.2026, zwei Bilder des Eigentümers): Annahme (1) hält am Meter nicht. Mit den Masken `near` (Balkenanfang) und `Tip` (an der Füllung selbst) war von der Füllung nur ein Stück so breit wie das Maskenbild zu sehen, auch in der Vorschau ohne geheime Werte; die Bahn mit zwei Masken am Balken war ganz zu sehen. Warum dieselbe `Tip`-Maske an den Einheitenfenstern hält, ist offen. Neu: eigene Füllung mit den Masken der Bahn. Prüfen: Farbe über die volle Länge, im Kampf mitlaufend, nach Klassenfarbwechsel keine zweite Füllung darunter.
 11. Zahl und Name in jeder Zeilenhöhe und Textgröße des Edit Mode ganz zu sehen; lange Namen enden erst an der Zahl.
 12. Aktionsknöpfe: Lücke überall gleich schmal, Symbol unverzerrt, Wischer deckt die ganze Form; die Klickfläche bleibt das Quadrat.
+## Tooltip-Design „Plakat“ (`Skins/TooltipPoster.lua`, 29.12.2026): belegt und im Spiel prüfen
+Belegt im Forever-Quelltext: `SharedTooltipTemplates.xml` (Zeile 1 `TextLeft1`/`TextRight1`, beide `GameTooltipHeaderText`; `TextRight1` ab Werk versteckt), `GameTooltip.xml` (`StatusBar`, `HealthBar_OnValueChanged` setzt die Farbe bei jeder Änderung auf Grün), `FrameAPITooltipDocumentation.lua` (`SetMinimumWidth` nimmt aus Addon-Code keine geheimen Werte).
+
+### Offen / im Spiel prüfen
+Annahmen: (1) `OnShow` und `OnSizeChanged` eines eigenen Kind-Rahmens laufen, bevor der Tooltip gezeichnet wird. (2) `NumLines()` ist lesbar, sonst gilt „mehr als eine Zeile“. (3) `SetMinimumWidth` aus diesen Skripten taintet nicht mehr als aus dem Nach-Aufruf und wirkt im selben Bild; sonst ragt die Kante ein paar Pixel über die Karte. (4) Masken an der Füllung von Blizzards Tooltip-Balken verhalten sich wie an unseren. (5) `TextRight1` ist versteckt, wenn Zeile 1 rechts nichts hat.
+1. **Taint:** `/console taintLog 1`, Design „Plakat“, Einheiten, Taschen, Zauber, Aktionsleisten, dann Kampf in einer Instanz, auch mit `/console addonCombatRestrictionsForced 1`: kein Lua-Fehler, kein „Aktion blockiert“, kein „tainted by 'BoroUI'“ zu `GameTooltip` oder dessen `StatusBar`.
+2. Einheit draußen: Name in Großbuchstaben, Schräge glatt, Zahl daneben, Streifen genau unter der Fahne und nicht über Zeile 2; Leben läuft im Kampf mit; tote Einheit ohne Rest.
+3. Gegner in Instanz (Name geheim): Fahne über die ganze Breite, keine Zahl, kein Fehler.
+4. Rezepte und andere lange Gegenstände: kein Flackern, Name bricht nicht bei jedem zweiten Aufbau um; langer Name auf zwei Zeilen: Fahne zwei Zeilen hoch.
+5. Zauber mit Rang rechts, angeklickter Link („×“): Text und Knopf stehen auf der Fahne.
+6. Vergleich mit Umschalt: jeder Tooltip mit eigener Fahne, „Currently Equipped“ darüber, nichts überlappt.
+7. Knöpfe mit einem Wort (Minimap, Mikromenü): schlichte Karte; Titel mit Text: Fahne. Blinkt sie beim ersten Zeigen oder beim Nachfüllen (Latenz am Spielmenü)?
+8. Umlaute, ß und kyrillische Namen; Zahl auf hellem Boden lesbar; Schriftgröße 10 und 18, Skalierung 60 und 160 %, Zeilenabstand 4 und 8; andere Texte mit `GameTooltipHeaderText` (Auktionshaus, Anzeigen oben am Schirm) in Großbuchstaben erträglich?
+9. „Wie bisher“ und „Plakat“ mehrfach wechseln: Ring, gerade Linie und Schrift danach wie vorher.

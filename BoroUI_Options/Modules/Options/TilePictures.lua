@@ -368,6 +368,18 @@ end
 
 function DRAW.Tooltips()
     local o = get("tooltips")
+    if o.design == "poster" then
+        -- Name on a slanted flag, the number beside it, the health as a strip on the card.
+        local out = { { 9, 10, 58, 24, GROUND, o.alpha } }
+        ns.UI.Slab(out, 9, 0, 44, 10, GROUND)
+        out[#out + 1] = { 9, 0, 10, 10, GROUND }
+        out[#out + 1] = { 13, 3.6, 26, 3.6, WORD }
+        out[#out + 1] = { 57, 1.6, 8, 7, C.gold }
+        if o.bar == "track" then ns.UI.Slab(out, 9, 10, 44, 2.4, C.neg)
+        elseif o.bar == "below" then out[#out + 1] = { 9, 34.8, 44, 2, C.neg } end
+        for i, w in ipairs({ 40, 32, 46 }) do out[#out + 1] = { 13, 11 + i * 5.4, w, 2, i == 2 and C.neg or DIM } end
+        return out
+    end
     local out = { { 9, 0, 58, 33, C.catShield }, { 9.6, 0.6, 56.8, 31.8, C.comb } }
     if o.band then out[#out + 1] = { 9.6, 0.6, 56.8, 9, GROUND } end
     out[#out + 1] = { 13, 3.6, 24, 3, WORD }
