@@ -89,7 +89,7 @@ function Slant.StackGeometry(key, o)
     local block = wh + step + lh
     local high, top = math.max(nh, block, 12), 0
     if auras == 0 then g.signEnd = 0
-    elseif auras + SIGNS + 50 <= w - g.nameX then  -- beside the name
+    elseif auras + SIGNS + 110 <= w - g.nameX then  -- beside the name, which keeps room for about ten letters
         high, g.signEnd = math.max(high, tall), auras + 2
     else
         g.signEnd = 0

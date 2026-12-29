@@ -309,8 +309,18 @@ function W.Arrange(only)
     local role = W.ProfileRole()
     if only and only ~= role then return end
     local size = ns.Config:Get("ownframes").allScale
-    local places = role and W.Places(role, UIParent:GetWidth() or 1920, UIParent:GetHeight() or 1080, size)
+    local w, h = UIParent:GetWidth() or 1920, UIParent:GetHeight() or 1080
+    local places = role and W.Places(role, w, h, size)
     if not places then return ns.MoverFit.Arrange() end
+    -- An exact preset made these places for this very screen.
+    if W.PRESETS[role].exact then
+        -- "Defer" waits for the end of combat: frames must not move in a fight.
+        return ns.Combat:Defer(function()
+            local movers = ns.Config:Get("movers")
+            for id, spec in pairs(places) do movers[id] = ns.Copy(spec) end
+            ns.Mover:Reapply()
+        end)
+    end
     ns.MoverFit.Arrange(places, { places = W.Places(role, W.SCREEN.w, W.SCREEN.h, size), w = W.SCREEN.w, h = W.SCREEN.h })
 end
 
@@ -365,7 +375,8 @@ function W.UseRole(role, keep)
     -- On a narrower screen than the places are made for they are moved apart after the reload
     -- (Core/MoverFit.lua): only then the frames have the sizes of this profile.
     BorometerDB.arrangeMovers = BorometerDB.arrangeMovers or {}
-    BorometerDB.arrangeMovers[ns.charKey] = places and (UIParent:GetWidth() or 1920) < W.SCREEN.w and role or nil
+    -- exact: the preset made its places for this very screen, nothing is moved afterwards.
+    BorometerDB.arrangeMovers[ns.charKey] = places and not p.exact and (UIParent:GetWidth() or 1920) < W.SCREEN.w and role or nil
     -- The start profile places the tracker itself (top right, the minimap sits at the bottom).
     local tracker = not p.fromStart and W.TrackerPlace()
     if tracker then

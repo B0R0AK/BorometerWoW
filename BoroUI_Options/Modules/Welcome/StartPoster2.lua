@@ -26,35 +26,38 @@ frames.boss.numberSize, frames.boss.health = 0, 24
 local cast = own.cast
 cast.shared = false
 local small = ns.Copy(cast.layouts.player)
-small.height, small.name.size, small.time.size = 12, 14, 16
+small.height, small.name.size, small.time.size = 10, 12, 14
 for _, key in ipairs({ "target", "focus", "boss" }) do cast.layouts[key] = ns.Copy(small) end
-cast.layouts.player.height, cast.layouts.player.name.size, cast.layouts.player.time.size = 24, 34, 34
+cast.layouts.player.height, cast.layouts.player.name.size, cast.layouts.player.time.size = 18, 24, 24
 
 data.meter.selfGold, data.meter.nameSize = true, 15
 for k, v in pairs({ headSize = 16, titleSize = 20, lineSize = 18 }) do data.questtracker[k] = v end
-for k, v in pairs({ slantWide = true, zoneSize = 26, clockSize = 22 }) do data.minimap[k] = v end
+for k, v in pairs({ zoneSize = 26, clockSize = 22 }) do data.minimap[k] = v end
 data.xpbar.lineHeight = 8
-data.actionbars.hotkeySize, data.actionbars.hotkeyPos, data.actionbars.cdSize = 14, "TOPLEFT", 26
+data.actionbars.hotkeySize, data.actionbars.hotkeyPos, data.actionbars.cdSize = 12, "TOPLEFT", 20
 
 -- The measures both `fit` and `place` need, for a screen w units wide; k: the size of the unit frames.
+-- u: the unit frames are drawn at three quarters of k (the owner found the first sizes far too large).
 local function measures(w, k)
-    local m = { near = 0.11 * w, frame = math.floor(0.18 * w / k), tot = math.floor(0.063 * w / k),
-        button = math.floor(0.0275 * w), gap = math.floor(0.005 * w), buff = math.floor(0.0215 * w),
+    local u = 0.75 * k
+    local m = { u = u, near = 0.11 * w, frame = math.floor(0.14 * w / u), tot = math.floor(0.063 * w / u),
+        button = math.floor(0.021 * w), gap = math.floor(0.005 * w), buff = math.floor(0.0215 * w),
         map = math.max(230, math.floor(0.1135 * w)), edge = math.floor(16 + (k - 1) * 148) }
-    m.totX = m.near + m.frame * k + 0.016 * w      -- left end of the target's target, from the middle
+    m.totX = m.near + m.frame * u + 0.016 * w      -- left end of the target's target, from the middle
     m.bars = 12 * (m.button + m.gap) - m.gap       -- width of a row of buttons
     m.slim = 16 + 2 * m.button + m.gap - 4 + 8     -- lower edge of the row of small buttons
     m.top = 36 + 2 * (m.buff + 20) + 10            -- below the buffs
-    m.tracker = m.top + math.floor(m.map / 1.12) + 92
+    m.tracker = m.top + m.map + 92
     -- On a wide screen its texts end where the lower edge of the slanted map ends.
     m.side = m.edge + math.floor((k - 1) * 4 * 0.12 * m.map)
-    m.trackerW = math.min(310, math.floor((w / 2 - m.side - m.totX - m.tot * k - 10) / 10) * 10)
+    m.trackerW = math.min(310, math.floor((w / 2 - m.side - m.totX - m.tot * u - 10) / 10) * 10)
     return m
 end
 
 local function place(w, h, k)
-    k = k or START.posterSize(w)
+    k = k and k / 0.75 or START.posterSize(w)  -- a given k is the size of the unit frames
     local m = measures(w, k)
+    k = m.u
     local row = m.slim + 42 + 62 + 38 * k          -- lower edge of player and target, above both cast bars
     local group, bar = -0.253 * h, m.near + m.frame * k
     local out = {
@@ -87,20 +90,23 @@ local function place(w, h, k)
 end
 
 START.poster2 = {
-    name = "Plakat 2", title = "Plakat 2", data = data, place = place, fromStart = true,
+    name = "Plakat 2", title = "Plakat 2", data = data, place = place, fromStart = true, exact = true,
     points = { "Sehr große Zahlen über feinen schrägen Strichen, große Aktionsknöpfe, dein Balken im Meter in Gold. Legt ein neues Profil an; dein jetziges bleibt." },
     fit = function(d, w, h)
         local k = START.posterSize(w)
         local m, f = measures(w, k), d.ownframes.frames
+        k = m.u
         d.ownframes.allScale = k
         f.player.width, f.target.width, f.tot.width = m.frame, m.frame, m.tot
         f.party.width = math.floor(0.1175 * w / k)
         f.boss.width = math.max(140, math.min(200, math.floor((w / 2 - math.max(m.side + m.trackerW, m.edge + m.map + 6) - m.near - m.frame * k - 20) / k)))
-        d.ownframes.cast.place.player.width = math.floor(0.27 * w)
+        d.ownframes.cast.place.player.width = math.floor(0.2 * w)
         d.playerauras.buffs.size, d.playerauras.buffs.spacing, d.playerauras.buffs.timerSize = m.buff, 10, 16
         d.minimap.mapSize = m.map
         for i = 1, 2 do d.actionbars.bars[i] = { size = m.button, spacing = m.gap } end
-        d.actionbars.bars[3], d.actionbars.bars[9] = { size = 32, spacing = 4 }, { size = 28, spacing = 4 }
+        -- The small third bar and the stances share the width of a row: 22 buttons.
+        local tiny = math.min(32, math.floor((m.bars - 4) / 22) - 2)
+        d.actionbars.bars[3], d.actionbars.bars[9] = { size = tiny, spacing = 2 }, { size = tiny, spacing = 2 }
         d.xpbar.width = math.floor(w - 32)
         d.questtracker.width = m.trackerW
         -- A narrow list gets smaller letters, or long quest names break into many lines.

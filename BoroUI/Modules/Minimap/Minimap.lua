@@ -101,7 +101,7 @@ local function mask()
         -- Quest areas are drawn over the whole map frame, the mask does not cut them: off on a slanted map.
         if shape().lean then
             for _, kind in ipairs({ "Quest", "Task", "Arch" }) do
-                for _, part in ipairs({ "Inside", "Outside" }) do
+                for _, part in ipairs({ "Inside", "Outside", "Ring" }) do
                     local set = Minimap["Set" .. kind .. "Blob" .. part .. "Alpha"]
                     if type(set) == "function" then set(Minimap, 0) end
                 end

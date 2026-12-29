@@ -41916,8 +41916,8 @@ do
             local look = ns.MinimapLook.PresetData("poster")
             for k, v in pairs(look.fieldPos) do assert(p.minimap.fieldPos[k] == v, "minimap field " .. k) end
             look.fieldPos = nil
-            for k, v in pairs(look) do assert(p.minimap[k] == v, "minimap " .. k) end
-            assert(p.minimap.square and p.minimap.head and p.minimap.shape == "slant" and ns.MinimapLook.Slant(), "minimap slanted")
+            for k, v in pairs(look) do assert(p.minimap[k] == (k == "shape" and "square" or v), "minimap " .. k) end
+            assert(p.minimap.square and p.minimap.head and p.minimap.shape == "square" and not ns.MinimapLook.Slant(), "minimap rectangular")
             assert(p.questtracker.style == "poster" and p.questtracker.showLevel == false, "quest tracker")
             -- The meter as the choice on its page leaves it, and the way back.
             assert(DMS.IsPoster() and p.meter.row.value.beside == true, "meter")
@@ -41930,7 +41930,7 @@ do
             -- Sizes: wide bars, a large number, the group as a list with the number beside the bar.
             for _, key in ipairs({ "player", "target" }) do
                 local g = OF.Geometry(key)
-                assert(OF.ScaleOf(OF.FrameConfig(key)) == 1.25, key .. " larger on a wide screen")
+                assert(OF.ScaleOf(OF.FrameConfig(key)) == 1, key .. " at four fifths of 125 % on a wide screen")
                 assert(g.slant and g.barW >= 300 and g.number >= 60 and g.health >= 26, key .. " is large")
             end
             local g = OF.Geometry("party1")
@@ -41939,18 +41939,18 @@ do
         end)
     end)
 
-    test("base profile Plakat 2: number on top, own meter row in gold, larger tracker, wide map, bars of 18 % of the screen", function()
+    test("base profile Plakat 2: number on top, own meter row in gold, tracker, rectangular map, bars of 14 % of the screen", function()
         for _, s in ipairs(SCREENS) do
             local w = s[1]
             using(w, s[2], function(p)
                 local o = p.ownframes
                 assert(OF.DesignName() == "poster2" and o.partyStyle == "list" and p.meter.selfGold and DMS.IsPoster(), "design and gold")
-                assert(p.minimap.shape == "slant" and p.minimap.slantWide, "wide map")
+                assert(p.minimap.shape == "square" and not p.minimap.slantWide, "rectangular map")
                 assert(p.questtracker.style == "poster" and p.questtracker.titleSize >= (p.questtracker.width < 300 and 16 or 18), "tracker")
                 for _, key in ipairs({ "player", "target" }) do
                     local g = OF.Geometry(key)
                     local share = g.barW * OF.ScaleOf(OF.FrameConfig(key)) / w
-                    assert(g.stack and share >= 0.17 and share <= 0.19, ("%s: %.3f of %d"):format(key, share, w))
+                    assert(g.stack and share >= 0.13 and share <= 0.15, ("%s: %.3f of %d"):format(key, share, w))
                     assert(g.number >= 3 * g.size, "a very large number")
                 end
                 local g = OF.Geometry("party1")

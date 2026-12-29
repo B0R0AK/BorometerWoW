@@ -60,7 +60,8 @@ set("tooltips", { design = "poster" })
 set("xpbar", { design = "line", color = "classic" })
 set("questtracker", { style = "poster", showLevel = false, width = 240 })
 set("minimap", ns.MinimapLook.PresetData("poster"))
-set("minimap", { head = true, mapSize = 250 })
+-- A plain rectangle: the game draws quest areas over the whole map frame, a slanted mask cannot cut them.
+set("minimap", { head = true, mapSize = 250, shape = "square" })
 
 -- The meter takes the design as the choice on its page does, so "Eigenes" there leads back.
 local meter = data.meter
@@ -74,8 +75,10 @@ meter.corner = false
 -- How much larger everything is on a screen w units wide: 100 % at 16:9, up to 125 % at 21:9.
 local function sizeFor(w) return math.max(1, math.min(1.25, math.floor(w / 2270 * 20 + 0.5) / 20)) end
 -- The saved places for a screen of w x h units, with parts k times as large.
+-- The unit frames and bars are drawn at four fifths of that (the owner found the first sizes too large).
+local function small(w) return 0.8 * sizeFor(w) end
 local function place(w, h, k)
-    k = k or sizeFor(w)
+    k = k or small(w)
     local near = 0.179 * w - 209  -- from the middle to player and target: closer together on a narrow screen
     local row, group = -0.2 * h, -0.22 * h
     local bar = near + (WIDTH - 4) * k  -- the outer end of the player's bar; the slant takes 4
@@ -121,11 +124,11 @@ START.posterSize = sizeFor  -- also for "Plakat 2"
 
 -- The profile keeps the name "Plakat" it always had.
 START.poster = {
-    name = "Plakat", title = "Plakat 1", data = data, place = place, fromStart = true,
+    name = "Plakat", title = "Plakat 1", data = data, place = place, fromStart = true, exact = true,
     points = { "Große Zahlen neben kräftigen schrägen Balken, Plätze für breite Bildschirme. Legt ein neues Profil an; dein jetziges bleibt." },
     -- The sizes that follow the screen, written into the new profile's data.
     fit = function(d, w, h)
-        local k = sizeFor(w)
+        local k = small(w)
         d.ownframes.allScale = k
         d.ownframes.cast.place.player.width = math.floor(420 * k)
         for i = 1, 3 do d.actionbars.bars[i] = { size = math.floor(40 * k), spacing = 4 } end
