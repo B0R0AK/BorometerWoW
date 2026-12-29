@@ -282,6 +282,7 @@ Modules\Minimap\Takeover.lua
 Modules\Minimap\Look.lua
 Modules\Minimap\ShapeArt.lua
 Modules\Minimap\Slots.lua
+Modules\Minimap\Slant.lua
 Modules\Minimap\Pins.lua
 Modules\Minimap\Visibility.lua
 Modules\Minimap\Extras.lua

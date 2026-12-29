@@ -8,7 +8,7 @@ ns.MinimapOptions = Options
 local page
 
 -- For the rows "Größe und Platz" (SizeRows.lua): the shapes and label, min, max, step.
-Options.SHAPES = { { "square", "Eckig" }, { "rounded", "Abgerundet" }, { "round", "Rund" } }
+Options.SHAPES = { { "square", "Eckig" }, { "rounded", "Abgerundet" }, { "round", "Rund" }, { "slant", "Schräg" } }
 Options.ICON_SCALE = { "Größe der Kartensymbole", 0.5, 2, 0.05 }
 Options.MAP_SIZE = { "Breite", 120, 480, 10 }
 Options.MAP_HEIGHT = { "Höhe", 120, 480, 10 }
@@ -69,7 +69,7 @@ local function sizeAndPlace(s, f)
     local size = ns.SizeRows.Minimap()
     s.steps(size.steps)
     s.rows(size)
-    -- A list that only writes: a look is many values, so none of the three is "chosen".
+    -- A list that only writes: a look is many values, so none of them is "chosen".
     local looks, words = { { "", "Wählen …" } }, {}
     for _, p in ipairs(Look.PRESETS) do
         looks[#looks + 1] = { p[1], p[2] }
@@ -86,7 +86,7 @@ local function sizeAndPlace(s, f)
     s.check("Minimap in BoroUIs Rahmen", getter("takeover"), setter("takeover"))
     s.reload()
     s.note("Ohne eigenen Rahmen bestimmt Blizzards Edit Mode Größe und Platz der Karte.")
-    s.needs(function() return cfg().takeover and cfg().shape ~= "round" end, "eine Form außer „Rund“ und „Minimap in BoroUIs Rahmen“")
+    s.needs(function() return cfg().takeover and cfg().shape ~= "round" and cfg().shape ~= "slant" end, "„Eckig“ oder „Abgerundet“ und „Minimap in BoroUIs Rahmen“")
     -- The height follows the width until it is set.
     s.action("Höhe wie Breite", 160, "Die Karte wird wieder so hoch wie breit", function()
         cfg().mapHeight = nil
@@ -136,6 +136,7 @@ local function headBar(s, f)
         { "over", "Auf der Karte" }, { "ring", "Am Ring (runde Karte)" } },
         getter("headPos"), setter("headPos"), apply))
     s.note("Runde Karte: „Auf der Karte“ wirkt wie „Am Ring“, weil ein Band am oberen Rand nicht in den Kreis passt.")
+    s.note("Schräge Karte: Name und Uhr stehen frei über oder unter der Karte; „Auf der Karte“ gilt als darüber, „Am Ring“ als darunter.")
     s.more(true)
     s.row("Hintergrund", UI.Choice(f, { { "band", "Dunkles Band" }, { "dark", "Dunkel" }, { "flat", "Ohne" } },
         getter("headStyle"), setter("headStyle"), apply))

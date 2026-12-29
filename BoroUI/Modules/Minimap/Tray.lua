@@ -14,7 +14,10 @@ local GAP, RIM, SIDE = 4, 3, 8
 -- Columns and button size from the settings.
 local function COLS() return math.max(2, math.min(10, ns.Config:Get("minimap").trayColumns or 5)) end
 local function SIZE() return math.max(20, math.min(44, ns.Config:Get("minimap").traySize or 30)) end
-local function HEAD() return ns.MinimapLook.HeadHeight() end
+local function HEAD()
+    local L = ns.MinimapLook
+    return L.Slant() and L.ZoneRow() or L.HeadHeight()  -- the slanted map's head has a second row, the tray none
+end
 -- Top of the grid.
 local function TOP() return RIM + HEAD() + 1 + 7 end
 -- Named children of Blizzard's and BoroUI's own: never taken.

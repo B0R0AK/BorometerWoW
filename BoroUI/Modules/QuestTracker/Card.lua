@@ -47,15 +47,12 @@ function Card.Build(o, onToggle)
     content:SetPoint("TOPLEFT")
     content:SetSize(o.width, HEAD)
     local head = Theme:Display(frame, "headline", C.text)
-    head:SetPoint("LEFT", frame, "TOPLEFT", PAD, -HEAD / 2)
     head:SetText(Theme.Upper(L("Quests")))
     -- Count beside the title (not gold).
     local count = Theme:Display(frame, "headline", C.dim)
-    count:SetPoint("LEFT", head, "RIGHT", 7, 0)
     -- Fold button.
     local toggle = CreateFrame("Button", nil, frame)
     toggle:SetSize(20, 20)
-    toggle:SetPoint("RIGHT", frame, "TOPRIGHT", -6, -HEAD / 2)
     local tp = Theme:Plate(toggle, { radius = Theme.radius.control, grad = Theme.grad.lift3, ring = C.ctlEdgeHi })
     tp:SetShown(false)
     local glyph = Theme:Text(toggle, Theme.fs.lg, C.inkSoft, "label")
@@ -74,12 +71,27 @@ function Card.Build(o, onToggle)
     return ui
 end
 
+-- Places the parts of the head: title, count and the fold button at the far end. Look "Plakat" at the
+-- right of the screen: the other way round, so the count stands flush with the quests.
+local function placeHead(ui, o)
+    local R, frame = ns.QuestTrackerRows, ui.frame
+    for _, f in ipairs({ ui.head, ui.count, ui.toggle }) do f:ClearAllPoints() end
+    if R.right then
+        ui.count:SetPoint("RIGHT", frame, "TOPRIGHT", -(R.INSET + R.PAD), -HEAD / 2)
+        ui.head:SetPoint("RIGHT", ui.count, "LEFT", -5, 0)
+        ui.toggle:SetPoint("RIGHT", ui.head, "LEFT", -4, 0)
+        return
+    end
+    ui.head:SetPoint("LEFT", frame, "TOPLEFT", R.INSET + R.TextX(o), -HEAD / 2)
+    ui.count:SetPoint("LEFT", ui.head, "RIGHT", 7, 0)
+    ui.toggle:SetPoint("RIGHT", frame, "TOPRIGHT", -6, -HEAD / 2)
+end
+
 -- Paints the surface by `background` (card | glass | head | none) and its opacity.
 function Card.Paint(ui, o, collapsed)
     local R = ns.QuestTrackerRows
-    -- The look "Faden" stands free over the world, its head flush with the titles.
-    local bg = R.Style(o) == "thread" and "none" or o.background or "card"
-    ui.head:SetPoint("LEFT", ui.frame, "TOPLEFT", R.INSET + R.TextX(o), -HEAD / 2)
+    local bg = R.Free(o) and "none" or o.background or "card"
+    placeHead(ui, o)
     ui.bandLine:SetShown(not collapsed)
     local alpha = o.bgAlpha or 0.85
     local whole = bg == "card" or bg == "glass"
@@ -103,8 +115,17 @@ function Card.Fonts(ui, o)
     local small = math.max(Theme.fs.micro, o.headSize - 2)
     Theme:SetRole(ui.head, "headline", C.text, o.headSize)
     Theme:SetRole(ui.count, "headline", C.dim, small)
-    local edge = ns.QuestTrackerRows.Style(o) == "thread" and "outlineshadow" or nil
-    Theme:ApplyOutline(ui.head, Theme.display, o.headSize, edge)
-    Theme:ApplyOutline(ui.count, Theme.display, small, edge)
+    local R = ns.QuestTrackerRows
+    local edge = R.Free(o) and "outlineshadow" or nil
+    if R.Style(o) == "poster" then
+        -- "Plakat": a small quiet caption, the quests are what counts.
+        for _, fs in ipairs({ ui.head, ui.count }) do
+            Theme:ApplyOutline(fs, Theme.bodyBold, small - 1, edge)
+            fs:SetTextColor(C.inkSoft[1], C.inkSoft[2], C.inkSoft[3])
+        end
+    else
+        Theme:ApplyOutline(ui.head, Theme.display, o.headSize, edge)
+        Theme:ApplyOutline(ui.count, Theme.display, small, edge)
+    end
     Theme:ApplyOutline(ui.glyph, Theme.body, Theme.fs.lg, edge)
 end

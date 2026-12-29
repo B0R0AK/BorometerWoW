@@ -219,7 +219,7 @@ local function layoutBadge()
                 b:SetFrameLevel(Minimap:GetFrameLevel() + 5)
                 b:SetHeight(ML.SlotSize() - 2)
                 b:ClearAllPoints()
-                b:SetPoint(c, M.border, c, c:find("LEFT") and inset or (c:find("RIGHT") and -inset or 0),
+                b:SetPoint(c, M.border, c, (c:find("LEFT") and inset or c:find("RIGHT") and -inset or 0) + ML.CornerCut(c),
                     c:find("TOP") and -inset or inset)
                 if not b.plate then
                     b.plate = Theme:Plate(b, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.75, ring = C.hair })

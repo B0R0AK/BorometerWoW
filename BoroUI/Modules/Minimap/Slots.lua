@@ -210,11 +210,10 @@ function Look.StyleClock()
     local t = TimeManagerClockTicker
     if not Skin.IsWidget(t) then return end
     local o = cfg()
-    local face = ns.Look and ns.Look:FontPath(o.clockFont or "body") or Theme.body
-    Look.TextEdge(t, face, o.clockSize or Theme.fs.sm, o.clockFont == "display")
-    -- Gold is for numbers: the clock may take it.
+    local face = Look.ClockFace()
+    Look.TextEdge(t, face, o.clockSize or Theme.fs.sm, face == Theme.display)
     local function ink(over)
-        local c = cfg().clockColor == "gold" and (over and C.lite or C.gold) or (over and C.text or C.inkSoft)
+        local c = select(2, Look.ClockFace()) and (over and C.lite or C.gold) or (over and C.text or C.inkSoft)
         t:SetTextColor(c[1], c[2], c[3])
     end
     ink(false)

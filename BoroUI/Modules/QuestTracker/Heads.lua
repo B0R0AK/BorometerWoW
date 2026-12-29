@@ -38,9 +38,9 @@ function R.Head(i, parent, sec, o, width, folded)
     end
     local d = R.Density(o)
     h.key = sec.key
-    -- Without a plate (look "Faden") the head is brighter and outlined.
-    local edge = R.Edges(o)
-    local ink = R.Style(o) == "thread" and C.text or C.dimmer
+    -- Without a plate the head is brighter and outlined.
+    local edge, style = R.Edges(o), R.Style(o)
+    local ink = style == "thread" and C.text or style == "poster" and C.inkSoft or C.dimmer
     R.Font(h.text, Theme.bodyBold, Theme.fs.micro, o.titleFont, edge)
     R.Font(h.note, Theme.bodyBold, Theme.fs.micro, o.titleFont, edge)
     h.ink = ink
@@ -48,6 +48,7 @@ function R.Head(i, parent, sec, o, width, folded)
     h.note:SetTextColor(ink[1], ink[2], ink[3])
     h:SetSize(width, Theme.fs.micro + d.head)
     h.text:SetPoint("LEFT", h, "LEFT", R.INSET + R.TextX(o), 0)  -- replaces the LEFT point from before
+    h.text:SetJustifyH(R.right and "RIGHT" or "LEFT")
     h.text:SetText(Theme.Upper(sec.head))
     -- At the right how many quests the section holds ("+3" when folded), behind a chapter; a
     -- scenario is one entry and shows its stage alone.

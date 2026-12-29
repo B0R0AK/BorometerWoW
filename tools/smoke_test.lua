@@ -5462,7 +5462,7 @@ test("minimap: ring look, the zone's text under the circle, only on a round map,
     mm.AnchorHead()
 end)
 
-test("minimap: three ready looks; studs, buttons in the foot, veil, hidden buttons", function()
+test("minimap: the ready looks; studs, buttons in the foot, veil, hidden buttons", function()
     local mm = ns:GetModule("Minimap")
     local L, V = ns.MinimapLook, ns.MinimapVisibility
     local o = ns.Config:Get("minimap")
@@ -5471,7 +5471,7 @@ test("minimap: three ready looks; studs, buttons in the foot, veil, hidden butto
     local old, oldFields = {}, {}
     for _, k in ipairs(keys) do old[k] = o[k] end
     for k, v in pairs(o.fieldPos or {}) do oldFields[k] = v end
-    assert(#L.PRESETS == 3, "three looks")
+    assert(#L.PRESETS == 4, "four looks")
     -- Round, plain.
     L.ApplyPreset("plain")
     assert(L.Ring() and L.Rim() == 3 and o.buttonHover == true, "plain: free text, thin rim")
@@ -16400,7 +16400,7 @@ test("quick settings take label, limits and choices from the page", function()
     end
     local MO = ns.MinimapOptions
     local shape = row("Minimap", "Form")
-    assert(shape and shape.choices == MO.SHAPES and #shape.choices == 3, "square, rounded and round")
+    assert(shape and shape.choices == MO.SHAPES and #shape.choices == 4, "square, rounded, round and slanted")
     -- The height is greyed out for the round map.
     local high, mo = row("Minimap", MO.MAP_HEIGHT[1]), ns.Config:Get("minimap")
     local was = mo.shape
@@ -34324,12 +34324,12 @@ local function step(row, sign)
     error("no button " .. sign)
 end
 
-test("quest tracker: the page offers two looks; a saved 'focus' (removed) marks the list and stays", function()
+test("quest tracker: the page offers three looks; a saved 'focus' (removed) marks the list and stays", function()
     local o = ns.Config:Get("questtracker")
     o.style = "focus"
     local row = rowOf("questtracker", "look", "Aufbau")
     row:Refresh()
-    assert(#row.items == 2 and row.items[1].value == "list" and row.items[2].value == "thread", "two looks")
+    assert(#row.items == 3 and row.items[1].value == "list" and row.items[2].value == "thread" and row.items[3].value == "poster", "three looks")
     assert(active(row) == "list" and o.style == "focus", "the list is marked, nothing written")
     pick(row, "thread")
     assert(o.style == "thread" and active(row) == "thread", "a click still writes")
@@ -38314,7 +38314,7 @@ test("flat row: a greyed-out row names the row that locks it, and a click jumps 
         mo.shape = "round"
         mf:Refresh()
         local high
-        for _, c in ipairs(mf.cells) do if c.reason == ns.L("eine Form außer „Rund“ und „Minimap in BoroUIs Rahmen“") then high = high or c end end
+        for _, c in ipairs(mf.cells) do if c.reason == ns.L("„Eckig“ oder „Abgerundet“ und „Minimap in BoroUIs Rahmen“") then high = high or c end end
         assert(high and high.off and mf.BlockerOf(high) == nil and mf.ToBlocker(high) == false, "no row of that name")
         text = tipOf(high)
         assert(text:find(ns.L("Braucht: %s"):format(high.reason), 1, true) and not jump(text), "the reason alone: " .. text)
@@ -41214,6 +41214,304 @@ do
                 end
             end
             BorometerSettings:Hide()
+        end)
+    end)
+end
+
+-- Design "Plakat" of minimap and quest tracker ----------------------------------------------------------
+do
+    local C, Theme = ns.Theme.color, ns.Theme
+    -- fn(o) with a copy of the section; everything is put back.
+    local function with(section, fn, back)
+        local o = ns.Config:Get(section)
+        local keep = ns.Copy(o)
+        local ok, err = pcall(fn, o)
+        for k in pairs(o) do o[k] = nil end
+        for k, v in pairs(keep) do o[k] = v end
+        back()
+        if not ok then error(err, 0) end
+    end
+    local mm, ML = ns:GetModule("Minimap"), ns.MinimapLook
+    local function map(fn)
+        local ticker, clock, view = TimeManagerClockTicker, TimeManagerClockButton, ns.MinimapTakeover.ViewSize
+        with("minimap", function(o)
+            TimeManagerClockButton = clock or CreateFrame("Button")
+            TimeManagerClockTicker = TimeManagerClockButton:CreateFontString()
+            TimeManagerClockTicker:SetPoint("CENTER", 3, 0)
+            ns.MinimapTakeover.ViewSize = function() return 200, 200 end
+            o.square, o.head, o.surface, o.rim, o.headPos, o.headMirror, o.offsets = true, true, "card", 3, "bottom", false, nil
+            fn(o)
+        end, function()
+            mm:Apply()  -- while the clock is still there: its text goes back
+            TimeManagerClockTicker, TimeManagerClockButton, ns.MinimapTakeover.ViewSize = ticker, clock, view
+            mm:Apply()
+        end)
+    end
+
+    test("minimap slanted: only by choice; a parallelogram with a dark rim, no box, the head as free text along the edge", function()
+        assert(ns.Config:Defaults("minimap").shape == "square" and ns.Config:Defaults("questtracker").style == "list", "defaults as before")
+        map(function(o)
+            o.shape = "square"
+            mm:Apply()
+            assert(ML.Lean() == 0 and ML.Cut() == 0 and not ML.Slant(), "square: nothing leans")
+            local zoneFont, clockAt = MinimapZoneText and MinimapZoneText.font[1], TimeManagerClockTicker.points[1][1]
+            assert(mm.cardPlate and mm.step.fill.shown and clockAt == "CENTER", "card and band")
+            local edge = mm.head.points[2][4]
+
+            o.shape = "slant"
+            mm:Apply()
+            local cut = 200 * 0.12
+            assert(math.abs(ML.Cut() - cut) < 0.01 and Minimap.mask == Theme.minimapShape.slant.mask, "mask")
+            assert(GetMinimapShape() == "SQUARE")
+            assert(not mm.cardPlate and not mm.headPlate and not mm.step.fill.shown and not mm.accent.shown, "no box, no line")
+            assert(not (mm.art.headCard and mm.art.headCard.fill.shown) and not mm.mapEdge.fill.shown, "no plate")
+            assert(mm.art.discFill.shown and mm.art.discFill.texture == Theme.minimapShape.slant.fill and mm.art.edgeRing.shown, "the rim in its shape")
+            -- Below the map the head ends where the lower edge ends, above it starts where the upper one starts.
+            assert(math.abs(mm.head.points[2][4] - (edge - cut)) < 0.01, "narrower by the cut")
+            assert(math.abs(mm.card.points[2][4] - (3 + cut)) < 0.01, "the card's box stays as wide as the map")
+            o.headPos = "top"
+            mm:Apply()
+            assert(mm.head.points[1][1] == "BOTTOMLEFT" and math.abs(mm.head.points[1][4] - (3 + cut)) < 0.01, "above")
+            for _, pos in ipairs({ "over", "ring" }) do
+                o.headPos = pos
+                mm:Apply()
+                assert(not ML.OnMap() and not ML.Ring() and ML.Below() == (pos == "ring"), pos .. ": free text")
+            end
+            o.headPos = "bottom"
+            mm:Apply()
+            assert(ML.HeadHeight() == ML.ZoneRow() + ML.SlantRow(), "two rows")
+            if MinimapZoneText then assert(MinimapZoneText.font[1] == Theme.caps and MinimapZoneText.justifyH ~= "LEFT", "capitals by the font") end
+            local t = TimeManagerClockTicker
+            assert(t.font[1] == Theme.display and t.tc[1] == C.gold[1] and t.tc[3] == C.gold[3], "clock: a gold number")
+            assert(t.points[1][1] == "RIGHT" and TimeManagerClockButton.points[1][3] == "TOPRIGHT", "flush right")
+            o.headMirror = true
+            mm:Apply()
+            assert(t.points[1][1] == "LEFT" and TimeManagerClockButton.points[1][3] == "TOPLEFT", "mirrored")
+            o.headMirror = false
+            for _, surf in ipairs({ "head", "none", "glass", "card" }) do
+                o.surface = surf
+                mm:Apply()
+                assert(not mm.cardPlate and not mm.headPlate and mm.art.edgeRing.shown, surf .. ": no box")
+            end
+
+            -- Back: nothing is left, also when switched more than once.
+            for _, shape in ipairs({ "square", "round", "slant", "square" }) do
+                o.shape = shape
+                mm:Apply()
+            end
+            assert(mm.cardPlate and mm.step.fill.shown and mm.mapEdge.fill.shown and not mm.art.discFill.shown and not mm.art.edgeRing.shown, "card again")
+            assert(mm.head.points[2][4] == edge and t.points[1][1] == "CENTER" and t.points[1][2] == 3, "band and clock again")
+            assert(not MinimapZoneText or MinimapZoneText.font[1] == zoneFont, "font again")
+        end)
+    end)
+
+    test("minimap slanted: buttons, marks, pins and north stay off the corners that are cut away", function()
+        map(function(o)
+            o.shape, o.buttonsPos = "slant", "head"
+            mm:Apply()
+            local cut = ML.Cut()
+            assert(ML.CornerCut("TOPLEFT") == cut and ML.CornerCut("BOTTOMRIGHT") == -cut and ML.CornerCut("TOPRIGHT") == 0
+                and ML.CornerCut("BOTTOMLEFT") == 0 and ML.CornerCut("TOP") == 0, "two corners")
+            -- The boxed buttons stand in the head, side by side from the left, not on the map.
+            -- Only the buttons there are now: earlier tests left slots of their own stand-ins.
+            local now, n, seen = {}, 0, {}
+            for _, k in ipairs({ "calendar", "compartment" }) do now[mm.HEAD_ITEMS[k].frame() or k] = true end
+            if MinimapCluster and MinimapCluster.Tracking then now[MinimapCluster.Tracking] = true end
+            for b, s in pairs(ML.slots) do
+                if now[b] and s.button == b and s.box.shown then
+                    local p = s.box.points[1]
+                    assert(p[2] == mm.head and p[3] == "TOPLEFT" and p[4] >= 0 and not seen[p[4]], "a place of its own in the head")
+                    seen[p[4]] = true
+                    n = n + 1
+                end
+            end
+            assert(n >= 2, "buttons there")
+            o.buttonsPos = "foot"
+            mm:Apply()
+            for b, s in pairs(ML.slots) do
+                if now[b] and s.button == b and s.box.shown then assert(s.box.points[1][2] == mm.foot and s.box.points[1][1] == "RIGHT", "in the foot bar") end
+            end
+            o.buttonsPos = "head"
+            -- Mail in the cut corner moves in by the cut, in the other one it does not.
+            local ind = CreateFrame("Frame")
+            local function mailX(corner)
+                o.indicatorPos = corner
+                mm.MailCorner(ind)
+                return ind.points[1][4]
+            end
+            assert(math.abs(mailX("TOPLEFT") - mailX("BOTTOMLEFT") - cut) < 0.01 and math.abs(mailX("TOPRIGHT") - mailX("BOTTOMRIGHT") - cut) < 0.01, "mail")
+            -- BoroUI's button: a saved place in a cut corner is pulled in, others stay, the saved value too.
+            local x = ML.Inside(-90, 90, 14)
+            assert(x > -90, "pulled in")
+            assert(x - 14 >= 0.12 * (90 - 14) - 100 + cut / 2 - 0.01, "whole button on the map: " .. x)
+            assert(ML.Inside(0, 0, 14) == 0 and ML.Inside(-140, 0, 14) == -140 and ML.Inside(80, 85, 14) == 80, "others stay")
+            assert(ML.Inside(90, -90, 14) == -ML.Inside(-90, 90, 14), "the same at the other corner")
+            -- North mark: on the slanted edge.
+            local N = ns.MinimapNorth
+            local nx, ny = N.Offset(0, 80, 90, false, 0.12)
+            assert(ny == 90 and nx == 0, "on top")
+            nx, ny = N.Offset(-math.pi / 4, 80, 90, false, 0.12)
+            assert(math.abs(nx - 0.12 * ny) <= 80.01 and nx < 0 and ny > 0, "towards the cut corner: closer")
+            local sx = N.Offset(-math.pi / 4, 80, 90, false)
+            assert(sx < nx, "than on a straight edge")
+            -- Pins of other addons outside the shape go, inside they stay.
+            local oldW, oldH, oldV, oldKids, oldN = Minimap.GetWidth, Minimap.GetHeight, Minimap.IsVisible, Minimap.GetChildren, Minimap.GetNumChildren
+            function Minimap:GetWidth() return 200 end
+            function Minimap:GetHeight() return 200 end
+            function Minimap:IsVisible() return true end
+            local function pin(px, py)
+                local p = CreateFrame("Frame", nil, Minimap)
+                p:SetSize(10, 10)
+                p:SetPoint("CENTER", Minimap, "CENTER", px, py)
+                return p
+            end
+            local gone, stays = pin(-92, 90), pin(92, 90)
+            function Minimap:GetChildren() return gone, stays end
+            function Minimap:GetNumChildren() return 2 end
+            ns.MinimapPins._ForgetKids()
+            local ok, err = pcall(function()
+                mm:Apply()
+                assert(ns.MinimapPins.Polling(), "the filter runs")
+                ns.MinimapPins.Filter()
+                assert(not gone.shown and stays.shown ~= false, "only the cut corner")
+                o.shape = "square"
+                mm:Apply()
+                assert(gone.shown, "square: back")
+            end)
+            Minimap.GetWidth, Minimap.GetHeight, Minimap.IsVisible, Minimap.GetChildren, Minimap.GetNumChildren = oldW, oldH, oldV, oldKids, oldN
+            ns.MinimapPins._ForgetKids()
+            if not ok then error(err, 0) end
+        end)
+    end)
+
+    test("minimap slanted: old profiles stay, the ready look, preview and tile", function()
+        local old = { lookV = 2, shape = "slant" }
+        ML.Migrate(old)
+        assert(old.shape == "slant", "a new profile keeps it")
+        old = { lookV = 2, shape = "169" }
+        ML.Migrate(old)
+        assert(old.shape == "square", "a removed shape is the square")
+        map(function(o)
+            ML.ApplyPreset("poster")
+            assert(ML.Slant() and ML.Below() and o.headButtons == "plain" and ML.PresetData("poster").shape == "slant", "ready look")
+            ns.Settings:Open("minimap")
+            local f = ns.Settings.Page("minimap")
+            local v = f.head.preview
+            for _, pos in ipairs({ "bottom", "top" }) do
+                o.headPos = pos
+                f.Refresh()
+                v.DrawNow()
+                assert(v.map.texture == Theme.minimapShape.slant.fill and v.disc.shown and not v.cards[1].fill.shown and not v.cards[2].fill.shown, "the picture leans, no card")
+                assert(v.zone.font[1] == Theme.caps and v.clock.tc[1] == C.gold[1] and not v.line.shown and v.head.w < v.map.w, "texts")
+            end
+            local boxes, cut = ns.TilePictures.DRAW.Minimap(), 0
+            for _, b in ipairs(boxes) do
+                assert(b[1] >= 0 and b[2] >= -0.31 and b[1] + b[3] <= 76 and b[2] + b[4] <= 36.31, "inside the tile")
+                if b[8] == Theme.minimapShape.slant.fill then cut = cut + 1 end
+            end
+            assert(cut == 3, "tile")
+            o.shape = "square"
+            f.Refresh()
+            v.DrawNow()
+            assert(v.cards[1].fill.shown and not v.disc.shown and v.zone.font[1] ~= Theme.caps, "and back")
+            BorometerSettings:Hide()
+        end)
+    end)
+
+    test("quest tracker poster: texts only, aligned right at the right of the screen, gold counters; back without leftovers", function()
+        local QT, R = ns.QuestTrackerModule, ns.QuestTrackerRows
+        local G = { "GetNumQuestWatches", "GetQuestIDForQuestWatchIndex", "GetLogIndexForQuestID", "GetInfo", "ReadyForTurnIn", "GetQuestObjectives" }
+        local old, item, super = {}, GetQuestLogSpecialItemInfo, C_SuperTrack.GetSuperTrackedQuestID
+        for _, k in ipairs(G) do old[k] = C_QuestLog[k] end
+        local frame, at = QT.ui.frame, 1800
+        local center, width = rawget(frame, "GetCenter"), rawget(UIParent, "GetWidth")
+        with("questtracker", function(o)
+            C_QuestLog.GetNumQuestWatches = function() return 2 end
+            C_QuestLog.GetQuestIDForQuestWatchIndex = function(i) return 970 + i end
+            C_QuestLog.GetLogIndexForQuestID = function(id) return id - 970 end
+            C_QuestLog.GetInfo = function(i) return { title = "Quest " .. i, level = 40 + i } end
+            C_QuestLog.ReadyForTurnIn = function() return false end
+            C_QuestLog.GetQuestObjectives = function()
+                return { { text = "5/5 Wolves", finished = true }, { text = "2/8 Claws", finished = false, numFulfilled = 2, numRequired = 8 } }
+            end
+            GetQuestLogSpecialItemInfo = function() return nil end
+            C_SuperTrack.GetSuperTrackedQuestID = function() return 971 end
+            function UIParent:GetWidth() return 2000 end
+            function frame:GetCenter() return at, 500 end
+            o.style, o.doneLast, o.group, o.background, o.titleEdge, o.lineEdge, o.titleFont, o.lineFont = "list", false, "none", "card", "all", "all", "all", "all"
+            o.calm, o.hideFinished, o.showLevel, o.progressBars, o.collapsed, o.folded = true, false, true, true, false, {}
+            local function draw()
+                QT:Apply()
+                local list = {}
+                for _, r in ipairs(R.rows) do if r.shown and r.questID then list[#list + 1] = r end end
+                return list[1], list[2]
+            end
+            local function lines(r)
+                local out = {}
+                for _, l in ipairs(r.objs) do if l.text.shown then out[#out + 1] = l end end
+                return out
+            end
+            local function state()
+                local r1, r2 = draw()
+                local l, t = lines(r2), {}
+                for _, f in ipairs({ r1.title, r2.title, l[1].text, l[2].text, l[2].count, QT.ui.head, QT.ui.count, QT.ui.toggle }) do
+                    t[#t + 1] = ("%s %s %s %s"):format(f.points[1][1], tostring(f.points[1][4]), tostring(f.justifyH or f.jh), tostring(f.font and f.font[1]))
+                end
+                t[#t + 1] = tostring(r1.wash.shown) .. tostring(r1.edge.shown) .. tostring(l[2].spur.shown) .. tostring(QT.ui.card:IsShown()) .. r2.h
+                return table.concat(t, "|")
+            end
+            local before = state()
+            assert(not R.right and not R.Free(o), "the list has no side")
+
+            o.style = "poster"
+            local r1, r2 = draw()
+            assert(R.Style(o) == "poster" and R.right, "right of the middle: aligned right")
+            assert(not QT.ui.card:IsShown() and not QT.ui.headOnly:IsShown() and o.background == "card", "no surface; the setting stays")
+            assert(not r1.disc.shown and not r1.edge.shown and not r1.wash.shown and not (R.thread and R.thread.shown), "no ring, thread, edge or wash")
+            assert(r1.title.tc[1] == C.gold[1] and r2.title.tc[1] == C.text[1], "the picked quest gold, others in the text ink")
+            local l = lines(r2)
+            assert(#l == 2 and l[2].count.text == "2/8" and l[2].count.tc[1] == C.gold[1] and l[2].count.font[1] == Theme.display, "gold number")
+            assert(l[1].text.tc[1] == C.dimmer[1] and l[1].count.tc[1] == C.dimmer[1] and l[2].text.tc[1] == C.dim[1], "a finished objective dimmer")
+            assert(not l[2].spur.shown and not r2.sumLane.shown, "no tracks")
+            assert(l[1].mark.shown and l[1].mark.points[1][1] == "TOPRIGHT" and not l[2].mark.shown, "check at the right, no bullet")
+            assert(QT.ui.count.points[1][1] == "RIGHT" and QT.ui.head.points[1][2] == QT.ui.count and QT.ui.toggle.points[1][2] == QT.ui.head, "head from the right")
+            assert(QT.ui.head.font[1] == Theme.bodyBold and QT.ui.head.font[2] < o.headSize, "a small caption")
+            -- A quest item stands at the right edge, the texts left of it.
+            GetQuestLogSpecialItemInfo = function() return "item:1", 1 end
+            r1, r2 = draw()
+            l = lines(r2)
+            assert(r2.itemX == o.width - 2 * R.INSET - R.PAD - R.ITEM and l[2].count.points[1][4] == -(R.PAD + R.ITEM + 6), "room for the item")
+            GetQuestLogSpecialItemInfo = function() return nil end
+            -- Left half of the screen: aligned left.
+            at = 300
+            r1, r2 = draw()
+            assert(not R.right and QT.ui.head.points[1][1] == "LEFT" and lines(r2)[1].mark.points[1][1] == "TOPLEFT", "aligned left")
+            at = 1800
+            -- Folded, compact, grouped, not calm: draws without an error.
+            for _, k in ipairs({ { "density", "compact" }, { "group", "zone" }, { "calm", false }, { "doneLast", true }, { "folded", { [971] = true } }, { "wrap", false } }) do
+                local was = o[k[1]]
+                o[k[1]] = k[2]
+                assert(draw(), k[1])
+                o[k[1]] = was
+            end
+            local tile = ns.TilePictures.DRAW.QuestTracker()
+            local gold = 0
+            for _, b in ipairs(tile) do
+                assert(b[1] >= 0 and b[1] + b[3] <= 76 and b[2] + b[4] <= 36, "inside the tile")
+                if b[5] == C.gold then gold = gold + 1 end
+            end
+            assert(gold == 3, "tile")
+            for _ = 1, 2 do
+                o.style = "list"
+                assert(state() == before, "the list again: " .. state() .. " / " .. before)
+                o.style = "poster"
+                draw()
+            end
+        end, function()
+            for _, k in ipairs(G) do C_QuestLog[k] = old[k] end
+            GetQuestLogSpecialItemInfo, C_SuperTrack.GetSuperTrackedQuestID = item, super
+            frame.GetCenter, UIParent.GetWidth = center, width
+            QT:Apply()
         end)
     end)
 end

@@ -255,12 +255,14 @@ function R.Minimap()
     end
     local rows = {
         field("minimap", "shape", apply, { label = "Form", choices = MO.SHAPES,
-            help = "Rund: Kopf- und Fußleiste stehen als eigene Bänder über und unter dem Kreis, Knöpfe und Marken rücken auf den Kreis." }),
+            help = "Rund: Kopf- und Fußleiste stehen als eigene Bänder über und unter dem Kreis, Knöpfe und Marken rücken auf den Kreis. "
+                .. "Schräg: passend zum Design „Plakat“, ohne Kasten, Name und Uhr frei an der Karte." }),
         row("mapSize", MO.MAP_SIZE, px, { when = own, needs = OWN }),
-        -- The round map has no height of its own.
+        -- Round and slanted maps have no height of their own.
         row("mapHeight", MO.MAP_HEIGHT, px, { get = function() return select(2, ns.MinimapTakeover.Size()) end,
-            when = function() return own() and cfg().shape ~= "round" end, needs = "eine Form außer „Rund“ und „Minimap in BoroUIs Rahmen“",
-            help = "Rund ist immer so hoch wie breit. Sonst ist die lange Seite höchstens 2,5-mal so lang wie die kurze; mit runden Ecken gibt es fünf feste Seitenverhältnisse." }),
+            when = function() return own() and cfg().shape ~= "round" and cfg().shape ~= "slant" end,
+            needs = "„Eckig“ oder „Abgerundet“ und „Minimap in BoroUIs Rahmen“",
+            help = "Rund und Schräg sind immer so hoch wie breit. Sonst ist die lange Seite höchstens 2,5-mal so lang wie die kurze; mit runden Ecken gibt es fünf feste Seitenverhältnisse." }),
         row("mapScale", MO.MAP_SCALE, pct, { when = own, needs = OWN, more = true }),
         row("iconScale", MO.ICON_SCALE, pct, { help = "Bei 100\194\160% gilt Blizzards Wert aus dem Edit Mode (Minimap, Symbolgröße); jeder andere Wert ist BoroUIs und wird nach dem Edit Mode wieder gesetzt." }),
     }
@@ -280,10 +282,11 @@ function R.QuestTracker()
         row("width", { label = "Breite", min = 180, max = 420, step = 10, fmt = px }),
         row("maxHeight", { label = "Höchste Höhe", min = 200, max = 1000, step = 20, fmt = px,
             help = "Der Tracker wächst mit den Quests bis hierher. Eine längere Liste scrollt mit dem Mausrad." }),
-        row("style", { label = "Aufbau", choices = { { "list", "Liste" }, { "thread", "Faden" } },
+        row("style", { label = "Aufbau", choices = { { "list", "Liste" }, { "thread", "Faden" }, { "poster", "Plakat" } },
             get = function() return ns.QuestTrackerRows.Style(ns.Config:Get("questtracker")) end,
             help = "Liste: eine Karte, unter jeder Quest eine feine Spur für ihren ganzen Fortschritt. "
-                .. "Faden: ohne Fläche, je Quest ein Ring, der sich mit dem Fortschritt füllt." }),
+                .. "Faden: ohne Fläche, je Quest ein Ring, der sich mit dem Fortschritt füllt. "
+                .. "Plakat: nur Schrift, Zähler in Gold; in der rechten Hälfte des Bildschirms rechtsbündig." }),
         row("density", { label = "Dichte", choices = { { "airy", "Luftig" }, { "compact", "Kompakt" } } }),
         row("bgAlpha", { label = "Deckkraft", min = 0.1, max = 1, step = 0.05, fmt = pct,
             when = function() return ns.Config:Get("questtracker").background ~= "none" end, needs = "Hintergrund" }),

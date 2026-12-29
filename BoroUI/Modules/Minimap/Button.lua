@@ -18,10 +18,10 @@ local function place()
     local pos = cfg().buttonPos
     button:ClearAllPoints()
     if type(pos) == "table" and pos.x and pos.y then
-        button:SetPoint("CENTER", Minimap, "CENTER", pos.x, pos.y)
+        button:SetPoint("CENTER", Minimap, "CENTER", ns.MinimapLook.Inside(pos.x, pos.y, size() / 2), pos.y)
     else
-        -- Left edge, middle: inside the circle of the round map too.
-        button:SetPoint("LEFT", Minimap, "LEFT", 6, 0)
+        -- Left edge, middle: inside the circle of the round map too; a slanted edge is half its cut further in.
+        button:SetPoint("LEFT", Minimap, "LEFT", 6 + ns.MinimapLook.Cut() / 2, 0)
     end
 end
 
