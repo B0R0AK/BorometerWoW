@@ -1920,23 +1920,34 @@ function S.auctionator(mk)
     return fx
 end
 
--- Chattynator (third-party chat) under its theme "Blizzard": one window with tabs from a pool,
--- symbol buttons, the resize grip and Blizzard's edit box.
-function S.chattynator(mk)
+-- Chattynator 251 (third-party chat) under its theme "Blizzard" or, with `dark`, its default "Dark": one
+-- window with tabs from a pool, symbol buttons, the resize grip and Blizzard's edit box.
+function S.chattynator(mk, dark)
     local k = npcKit(mk)
     local fx = { kit = k, globals = k.globals, active = {} }
     local function children(f, list)
         mk.w(f).GetChildren = function() return unpack(list) end
         return f
     end
-    function fx.tab(selected)
+    function fx.tab(selected, plus)
         local art = { mk.tex(), mk.tex() }
         local glow = mk.tex()
         for _, r in ipairs(art) do mk.w(r).texture = "tab" end
         mk.w(glow).texture = "glow"
         local bg = mk.art(mk.frame("Frame", { glow = glow }), { art[1], art[2], glow })
-        local t = mk.button("Button", { background = bg, selected = selected })
+        local keys = { background = bg, selected = selected, isDraggable = not plus }
+        if dark then
+            keys.background = nil
+            keys.Left, keys.Middle, keys.LeftFlash = art[1], art[2], glow
+        end
+        local t = mk.button("Button", keys)
         local w = mk.w(t)
+        -- The name's room is measured by Chattynator in its own font.
+        local fs = mk.text()
+        mk.w(fs).w = 80
+        fx.names = fx.names or {}
+        fx.names[t] = fs
+        function w:GetFontString() return fs end
         function w:SetNormalFontObject(o) self.normalFont = o end
         function w:SetHighlightFontObject(o) self.highlightFont = o end
         fx.active[#fx.active + 1] = t
@@ -1951,14 +1962,24 @@ function S.chattynator(mk)
     end
     fx.bgArt = { mk.tex(), mk.tex() }
     for _, r in ipairs(fx.bgArt) do mk.w(r).texture = "border" end
-    fx.copy = mk.button("Button", { Icon = mk.tex() }, { "Normal", "Pushed", "Highlight" })
+    fx.copy = mk.button("Button", { Icon = mk.tex() }, not dark and { "Normal", "Pushed", "Highlight" } or { "Normal", "Pushed" })
+    mk.w(fx.copy.Icon).texture = "copy"
+    -- Blizzard's channel button: Chattynator changes its picture with the voice state.
+    fx.voice = k.g("ChatFrameChannelButton", mk.button("Button", { Icon = mk.tex() }, { "Normal", "Pushed" }))
+    mk.w(fx.voice.Icon).texture = "channels"
+    for _, icon in ipairs({ fx.copy.Icon, fx.voice.Icon }) do
+        mk.w(icon).GetTexture = function(self) return self.texture end
+    end
     fx.channels = mk.button("Button", nil, { "Normal" })  -- Blizzard's own button, no Icon
-    fx.grip = mk.button("Button", nil, { "Normal", "Pushed", "Highlight" })
+    fx.gripArt = mk.tex()
+    mk.w(fx.gripArt).texture = "resize"
+    fx.grip = dark and mk.art(mk.button("Button"), { fx.gripArt }) or mk.button("Button", nil, { "Normal", "Pushed", "Highlight" })
+    fx.bgDark = mk.tex()
     fx.wrapper = mk.frame("Frame")
     fx.win = mk.frame("Frame", { ScrollingMessagesWrapper = fx.wrapper,
-        background = mk.art(mk.frame("Frame"), fx.bgArt),
+        background = dark and fx.bgDark or mk.art(mk.frame("Frame"), fx.bgArt),
         TabsBar = mk.frame("Frame", { tabsPool = pool }),
-        ButtonsBar = children(mk.frame("Frame"), { fx.copy, fx.channels }), resizeWidget = fx.grip })
+        ButtonsBar = children(mk.frame("Frame"), { fx.copy, fx.channels, fx.voice }), resizeWidget = fx.grip })
     fx.forbidden = mk.frame("Frame", { ScrollingMessagesWrapper = mk.frame("Frame") })
     mk.w(fx.forbidden).IsForbidden = function() return true end
     fx.holder = children(mk.frame("Frame"), { fx.win, fx.forbidden, mk.frame("Frame") })

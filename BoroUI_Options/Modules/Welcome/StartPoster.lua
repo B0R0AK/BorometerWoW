@@ -54,7 +54,7 @@ set("actionbars", { shape = "slant" })
 data.actionbars.bars[9] = { size = 30, spacing = 4 }
 
 set("look", { windows = "poster" })
-set("chatskin", { tabStyle = "poster" })
+set("chatskin", { tabStyle = "poster", input = "line" })
 -- Signs without a plate, in one row: its holder is then as wide as the row and sits in the corner.
 set("micromenu", { style = "icons", orient = "horizontal" })
 set("tooltips", { design = "poster" })
