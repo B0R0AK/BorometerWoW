@@ -808,6 +808,25 @@ Annahmen, offen / im Spiel prüfen:
 7. Chattynator: Hintergrund und Reiter-Art des Themes bleiben nach Hover, Reiterwechsel und Einstellungsänderung unsichtbar; Reiterbreite passt (gleicher Schnitt wie `GameFontNormalSmall`); Chattynators eigene Reiter-Alpha (0,3 nicht gewählt) wirkt zusammen mit BoroUIs Platten nicht zu blass; Fläche „Karte“ sitzt um Nachrichten und Reiterzeile (27 px), Knopfspalte links bleibt außerhalb – gewollt? Fokusrand der Eingabe erscheint golden; mit Chattynators Theme „Dark“ (Hintergrund ist dort eine Textur, die neu eingefärbt wird) kann der Hintergrund bis zum nächsten Klick durchscheinen.
 8. Platynator/Coolinator/Chattynator-Einstellungen: Fenster nach Klick auf das Zahnrad und nach `/platy` sofort eingekleidet; Reiterwechsel malt die neue Seite; Designer-Seite von Platynator (eigene Bedienteile) – was bleibt unverändert?
 
+## Chattynator 251 (29.12.2026): belegt und im Spiel prüfen
+
+**Belegt aus Quelltext** (Kopie des Eigentümers, nur gelesen)
+- Keine öffentliche Skin-Schnittstelle: `Chattynator.API` = `GetHyperlinkHandler`, `AddModifier`, `RemoveModifier`, `InvalidateMessage`, `AddFilter`, `RemoveFilter`, `FilterTimePlayed`, `GetWindowsAndTabs`, `AddMessageToWindowAndTab`, `RegisterCustomTab`, `ImportString`.
+- Themes `dark` (Standard), `blizzard`, `boxed`, mit den Addons auch `elvui` und `gw2_ui`. Gemeldete Arten: ChatFrame, ChatTab, ChatButton (Tags `toasts`, `channels`, `voiceChatNoAudio`, `voiceChatMuteMic`, `menu`, `search`, `copy`, `settings`, `scrollToEnd`), ChatEditBox, ResizeWidget, ButtonFrame (`copyChat`, `customise`), Dialog, EditBox, Button und Bedienteile der Einstellungen.
+- Alle bisher benutzten Feldnamen gibt es noch. `background` ist bei „Dark“ und „Boxed“ eine Textur, `tab.background` gibt es nur bei „Blizzard“.
+- Das Importfenster heißt in 251 `BaganatorCustomiseDialogImportDialog` (derselbe Name wie bei Baganator); BoroUI lässt es, wie es ist.
+
+**Im Spiel prüfen**
+1. Theme „Dark“: Hintergrund bleibt nach Reiterwechsel, Flüstern in neuem Reiter und Suche mit Enter weg; der neue Reiter ist sofort eingekleidet.
+2. Symbole: sichtbar, an der richtigen Stelle, in Rauch, unter der Maus hell und nicht blau. Annahme: Eine in einen versteckten Rahmen gehängte Textur behält ihren Platz, an dem BoroUIs Kopien hängen.
+3. Kanal-, Ton- und Mikrofonknopf wechseln ihr Bild weiter; keine graue Kachel taucht nach der Maus wieder auf. Die Zahl am Freunde-Knopf wird unter der Maus noch blau (Chattynators Farbe).
+4. Reiternamen: nicht gewählte gut lesbar bei „Dark“ (50 %) und „Blizzard“ (30 %); nimmt der Name BoroUIs Tinte an oder bleibt Chattynators Reiter-Textfarbe?
+5. „Plakat“: Fahne mit sauberer Schräge, Goldkante an Fuß und Seite, kein Name abgeschnitten, auch gleich nach dem Einloggen; Umschalten hin und zurück ohne Reste.
+6. Neue Nachricht: dünne Linie am Fuß des Reiters pulst, bei „Boxed“ ebenso.
+7. Reiter auf „nie“ (Chattynator): Karte endet an der Oberkante, kein leeres Kopfband. Mehrere Fenster.
+8. Eingabe: kein „Aktion blockiert“ beim Schreiben im und nach dem Kampf; mit „Nur Linie“ kein Kasten beim Tippen.
+9. Einstellungen, Reiter-Einstellungen, Kopierfenster, Suchen, Umbenennen: eingekleidet und lesbar. Reiter „Kampflog“: Filterzeile und Scrollleiste.
+
 ## Postfach (02.12.2026): belegt und im Spiel prüfen
 
 **Belegt aus dem Forever-Quelltext** (`Blizzard_MailFrame/MailFrame.xml`, `MailFrame.lua`, `Blizzard_Fonts_Shared/Shared/GameFontStyles.xml`, `Blizzard_MoneyFrame/Shared/MoneyFrame.lua`)

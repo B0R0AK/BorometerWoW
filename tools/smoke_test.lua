@@ -28174,9 +28174,8 @@ test("chattynator skin: surfaces and input from the chat page, tabs, buttons, gr
         local s = CH.Surface(fx.win)
         assert(s and s.card.parent == fx.win and s.plate.owner == s.card and s.card.alpha == 0.6, "card under the window, opacity of the chat page")
         assert(s.plate.fill.shown and s.head.fill.shown and not s.fade.shown and not s.headOnly.fill.shown, "surface card with its head band")
-        assert(bzW(fx.bgArt[1]).texture == nil and bzW(fx.bgArt[2]).texture == nil, "the theme's background emptied")
-        fx.win.background:SetAlpha(0.8)  -- Chattynator's transparency setting
-        assert(bzW(fx.bgArt[1]).texture == nil, "emptied art shows nothing whatever its alpha")
+        local cellar = bzW(fx.win.background).parent
+        assert(cellar and cellar.parent == fx.win and cellar.shown == false, "the theme's background parked in a hidden frame: no colour or alpha brings it back")
         for _, case in ipairs({ { "fade", "fade" }, { "head", "headOnly" }, { "none" } }) do
             o.surface = case[1]
             CH.Refresh()
@@ -28189,19 +28188,29 @@ test("chattynator skin: surfaces and input from the chat page, tabs, buttons, gr
         assert(t1.chosen and t1.on.fill.shown and t1.mark.shown and not t2.chosen and not t2.on.fill.shown, "gold only on the chosen tab")
         assert(bzW(fx.tabArt[1]).texture == nil and bzW(fx.glow).texture == "glow" and bzW(fx.glow).alpha == nil, "tab art emptied, the flash stays Chattynator's")
         assert(bzW(fx.tab1).normalFont == PS.FontCopy("GameFontNormalSmall", "lite")
-            and bzW(fx.tab2).normalFont == PS.FontCopy("GameFontNormalSmall", "inkSoft"), "inks in the face the tab was measured with")
+            and bzW(fx.tab2).normalFont == PS.FontCopy("GameFontNormalSmall", "text"), "inks (the others bright: the theme dims them) in the face the tab was measured with")
         -- Buttons and grip.
-        assert(bzW(fx.copy:GetNormalTexture()).alpha == 0 and bzW(fx.copy.Icon).vcolor[1] == T.color.dim[1], "symbol button: art off, symbol in smoke")
-        assert(bzW(fx.copy:GetHighlightTexture()).texture == T.bar, "hover as a wash")
+        assert(bzW(fx.copy:GetNormalTexture()).alpha == 0 and bzW(fx.copy.Icon).parent.shown == false, "symbol button: art off, the theme's coloured symbol parked")
+        local b = CH.ButtonState(fx.copy)
+        assert(b.rest.texture == "copy" and b.rest.vcolor[1] == T.color.dim[1], "the same symbol in smoke")
+        assert(b.light.texture == "copy" and b.light.layer == "HIGHLIGHT" and b.light.vcolor[1] == T.color.text[1], "light under the pointer, shown by the game")
+        local veil = bzW(fx.copy:GetHighlightTexture())
+        assert(veil.texture == T.bar and veil.alpha == 0.14, "hover as the quiet veil")
+        local voice = CH.ButtonState(fx.voice)
+        assert(bzW(fx.voice.Icon).parent ~= bzW(fx.copy.Icon).parent and bzW(fx.voice.Icon).texture == "channels" and voice.light.layer == "HIGHLIGHT",
+            "a button whose picture changes keeps it")
+        fx.voice.Icon:SetTexture("talking")
+        CH.Refresh()
+        assert(voice.light.texture == "talking", "its light copy follows")
         assert(bzW(fx.channels:GetNormalTexture()).alpha == nil, "Blizzard's own buttons in the bar stay")
         assert(bzW(fx.grip:GetNormalTexture()).vcolor[1] == T.color.dim[1] and bzW(fx.grip:GetNormalTexture()).alpha == 0.55, "resize grip quiet")
         -- Input: the resting border goes, Blizzard's focus border turns gold.
         local e = CH.Input()
-        assert(bzW(fx.left).alpha == 0 and bzW(fx.focus).vcolor[1] == T.color.gold[1] and bzW(fx.focus).alpha == nil, "input: focus border in gold")
+        assert(bzW(fx.left).alpha == 0 and bzW(fx.focus).vcolor[1] == T.color.gold[1] and bzW(fx.focus).alpha == 1, "input: focus border in gold")
         assert(e.plate.fill.shown and not e.line.shown, "input style plate")
         o.input = "line"
         CH.Refresh()
-        assert(not e.plate.fill.shown and e.line.shown, "input style line")
+        assert(not e.plate.fill.shown and e.line.shown and bzW(fx.focus).alpha == 0, "input style line: no box with the focus either")
         -- A new tab and a changed choice are picked up one frame after a mouse release.
         local later = fx.tab(true)
         S.fire("GLOBAL_MOUSE_UP")
@@ -28211,16 +28220,96 @@ test("chattynator skin: surfaces and input from the chat page, tabs, buttons, gr
         -- Style "Plakat": plates go, the gold line stays, names in capitals; and back.
         o.tabStyle = "poster"
         CH.Refresh()
-        assert(not t1.plate.fill.shown and not t1.on.fill.shown and t1.mark.shown and not t2.plate.fill.shown and not t2.mark.shown, "poster: no plates")
+        assert(not t1.plate.fill.shown and not t1.on.fill.shown and not t1.mark.shown and not t2.plate.fill.shown and not t2.flag, "poster: no plates")
+        assert(#t1.flag == 3 and t1.flag[1].shown and t1.flag[2].vcolor[1] == T.color.gold[1], "poster: the chosen tab on a flag with a gold foot")
+        assert(not CH.ButtonState(fx.copy).plate.fill.shown and CH.ButtonState(fx.copy).shade.shown and veil.alpha == 0, "poster: symbols free, with a shadow")
+        assert(select(2, bzW(fx.tab1).normalFont:GetFont()) == 13)
+        local name = bzW(fx.names[fx.tab1])
+        name.GetUnboundedStringWidth = function() return 90 end  -- wider than Chattynator's 80
+        CH.Refresh()
+        assert(select(2, bzW(fx.tab1).normalFont:GetFont()) == 11, "poster: a name that would be cut gets smaller")
         assert(bzW(fx.tab1).normalFont ~= PS.FontCopy("GameFontNormalSmall", "lite") and select(1, bzW(fx.tab1).normalFont:GetFont()) == T.caps, "poster: capitals")
         o.tabStyle = "plate"
         CH.Refresh()
+        assert(not t1.flag[1].shown and not t1.flag[2].shown and not t1.flag[3].shown and t1.mark.shown, "no rest of the flag")
+        assert(CH.ButtonState(fx.copy).plate.fill.shown and not CH.ButtonState(fx.copy).shade.shown and veil.alpha == 0.14, "buttons back")
         assert(t1.plate.fill.shown and t1.on.fill.shown and bzW(fx.tab1).normalFont == PS.FontCopy("GameFontNormalSmall", "lite"), "back to plates")
         assert(bzW(fx.win).points == nil and bzW(fx.tab1).points == nil and bzW(fx.box).points == nil, "nothing of Chattynator is anchored by BoroUI")
     end)
     o.surface, o.alpha, o.input, o.head = was[1], was[2], was[3], was[4]
     Chattynator = old
     bzClean("chattynator skin")
+end)
+
+test("chattynator skin: its default theme Dark, no tab row, tabs laid out again without a click, in combat", function()
+    local CH, T = ns.ChattynatorSkin, ns.Theme
+    local fx = S.chattynator(npcMk, true)
+    local old, o = rawget(_G, "Chattynator"), ns.Config:Get("chatskin")
+    local was = { o.surface, o.head, o.tabStyle }
+    local plus = fx.tab(false, true)
+    local filter = bzTex()
+    fx.globals.CombatLogQuickButtonFrame_CustomTexture = filter
+    withGlobals(fx.globals, function()
+        Chattynator = fx.api
+        o.surface, o.head, o.tabStyle = "card", true, "plate"
+        S.inCombat = true
+        CH.Paint()  -- nothing here is protected: works in combat too
+        S.inCombat = false
+        assert(bzW(fx.bgDark).parent.shown == false, "Dark paints its background again on every tab change: parked")
+        fx.win.background:SetTexture("ChatBackground")
+        assert(bzW(fx.bgDark).parent.shown == false)
+        assert(bzW(fx.tabArt[1]).texture == nil and bzW(fx.tabArt[2]).texture == nil, "tab art emptied")
+        assert(bzW(fx.glow).texture == "glow" and bzW(fx.glow).h == 2, "a new message pulses as a thin line")
+        assert(CH.TabState(fx.tab1).plate.fill.shown and not CH.TabState(plus).plate.fill.shown, "the + stands without a plate")
+        assert(bzW(fx.gripArt).parent.shown == false, "the grip's picture replaced by BoroUI's quiet copy")
+        assert(bzW(filter).alpha == 0, "combat log: the filter row's black ground is gone")
+        -- Without the tab row no head band.
+        local s = CH.Surface(fx.win)
+        assert(s.head.fill.shown)
+        bzW(fx.win.TabsBar).shown = false
+        CH.Refresh()
+        assert(s.plate.fill.shown and not s.head.fill.shown and not s.headLine.shown, "tab row off: no head band")
+        o.surface = "head"
+        CH.Refresh()
+        assert(not s.headOnly.fill.shown, "nor a lone head plate")
+        bzW(fx.win.TabsBar).shown = true
+        -- A whisper opens a new tab: Chattynator hides and shows its tabs, no mouse is involved.
+        local fresh = fx.tab(false)
+        local probe = ns.CharacterSkin.ProbeOf(fx.tab1)
+        assert(probe and probe.parent == fx.tab1, "BoroUI's own child tells that a tab is shown again")
+        probe.scripts.OnShow(probe)
+        S.runTimers(true)
+        assert(CH.TabState(fresh), "the new tab is dressed")
+        -- Poster and back twice: one flag, no error.
+        for _ = 1, 2 do
+            o.tabStyle = "poster"
+            CH.Refresh()
+            local flag = CH.TabState(fx.tab1).flag
+            assert(flag[1].shown and not CH.TabState(plus).flag)
+            o.tabStyle = "plate"
+            CH.Refresh()
+            assert(CH.TabState(fx.tab1).flag == flag and not flag[1].shown)
+        end
+    end)
+    o.surface, o.head, o.tabStyle = was[1], was[2], was[3]
+    Chattynator = old
+    bzClean("chattynator skin, theme Dark")
+end)
+
+test("chattynator dialogs: settings under every theme, copy window and small dialogs; no hook on them", function()
+    local k = S.npcKit(npcMk)
+    local win, copy = k.window(), k.window()
+    local ok = k.panelButton("Done")
+    local text = k.text("Search")
+    local back = bzTex()
+    local small = bzArt(bz("Frame", { NineSlice = bz("Frame"), text = text }), { back, text })
+    bzW(small).GetChildren = function() return ok end
+    withGlobals({ ChattynatorCustomiseDialogdark = win, ChattynatorCopyChatDialog = copy, ChattynatorDialog1 = small }, function()
+        ns.Skin._byName("ChattynatorDialog").fn()
+        assert(ns.CharacterSkin.Card(win) and ns.CharacterSkin.Card(copy), "both windows on BoroUI's card")
+        assert(bzW(small.NineSlice).alpha == 0 and bzW(back).alpha == 0 and bzW(ok.Left).alpha == 0, "small dialog: art off, button dressed")
+    end)
+    bzClean("chattynator dialogs")
 end)
 
 test("platynator, coolinator, chattynator: settings windows as BoroUI windows by structure; no hook on them; no nameplate touched", function()

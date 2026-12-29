@@ -47,7 +47,8 @@ local function look(s, f)
     if C_AddOns.IsAddOnLoaded("Chattynator") then
         s.row("Reiter und Knöpfe von Chattynator", UI.Choice(f, { { "plate", "Mit Platte" }, { "poster", "Plakat" } },
             cfgGet("tabStyle"), cfgSet("tabStyle"), chat))
-        s.note("„Plakat“: ohne Platten, Reiternamen in Großbuchstaben, eine goldene Linie unter dem gewählten Reiter.")
+        s.note("„Plakat“: ohne Platten, Reiternamen in Großbuchstaben, der gewählte Reiter auf einer schräg "
+            .. "geschnittenen Fahne mit Goldkante.")
     end
     s.more(true)
     s.row("Hintergrund zeigen", UI.Choice(f, { { "always", "Immer" }, { "hover", "Maus darüber" } },
@@ -70,6 +71,10 @@ local function parts(s, f)
     end
     s.area("parts", "Teile")
     s.section("Reiter und Knöpfe", "„Maus darüber“ blendet weich ein, wenn der Zeiger auf dem Chat ruht, und wieder aus, wenn er geht")
+    if C_AddOns.IsAddOnLoaded("Chattynator") then
+        s.note("Chattynator ist geladen: Diese Schalter gelten für Blizzards Chat. Wann Reiter und Knöpfe von Chattynator zu "
+            .. "sehen sind und wo seine Eingabezeile steht, stellst du in dessen Einstellungen ein (Zahnrad am Chat).")
+    end
     row("Reiter", { "tabs" })
     s.note("„Nie“ blendet einen Teil ganz aus. Fenster wechseln und einstellen geht nur mit sichtbaren Reitern (Rechtsklick auf einen Reiter).")
     row("Chat-Knöpfe", { "social", "channel", "tts", "menu", "minimize", "resize" })
