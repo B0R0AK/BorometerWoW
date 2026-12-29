@@ -102,7 +102,7 @@ function Slant.Geometry(key, o)
     local function shown(field, e) return o[field] ~= false and not (type(e) == "table" and e.show == false) end
     local power = o.power > 0 and key ~= "tot" and math.max(4, o.power) or 0
     local gap = power > 0 and 3 or 0
-    local head = shown("showLevel", els.level) and 14 or 0
+    local head = shown("showLevel", els.level) and 16 or 0
     local h = head + o.health + gap + power
     local number, room = 0, 0
     if shown("showHealth", els.health) then
@@ -114,9 +114,11 @@ function Slant.Geometry(key, o)
         room = math.min(math.ceil(number * wide) + 6, math.floor(o.width * 0.6))
     end
     local lean = power > 0 and Slant.Lean(gap + power) or 0
-    local barW = math.max(1, o.width - math.max(room, lean))
-    local barX = mirror and 0 or o.width - barW
-    return { w = o.width, h = h, pad = 0, head = head, portrait = 0, power = power, health = o.health,
+    -- The set width is the bar's; the number stands outside it and makes the frame wider.
+    local barW = math.max(1, o.width - lean)
+    local w = barW + math.max(room, lean)
+    local barX = mirror and 0 or w - barW
+    return { w = w, h = h, pad = 0, head = head, portrait = 0, power = power, health = o.health,
         size = math.max(9, math.min(20, math.floor(o.health * 0.6))), small = small, mirror = mirror, slant = true,
         number = number, room = room, barX = barX, barY = -head, barW = barW,
         powerX = barX + (mirror and lean or -lean), powerY = -head - o.health - gap, powerW = barW, extra = gap - 1,
@@ -157,7 +159,7 @@ local function hostile(f)
 end
 function Slant.Ink(f, key)
     if key == "health" and hostile(f) then return C.neg end
-    return key == "level" and C.inkSoft or C.text
+    return C.text
 end
 
 -- Which way the bars grow: the target's from the right. Heals and shield hang on the end of the health.

@@ -969,7 +969,7 @@ local function layout(f)
     if g.slant then
         baseFont(f.name, els and els.name, Theme.caps, size, Theme:Flags("OUTLINE"))
         baseFont(f.hpText, els and els.health, Theme.display, g.number, Theme:Flags("OUTLINE"))
-        baseFont(f.level, els and els.level, Theme.bodyBold, 11, Theme:Flags("OUTLINE"))
+        baseFont(f.level, els and els.level, Theme.caps, 12, Theme:Flags("OUTLINE"))
     else
         baseFont(f.name, els and els.name, Theme.bodyBold, size, Theme:Flags(""))
         baseFont(f.hpText, els and els.health, Theme.bodyBold, size, Theme:Flags(""))

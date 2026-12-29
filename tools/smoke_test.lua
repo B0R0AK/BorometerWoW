@@ -40071,7 +40071,8 @@ do
             p.text, p.numberSize = nil, 60
             assert(OF.Geometry("player").number == 60 and OF.Geometry("player").room > g.room, "own size")
             p.numberSize, p.showHealth = nil, false
-            assert(OF.Geometry("player").room == 0 and OF.Geometry("player").barW > g.barW, "no number, no gap")
+            assert(OF.Geometry("player").room == 0 and OF.Geometry("player").barW == g.barW, "no number: the bar keeps its width")
+            assert(OF.Geometry("player").w < g.w and g.w == g.barW + g.room, "the number stands outside the set width")
             p.showHealth, p.showLevel = true, false
             assert(OF.Geometry("player").head == 0, "no line above the bar")
             p.showLevel, p.power = true, 0
