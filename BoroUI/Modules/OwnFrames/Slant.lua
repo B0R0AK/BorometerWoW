@@ -110,8 +110,9 @@ function Slant.Geometry(key, o)
         local own = type(els.health) == "table" and els.health.size or o.numberSize or 0
         number = own > 0 and own or math.floor(math.max(16, math.min(h / 0.86, o.width * 0.2)))
         -- "100" is 1.32 of the size wide, "12.3K" 1.95.
-        local wide = (o.text or ns.Config:Get("ownframes").text) == "value" and 2 or 1.35
-        room = math.min(math.ceil(number * wide) + 6, math.floor(o.width * 0.6))
+        -- "9,999" is 2.2 wide. The number stands outside the bar, so it gets all the room it needs.
+        local wide = (o.text or ns.Config:Get("ownframes").text) == "value" and 2.2 or 1.35
+        room = math.ceil(number * wide) + 6
     end
     local lean = power > 0 and Slant.Lean(gap + power) or 0
     -- The set width is the bar's; the number stands outside it and makes the frame wider.
