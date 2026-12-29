@@ -41,8 +41,8 @@ function R.BuildOptions(s, f)
     s.search("Eigene Raidfenster (Blizzards aus)", f.cells[#f.cells])
     s.needs(on, ON)
     s.peers(peers)
-    s.row("Design", UI.Choice(f, OF.TIER_DESIGNS, function() return OF.DesignOf(tier()) end,
-        function(v) OF.SetDesign(tier(), v) end, apply))
+    s.row("Design", UI.SwatchPick(f, "plan", OF.TIER_DESIGNS, function() return OF.DesignOf(tier()) end,
+        function(v) OF.SetDesign(tier(), v) end, apply, UI.PLANS.raid))
     s.rows(rows)
     s.search("Abstände …", f.cells[#f.cells])
     s.needs(on, ON)

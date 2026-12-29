@@ -35,6 +35,7 @@ local function partySize(s, f, apply)
             if v ~= "list" then os_("partyDir")(v) end
         end, apply))
     s.rows(rows)
+    s.note("Im Design „Plakat“ sind die Balken der Liste feine Striche: Der Lebensbalken nimmt zwei Fünftel der eingestellten Höhe, Zahl und Name wachsen mit.")
     s.more(true)
     s.needs(function() return og("party")() and og("partyStyle")() == "tiles" end, "Anordnung: Kacheln")
     s.row("Je Reihe", UI.Stepper(f, og("partyPerRow"), os_("partyPerRow"), 1, 5, 1, tostring, apply))
@@ -89,6 +90,10 @@ local function partyTexts(s, f, apply)
     s.note("Steht auf dem Kraftbalken, wenn er mindestens 8 px hoch ist")
     s.row("Schriftgröße", UI.Stepper(f, function() return o().textSize or 0 end, set("textSize"), 0, 30, 1,
         function(v) return v == 0 and L("Automatisch") or ("%d pt"):format(v) end, apply))
+    s.needs(function() return OF.DesignName() == "poster" end, "Design „Plakat“")
+    s.row("Größe der Zahl", UI.Stepper(f, function() return o().numberSize or 0 end, set("numberSize"), 0, 120, 1,
+        function(v) return v == 0 and L("Automatisch") or ("%d pt"):format(v) end, apply))
+    s.needs(nil)
     s.more(false)
     s.only({ "raid" })
     s.action("Texte im Designer …", 200, "Texte und Symbole der Raidkacheln setzt der Designer, je Stufe",

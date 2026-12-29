@@ -202,6 +202,7 @@ local function paintTexts(f)
         c = c or f.slant and OF.Slant.Ink(f, key) or C[INK[key]]
         fs:SetTextColor(c.r or c[1], c.g or c[2], c.b or c[3])
     end
+    if f.lowInk then OF.Slant.LowInk(f) end
 end
 
 OF.PaintTexts = paintTexts

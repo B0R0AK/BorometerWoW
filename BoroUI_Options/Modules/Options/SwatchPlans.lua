@@ -32,6 +32,30 @@ local function poster()
     out[#out + 1] = { 35, 14, 18, 3, WORD }
     return out
 end
+-- One tile of the raid, `part` of it filled; slanted: its lower right corner shows only when full.
+local function tile(out, x, y, w, h, part, slanted, ink)
+    local fill = w * part
+    if not slanted then
+        out[#out + 1] = { x, y, w, h, GROUND }
+        out[#out + 1] = { x, y, fill, h, ink or LIFE }
+        return
+    end
+    local tip, full = h / 3, part >= 1
+    out[#out + 1] = { x, y, tip, h, ink or LIFE, 1, nil, cut(1) }
+    out[#out + 1] = { x + tip, y, fill - tip * (full and 2 or 1), h, ink or LIFE }
+    if full then out[#out + 1] = { x + w - tip, y, tip, h, ink or LIFE, 1, nil, cut(2) } end
+end
+ns.UI.RaidTile = tile
+local function raid(slanted)
+    local out = {}
+    for i, part in ipairs({ 1, 0.6, 0.8, 1 }) do
+        local x, y = (i - 1) % 2 * 39, math.floor((i - 1) / 2) * 19
+        tile(out, x, y, 37, 17, part, slanted)
+        out[#out + 1] = { slanted and x + 8 or x + 11, y + 4, 15, 3, WORD }
+        out[#out + 1] = { slanted and x + 24 or x + 15, y + 11, 7, 3, WORD }
+    end
+    return out
+end
 -- Head and shoulders in a portrait at x.
 local function face(x) return { x + 8, 9, 8, 8, C.dim, 1, true }, { x + 5, 19, 14, 7, C.dim } end
 
@@ -64,6 +88,7 @@ ns.UI.PLANS = {
         poster = poster(),
         round = bars(27, { { 0, 4, 28, 28, C.deep, 1, true }, { 2, 6, 24, 24, GROUND, 1, true }, face(2) }),
     },
+    raid = { default = raid(), flat = raid(), poster = raid(true) },
     micro = {
         bar = signs({ { 0, 9, 76, 18, GROUND } }),
         buttons = signs({ { 1, 9, 18, 18, GROUND }, { 20, 9, 18, 18, GROUND }, { 39, 9, 18, 18, GROUND }, { 58, 9, 18, 18, GROUND } }),

@@ -109,7 +109,7 @@ end
 function S.Text(key)
     local cur = D.Current()
     if key == "name" then return nameText(cur) end
-    if key == "level" then return OF.StyleFor(cur).slant and OF.Slant.LevelLine("player") or levelText() end
+    if key == "level" then return OF.StyleFor(cur).slant and OF.Slant.LevelLine("player", OF.Geometry(cur)) or levelText() end
     if key == "power" then return short(POWER) end
     return healthText(OF.FrameConfig(cur).text or cfg().text, 1, OF.StyleFor(cur).slant)
 end
@@ -170,6 +170,10 @@ local function paintFrame(f)
     local status = S.state == "offline" and "Offline" or S.state == "dead" and cfg().statusText ~= false and "Tot"
     f.hpText:SetText(status and L(status) or healthText(f.textMode, hp, f.slant))
     OF.WordSize(f, status)
+    if f.lowInk then
+        local c = hp <= OF.Slant.LOW and C.neg or C.text
+        f.hpText:SetTextColor(c[1], c[2], c[3])
+    end
     for key, fs in pairs(f.texts) do
         local e = G.entry(key)
         if e and e.content then fs:SetText(slotText(e.content, hp)) end

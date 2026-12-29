@@ -31,7 +31,7 @@ local function sizeAndPlace(s, f, apply)
     s.steps(rows.steps)
     s.only(ALL)
     s.row("Design", UI.SwatchPick(f, "plan", OF.DesignChoices("player"), OF.DesignName, OF.PickDesign, apply, UI.PLANS.unit))
-    s.note("„Plakat“ gilt auch für die Zauberleisten. Gruppe und Raid bleiben dabei flach.")
+    s.note("„Plakat“ gilt auch für Gruppe und Zauberleisten. Den Raid stellst du je Raidstufe um, auf der Seite „Gruppe und Raid“.")
     s.note("Im Designer verschobene Texte gehören zu dem Design, in dem du sie verschoben hast; ein anderes Design zeigt seine eigenen Plätze.")
     s.row("Größe aller Fenster", UI.Stepper(f, function() return get("allScale")() or 0.85 end, set("allScale"),
         0.5, 1.5, 0.05, ns.Theme.Pct, apply))
