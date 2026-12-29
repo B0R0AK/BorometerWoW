@@ -59,18 +59,20 @@ function DRAW.groupframes()
         out[#out + 1] = { x, y, w * part, h, ink, 1, nil, file }
     end
     local list = o.partyStyle ~= "tiles"
-    -- "Plakat": number and name over a thin slanted bar, tiles with slanted ends.
+    -- "Plakat": the number beside a slanted bar with the name in it, a thin strip below; raid tiles slanted.
     local tier = o.frames[ns.OwnFramesModule.RaidTier()]
     local poster, posterRaid = ns.OwnFramesModule.DesignName() == "poster", tier and tier.style == "poster"
-    local function slanted(x, y, w, h, part)
-        ns.UI.RaidTile(out, x, y, w, h, part, true, ink)
+    local function slanted(x, y, w, h, part, own)
+        ns.UI.RaidTile(out, x, y, w, h, part, true, own or ink)
     end
-    local party, raid = poster and slanted or cell, posterRaid and slanted or cell
-    if poster and list then
+    local party, raid = cell, posterRaid and slanted or cell
+    if poster then
         party = function(x, y, w, h, part)
-            out[#out + 1] = { x, y, 6, 3.6, WORD }
-            out[#out + 1] = { x + 8, y + 0.6, 12, 2.2, DIM }
-            slanted(x, y + 4.4, w, 1.8, part)
+            local number = w * 0.24
+            out[#out + 1] = { x, y + h * 0.15, number - 1, h * 0.7, WORD }
+            slanted(x + number + 0.5, y, w - number - 0.5, h - 2, part)
+            slanted(x + number, y + h - 1.4, w - number - 0.5, 1.4, 1, power())
+            out[#out + 1] = { x + number + h * 0.5, y + (h - 2) / 2 - 0.7, w * 0.3, 1.4, WORD }
         end
     end
     for i = 0, 4 do

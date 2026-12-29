@@ -40241,29 +40241,106 @@ do
         end)
     end
 
-    test("poster: a party row has a number, the name in capitals beside it and thin slanted bars", function()
+    -- Does a box (left, top, width, height) stay between the slanted ends of a bar?
+    local function between(g, x, y, w, h)
+        local top, bottom = math.min(y, g.barY), math.max(y - h, g.barY - g.body)
+        if top <= bottom then return true end  -- above or below the bar
+        local slope = g.lean / g.body
+        return x >= g.barX + g.lean - (g.barY - top) * slope - 0.01 and x + w <= g.barX + g.barW - (g.barY - bottom) * slope + 0.01
+    end
+    -- The icons of an aura block: its last icon is followed by a gap.
+    local function icons(f, key)
+        local h, e = f.auraEls[key], OF.FrameConfig(f.key).elements[key]
+        local sp, p = e.spacing or 2, h.points[1]
+        return p[4] + (e.grow == "left" and sp or 0), p[5] - (e.growY == "up" and sp or 0), h.w - sp, h.h - sp
+    end
+
+    test("poster: the party looks like the player's frame, as a list and as tiles, in the size it had", function()
+        for _, style in ipairs({ "list", "tiles" }) do
+            local flat
+            groups("flat", nil, function(o, f)
+                o.partyStyle = style
+                OF:Apply()
+                flat = { f.w, f.h, OF.GetFrame("party2").points[1][5] }
+            end)
+            groups("poster", nil, function(o, f)
+                o.partyStyle = style
+                OF:Apply()
+                local g, Theme = OF.Geometry("party1"), ns.Theme
+                assert(f.w == flat[1] and f.h == flat[2] and OF.GetFrame("party2").points[1][5] == flat[3], "size and column stay")
+                assert(g.party and f.slant and not up(f.plate) and not f.portrait.shown, "no box")
+                assert(f.hpText.font[1] == Theme.display and f.hpText.font[2] == g.number and f.hpText.font[3]:find("OUTLINE"), "number")
+                assert(g.number < OF.Geometry("player").number and g.number >= g.health, "smaller than the player's, higher than the bar")
+                assert(f.hpText.points[1][1] == "RIGHT" and f.hpText.points[1][2] == f and f.hpText.points[1][4] < g.barX, "outside the bar")
+                assert(f.name.font[1] == Theme.caps and f.name.points[1][2] == f.health and f.name.points[1][4] >= g.lean, "name in the bar")
+                assert(g.health >= 16 and g.power > 0 and g.powerY < g.barY - g.health and g.powerX < g.barX, "a strip below, along the slant")
+                assert(masks(fill(f.health)) == 2 and masks(f.health.lane) == 2 and masks(fill(f.power)) == 2, "cut")
+                for i = 1, 3 do assert(f.slantKit.tail[i].shown, "heals and shield begin at the slant") end
+                assert(f.targetRing and not up(f.targetRing.plate) and f.slantKit.rims.ring.shown, "target: a slanted edge")
+                o.frames.party.showHealth, o.frames.party.showLevel = false, true
+                OF:Apply()
+                assert(OF.Geometry("party1").room == 0 and f.level.shown and not f.hpText.shown, "texts can be switched off")
+            end)
+        end
+    end)
+
+    test("poster: a narrow party tile has its number in the bar", function()
         groups("poster", nil, function(o, f)
-            local g, Theme = OF.Geometry("party1"), ns.Theme
-            assert(g.slant and g.row and f.slant and not up(f.plate) and not f.portrait.shown, "no box")
-            assert(f.hpText.font[1] == Theme.display and f.hpText.font[2] == g.number and g.number < OF.Geometry("player").number, "smaller than the player's number")
-            assert(f.hpText.font[3]:find("OUTLINE") and f.name.font[1] == Theme.caps and f.name.points[1][4] == g.room, "name beside the number")
-            assert(g.health < 12 and g.power < g.health and g.power > 0 and g.w == 180, "fine bars, the set width")
-            assert(-g.powerY + g.power == g.h and f.h == g.h and g.barX + g.barW == g.w and g.powerX == 0, "all inside the frame")
-            assert(masks(fill(f.health)) == 2 and masks(f.health.lane) == 2 and masks(fill(f.power)) == 2, "cut")
-            for i = 1, 3 do assert(f.slantKit.tail[i].shown, "heals and shield begin at the slant") end
-            assert(f.targetRing and not up(f.targetRing.plate) and f.slantKit.rims.ring.shown, "target: a slanted edge")
-            -- The signs stand beside each other at the right end, over the bars, clear of each other.
-            local last = g.w
-            for _, key in ipairs({ "role", "leader", "raidtarget", "assist" }) do
-                local p, w = f.icons[key].points[1], f.icons[key].w
-                assert(p[4] + w <= last and p[4] > g.room and p[5] <= 0 and -p[5] + f.icons[key].h <= g.head, key)
-                last = p[4]
+            OF.ApplyTilePreset()
+            local g = OF.Geometry("party1")
+            assert(g.inBar and g.room == 0 and g.w == 92 and g.h == 55 and g.barW > 80, "the bar takes the width")
+            assert(f.hpText.points[1][2] == f.health and f.hpText.points[1][4] <= -g.lean, "number before the slant")
+            assert(g.over.buffs and not g.over.debuffs and g.head > 0, "the buffs stand above the bar")
+            o.frames.party.width, o.text = 135, "value"
+            assert(OF.Geometry("party1").inBar, "a value needs more room")
+            o.text = "percent"
+            assert(not OF.Geometry("party1").inBar, "a percentage fits beside")
+        end)
+    end)
+
+    test("poster: party and raid, no icon or sign lies over a cut corner, all bars stay inside the frame", function()
+        groups("poster", "poster", function(o, f, c, t)
+            local p, seen = OF.FrameConfig("party"), 0
+            for _, size in ipairs({ { 180, 22, 5 }, { 92, 46, 4 }, { 170, 42, 4 }, { 230, 52, 0 }, { 110, 24, 4 }, { 320, 20, 20 } }) do
+                for _, aura in ipairs({ 12, 16, 20 }) do
+                    for _, grow in ipairs({ "left", "right" }) do
+                        for _, extra in ipairs({ { "percent", false }, { "value", true } }) do
+                            o.text, p.showLevel = extra[1], extra[2]
+                            p.width, p.health, p.power = size[1], size[2], size[3]
+                            for _, u in ipairs({ p, t }) do
+                                for _, key in ipairs({ "debuffs", "buffs" }) do
+                                    local e = u.elements[key]
+                                    OF.SetAuraSide(e, key, "inside")
+                                    e.show, e.size, e.perRow, e.max, e.grow = true, aura, 3, 3, grow
+                                end
+                            end
+                            OF:Apply()
+                            local id = table.concat({ size[1], size[2], aura, grow, extra[1] }, " ")
+                            local g = OF.Geometry("party1")
+                            assert(f.w == size[1] and f.h == size[2] + (size[3] > 0 and size[3] + 1 or 0) + 4, id .. ": size")
+                            assert(g.powerX >= 3 and g.powerX >= g.room and g.barX + g.barW + 3 <= g.w, id .. ": width")
+                            assert(g.barY <= -2 and g.powerY - g.power >= -g.h + 1.99 and g.health >= 1, id .. ": height")
+                            for _, w in ipairs({ f, c }) do
+                                local gw = OF.Geometry(w.key)
+                                for _, key in ipairs({ "debuffs", "buffs" }) do
+                                    assert(between(gw, icons(w, key)), id .. ": " .. w.key .. " " .. key)
+                                end
+                                for _, ic in ipairs(OF.ICONS) do
+                                    local i = w.icons[ic.key]
+                                    assert(between(gw, i.points[1][4], i.points[1][5], i.w, i.h), id .. ": " .. w.key .. " " .. ic.key)
+                                    seen = seen + 1
+                                end
+                            end
+                            -- Blocks above the bar stand beside each other.
+                            if g.over.debuffs and g.over.buffs then
+                                local dx, _, dw = icons(f, "debuffs")
+                                assert(dx + dw <= icons(f, "buffs"), id .. ": side by side")
+                            end
+                        end
+                    end
+                end
             end
-            -- The column keeps its gap.
-            assert(OF.GetFrame("party2").points[1][5] - f.points[1][5] == -(g.h + (o.partyGap or 8)), "column")
-            o.frames.party.showHealth, o.frames.party.showLevel = false, true
-            OF:Apply()
-            assert(OF.Geometry("party1").room == 0 and f.level.shown and not f.hpText.shown, "texts can be switched off")
+            assert(seen > 0)
         end)
     end)
 
@@ -40347,7 +40424,7 @@ do
                 -- Aura blocks hang on the frame, whose size is the design's.
                 for _, key in ipairs({ "debuffs", "buffs" }) do
                     local h, e = w.auraEls[key], OF.FrameConfig(w.key).elements[key]
-                    local x, y = OF.AuraPlace(key, e, g.w, g.h, OF.FrameConfig(w.key).elements)
+                    local x, y = OF.AuraPlace(key, e, g.w, g.h, OF.FrameConfig(w.key).elements, g)
                     assert(h.points[1][2] == w and h.points[1][4] == x and h.points[1][5] == y, w.key .. " " .. key)
                 end
             end
@@ -40357,11 +40434,10 @@ do
             f.threatLast, c.threatLast = nil, nil
             OF.RoundHover(f, false)
             OF.RoundHover(c, false)
-            -- The party as tiles takes the raid's form.
+            -- The party as tiles keeps its form.
             o.partyStyle = "tiles"
             OF:Apply()
-            assert(OF.Geometry("party1").cell and not f.slantKit.rims.power.shown and not f.slantKit.tail[1].shown, "a tile")
-            assert(f.absorb.color[4] > 0, "the shield is drawn by its own bar again")
+            assert(OF.Geometry("party1").party and f.slantKit.rims.power.shown and f.slantKit.tail[1].shown, "no raid tile")
             t.style, o.style = nil, "flat"
             OF:Apply()
             DG.Preview(true)

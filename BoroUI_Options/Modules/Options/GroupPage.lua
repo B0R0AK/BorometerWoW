@@ -35,7 +35,7 @@ local function partySize(s, f, apply)
             if v ~= "list" then os_("partyDir")(v) end
         end, apply))
     s.rows(rows)
-    s.note("Im Design „Plakat“ sind die Balken der Liste feine Striche: Der Lebensbalken nimmt zwei Fünftel der eingestellten Höhe, Zahl und Name wachsen mit.")
+    s.note("Im Design „Plakat“ gelten Breite und Höhe für das ganze Fenster: Zahl, Lebensbalken und Kraftstreifen teilen sich den Platz. In einem schmalen Fenster steht die Zahl im Balken.")
     s.more(true)
     s.needs(function() return og("party")() and og("partyStyle")() == "tiles" end, "Anordnung: Kacheln")
     s.row("Je Reihe", UI.Stepper(f, og("partyPerRow"), os_("partyPerRow"), 1, 5, 1, tostring, apply))

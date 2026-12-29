@@ -173,7 +173,7 @@ end
 
 local function place(f, h, key, e, o)
     local w, hh = f:GetWidth() or o.width, f:GetHeight() or o.health
-    local x, y = OF.AuraPlace(key, e, w, hh, o.elements)
+    local x, y = OF.AuraPlace(key, e, w, hh, o.elements, OF.Geometry(f.key, o))
     local sz, per, sp = value(e, key, "size"), value(e, key, "perRow"), value(e, key, "spacing") or 2
     local left = value(e, key, "grow") == "left"
     -- Several rows fill downwards, or upwards from the block's bottom.

@@ -187,7 +187,7 @@ local function placeOf(key)
     end
     if AURA[key] then
         -- On a side of the frame, else the default place.
-        local x, y = OF.AuraPlace(key, e, frameWidth(), frameHeight(settings()), settings().elements)
+        local x, y = OF.AuraPlace(key, e, frameWidth(), frameHeight(settings()), settings().elements, OF.Geometry(current))
         return x, y
     end
     -- Where the design puts the text: measured on the stage, else on the real frame.
