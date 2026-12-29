@@ -103,6 +103,8 @@ START.poster2 = {
         d.actionbars.bars[3], d.actionbars.bars[9] = { size = 32, spacing = 4 }, { size = 28, spacing = 4 }
         d.xpbar.width = math.floor(w - 32)
         d.questtracker.width = m.trackerW
+        -- A narrow list gets smaller letters, or long quest names break into many lines.
+        if m.trackerW < 300 then d.questtracker.titleSize, d.questtracker.lineSize = 16, 14 end
         d.questtracker.maxHeight = math.max(200, math.floor((h - m.tracker - 114) / 20) * 20)
     end,
 }

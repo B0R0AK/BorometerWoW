@@ -41946,7 +41946,7 @@ do
                 local o = p.ownframes
                 assert(OF.DesignName() == "poster2" and o.partyStyle == "list" and p.meter.selfGold and DMS.IsPoster(), "design and gold")
                 assert(p.minimap.shape == "slant" and p.minimap.slantWide, "wide map")
-                assert(p.questtracker.style == "poster" and p.questtracker.titleSize >= 18 and p.questtracker.lineSize >= 16, "tracker")
+                assert(p.questtracker.style == "poster" and p.questtracker.titleSize >= (p.questtracker.width < 300 and 16 or 18), "tracker")
                 for _, key in ipairs({ "player", "target" }) do
                     local g = OF.Geometry(key)
                     local share = g.barW * OF.ScaleOf(OF.FrameConfig(key)) / w

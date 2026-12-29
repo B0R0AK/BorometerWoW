@@ -98,6 +98,15 @@ local function mask()
         for _, method in ipairs({ "SetQuestBlobRingScalar", "SetTaskBlobRingScalar", "SetArchBlobRingScalar" }) do
             if type(Minimap[method]) == "function" then Minimap[method](Minimap, 0) end
         end
+        -- Quest areas are drawn over the whole map frame, the mask does not cut them: off on a slanted map.
+        if shape().lean then
+            for _, kind in ipairs({ "Quest", "Task", "Arch" }) do
+                for _, part in ipairs({ "Inside", "Outside" }) do
+                    local set = Minimap["Set" .. kind .. "Blob" .. part .. "Alpha"]
+                    if type(set) == "function" then set(Minimap, 0) end
+                end
+            end
+        end
     end
     -- Hidden by alpha: the atlas is set again on every config update.
     Skin.Hide(MinimapCompassTexture)
