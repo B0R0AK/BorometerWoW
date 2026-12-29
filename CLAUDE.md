@@ -6,6 +6,7 @@ Design: Borometers `DESIGN.md` („Glühendes Metall“, Repo `B0R0AK/Borometer-
 
 ## Zuerst lesen
 - `docs/ARCHITEKTUR.md` Aufbau und Datenmodell
+- `docs/HANDBUCH.md` – was BoroUI für den Spieler kann, je Teil mit Menüweg und Fundstelle im Code; wird bei jeder sichtbaren Änderung im selben Commit nachgetragen (Eigentümer, 29.12.2026)
 - `docs/WORKFLOW.md` wer baut was, mit welchem Modell
 - `docs/RECHERCHE.md` geprüfter API-Stand und offene Punkte, die im Spiel getestet werden müssen
 - Skills: `wow-midnight-api`, `wow-performance`, `borometer-conventions`

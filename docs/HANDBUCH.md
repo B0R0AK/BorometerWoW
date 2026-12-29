@@ -1,0 +1,491 @@
+# BoroUI Handbuch
+
+Stand: 29.12.2026
+
+> **So bleibt dieses Handbuch aktuell**
+> Jede Änderung, die der Spieler sieht (neue Funktion, neue Einstellung, geändertes Verhalten, neuer Menüweg), wird im selben Commit hier nachgetragen. Commit heißt: ein gespeicherter Stand im Projekt. Dabei auch das Datum bei „Stand“ anpassen.
+> Ändert sich ein Bild, ändere `tools/gen-handbuch.py` und führe `python3 tools/gen-handbuch.py` aus.
+
+Alle Bilder sind **Skizzen**, keine Bilder aus dem Spiel. Sie zeigen die Formen, nicht jeden Pixel. Alle Namen sind erfunden.
+
+## Inhalt
+
+1. [Was ist BoroUI?](#was-ist-boroui)
+2. [Installieren](#installieren)
+3. [Befehle](#befehle)
+4. [Erste Schritte](#erste-schritte)
+5. [Das Einstellungsfenster](#das-einstellungsfenster)
+6. [Die Teile](#die-teile)
+7. [Das Design](#das-design)
+8. [Wenn etwas nicht stimmt](#wenn-etwas-nicht-stimmt)
+9. [Wörterbuch](#wörterbuch)
+10. [Stand und offene Punkte](#stand-und-offene-punkte)
+
+## Was ist BoroUI?
+
+BoroUI ist ein Addon (ein Zusatzprogramm für das Spiel). Es gibt deiner Oberfläche ein gemeinsames Aussehen und ein paar neue Funktionen. Es läuft in **WoW Forever** und in **WoW Retail** (Midnight, Patch 12.1.5). Bis 01.12.2026 hieß es Borometer, darum heißen manche Dateien und der gespeicherte Speicher noch so.
+
+![Der ganze Bildschirm mit beschrifteten Teilen](handbuch/bilder/ueberblick.png)
+*Die Teile von BoroUI auf einen Blick. Die Plätze sind nur ein Beispiel.*
+
+## Installieren
+
+1. Kopiere **beide** Ordner, `BoroUI` und `BoroUI_Options`, in den Ordner `Interface/AddOns` deines Spiels.
+2. `BoroUI` ist das Addon selbst. `BoroUI_Options` enthält Einstellungen, Designer und Willkommensfenster. Es lädt erst, wenn du eins davon öffnest.
+3. Bringt ein Update neue Bilddateien mit, reicht `/reload` nicht. Beende das Spiel ganz und starte es neu.
+
+Der Ordner `BoroMedia` im Projekt ist ein eigenes, freiwilliges Addon mit Balkenbildern für andere Addons. Du brauchst es für BoroUI nicht.
+
+## Befehle
+
+Du tippst sie in den Chat.
+
+| Befehl | Wirkung |
+|---|---|
+| `/boro` | Einstellungen öffnen oder schließen (auch `/boroui`, früher `/bm`, `/borometer`) |
+| `/boro help` | Liste aller Befehle |
+| `/rl` | Oberfläche neu laden, wie `/reload` |
+| `/boro welcome` | Willkommensfenster mit den Basisprofilen |
+| `/boro unlock` | Bearbeitungsmodus: Teile verschieben |
+| `/boro pick` | Ein Teil auf dem Bildschirm anklicken und seine Einstellungen öffnen |
+| `/boro <Seite> [Bereich]` | Eine Seite direkt öffnen, z. B. `/boro chat input` |
+| `/boro scale <0.3-1\|auto\|off>` | Größe der ganzen Oberfläche. `auto` = pixelgenau, `off` = Blizzards Regler |
+| `/boro status` | Bericht für eine Fehlermeldung, ohne Namen |
+| `/boro resetpos` | Alle Plätze zurücksetzen (zweimal eingeben) |
+| `/boro reset` | Profil zurücksetzen, lädt neu (zweimal eingeben) |
+
+Es gibt weitere Befehle zur Fehlersuche (`/boro tray`, `/boro auras`, `/boro perf` und andere). `/boro help` nennt sie.
+
+## Erste Schritte
+
+Beim ersten Einloggen mit einem Charakter erscheint nach kurzer Zeit das **Willkommensfenster** (außer du bist im Kampf). Dort wählst du ein **Basisprofil**: Heiler, Schaden oder Tank. Ein Profil ist ein gespeicherter Satz aller Einstellungen und Plätze. Du kannst auch „Aktuelles Profil behalten“ oder „Später“ wählen. Nach der Wahl lädt die Oberfläche neu.
+
+Unter **Profile** findest du außerdem **Plakat 1** und **Plakat 2**, siehe [Profile](#profile-und-basisprofile).
+
+## Das Einstellungsfenster
+
+Öffne es mit `/boro`, mit dem Knopf an der Minimap (Linksklick) oder über das Addon-Fach an der Minimap.
+
+![Seitenleiste und Übersicht der Einstellungen](handbuch/bilder/menue.png)
+*Links die Seiten in vier Gruppen, rechts die Übersicht mit Kacheln.*
+
+- **Übersicht** (Overview): jedes Teil als Kachel mit kleinem Bild, Stand und Schalter. Sie zeigt auch, was auf ein Neuladen wartet.
+- **Suchen:** Das Feld „Einstellung suchen“ (Search settings) findet Einstellungen nach Namen, auch nach verwandten Wörtern („Unit frames“ findet Einheitenfenster).
+- **Oben im Fenster** kannst du zwischen „Einfach“ (die wichtigen Einstellungen), „Alles“ und „Geändert“ (nur was du anders hast) wechseln.
+- Die **Designer** sind eigene Fenster, in denen du Teile mit der Maus zurechtziehst.
+- Manche Schalter wirken erst nach dem Neuladen. Das Fenster sagt dir das.
+- Ist ein Teil aus oder übernimmt ein anderes Addon (z. B. ElvUI, Bartender4), sagt die Seite das und bietet den nächsten Schritt an.
+
+In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englische Name, wie ihn ein englisches Spiel zeigt. Die Sprache von BoroUI stellst du unter **Allgemein** (General) ein.
+
+*Für Claude:* `BoroUI_Options/Modules/Options/` (`Settings.lua` hat die Liste `PAGES`, `OverviewPage.lua`, `FlatSheet.lua`, `SearchList.lua`). Lade-Weg: `ns.LoadOptions`/`ns.WithOptions` in `BoroUI/Core/OptionsLoader.lua`. Übersetzung: `BoroUI/Locale/enUS.lua`.
+
+## Die Teile
+
+### Einheitenfenster: Spieler, Ziel, Fokus, Begleiter, Boss
+
+**Was es macht:** BoroUI zeigt eigene Fenster mit Leben, Kraft (Mana, Wut und so weiter), Name und Stufe. Es gibt sie für dich, dein Ziel, das Ziel deines Ziels, den Fokus, deinen Begleiter und Bosse. Blizzards Fenster sind dann aus. Linksklick wählt das Ziel, Rechtsklick öffnet das Menü.
+
+**Wo du es einstellst:** Spieler, Ziel, Fokus (Player, target, focus). Dort gibt es auch den Designer.
+
+**Die wichtigsten Einstellungen:**
+- **Design:** eines von fünf (unten).
+- Breite, Balkenhöhen und Größe je Fenster, dazu eine Größe für alle.
+- Farbe des Lebens: nach Klasse, nach Gegner oder Freund, fest, oder nach verbleibendem Leben.
+- Lebenstext: Prozent, Zahl, beides oder aus.
+- Auren (Buffs und Debuffs) am Fenster, Symbole (Rolle, Anführer, Kampf), Porträt, Bedrohung (wenn du angegriffen wirst, färbt sich der Rand).
+- Färbung, wenn ein Debuff auf der Einheit liegt, den du entfernen kannst.
+- Im Designer: Texte und Symbole verschieben, „Kopieren von …“ (Copy from) ein anderes Fenster.
+
+![Die fünf Designs der Einheitenfenster](handbuch/bilder/einheiten-designs.png)
+*Flach (Flat), Mit Porträt (With portrait), Rund (Round), Plakat 1 (Poster 1), Plakat 2 (Poster 2).*
+
+**Plakat 1** hat kräftige schräge Balken. Die große Zahl steht daneben, der Name im Balken. **Plakat 2** hat eine sehr große Zahl, darunter Name und Klasse und einen feinen schrägen Strich für das Leben. Ziel und Fokus sind gespiegelt.
+
+**Gut zu wissen:**
+- Im Kampf sind manche Werte „geheim“: Das Spiel zeigt sie an, BoroUI darf sie aber nicht lesen oder ausrechnen. Die Balken laufen trotzdem.
+- Manche Änderungen wirken erst nach dem Kampf.
+- Sind BoroUIs Fenster aus, stellst du Blizzards Fenster über den Knopf „Blizzards Fenster einstellen“ ein (Seite **Blizzard-Einheitenfenster**, Blizzard unit frames).
+
+<sub>**Für Claude:** `BoroUI/Modules/OwnFrames/` (`OwnFrames.lua`, Zeichner `Styles.lua` = Rund, `Slant.lua` und `SlantNumber.lua` = Plakat, `FrameCopy.lua` = `OF.DESIGNS`), Designer `BoroUI_Options/Modules/OwnFrames/`. Config `ownframes`: `style` (`flat`, `portrait`, `round`, `poster`), `posterForm` (`blade` = Plakat 1, `number` = Plakat 2), `frames[...]`, `allScale`, `auraShape`. Blizzards Fenster: Modul `UnitFrames`, Config `unitframes`.</sub>
+
+### Gruppe und Raid
+
+**Was es macht:** Fenster für deine Gruppe (du und bis zu vier andere) und für den Raid. Jede Raidgröße kann eigene Kacheln und einen eigenen Platz haben.
+
+**Wo du es einstellst:** Gruppe und Raid (Group and raid). Oben wählst du „Gruppe“ oder „Raid“ und beim Raid die Raidgröße.
+
+**Die wichtigsten Einstellungen:**
+- Anordnung der Gruppe: Liste, Kacheln nebeneinander oder Kacheln untereinander.
+- Raidstufen mit eigener Kachelbreite, -höhe und Gruppen je Reihe. Design je Stufe: Standard, Flach oder Plakat.
+- Debuffs und Buffs auf den Fenstern, auch „nur entfernbare“ oder „nur meine“.
+- „Im Spiel zeigen“ (Show in the game): Beispielfenster ohne Gruppe.
+- **Designer …**: Texte, Symbole und Auren frei anordnen.
+- **Gruppen-Lasche** (Group tab): ein eigener Knopf statt Blizzards Lasche am linken Rand, siehe [Gruppen-Knopf](#gruppen-knopf-raid-werkzeuge).
+
+![Gruppe als Liste und Kacheln, Raid als Kacheln und im Design Plakat](handbuch/bilder/gruppe-raid.png)
+*Liste, Kacheln und Raid. Im Plakat-Design wird die Zahl bei wenig Leben (bis 35 %) rot.*
+
+**Gut zu wissen:**
+- Die Gruppe folgt dem Design der Einheitenfenster. Plakat 2 gibt es nur für die Liste. Kacheln sehen aus wie in Plakat 1.
+- Plätze und Größen ändert BoroUI nur außerhalb des Kampfes.
+
+<sub>**Für Claude:** `OwnFrames/Raid.lua`, `RaidLayout.lua`, `SlantGroup.lua`, `GroupAuras.lua`; Seite `BoroUI_Options/Modules/Options/GroupPage.lua`, `OwnFrames/RaidOptions.lua`. Config `ownframes`: `party`, `partyStyle`, `partyDir`, `partyPerRow`, `raid.tiers`, `frames.party`, `frames.raid20` usw.</sub>
+
+### Zauberleisten
+
+**Was es macht:** Zeigt, welcher Zauber gerade gewirkt wird, für dich, Ziel, Fokus, Begleiter und Bosse. Eine Leiste hängt am Fenster oder steht frei an eigenem Platz.
+
+**Wo du es einstellst:** Zauberleisten (Cast bars), mit eigenem Designer.
+
+**Die wichtigsten Einstellungen:** Zauberleiste je Fenster an oder aus; Platz (unter, über, im Fenster, eigenständig), Breite, Höhe; Symbol, Name, Restzeit, Funke, Latenz (Verzögerung zum Server); Farben je Zustand; Striche bei kanalisierten Zaubern; Blizzards Zauberleiste ausblenden.
+
+![Zauberleisten und Buffs](handbuch/bilder/zauberleiste-auren.png)
+*Zauberleisten in normal und Plakat, rechts Buffs und Debuffs.*
+
+**Gut zu wissen:** Ob ein Zauber unterbrechbar ist, weiß im Kampf nur das Spiel. BoroUI reicht das an die Leiste weiter und zeigt sie dann anders.
+
+<sub>**Für Claude:** `OwnFrames/CastBar.lua`, `CastLayout.lua`; `BoroUI_Options/Modules/Options/CastPage.lua`, `OwnFrames/CastDesigner.lua`. Config `ownframes.cast` (`layouts`, `place`, `shared`).</sub>
+
+### Buffs und Debuffs
+
+**Was es macht:** Eigene Fenster für deine Buffs (gute Effekte) und Debuffs (schlechte Effekte). Dazu ein Fenster „Hervorgehobene“ für kurze eigene Effekte, das du einschalten kannst.
+
+**Wo du es einstellst:** Buffs und Debuffs (Buffs and debuffs).
+
+**Die wichtigsten Einstellungen:** Symbolgröße, Reihen, Wachstumsrichtung; Restzeit und Stapelzahl; Sortieren nach Restzeit oder Name; nur eigene, dauerhafte ausblenden; Form gerade oder schräg (Slanted); Rand in der Farbe der Debuff-Art; Ablauf-Spirale und Pulsieren kurz vor Ablauf.
+
+**Gut zu wissen:** Rechtsklick bricht einen Buff ab. Im Kampf sortiert das Spiel selbst, weil Aurenwerte dann geheim sind. Sind die eigenen Fenster aus, stellst du Größe und Reihen in Blizzards Edit Mode ein.
+
+<sub>**Für Claude:** `BoroUI/Modules/Auras/` (`PlayerAuras.lua`, `SlantIcon.lua`, `DispelLook.lua`), `BoroUI/Skins/Auras.lua` (Blizzards Symbole). Seite `AurasPage.lua`. Config `playerauras` (`buffs`, `debuffs`, `shape`, `highlightOn`), `auralook`, `dispellook`.</sub>
+
+### Abklingzeiten und Swingtimer
+
+**Was es macht:** Gestaltet Blizzards „Cooldown Manager“ (Anzeige, wann eine Fähigkeit wieder bereit ist) und in Forever den Swingtimer (Balken bis zum nächsten Schlag).
+
+**Wo du es einstellst:** Abklingzeiten (Cooldowns) und Swingtimer (Swing timer). Swingtimer gibt es nur in Forever.
+
+**Die wichtigsten Einstellungen:** Form der Symbole (eckig, rund), Zahlengröße, Schrift, Balkenbild und Farben, Beschriftung.
+
+**Gut zu wissen:** Welche Zauber erscheinen, wo die Anzeigen stehen und wie groß sie sind, bestimmt Blizzard. BoroUI ändert nur das Aussehen. Ausschalten wirkt nach dem Neuladen.
+
+<sub>**Für Claude:** `BoroUI/Skins/CooldownManager.lua`, `SwingTimer.lua`, `SwingLayout.lua`; Seite `CooldownsPage.lua`. Config `cooldowns`, `swing`.</sub>
+
+### Aktionsleisten
+
+**Was es macht:** Ordnet Blizzards Aktionsknöpfe in BoroUIs Rahmen an und gibt ihnen ein ruhiges Aussehen. Deine Tastenbelegung und die Seitenwechsel bleiben wie bei Blizzard.
+
+**Wo du es einstellst:** Aktionsleisten (Action bars). Schalter „Leisten von BoroUI anordnen“ (Let BoroUI arrange the bars).
+
+**Die wichtigsten Einstellungen:** je Leiste Spalten, Knopfzahl (1 bis 12), Größe, Abstand, Deckkraft, erst bei Maus darüber; Form eckig oder schräg; Tastenkürzel, Anzahl, Abklingzeit-Zahlen; rot bei zu weit entferntem Ziel; Glühen bei nutzbaren Fähigkeiten; Greifen und Wyvern (die Figuren links und rechts) ausblenden.
+
+![Gerade und schräge Aktionsknöpfe](handbuch/bilder/aktionsknoepfe.png)
+*Form „Schräg“ passt zum Plakat-Design.*
+
+**Gut zu wissen:** Änderungen an den Leisten gehen nur außerhalb des Kampfes. Welche Leisten es überhaupt gibt, stellst du in den Spieloptionen ein. Manche Effekte von Blizzard bleiben auch bei schrägen Knöpfen eckig.
+
+<sub>**Für Claude:** `BoroUI/Modules/ActionBars/`, Skins `ActionBars.lua`, `ActionButton.lua`, `ActionCooldown.lua`, `ActionState.lua`, `ActionText.lua`; Seite `ActionBarsPage.lua`. Config `actionbars` (`bars[1..9]`, 9 = Haltungen, `shape`).</sub>
+
+### Damage Meter
+
+**Was es macht:** Blizzards eingebautes Damage Meter (Anzeige von Schaden und Heilung) bekommt das BoroUI-Aussehen. Die Zahlen rechnet weiter Blizzard.
+
+**Wo du es einstellst:** Damage Meter.
+
+**Die wichtigsten Einstellungen:**
+- **Design der Zeilen** (Row design): „Eigenes“ (Your own) oder „Plakat“. Bei Plakat gibt es „Eigene Zeile in Gold“.
+- Balkenfarbe, Symbole, eigene Zeile hervorheben, Farbe der Namen und Zahlen.
+- **Zeilen-Designer …** (Row designer): Name, Wert, Symbol und Balken mit der Maus anordnen, getrennt für Meter und Aufschlüsselung (die Zauber eines Spielers). „Nur Vorname“ (First name only) kürzt die Namen.
+- Vorlagen „Streifen“, „Schmal“ und „Details“.
+- Fenster 2 und 3 an das Fenster davor koppeln.
+- Zeigen: immer, im Kampf, in Gruppe, oder abdunkeln.
+- Dazu Einstellungen für die Addons **Details!** (gleicher Stil, zwei gekoppelte Fenster).
+
+![Meter-Zeilen in zwei Designs](handbuch/bilder/meter-zeilen.png)
+*Links „Eigenes“, rechts „Plakat“.*
+
+**Gut zu wissen:**
+- Zeilenhöhe, Zeilenzahl, Fenstergröße und Zahlenformat stellst du in Blizzards Edit Mode ein.
+- Im Kampf sind Namen und Zahlen geheim. „Nur Vorname“ greift dann nicht.
+- Eine frühere Auswertung als „Glutring“ nach dem Kampf wurde am 01.12.2026 entfernt.
+
+<sub>**Für Claude:** `BoroUI/Modules/DamageMeterSkin/` (`DamageMeterSkin.lua`, `Entries.lua`, `RowDesign.lua`, `Poster.lua`), Seite `BoroUI_Options/Modules/DamageMeterSkin/`. Config `meter` (`barCut`, `selfGold`, `row`, `corner`, `visibility`, `before`). Taint-Regeln (kein Schreiben in Blizzard-Tabellen) stehen in `docs/ARCHITEKTUR.md`.</sub>
+
+### Minimap
+
+**Was es macht:** Die kleine Karte in BoroUIs Rahmen, mit Kopfzeile (Zone, Uhr, Knöpfe), Infofeldern und einer Tasche für die Knöpfe anderer Addons.
+
+**Wo du es einstellst:** Minimap.
+
+**Die wichtigsten Einstellungen:**
+- **Fertiger Look** (Ready look): Rund: Schlicht, Eckig: Platte, Eckig: Rahmenlos, Schräg: Plakat (und weitere). Ein Look stellt Form, Kopf, Knöpfe und Infofelder auf einmal um.
+- Form: eckig, abgerundet, rund oder schräg; Größe, Breite und Höhe.
+- Kopfleiste über oder unter der Karte; Uhr, Kalender, Lupe, Zoom-Knöpfe einzeln an oder aus.
+- **Addon-Tasche:** Rechtsklick auf die Karte öffnet sie. Der Minimap-Knopf von BoroUI: Linksklick Einstellungen, Rechtsklick Tasche.
+- **Infofelder:** Koordinaten, Bilder pro Sekunde, Latenz, Gold, freie Taschenplätze, Haltbarkeit, Freunde, Gilde, Uhr, Gegenstandsstufe, Erfahrung, Post und weitere.
+- Zoom mit dem Mausrad, automatisch herauszoomen; bei Kampf oder in Dungeons abdunkeln oder ausblenden.
+- Taste zum Ein- und Ausblenden in den Tastenbelegungen (Abschnitt BoroUI).
+
+![Drei Looks der Minimap](handbuch/bilder/minimap.png)
+*Eckig mit Kopfleiste, Rund: Schlicht, Schräg: Plakat.*
+
+**Gut zu wissen:** Das Spiel zeichnet Questgebiete über das ganze Kartenviereck. Auf der schrägen Karte schaltet BoroUI die Flächen ab, und die Plakat-Vorlagen nehmen darum eine rechteckige Karte. Mit anderen Minimap-Addons (z. B. SexyMap) hält sich BoroUI zurück.
+
+<sub>**Für Claude:** `BoroUI/Modules/Minimap/` (`Minimap.lua`, `Look.lua` mit `PRESETS`, `Slant.lua`, `Fields.lua`, `FieldData.lua`, `FieldMore.lua`, `Tray.lua`, `Takeover.lua`), Seite `BoroUI_Options/Modules/Minimap/`. Config `minimap` (`shape`, `takeover`, `mapSize`, `head`, `slantWide`, `tray`).</sub>
+
+### Quest-Tracker
+
+**Was es macht:** Eine eigene Liste deiner verfolgten Quests mit Zielen. Blizzards Liste ist dann ausgeblendet.
+
+**Wo du es einstellst:** Quest-Tracker (Quest tracker).
+
+**Die wichtigsten Einstellungen:** Aufbau Liste, Faden oder Plakat; Breite, Höhe, Schriftgrößen, Hintergrund; Sortieren und Gruppieren (z. B. nach Gebiet); Weltquests, Erfolge, Rezepte und mehr dazunehmen; im Kampf abdunkeln oder ausblenden; automatisch einklappen.
+
+**Gut zu wissen:** Klick öffnet die Quest, Rechtsklick öffnet ein Menü, Umschalt+Klick lässt den Pfeil ihr folgen. Ist der Tracker von Questie an, weicht BoroUI aus (abschaltbar). Lange Zeilen umbrechen oder kürzen, wie du willst.
+
+<sub>**Für Claude:** `BoroUI/Modules/QuestTracker/` (`QuestTracker.lua`, `Rows.lua`, `Clicks.lua`, `Data.lua`), Seite `QuestTrackerPage.lua`, Skin für Blizzards Liste `Skins/ObjectiveTracker.lua`. Config `questtracker` (`style`, `width`, `maxHeight`, `titleSize`, `lineSize`, `yieldToQuestie`).</sub>
+
+### Tooltip
+
+Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
+
+**Was es macht:** BoroUI gestaltet ihn und zeigt auf Wunsch mehr Angaben (Ziel der Einheit, Reittier, Anzahl eines Gegenstands, passende Quest).
+
+**Wo du es einstellst:** Tooltips.
+
+**Die wichtigsten Einstellungen:** Design „Wie bisher“ oder „Plakat“; Platz wie Blizzard, an der Maus oder an fester Stelle; Schriftgröße; Lebensbalken; Spielernamen in Klassenfarbe; im Kampf ausblenden.
+
+![Tooltip in zwei Designs](handbuch/bilder/tooltip.png)
+*Wie bisher und Plakat.*
+
+**Gut zu wissen:** Im Plakat-Design bekommen einzeilige Tooltips nur die Karte, keine Fahne.
+
+<sub>**Für Claude:** `BoroUI/Skins/Tooltips.lua`, `TooltipPoster.lua`, `TooltipPlace.lua`, `TooltipHead.lua`; Zusatzangaben `BoroUI/Modules/Tooltips/`. Seite `TooltipsPage.lua`. Config `tooltips` (`design`, `anchor`, `band`, `bar`), `tipinfo`.</sub>
+
+### Erfahrungsbalken (XP-Leiste)
+
+**Was es macht:** Ein eigener Balken für Erfahrung, Ruf oder Ehre, mit Bonus aus der Rast. Blizzards Balken ist dann aus.
+
+**Wo du es einstellst:** Erfahrungsbalken (Experience bar).
+
+**Die wichtigsten Einstellungen:** Design Balken oder feine Linie; Breite, Höhe, senkrecht; was er zeigt und was auf Höchststufe; Text (immer, bei Maus darüber, aus) und wo er steht; erwartete Quest-Erfahrung; im Kampf ausblenden.
+
+**Gut zu wissen:** Beim Zeigen nennt der Tooltip Erfahrung pro Stunde und Zeit bis zur nächsten Stufe. Rechtsklick auf den Balken setzt die Sitzung zurück.
+
+<sub>**Für Claude:** `BoroUI/Modules/XPBar/` (`Line.lua` = Linie), Seite `BoroUI_Options/Modules/XPBar/Options.lua`. Config `xpbar` (`design`, `width`, `height`, `lineHeight`, `text`, `textPos`).</sub>
+
+### Mikromenü und Taschenleiste
+
+**Was es macht:** Das Mikromenü sind die kleinen Knöpfe für Charakter, Talente, Quests und so weiter. BoroUI kann sie selbst zeichnen. Die Taschenleiste ist die Reihe deiner Taschen unten rechts.
+
+**Wo du es einstellst:** Mikromenü und Taschen (Micro menu and bags).
+
+**Die wichtigsten Einstellungen:** Stil „Eine Leiste“, „Kacheln“ oder „Nur Symbole“; waagerecht oder senkrecht; Porträt am Charakterknopf; Blizzards Symbole statt BoroUIs Zeichen; erst bei Maus darüber; Taschenleiste ausblenden (Taschen öffnest du weiter mit B).
+
+**Gut zu wissen:** Ein Klick läuft immer durch Blizzards eigenen Knopf. Das ist nötig, damit das Spiel nichts blockiert.
+
+<sub>**Für Claude:** `BoroUI/Modules/MicroMenu/MicroMenu.lua`, `BoroUI/Skins/BagBar.lua`; Seite `MicroPage.lua`. Config `micromenu` (`style` = `bar`/`buttons`/`icons`, `orient`, `portrait`, `blizzard`, `fade`), `hide.bagBar`.</sub>
+
+### Chat
+
+**Was es macht:** Gestaltet Blizzards Chatfenster und kann Teile davon ausblenden. Dazu ein Kopierfenster.
+
+**Wo du es einstellst:** Chat.
+
+**Die wichtigsten Einstellungen:** Hintergrund (Karte, nur Kopf, Verlauf); Knöpfe und Reiter zeigen oder ausblenden; Eingabezeile oben oder unten; Schriftgröße, Zeitstempel, Verblassen des Textes; Flüstern im Chat oder eigener Reiter.
+
+**Gut zu wissen:** `/boro copy` öffnet die letzten Zeilen zum Markieren und Kopieren. Ist Chattynator geladen, zeichnet dieses den Chat, BoroUI gestaltet nur sein Aussehen.
+
+<sub>**Für Claude:** `BoroUI/Skins/Chat.lua`, `ChatParts.lua`, `ChatCard.lua`, `ChatCopy.lua`, `Chattynator.lua`; Seite `ChatPage.lua`. Config `chatskin`.</sub>
+
+### Infoleiste
+
+**Was es macht:** Eine Leiste mit Gold, freien Taschenplätzen, Haltbarkeit, Freunden, Gilde, Latenz und mehr. Sie ist am Anfang **aus**.
+
+**Wo du es einstellst:** Infoleiste (Info bar), Schalter „Infoleiste zeigen“.
+
+**Die wichtigsten Einstellungen:** welche Felder; Schrift und Größe; waagerecht oder senkrecht; Hintergrund; Uhr 12 oder 24 Stunden.
+
+**Gut zu wissen:** Rot heißt: Taschen voll, Rüstung unter 25 % oder Latenz über 400 ms.
+
+<sub>**Für Claude:** `BoroUI/Modules/Hud/InfoBar.lua`, Felder aus `Minimap/Fields*.lua`; Seite `HudPage.lua`. Config `infobar`.</sub>
+
+### Gruppen-Knopf (Raid-Werkzeuge)
+
+**Was es macht:** In einer Gruppe erscheint ein Knopf „Gruppe“ oder „Raid“ mit Mitgliederzahl und Rollen. Ein Klick öffnet eine Karte: Bereitschaftscheck, Rollenabfrage, Countdown, in Raid oder Gruppe umwandeln, Weltmarkierungen.
+
+**Wo du es einstellst:** Gruppe und Raid, Abschnitt „Gruppen-Lasche“ (Group tab). Ausschalten bringt nach dem Neuladen Blizzards Lasche zurück.
+
+**Gut zu wissen:** Manche Knöpfe darf nur der Leiter oder sein Helfer benutzen. Die Rollenabfrage ist im Moment ein offener Punkt, siehe unten.
+
+<sub>**Für Claude:** `BoroUI/Modules/RaidControl/` (`RaidControl.lua`, `Card.lua`), Config `raidcontrol`.</sub>
+
+### Fenster von Blizzard und anderen Addons (Skins)
+
+Skin heißt: nur ein anderes Aussehen, die Funktion bleibt gleich.
+
+**Was es macht:** Fast alle Fenster von Blizzard bekommen das BoroUI-Aussehen: Charakter, Talente, Zauberbuch, Taschen, Bank, Händler, Post, Quests, Gespräche, Weltkarte, Gruppensuche, Gilde, Kalender, Berufe, Auktionshaus, Einstellungen, Dialoge, Beute und mehr. Auch viele Addons: Questie, Details!, BigWigs, Baganator, Chattynator, Leatrix Maps, BugSack, RestedXP und weitere.
+
+**Wo du es einstellst:**
+- Blizzards Fenster (Blizzard's windows): jedes Fenster einzeln an oder aus, mit Filter. Befehl: `/boro skins`.
+- Charakter und Talente (Character and talents): neuer Aufbau des Charakterfensters, Design „Bühne“, Gegenstandsstufe und Qualitätsrand, Betrachten-Fenster, Talentfenster mit Übersicht.
+- Aussehen für alles (Look of everything): Schriften, Kontur, Akzentfarbe, Deckkraft, Ecken, „Stil der Fenster“ (Wie bisher oder Plakat), dunkle Questtexte.
+- `/boro skin add`: Das Fenster unter der Maus bekommt den Skin, auch aus fremden Addons.
+
+**Außerdem:** Blizzards Fenster lassen sich mit der Maus verschieben und merken sich ihren Platz (`/boro windows reset`, `/boro windows mod shift`). Das eigene **Beutefenster** stellst du unter **Komfort** ein.
+
+**Gut zu wissen:** An- und Ausschalten wirkt meist nach dem Neuladen. Geschützte Fenster ändert BoroUI nur außerhalb des Kampfes. Unter Blizzards Fenstern gibt es auch „Baganator: im Titel nur den Vornamen zeigen“.
+
+<sub>**Für Claude:** `BoroUI/Skins/` (je Datei ein Fenster oder eine Gruppe, Helfer `Common.lua`, `Window.lua`), Liste und Namen `Modules/Skins/Labels.lua`, `Modules/WindowMover/`, `Media/Banner.lua` (Plakat-Fahne). Config `skins`, `skinLook`, `look`, `windows`, `character`.</sub>
+
+### Weltkarte
+
+**Was es macht:** Zeigt auf der großen Karte Eingänge zu Dungeons und Raids, Namen der Nachbargebiete, Flugpunkte und Reisewege, deine Notizen und Koordinaten.
+
+**Wo du es einstellst:** Weltkarte (World map).
+
+**Die wichtigsten Einstellungen:** was gezeigt wird, Größe der Schilder und der kleinen Karte, Notizen an oder aus.
+
+**Gut zu wissen:**
+- Alt+Klick auf die Karte setzt eine Notiz. `/boro note <Text>` setzt eine an deinem Standort. Notizen gelten für das ganze Konto.
+- `/boro way 45.2 61.8` setzt einen Wegpunkt, `/boro way clear` entfernt ihn.
+- Ist Leatrix Maps geladen, zeichnet BoroUI manches nicht doppelt.
+
+<sub>**Für Claude:** `BoroUI/Modules/WorldMap/`, Seite `WorldMapPage.lua`, Skins `WorldMap.lua`, `OpenMap.lua`. Config `worldmap`.</sub>
+
+### Komfort: Händler, Lehrer, Gespräch
+
+**Was es macht:** Kleine Helfer bei Händlern und NPCs.
+
+**Wo du es einstellst:** Komfort (Comfort).
+
+**Die wichtigsten Einstellungen:** Knopf „Plunder verkaufen“ oder automatisch verkaufen (Plunder = graue Gegenstände); automatisch reparieren (auf Wunsch aus der Gildenbank); Gespräch mit den Tasten 1 bis 9 und 0 wählen; „Alles lernen“ beim Klassenlehrer; eigenes Beutefenster, auch an der Maus; Skin für die Würfelrahmen.
+
+Dazu der **Ruhemodus** (Rest mode): Außerhalb des Kampfes werden BoroUIs Teile durchscheinend. Ein Ziel oder die Maus holt sie zurück. Er ist am Anfang aus.
+
+<sub>**Für Claude:** `BoroUI/Modules/Npc/`, `Modules/Loot/Loot.lua`, `Modules/Hud/RestMode.lua`; Seiten `ComfortPage.lua`, `NpcSection.lua`. Config `npc`, `restmode`.</sub>
+
+### Verschieben und Bearbeitungsmodus
+
+**Was es macht:** Im Bearbeitungsmodus ziehst du alle Teile von BoroUI an ihren Platz. Jedes hat einen Griff (engl. Mover), also einen Rahmen mit Namen.
+
+**Wo du es einstellst:** `/boro unlock`, oder auf den Seiten der Knopf „Verschieben“ (Move). Auch **Allgemein** hat einen Abschnitt „Bearbeitungsmodus“.
+
+**Bedienung:**
+- Ziehen verschiebt. Umschalt beim Ziehen schaltet das Einrasten aus.
+- Klick wählt ein Teil (goldener Rand) und öffnet ein kleines Einstellfeld daneben.
+- Pfeiltasten: 1 Pixel, mit Umschalt 10. Taste H blendet einen Griff aus.
+- Oben ist eine Leiste mit Raster, Einrasten, **Speichern** und **Verwerfen**.
+- Im Menü der Leiste: „Plätze zurücksetzen“ und **Für diesen Bildschirm anordnen** (Arrange for this screen).
+
+**Gut zu wissen:**
+- Im Kampf pausiert der Modus.
+- BoroUI hat seine eigene Bearbeitung. Die Plätze in Blizzards Edit Mode fasst BoroUI nicht an, außer beim Damage Meter und wo du es ausdrücklich wählst (z. B. „In Blizzards Layout schreiben“).
+- Plätze können je Edit-Mode-Layout verschieden sein (`/boro layouts` zeigt sie).
+
+<sub>**Für Claude:** `BoroUI/Core/Mover*.lua`, `Edit*.lua`, `Holder.lua`; `BoroUI_Options/Modules/Options/EditBar.lua`, `QuickSettings.lua`. Config `movers`, `moverOptions`, `moverLayouts`, `holders`. `Core/` nur durch die dafür vorgesehenen Agenten ändern.</sub>
+
+### Profile und Basisprofile
+
+**Was es macht:** Ein Profil speichert alle Einstellungen und Plätze. Jeder Charakter nutzt eines. Basisprofile sind fertige Vorlagen.
+
+**Wo du es einstellst:** Profile (Profiles).
+
+**Die wichtigsten Einstellungen:**
+- **Dieses Profil** (This profile): umbenennen, zurücksetzen, neu anlegen (als Kopie oder leer).
+- **Sicherungen** (Backups): BoroUI legt vor Zurücksetzen, Kopieren und Import eine Kopie an. Höchstens fünf je Profil. Du kannst sie zurückholen.
+- **Wechseln und kopieren** (Switch and copy).
+- **Profil je Spezialisierung:** Beim Wechsel bietet BoroUI das passende Profil an.
+- **Import und Export** (Import and export): ein Profil als Text (beginnt mit `BORO1:`) weitergeben oder einfügen.
+- **Basisprofile** (Base profiles): **Tank**, **Schaden**, **Heiler**, **Plakat 1**, **Plakat 2**.
+
+| Basisprofil | Für wen |
+|---|---|
+| Tank | Bedrohung an allen Fenstern, alle Debuffs am Ziel, Bossfenster |
+| Schaden | Schlanke Fenster, deine Debuffs am Ziel, Zauberleisten für Ziel und Fokus |
+| Heiler | Spieler und Ziel über der Gruppe, Raid als Raster, entfernbare Debuffs markiert |
+| Plakat 1 | Große Zahlen neben kräftigen schrägen Balken, für breite Bildschirme (Profil heißt „Plakat“) |
+| Plakat 2 | Sehr große Zahlen über feinen Strichen, große Aktionsknöpfe, dein Meter-Balken in Gold |
+
+![Vorlage Plakat 1](handbuch/bilder/vorlage-plakat1.png)
+*Plakat 1 auf einem Bildschirm mit 2560 × 1440. Die Minimap ist rechteckig.*
+
+![Vorlage Plakat 2](handbuch/bilder/vorlage-plakat2.png)
+*Plakat 2 auf demselben Bildschirm. Der Spielerbalken ist etwa 14 % der Breite.*
+
+**Gut zu wissen:**
+- Die Plakat-Vorlagen legen ein **neues** Profil an. Dein jetziges bleibt.
+- Sie setzen nicht: Platz und Größe von Blizzards Meter, das Einschalten weiterer Leisten in den Spieloptionen, fremde Addons und Spieleinstellungen.
+- Wählst du Tank, Schaden oder Heiler, stellt BoroUI auch Blizzards Damage Meter an (wenn Details! nicht da ist) und gibt Details! und Questie passende Plätze.
+- Auf einem schmaleren Bildschirm schiebt BoroUI Teile eines Basisprofils auseinander. „Für diesen Bildschirm anordnen“ wiederholt das.
+
+<sub>**Für Claude:** `BoroUI_Options/Modules/Welcome/` (`Welcome.lua` mit `W.PRESETS`, `StartProfile.lua`, `StartHealer.lua`, `StartPoster.lua`, `StartPoster2.lua`), `BoroUI/Core/Profiles.lua`, `Backups.lua`, `MoverFit.lua`; Seiten `ProfilesPage.lua`, `ProfileBackups.lua`. Gespeichert in `BorometerDB`.</sub>
+
+### Allgemein
+
+**Wo:** Allgemein (General).
+
+Größe der ganzen Oberfläche (UI-Skalierung, UI scale: Blizzards Regler, pixelgenau oder fester Wert), Sprache („Wie das Spiel“), Größe des Einstellungsfensters, Bearbeitungsmodus, Blizzards Teile (was BoroUI ausblendet) sowie Befehle und Diagnose.
+
+<sub>**Für Claude:** `BoroUI/Modules/UIScale/`, `Options/GeneralPage.lua`, `ToolsPage.lua`, `BlizzardPage.lua`. Config `uiscale`, `general`, `hide`.</sub>
+
+## Das Design
+
+**Glühendes Metall:** dunkle, warme Flächen wie Bronze, helle Schrift und ein Bernstein-Gold, das wenig vorkommt. Schriften: **Anton** für Zahlen und Überschriften, **Source Sans 3** für Text.
+
+**Die Glut-Regel:** Gold bedeutet etwas. Es steht nur auf
+1. Zahlen,
+2. der Auswahl (was gerade gewählt ist),
+3. dem einen „heißen“ Knopf, der dich weiterbringt.
+
+Zwei bestellte Ausnahmen:
+- Die schräge Fahne im Plakat-Stil (am Fenstertitel und am Tooltip) hat eine schmale goldene Kante. Beim Tooltip wird sie ab ungewöhnlichen (grünen) Gegenständen zur Qualitätsfarbe.
+- „Eigene Zeile in Gold“ im Damage Meter füllt deinen Balken golden (nur im Zeilen-Design Plakat).
+
+**Plakat + Klinge:** Keine Kästen, große Zahlen, schräge Schnitte wie eine Klinge. Es gibt zwei Spielarten:
+- **Plakat 1:** kräftiger Balken, Zahl daneben, Name im Balken.
+- **Plakat 2:** sehr große Zahl oben, Name und Klasse darunter, Leben als feiner Strich.
+
+Dazu passend: Zauberleiste, Gruppe, Raid (eigene Kacheln), Meter-Zeilen, schräge Aktionsknöpfe und Buffs, Tooltip, XP als Linie, schräge Minimap, Quest-Tracker und Fensterstil. Jedes lässt sich einzeln ein- und ausschalten.
+
+## Wenn etwas nicht stimmt
+
+1. **Fehler sichtbar machen:** `/console scriptErrors 1`. Dann zeigt das Spiel Fehlermeldungen an. Ausschalten mit `0`.
+2. **Neu laden:** `/rl` oder `/reload`. Bei neuen Bilddateien das Spiel ganz neu starten.
+3. **Bericht kopieren:** `/boro status`. Er enthält Version, Spiel, Auflösung, Module, Einstellungen und letzte Fehler, ohne Namen.
+4. **Nur die Plätze sind falsch:** `/boro resetpos` (zweimal) oder „Für diesen Bildschirm anordnen“.
+5. **Einstellungen sind durcheinander:** Unter Profile eine **Sicherung** zurückholen. Sonst `/boro reset` (zweimal). Das setzt das Profil auf die Vorgaben zurück.
+6. **Ein Teil stört:** auf der Übersicht ausschalten oder `/boro module <Name> off` (`/boro modules` listet die Namen).
+
+**Was BoroUI bewusst nicht anfasst:**
+- Blizzards eigene Plätze im Edit Mode (außer beim Damage Meter und wo du es selbst wählst).
+- Fremde Addons: nur Aussehen, und ein paar Plätze bei der Wahl eines Basisprofils (Details!, Questie).
+- Spieleinstellungen (CVars, das sind versteckte Schalter des Spiels): nur wenige und nur wenn du es wählst oder ein Teil sie braucht, z. B. das Meter beim Basisprofil, Dungeoneingänge auf der Karte, Chat-Schalter und der Kontrast der Questtexte.
+- Deine Tastenbelegung.
+
+## Wörterbuch
+
+- **Skin:** nur ein neues Aussehen für ein Fenster, die Funktion bleibt.
+- **Profil:** ein gespeicherter Satz aller Einstellungen und Plätze.
+- **Mover (Griff):** der Rahmen, mit dem du ein Teil im Bearbeitungsmodus verschiebst.
+- **Kampfsperre:** Im Kampf erlaubt das Spiel Addons nicht, bestimmte Fenster zu ändern. BoroUI holt es nach dem Kampf nach.
+- **Geheime Werte:** Im Kampf darf ein Addon manche Zahlen anzeigen, aber nicht lesen oder damit rechnen.
+- **Aura:** ein Buff (gut) oder Debuff (schlecht) auf einer Figur.
+- **Edit Mode:** Blizzards eigener Bearbeitungsmodus für seine Fenster.
+- **Taint:** Wenn ein Addon etwas von Blizzard „anfasst“ und das Spiel danach eine Aktion blockiert („Aktion blockiert“).
+
+## Stand und offene Punkte
+
+**Stand: 29.12.2026.** Version 0.1.0 (in Arbeit).
+
+**Noch nicht im Spiel geprüft** (Auswahl, Einzelheiten in `docs/RECHERCHE.md` und `CHANGELOG.md`):
+- Die Plakat-Teile der Stufe 2 und die zuletzt geänderten Plakat-Vorlagen (kleinere Maße, rechteckige Minimap, neue Plätze). Plakat 2 in Gruppe und Einheitenfenstern.
+- Fensterstil Plakat, Plakat-Tooltip, schräge Aura-Symbole, XP als Linie, schräger Quest-Tracker und Minimap.
+- Die neuen Designer (Einheitenfenster, Zauberleisten, Zeilen), das eigene Beutefenster und das eigene Mikromenü, der neue Talent-Reiter, der Bearbeitungsmodus.
+- Viele ältere Skins. Die Punkte stehen Abschnitt für Abschnitt in `docs/RECHERCHE.md`.
+
+**Bekannte offene Wünsche:**
+- Die Rollenabfrage (Role Check) reagiert nicht.
+- Offene Frage: Sollen neutrale Ziele im Kampf rot werden?
+- Die Kachel „Action bars“ der Übersicht sagt wenig aus.
+- Die Fahne im Seitenkopf der Einstellungen geht auf dunklem Grund unter.
