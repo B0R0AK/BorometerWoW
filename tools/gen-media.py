@@ -185,6 +185,8 @@ for CAP, tag in ((128, ""), (64, "-64"), (32, "-32")):
     n = CAP * 8
     yy, xx = (np.mgrid[0:n, 0:n] + 0.5) / n
     solid = (xx >= LEAN * (1 - yy)).reshape(CAP, 8, CAP, 8).mean(axis=(1, 3))
+    # The outer column stays empty: the game repeats it beside the bar, and a heal past the end would show as a line.
+    solid[:, 0] = 0
     for corner, pic in (("tl", solid), ("bl", solid[::-1]), ("tr", solid[:, ::-1]), ("br", solid[::-1, ::-1])):
         write_shape("uf-cut-%s%s.tga" % (corner, tag), pic)
 print("wrote uf-cut-*.tga")

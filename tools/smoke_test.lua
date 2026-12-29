@@ -40028,7 +40028,9 @@ do
                 -- Heals and shield are drawn from under the bar before them, their real bars are clear.
                 for i, b in ipairs({ f.myHeal, f.otherHeal, f.absorb }) do
                     local tail = f.slantKit.tail[i]
-                    assert(tail.shown and b.color[4] == 0 and masks(tail) == 2 and tail.points[2][2] == fill(b), key .. ": tail " .. i)
+                    assert(tail.shown and b.color[4] == 0 and masks(tail) == 3 and tail.points[2][2] == fill(b), key .. ": tail " .. i)
+                    -- Cut at the bar's start as well, or it shows as a green triangle beside an empty bar.
+                    assert(tail.masks[f.slantKit.masks.health2], key .. ": tail " .. i .. " ends with the bar")
                 end
             end
         end)

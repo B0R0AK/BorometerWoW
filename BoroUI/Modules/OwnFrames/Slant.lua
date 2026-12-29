@@ -187,7 +187,7 @@ end
 
 -- Heals and shield begin where the health ends, at a slant. Each is drawn by a texture that starts a
 -- little earlier, under the bar before it; the real bar only moves its end and stays invisible.
-local function tail(f, kit, plan, far, g)
+local function tail(f, kit, plan, start, far, g)
     local near, away = g.mirror and "RIGHT" or "LEFT", g.mirror and "LEFT" or "RIGHT"
     local lean, prev = Slant.Lean(g.health) * (g.mirror and 1 or -1), f.health
     kit.tail = kit.tail or {}
@@ -206,7 +206,8 @@ local function tail(f, kit, plan, far, g)
             t:ClearAllPoints()
             t:SetPoint("TOP" .. near, prev:GetStatusBarTexture(), "TOP" .. away, lean, 0)
             t:SetPoint("BOTTOM" .. away, b:GetStatusBarTexture(), "BOTTOM" .. away, 0, 0)
-            plan[t] = { Slant.Tip(kit, "tail" .. i, b, g.health, g.mirror), far }
+            -- The start mask too: at no health the texture would stand out of the bar as a triangle.
+            plan[t] = { Slant.Tip(kit, "tail" .. i, b, g.health, g.mirror), far, start }
             prev = b
         end
     end
@@ -225,7 +226,7 @@ local function cutFrame(f)
     end
     for _, t in ipairs({ f.health:GetStatusBarTexture(), f.health.shade[1], f.health.shade[2], f.health.shade[4],
         f.healAbsorb:GetStatusBarTexture() }) do plan[t] = filled end
-    tail(f, kit, plan, far, g)
+    tail(f, kit, plan, near, far, g)
     -- The colours of a debuff to remove (DispelGlow.lua) and of a chosen buff (BuffTint.lua).
     for _, t in pairs(OF.DispelGlow and not f.stage and OF.DispelGlow.Washes(f) or {}) do plan[t] = t.onFill and filled or ends end
     for _, b in ipairs(f.buffTint and f.buffTint.buttons or {}) do plan[b.bmFill], plan[b.bmWash] = filled, ends end
