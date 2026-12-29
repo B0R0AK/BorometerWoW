@@ -11,7 +11,7 @@ local EDGE, GAP = 10, 4  -- as in InfoBar.lua
 -- Number and unit of a field; what is not here shows its name.
 local SAMPLES = { coords = { "42.1  63.8" }, fps = { "120", "fps" }, latency = { "24", "ms" }, gold = { "12.4k", "g" },
     bags = { "38", "Taschen" }, durability = { "86", "%" }, reset = { "5", "h" }, calendar = { "1" }, friends = { "7", "Freunde" },
-    guild = { "23", "Gilde" }, ilvl = { "684", "Gst." }, xp = { "64", "%" }, memory = { "48", "MB" }, volume = { "70", "%" } }
+    guild = { "23", "Gilde" }, ilvl = { "684", "Gst." }, xp = { "64", "%" }, memory = { "48", "MB" }, volume = { "70", "%" }, fight = { "4.1K", "DPS" } }
 
 -- An invented value and its unit; without one the field's name.
 function V.Sample(key)

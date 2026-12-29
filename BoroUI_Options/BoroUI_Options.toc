@@ -23,6 +23,7 @@ Modules\Options\SizeSteps.lua
 Modules\Options\SizeRows.lua
 Modules\Options\QuickSettings.lua
 Modules\DamageMeterSkin\LayoutOptions.lua
+Modules\FightReport\Options.lua
 Modules\DamageMeterSkin\Options.lua
 Modules\DamageMeterSkin\RowStage.lua
 Modules\DamageMeterSkin\RowDesigner.lua

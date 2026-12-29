@@ -510,7 +510,7 @@ local SAME = {
     { "edit mode", "editmode", "bearbeitungsmodus", "verschiebemodus", "verschieben", "bewegen", "move" },
     { "font", "schrift", "schriftart" }, { "scale", "skalierung", "größe", "size" },
     { "profile", "profil", "import", "export" }, { "xp", "experience", "erfahrung", "erfahrungsbalken" },
-    { "meter", "dps", "damage meter", "recount", "schadensmeter" },
+    { "meter", "dps", "damage meter", "recount", "schadensmeter", "kampfbericht", "fight report" },
     { "action bars", "actionbars", "aktionsleisten" }, { "cooldowns", "cooldown", "abklingzeit" },
     { "keybinds", "hotkeys", "keybinding", "tastenbelegung", "tastenkürzel" },
     { "quests", "quest tracker", "questlog", "objectives" }, { "vendor", "merchant", "händler" },

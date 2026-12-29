@@ -297,6 +297,11 @@ Modules\Minimap\FieldMore.lua
 Modules\Hud\InfoBar.lua
 Modules\Hud\LayoutPresets.lua
 Modules\Hud\RestMode.lua
+Modules\FightReport\FightReport.lua
+Modules\FightReport\Reader.lua
+Modules\FightReport\Store.lua
+Modules\FightReport\Card.lua
+Modules\FightReport\History.lua
 Modules\Minimap\Zone.lua
 Modules\Minimap\Ping.lua
 Modules\Minimap\North.lua

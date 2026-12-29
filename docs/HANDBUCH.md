@@ -50,6 +50,8 @@ Du tippst sie in den Chat.
 | `/boro pick` | Ein Teil auf dem Bildschirm anklicken und seine Einstellungen öffnen |
 | `/boro <Seite> [Bereich]` | Eine Seite direkt öffnen, z. B. `/boro chat input` |
 | `/boro scale <0.3-1\|auto\|off>` | Größe der ganzen Oberfläche. `auto` = pixelgenau, `off` = Blizzards Regler |
+| `/boro fight` | Karte des letzten Kampfs zeigen oder schließen (auch `/boro kampf`) |
+| `/boro history` | Verlauf der gespeicherten Kämpfe (auch `/boro verlauf`) |
 | `/boro status` | Bericht für eine Fehlermeldung, ohne Namen |
 | `/boro resetpos` | Alle Plätze zurücksetzen (zweimal eingeben) |
 | `/boro reset` | Profil zurücksetzen, lädt neu (zweimal eingeben) |
@@ -210,6 +212,37 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 - Eine frühere Auswertung als „Glutring“ nach dem Kampf wurde am 01.12.2026 entfernt.
 
 <sub>**Für Claude:** `BoroUI/Modules/DamageMeterSkin/` (`DamageMeterSkin.lua`, `Entries.lua`, `RowDesign.lua`, `Poster.lua`), Seite `BoroUI_Options/Modules/DamageMeterSkin/`. Config `meter` (`barCut`, `selfGold`, `row`, `corner`, `visibility`, `before`). Taint-Regeln (kein Schreiben in Blizzard-Tabellen) stehen in `docs/ARCHITEKTUR.md`.</sub>
+
+### Kampfbericht
+
+**Was es macht:** Nach jedem Kampf merkt sich BoroUI deine eigenen Zahlen aus Blizzards Damage Meter. Eine **Karte** zeigt einen Kampf, der **Verlauf** (Fight history) alle gespeicherten Kämpfe gegen denselben Gegner. Beides öffnet sich nicht von selbst.
+
+**So öffnest du es:**
+- `/boro fight` zeigt die Karte des letzten Kampfs, `/boro history` den Verlauf. Noch einmal eingeben schließt.
+- Die Knöpfe „Letzten Kampf zeigen“ (Show last fight) und „Verlauf öffnen“ (Open history) in den Einstellungen.
+- Das Feld „Letzter Kampf“ (Last fight) für Infoleiste oder Minimap: Klick öffnet die Karte, Rechtsklick den Verlauf. Es ist aus, bis du es einschaltest.
+
+![Karte eines Kampfs und Verlauf](handbuch/bilder/kampfbericht.png)
+*Links die Karte, rechts der Verlauf.*
+
+**Was auf der Karte steht:** dein Schaden pro Sekunde (bei Heilern die Heilung), dein Platz in der Gruppe, der Vergleich mit dem Kampf davor und deinem Bestwert, fünf Zahlen, deine vier stärksten Zauber und der stärkste vermeidbare Schaden. Ein Klick auf die Karte öffnet den Verlauf. Ein Klick auf eine Zeile im Verlauf zeigt die Karte dieses Kampfs.
+
+**Wo du es einstellst:** Damage Meter, Abschnitt „Kampfbericht“ (Fight report).
+
+**Die wichtigsten Einstellungen:**
+- Kämpfe lesen und speichern: an oder aus, gilt sofort.
+- **Mindestdauer** (Shortest fight): Kürzere Kämpfe werden nicht gespeichert, Vorgabe 20 Sekunden.
+- **Karte nach dem Kampf von selbst zeigen** (Show the card by itself after a fight): Vorgabe aus. Dazu, wie lange sie steht (12 Sekunden) und ob immer, nur in Gruppe oder nur allein. Die Maus auf der Karte hält sie fest.
+- **Verlauf leeren** (Clear history): zweimal klicken.
+
+**Gut zu wissen:**
+- Eine Karte, die du selbst öffnest, bleibt stehen, bis du sie schließt (Escape oder ×) oder ein Kampf beginnt.
+- Gespeichert werden je Charakter 60 Gegner mit je 30 Kämpfen, die ältesten fallen weg. Namen anderer Spieler speichert BoroUI nicht.
+- Gelesen wird erst nach dem Kampf. Bleiben die Zahlen dann geheim, gibt es für diesen Kampf keinen Eintrag.
+- Der Platz fehlt, wenn du allein bist oder die Zahlen der anderen geheim sind.
+- Blizzards Damage Meter muss in den Spieloptionen an sein, sonst zählt niemand mit.
+
+<sub>**Für Claude:** `BoroUI/Modules/FightReport/` (`FightReport.lua` Ablauf, `Reader.lua` Lesen, `Store.lua` Speicher, `Card.lua`, `History.lua`), Abschnitt `BoroUI_Options/Modules/FightReport/Options.lua`. Config `fightreport` (`card`, `minTime`, `showTime`, `where`), Daten in `BorometerDB.fightReports`, Platz `FightReport`.</sub>
 
 ### Minimap
 
@@ -483,6 +516,7 @@ Dazu passend: Zauberleiste, Gruppe, Raid (eigene Kacheln), Meter-Zeilen, schräg
 - Die Plakat-Teile der Stufe 2 und die zuletzt geänderten Plakat-Vorlagen (kleinere Maße, rechteckige Minimap, neue Plätze). Plakat 2 in Gruppe und Einheitenfenstern.
 - Fensterstil Plakat, Plakat-Tooltip, schräge Aura-Symbole, XP als Linie, schräger Quest-Tracker und Minimap.
 - Die neuen Designer (Einheitenfenster, Zauberleisten, Zeilen), das eigene Beutefenster und das eigene Mikromenü, der neue Talent-Reiter, der Bearbeitungsmodus.
+- Der Kampfbericht: wann Blizzard die Zahlen nach dem Kampf freigibt, Platz in der Gruppe, Namen der Gegner in Instanzen.
 - Viele ältere Skins. Die Punkte stehen Abschnitt für Abschnitt in `docs/RECHERCHE.md`.
 
 **Bekannte offene Wünsche:**

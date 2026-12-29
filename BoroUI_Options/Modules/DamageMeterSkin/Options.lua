@@ -14,7 +14,8 @@ local ALL, OWN = { "1" }, { "2", "3" }
 -- Areas of the older page and what they are now.
 local PLACES = { general = { "1", "Vorlage" }, rows = { "1", "Zeilen" }, head = { nil, "Kopf" }, window = { nil, "Fenster" },
     breakdown = { "1", "Aufschlüsselung" }, link = { "1", "Größe und Platz" }, details = { "1", "Details" },
-    blizzard = { "1", "Blizzards Layout" }, visibility = { "1", "Verhalten" } }
+    blizzard = { "1", "Blizzards Layout" }, visibility = { "1", "Verhalten" },
+    fight = { "1", "Kampfbericht" } }
 local page
 
 local function cfg() return ns.Config:Get("meter") end
@@ -55,6 +56,7 @@ Options.DetailsLoaded = D_LOADED
 
 -- Mover ids to picks.
 function Options.AreaOf(id)
+    if id == "FightReport" then return "fight" end
     if id == "Holder_meter" and not D_LOADED() then return "1" end
 end
 
@@ -328,6 +330,7 @@ local function build()
     if details then
         s.section("Details")
         buildDetails(s, f)
+        ns.FightReportOptions.Card(s, f)
         s.text("Größe, Zeilen, Inhalt, Schriftgrößen und Fenster stellst du in Details' eigenen Optionen ein (/details). "
             .. "Blizzards Meter-Einstellungen sind ausgeblendet, solange Details läuft.")
     else
@@ -340,6 +343,7 @@ local function build()
         buildWindow(s, f, onChange)
         buildTexts(s, f, onChange)
         ns.MeterLayoutOptions.Card(s, f)
+        ns.FightReportOptions.Card(s, f)
         s.section("Details")
         s.more(true)
         f.detailsNote = s.text("Details läuft gerade nicht; die Knöpfe hier wirken erst mit diesem Addon.")

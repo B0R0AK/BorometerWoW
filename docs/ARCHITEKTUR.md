@@ -66,6 +66,7 @@ Borometer/                das Addon (wird gezippt)
     Loot/                 eigenes Beutefenster statt Blizzards LootFrame (Loot.lua); Schalter ist der Skin „Beute“
     Npc/                  Helfer an Händler, Lehrer, Beute und Gespräch: Plunder verkaufen (Junk.lua), reparieren (Repair.lua),
                           Beute an der Maus (LootMouse.lua), Gossip-Ziffern (GossipKeys.lua), Alles lernen (TrainAll.lua)
+    FightReport/          Kampfbericht: Karte und Verlauf aus C_DamageMeter nach dem Kampf (ungetestet im Spiel)
     DamageMeterSkin/      Blizzards DamageMeter im Borometer-Design (fertig, ungetestet im Spiel)
                           BlizzLayout.lua: die zwölf Meter-Einstellungen als Liste für Core/EditLayout.lua
     Data/                 Sitzung nach dem Kampf als Klartext-Snapshot (`ns.Data`), Teil von M02
@@ -535,6 +536,15 @@ Die zwölf Einstellungen aus `Enum.EditModeDamageMeterSetting` (der dreizehnte W
 - **Schalter** `meter.blizzWrite` (Standard aus, je Profil, additiv): aus → Zeilen sichtbar, gedimmt, ohne Wirkung. An → gesperrt bleibt bei offenem Edit Mode (`EditMode.Enter`/`Exit` über EventRegistry), im Kampf und bei aktivem Preset (`BL.Locked()` nennt den Grund, die Karte zeigt ihn). Änderungen werden gebündelt (ein `SaveLayouts` je 0,3 s); kommt in dieser Zeit eine Sperre, verfallen sie, nichts wird für später aufgehoben. Nach Blizzards Ereignis liest die Seite neu.
 - **Eigenes Layout** (`BL.CreateOwn`, Knopf unter Allgemein, nur bei aktivem Preset und Schalter an): Kopie des Presets als Konto-Layout „BoroUI“ hinter den Konto-Layouts, `SaveLayouts`, `C_EditMode.OnLayoutAdded(index, true, false)`, dieselbe Folge wie Blizzards `MakeNewLayout`.
 - `Modules/DamageMeterSkin/LayoutOptions.lua` baut die Zeilen (`LO.Card`, `LO.General`); `/boro meterlayout` (`BL.Report`) listet Layout, Sperre und die zwölf Werte. Offene Spielprüfungen: `docs/RECHERCHE.md` 37–41.
+
+### Kampfbericht: Karte und Verlauf (29.12.2026, `Modules/FightReport/`)
+
+- **Ablauf** (`FightReport.lua`): Nach `PLAYER_REGEN_ENABLED` (oder `ENCOUNTER_END`, wenn der Spieler vor dem Boss stirbt) liest `Reader.Read` nach 0,5 s die laufende Sitzung, höchstens achtmal im Abstand von 1 s; `DAMAGE_METER_*_UPDATED` stößt einen Versuch früher an. Im Kampf wird nichts gelesen. Ein neuer Kampf verwirft das Warten und schließt die Karte.
+- **Lesen** (`Reader.lua`): Jeder Wert läuft durch `ns.IsPlain`. `nil` heißt noch geheim (später noch einmal), `false` heißt nichts zu berichten. Eigene Zahlen sind Pflicht; sind nur die der anderen geheim, fehlt der Platz. Namen werden nur von Kreaturen gelesen (`sourceCreatureID`). Heiler (`ns.Spec.Role`) zählen nach Heilung, ohne Heilung nach Schaden.
+- **Speicher** (`Store.lua`): `BorometerDB.fightReports[ns.charKey][Schlüssel] = { name, heal, last, fights }`, außerhalb der Profile. Schlüssel: `e<Begegnung>` oder `c<Kreatur>` des meistgetroffenen Gegners, bei Heilung mit `h` am Ende, damit nie Heilung mit Schaden verglichen wird. Ein Kampf: `at, len, ps, done, heal, taken, kicks, deaths, rank, players, share, spells = { { ID, Menge } }` (höchstens 10), `avoid`. Grenzen: 30 Kämpfe je Gegner, 60 Gegner. Ohne Schlüssel bleibt der Kampf nur für die Karte im Arbeitsspeicher.
+- **Karte** (`Card.lua`): öffnet nur auf Wunsch (`/boro fight`, Einstellungen, Infofeld `fight`). `fightreport.card` (Vorgabe aus) lässt sie nach dem Kampf kommen; dann blendet eine Animationsgruppe sie aus. Die Zauber werden je Sekunde verglichen, sonst wäre ein längerer Kampf eine Änderung.
+- **Platz:** Element `FightReport` mit einem schmalen Halter (46 × 36), damit der meist leere Platz auf schmalen Schirmen nichts wegschiebt (`Core/MoverFit.lua`).
+- **Schalter:** `M.live` sagt `ModulesPage.lua`, dass das Modul ohne Neuladen an- und ausgeht.
 
 ### Taint am Damage Meter: Regeln und der Anker-Schutz (02.12.2026)
 Anlass: `DamageMeterEntry.lua:535: attempt to compare field 'specIconID' (a secret number value, while execution tainted by 'BoroUI')` beim Login, aus Blizzards Layout-Lauf (`EDIT_MODE_LAYOUTS_UPDATED` → `UpdateLayoutInfo` → `UpdateSystems`). Blizzards Meter-Code vergleicht geheime Werte; das darf er nur ungetaintet. Getaintet wird die Ausführung, sobald Blizzards Code einen Wert liest, den Addon-Code geschrieben hat: ein Feld, eine Globale.

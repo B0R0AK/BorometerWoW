@@ -38786,9 +38786,14 @@ local function short(f, least, most)
     ns.SettingsWindow.SetAll(false)
     for _, a in ipairs(#f.areas > 0 and f.areas or { {} }) do
         if a.key then f.SetArea(a.key) end
-        local n = 0
-        for _, c in ipairs(f.cells) do if c.shown and not c.isSub then n = n + 1 end end
-        assert(n >= least and n <= most, tostring(a.key) .. ": " .. n .. " rows")
+        -- The section "Kampfbericht" is a part of its own on the meter's page, with a limit of its own.
+        local n, fights = 0, 0
+        for _, c in ipairs(f.cells) do
+            if c.shown and not c.isSub then
+                if c.sec.key == "Kampfbericht" then fights = fights + 1 else n = n + 1 end
+            end
+        end
+        assert(n >= least and n <= most and fights <= 3, tostring(a.key) .. ": " .. n .. " rows")
     end
     if f.areas[1] then f.SetArea(f.areas[1].key) end
 end
@@ -41899,7 +41904,7 @@ do
     -- raid tiers or the party.
     local function counts(id)
         return not (id:find("^ActionBar[45678]$") or id == "ActionBar10" or id:find("^Holder_") and id ~= "Holder_chat" and id ~= "Holder_micromenu"
-            or id:find("^Unit_raid") or id == "Tooltip" or id == "VehicleLeave" or id == "InfoBar")
+            or id:find("^Unit_raid") or id == "Tooltip" or id == "VehicleLeave" or id == "InfoBar" or id == "FightReport")
     end
     -- The two screens in UIParent's units: 3840 x 1600 at 0.65 and 0.6, 2560 x 1440 at 0.64, 0.65 and 0.67.
     -- And a width between them.
@@ -42319,6 +42324,359 @@ do
         for k, v in pairs(saved) do o[k] = v end
         mm:Apply()
         assert(ok, err)
+    end)
+end
+
+-- Fight report ------------------------------------------------------------------------------------
+do
+    local M, L, NB = ns.FightReport, ns.L, "\194\160"
+    local C = ns.Theme.color
+    local Cfg = ns.Config
+    local ME = "Player-1-0000BORO"
+    -- What Blizzard's meter answers: a list per type, own spells per type.
+    local meter
+
+    local function player(amount, rest)
+        local src = { name = "Mira", sourceGUID = "Player-1-0000MIRA", classFilename = "MAGE", isLocalPlayer = false,
+            totalAmount = amount, amountPerSecond = amount / 100, sourceDisplayType = 1 }
+        for k, v in pairs(rest or {}) do src[k] = v end
+        return src
+    end
+    local function me(amount) return player(amount, { name = "Borok", sourceGUID = ME, classFilename = "WARRIOR", isLocalPlayer = true }) end
+    local function creature(id, name, amount)
+        return { name = name, sourceCreatureID = id, classFilename = "", isLocalPlayer = false, totalAmount = amount,
+            amountPerSecond = 1, sourceDisplayType = 2 }
+    end
+    -- A fight of five: 410K own damage of 1600K in 100 s.
+    local function fight(own)
+        own = own or 410000
+        return { len = 100, lists = {
+            DamageDone = { player(600000), me(own), player(300000), player(200000), player(90000), creature(9, "Wolf", 5000000) },
+            HealingDone = { player(551000), me(1200) }, DamageTaken = { me(88000) }, Interrupts = { me(3) },
+            Deaths = { me(1), player(1) }, EnemyDamageTaken = { creature(70, "Ogre", 10), creature(77, "Dragon", 900000) },
+        }, spells = {
+            DamageDone = { { spellID = 11, totalAmount = own * 0.5 }, { spellID = 12, totalAmount = own * 0.2 },
+                { spellID = 12, totalAmount = own * 0.1 }, { spellID = 13, totalAmount = own * 0.1 },
+                { spellID = 14, totalAmount = own * 0.06 }, { spellID = 15, totalAmount = own * 0.04 } },
+            HealingDone = { { spellID = 21, totalAmount = 1200 } },
+            AvoidableDamageTaken = { { spellID = 31, totalAmount = 2000 }, { spellID = 32, totalAmount = 14000 } },
+        } }
+    end
+    local reads = 0
+    local function kindOf(n) for k, v in pairs(Enum.DamageMeterType) do if v == n then return k end end end
+    local function api()
+        return {
+            IsDamageMeterAvailable = function() return true end,
+            GetAvailableCombatSessions = function() return { { sessionID = 1, name = "Session", durationSeconds = meter.len } } end,
+            GetCombatSessionFromType = function(_, kind)
+                assert(not S.inCombat, "nothing is read in combat")
+                reads = reads + 1
+                if meter.secret then return S.secret("session", "table") end
+                return { combatSources = meter.lists[kindOf(kind)] or {}, totalAmount = 1, maxAmount = 1, durationSeconds = meter.len }
+            end,
+            GetCombatSessionSourceFromType = function(_, kind, guid)
+                assert(not S.inCombat and guid == ME, "only the player's own spells, never in combat")
+                return { combatSpells = meter.spells[kindOf(kind)] or {}, totalAmount = 1, maxAmount = 1 }
+            end,
+        }
+    end
+    local function begin()
+        S.inCombat = true
+        S.fire("PLAYER_REGEN_DISABLED")
+    end
+    local function run(seconds)
+        for _ = 1, seconds do
+            S.clock = S.clock + 1
+            S.runTimers()
+        end
+    end
+    local function finish(what)
+        meter = what
+        S.inCombat = false
+        S.fire("PLAYER_REGEN_ENABLED")
+        run(1)
+    end
+    local function play(what) begin() finish(what) end
+    local function store() return (BorometerDB.fightReports or {})[ns.charKey] or {} end
+    local function card() local f = rawget(_G, "BoroUIFightCard") return f and f:IsShown() and f or nil end
+    local function window() local f = rawget(_G, "BoroUIFightHistory") return f and f:IsShown() and f or nil end
+    local function hooks(f, name) for _, h in ipairs(f.hooks) do if h[1] == name then h[2](f) end end end
+    local function slash(text) SlashCmdList.BOROMETER(text) end
+
+    local now
+    local function fightTest(name, fn)
+        test("fight report: " .. name, function()
+            local old = { C_DamageMeter, Enum.DamageMeterType, Enum.DamageMeterSessionType, Enum.DamageMeterSourceDisplayType,
+                rawget(_G, "time"), rawget(_G, "date"), UnitGUID, C_Spell, M.Reader.IsHealer, BorometerDB.fightReports, S.clock }
+            C_DamageMeter = api()
+            Enum.DamageMeterType = { DamageDone = 0, HealingDone = 2, Interrupts = 5, DamageTaken = 7, AvoidableDamageTaken = 8,
+                Deaths = 9, EnemyDamageTaken = 10 }
+            Enum.DamageMeterSessionType = { Overall = 0, Current = 1, Expired = 2 }
+            Enum.DamageMeterSourceDisplayType = { None = 0, Ally = 1, Enemy = 2 }
+            now = 1700000000
+            time = function() now = now + 60 return now end
+            date = os.date
+            UnitGUID = function() return ME end
+            C_Spell = { GetSpellName = function(id) return "Spell " .. id end }
+            M.Reader.IsHealer = function() return false end
+            BorometerDB.fightReports = nil
+            reads = 0
+            M.Clear()
+            local o = Cfg:Get("fightreport")
+            local saved = ns.Copy(o)
+            M:OnEnable()
+            local ok, err = pcall(fn, o)
+            S.inCombat = false
+            M.Clear()
+            M.History.Hide()
+            wipe(o)
+            for k, v in pairs(saved) do o[k] = v end
+            Cfg:SetModuleEnabled("FightReport", true)
+            C_DamageMeter, Enum.DamageMeterType, Enum.DamageMeterSessionType, Enum.DamageMeterSourceDisplayType = old[1], old[2], old[3], old[4]
+            time, date, UnitGUID, C_Spell = old[5], old[6], old[7], old[8]
+            M.Reader.IsHealer, BorometerDB.fightReports, S.clock = old[9], old[10], old[11]
+            assert(ok, err)
+        end)
+    end
+
+    fightTest("quiet by default, the slash command shows the last fight with its numbers", function()
+        local d = Cfg:Defaults("fightreport")
+        assert(d.card == false and d.minTime == 20 and d.showTime == 12 and Cfg:IsModuleEnabled("FightReport"), "defaults")
+        play(fight())
+        assert(not card() and #store().c77.fights == 1, "kept, but nothing opens by itself")
+        slash("fight")
+        local f = card()
+        assert(f and f.title.text == "Dragon" and f.meta.text == "1:40 · " .. L("%d Spieler"):format(5), "head: " .. f.meta.text)
+        assert(f.big.text == "4.1K" and f.kind.text == L("Schaden pro Sekunde"), "own value: " .. f.big.text)
+        assert(f.rank.text == L("Platz %d von %d · %d\194\160%% der Gruppe"):format(2, 5, 26), "creatures do not count: " .. f.rank.text)
+        assert(f.change.text == "" and f.spellHint.text == "" and f.rows[1].change.text == "", "nothing to compare with")
+        local v = f.values
+        assert(v.done.text == "410K" and v.heal.text == "1.2K" and v.taken.text == "88K" and v.kicks.text == "3" and v.deaths.text == "1", "five numbers")
+        assert(f.rows[1].name.text == "Spell 11" and f.rows[1].amount.text == "205K" and f.rows[2].amount.text == "123K" and #f.rows == 4, "strongest spells, pets added up")
+        assert(f.rows[1].color[1] == C.deep[1] and f.rows[1].amount.tc[1] == C.gold[1], "bronze bar, gold number")
+        assert(f.avoid.text == L("Vermeidbarer Schaden: %s durch „%s“"):format("14K", "Spell 32"), "avoidable")
+        slash("kampf")
+        assert(not card(), "the command closes it again")
+    end)
+
+    fightTest("a card opened by hand stays until it is closed or a fight begins", function()
+        play(fight())
+        slash("kampf")
+        local f = card()
+        assert(not f.fade.playing, "no fading")
+        run(60)
+        hooks(f, "OnEnter") hooks(f, "OnLeave")
+        assert(card() and not f.fade.playing, "still there")
+        local special = {}
+        for _, name in ipairs(UISpecialFrames) do special[name] = true end
+        assert(special.BoroUIFightCard and _G.BoroUIFightCard == f, "Escape closes it")
+        f.close.scripts.OnClick(f.close)
+        assert(not card(), "the button closes it")
+        slash("fight")
+        begin()
+        assert(not card(), "a fight closes it")
+        finish(fight(500000))
+        assert(not card(), "and it does not come back")
+    end)
+
+    fightTest("secret values: nothing kept, no error; plain later: kept", function()
+        local secret = fight()
+        secret.secret = true
+        play(secret)
+        run(30)
+        assert(next(store()) == nil and not M.Last(), "gave up quietly")
+        local tries = reads
+        run(30)
+        assert(reads == tries and tries <= 10, "a few tries only: " .. tries)
+        -- A single hidden number of the player's own is enough to wait.
+        local partly = fight()
+        partly.lists.DamageTaken[1].totalAmount = S.secret("taken", "number")
+        play(partly)
+        assert(next(store()) == nil, "own number hidden: nothing kept")
+        partly.lists.DamageTaken[1].totalAmount = 88000
+        S.clock = S.clock + 1
+        S.fire("DAMAGE_METER_CURRENT_SESSION_UPDATED")
+        assert(#store().c77.fights == 1, "the meter's own event reads it once it is plain")
+        -- Hidden numbers of others: no rank, the rest stays.
+        local others = fight(300000)
+        others.lists.DamageDone[1].totalAmount = S.secret("other", "number")
+        play(others)
+        local last = M.Last().fight
+        assert(last.done == 300000 and last.rank == nil and last.share == nil, "no rank guessed")
+        slash("fight")
+        assert(card().rank.text == "", "and none shown")
+    end)
+
+    fightTest("too short, not in the meter or the same session again: nothing is kept", function(o)
+        local short = fight()
+        short.len = 19
+        play(short)
+        assert(next(store()) == nil, "shorter than the setting")
+        o.minTime = 10
+        play(short)
+        assert(#store().c77.fights == 1, "the setting decides")
+        play(short)
+        assert(#store().c77.fights == 1, "the meter still shows the fight before")
+        local none = fight()
+        none.lists.DamageDone = { player(1000) }
+        play(none)
+        assert(#store().c77.fights == 1, "no damage of one's own")
+        -- An unknown enemy: a card, but no history.
+        local nobody = fight(200000)
+        nobody.lists.EnemyDamageTaken = {}
+        play(nobody)
+        assert(#store().c77.fights == 1 and M.Last().fight.done == 200000, "only remembered for the card")
+        slash("fight")
+        assert(card().title.text == "Session" and card().change.text == "", "with the meter's name")
+    end)
+
+    fightTest("the second fight is compared with the one before and the best", function()
+        play(fight(500000))
+        play(fight(400000))
+        play(fight(420000))
+        slash("fight")
+        local f = card()
+        assert(f.change.text == L("%s zum letzten Kampf hier · Bestwert %s"):format("+5" .. NB .. "%", "5.0K"), f.change.text)
+        assert(f.rows[1].change.text == "\226\136\1467" .. NB .. "%", "real minus sign: " .. f.rows[1].change.text)
+        assert(f.rows[1].change.tc[1] == C.dim[1], "no colour as a verdict")
+        assert(f.spellHint.text == L("zum Schnitt der letzten %d"):format(2), "says over how many")
+    end)
+
+    fightTest("a boss by its encounter, also when the player died before the end", function()
+        S.fire("ENCOUNTER_START", 1234, "Old King", 3, 5)
+        begin()
+        meter = fight()
+        S.inCombat = false
+        S.fire("PLAYER_REGEN_ENABLED")
+        run(3)
+        assert(reads == 0, "the boss fight goes on")
+        S.fire("ENCOUNTER_END", 1234, "Old King", 3, 5, 0)
+        run(1)
+        assert(#store().e1234.fights == 1 and store().e1234.name == "Old King" and not store().c77, "kept for the boss")
+        play(fight(300000))
+        assert(#store().c77.fights == 1, "the next fight is no boss fight")
+    end)
+
+    fightTest("a healer is measured by healing; without any by damage", function()
+        M.Reader.IsHealer = function() return true end
+        local f1 = fight()
+        f1.lists.HealingDone = { me(551000), player(200000) }
+        play(f1)
+        slash("fight")
+        local f = card()
+        assert(f.big.text == "5.5K" and f.kind.text == L("Heilung pro Sekunde"), "healing: " .. f.big.text)
+        assert(f.rank.text:find("1", 1, true) and f.rows[1].name.text == "Spell 21", "rank and spells by healing")
+        assert(store().c77h and not store().c77, "healing is never compared with damage")
+        local f2 = fight()
+        f2.lists.HealingDone = {}
+        play(f2)
+        assert(store().c77 and not M.Last().heal, "nothing healed: damage")
+    end)
+
+    fightTest("the store has limits and no names of players", function()
+        for i = 1, 33 do play(fight(100000 + i * 1000)) end
+        assert(#store().c77.fights == 30 and store().c77.fights[1].done == 104000, "30 fights per enemy, the oldest go")
+        for i = 1, 62 do
+            local f = fight(200000 + i * 1000)
+            f.lists.EnemyDamageTaken = { creature(1000 + i, "Enemy " .. i, 5) }
+            play(f)
+        end
+        local n = 0
+        for _ in pairs(store()) do n = n + 1 end
+        assert(n == 60 and not store().c77 and not store().c1001 and store().c1062, "60 enemies, the oldest go")
+        local function look(t)
+            for k, v in pairs(t) do
+                assert(v ~= "Mira" and v ~= "Borok" and k ~= "Mira" and not tostring(v):find("Player%-"), "no player in the store")
+                if type(v) == "table" then look(v) end
+            end
+        end
+        look(store())
+    end)
+
+    fightTest("history: columns, list, choice of the enemy, a card per line", function()
+        for i = 1, 10 do play(fight(i == 5 and 900000 or 300000 + i * 1000)) end
+        slash("verlauf")
+        local w = window()
+        assert(w and w.foe.label.text == "Dragon", "the enemy fought last")
+        assert(w.columns[1].value.text == "3.0K" and w.columns[8].value.text == "3.1K" and #w.columns == 8, "the last eight, newest right")
+        assert(w.columns[8].bar.vcolor[1] == C.gold[1] and w.columns[1].bar.vcolor[1] == C.deep[1], "newest in gold")
+        assert(w.columns[3].best.shown and not w.columns[8].best.shown and w.columns[3].bar.h > w.columns[8].bar.h, "the best is marked")
+        local top = w.lines[1]
+        assert(top.len.text == "1:40" and top.ps.text == "3.1K" and top.rank.text == "2 / 5" and top.change.text == "0" .. NB .. "%", "a line: " .. top.change.text)
+        assert(top.wash.fill.shown and not w.lines[2].wash.fill.shown, "the newest is picked")
+        w.scripts.OnMouseWheel(w, -1) w.scripts.OnMouseWheel(w, -1) w.scripts.OnMouseWheel(w, -1)
+        assert(w.lines[8].index == 1 and w.lines[8].change.text == "", "the wheel reaches the first one")
+        w.lines[4].scripts.OnClick(w.lines[4])
+        assert(card() and card().big.text == "9.0K" and w.lines[4].wash.fill.shown, "the card of that fight")
+        assert(card().points[1][2] == w and not card().fade.playing, "beside the window, and it stays")
+        -- Another enemy.
+        local other = fight(100000)
+        other.lists.EnemyDamageTaken = { creature(5, "Wolf", 5) }
+        play(other)
+        assert(window() and w.foe.source.choices()[1][2] == "Wolf", "open windows follow, the newest enemy first")
+        w.foe.source.set("c5")
+        assert(w.lines[1].ps.text == "1.0K" and not w.lines[2].shown, "picked")
+        -- The card leads to the history of its enemy.
+        slash("history")
+        assert(not window(), "the command closes it again")
+        slash("fight")
+        card().scripts.OnClick(card())
+        assert(window() and w.foe.label.text == "Wolf", "a click on the card opens it")
+        M.Clear()
+        assert(next(store()) == nil and w.none.shown and not w.lines[1].shown and not card(), "cleared")
+    end)
+
+    fightTest("the card by itself, only when switched on: fades, waits for the mouse, group or alone", function(o)
+        o.card, o.showTime = true, 7
+        play(fight())
+        local f = card()
+        assert(f and f.fade.playing, "opens and will fade")
+        hooks(f, "OnEnter")
+        assert(not f.fade.playing, "the mouse holds it")
+        hooks(f, "OnLeave")
+        assert(f.fade.playing, "and lets it go")
+        f.fade.scripts.OnFinished(f.fade)
+        assert(not card(), "gone")
+        local group = IsInGroup
+        IsInGroup = function() return false end
+        o.where = "group"
+        play(fight(300000))
+        local alone = card()
+        o.where = "solo"
+        play(fight(310000))
+        local solo = card()
+        IsInGroup = group
+        assert(not alone and solo, "group or alone")
+    end)
+
+    fightTest("module off: nothing is read or shown; on again at once", function()
+        Cfg:SetModuleEnabled("FightReport", false)
+        play(fight())
+        slash("fight") slash("history")
+        assert(reads == 0 and next(store()) == nil and not card() and not window(), "off")
+        Cfg:SetModuleEnabled("FightReport", true)
+        assert(not ns.ModulesPage.Waits("FightReport"), "no reload needed")
+        play(fight())
+        assert(#store().c77.fights == 1, "on")
+    end)
+
+    fightTest("settings: clearing asks first, the info field shows the last fight and opens the card", function()
+        play(fight())
+        ns.Settings:Open("meter", "fight")
+        local btn = hitOn("meter", L("Verlauf leeren")).obj
+        btn.scripts.OnClick(btn)
+        assert(store().c77, "the first click only asks")
+        btn.scripts.OnClick(btn)
+        assert(next(store()) == nil, "the second clears")
+        BorometerSettings:Hide()
+        local def = ns.MinimapFields.DEFS.fight
+        assert(def.text() == nil and ns.MinimapFields.Place("fight") == "off", "empty without a fight, off by default")
+        play(fight())
+        assert(def.text() == "4.1K" .. NB .. "DPS", "the last fight")
+        def.click(def, "LeftButton")
+        assert(card(), "click: the card")
+        def.click(def, "RightButton")
+        assert(window(), "right click: the history")
     end)
 end
 

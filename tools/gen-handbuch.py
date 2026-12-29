@@ -416,6 +416,70 @@ def meter_rows():
     s.save("meter-zeilen.png")
 
 
+def fight_report():
+    s = Sheet(900, 470, WORLD)
+    s.rect(0, 0, 900, 56, fill=PITCH)
+    s.head("Kampfbericht: Karte und Verlauf")
+    x, y, w = 30, 76, 400
+    s.card(x, y, w, 356)
+    s.text(x + 14, y + 18, "HÖHLENDRACHE", "caps", 17, TEXT)
+    s.text(x + w - 30, y + 18, "2:14 · 5 Spieler", "body", 13, DIM, "rm")
+    s.text(x + w - 14, y + 18, "×", "body", 17, DIM, "rm")
+    s.line([(x + 14, y + 36), (x + w - 14, y + 36)], HAIR)
+    s.text(x + 14, y + 76, "4.1K", "anton", 54, GOLD)
+    s.text(x + 130, y + 58, "SCHADEN PRO SEKUNDE", "caps", 12.5, SOFT)
+    s.text(x + 130, y + 76, "Platz 2 von 5 · 26 % der Gruppe", "body", 13.5, TEXT)
+    s.text(x + 130, y + 93, "+8 % zum letzten Kampf hier · Bestwert 4.4K", "body", 12, DIM)
+    for i, (n, word) in enumerate((("551K", "SCHADEN"), ("12K", "HEILUNG"), ("88K", "ERLITTEN"),
+                                   ("3", "UNTERBROCHEN"), ("1", "TODE"))):
+        s.text(x + 14 + i * 76, y + 128, n, "anton", 21, GOLD)
+        s.text(x + 14 + i * 76, y + 146, word, "caps", 11, DIM)
+    s.line([(x + 14, y + 162), (x + w - 14, y + 162)], HAIR)
+    s.text(x + 14, y + 174, "DEINE ZAUBER", "caps", 11, DIM)
+    s.text(x + w - 14, y + 174, "zum Schnitt der letzten 5", "body", 12, DIM, "rm")
+    bronze = (88, 54, 17)
+    for i, (n, v, c, part) in enumerate((("Feuerstoß", "212K", "+6 %", 1), ("Glutregen", "148K", "−3 %", 0.7),
+                                         ("Funken", "96K", "0 %", 0.45), ("Brand", "61K", "+11 %", 0.29))):
+        by = y + 188 + i * 23
+        s.rect(x + 14, by, w - 28, 19, fill=PITCH)
+        s.rect(x + 14, by, (w - 28) * part, 19, fill=bronze)
+        s.text(x + 21, by + 9.5, n, "bold", 13, TEXT)
+        s.text(x + w - 76, by + 9.5, v, "anton", 15, GOLD, "rm")
+        s.text(x + w - 21, by + 9.5, c, "body", 12, DIM, "rm")
+    s.line([(x + 14, y + 322), (x + w - 14, y + 322)], HAIR)
+    s.text(x + 14, y + 339, "Vermeidbarer Schaden: 14K durch „Lava“", "body", 13, SOFT)
+    s.text(x + w - 14, y + 339, "Verlauf ›", "bold", 13, TEXT, "rm")
+
+    x, w = 450, 420
+    s.card(x, y, w, 356)
+    s.text(x + 16, y + 24, "KAMPFVERLAUF", "anton", 17, TEXT)
+    s.rect(x + 210, y + 12, 170, 24, fill=COMB2, outline=HAIR, r=5)
+    s.text(x + 220, y + 24, "Höhlendrache", "body", 13, TEXT)
+    s.text(x + w - 14, y + 24, "×", "body", 17, DIM, "rm")
+    s.text(x + 14, y + 60, "SCHADEN PRO SEKUNDE · LETZTE 8 KÄMPFE", "caps", 11.5, DIM)
+    values = (3.1, 3.4, 3.2, 3.9, 4.4, 3.6, 3.8, 4.1)
+    for i, v in enumerate(values):
+        cx, bar = x + 14 + (i + 0.5) * 49, 78 * v / 4.4
+        s.rect(cx - 15, y + 172 - bar, 30, bar, fill=GOLD if i == 7 else bronze)
+        s.text(cx, y + 164 - bar, f"{v}K", "anton", 13.5, GOLD, "mm")
+        if v == 4.4:
+            s.text(cx, y + 181, "BEST", "caps", 11, DIM, "mm")
+    s.line([(x + 14, y + 192), (x + w - 14, y + 192)], HAIR)
+    cols = ((14, "lm"), (150, "rm"), (218, "rm"), (276, "rm"), (w - 14, "rm"))
+    for (cx, a), word in zip(cols, ("WANN", "DAUER", "DPS", "PLATZ", "ZUM VORIGEN")):
+        s.text(x + cx, y + 206, word, "caps", 11, DIM, a)
+    rows = (("heute 20:15", "2:14", "4.1K", "2 / 5", "+8 %"), ("heute 20:02", "2:31", "3.8K", "3 / 5", "+6 %"),
+            ("gestern 21:40", "1:58", "3.6K", "3 / 5", "−18 %"), ("gestern 21:27", "2:09", "4.4K", "1 / 5", "+13 %"))
+    for r, row in enumerate(rows):
+        ry = y + 228 + r * 24
+        if r == 0:
+            s.rect(x + 8, ry - 12, w - 16, 24, fill=RAISE)
+        for (cx, a), word, f in zip(cols, row, ("body", "body", "anton", "body", "body")):
+            s.text(x + cx, ry, word, f, 15 if f == "anton" else 13, GOLD if f == "anton" else SOFT, a)
+    s.text(x + 14, y + 339, "Klick auf eine Zeile zeigt deren Karte", "body", 12, DIM)
+    s.save("kampfbericht.png")
+
+
 def buttons():
     s = Sheet(900, 250, WORLD)
     s.rect(0, 0, 900, 56, fill=PITCH)
@@ -662,7 +726,7 @@ def menu():
 
 
 if __name__ == "__main__":
-    for draw in (overview, unit_designs, group, cast_auras, meter_rows, buttons, minimaps, tooltips, plakat1,
+    for draw in (overview, unit_designs, group, cast_auras, meter_rows, fight_report, buttons, minimaps, tooltips, plakat1,
                  plakat2, menu):
         draw()
     print("ok:", ", ".join(sorted(p.name for p in OUT.glob("*.png"))))

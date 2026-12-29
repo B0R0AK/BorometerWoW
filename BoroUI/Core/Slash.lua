@@ -34,6 +34,7 @@ local help = {
     "/boro map - Zusätze der Weltkarte prüfen (Fehlersuche)",
     "/boro note <Text> - Notiz auf der Weltkarte an deinem Standort; /boro note dungeon|raid|pass <Name> - eigener Punkt; /boro note export - alle als Textzeilen",
     "/boro way x y - Wegpunkt im Gebiet, in dem du stehst; /boro way <Gebiet oder Karten-ID> x y; /boro way clear entfernt ihn",
+    "/boro fight - die Karte des letzten Kampfs, /boro history - der Verlauf aller gespeicherten Kämpfe",
     "/boro perf - Leistung messen: /boro perf start, stop (zeigt den Bericht), reset, combat (misst jeden Kampf), record (zeichnet die ganze Sitzung auf und speichert sie), export, clear; ohne Zusatz der Bericht",
     "/boro status - Bericht für Fehlermeldungen zum Kopieren: Version, Client, Auflösung, Module, Einstellungen, andere Addons, letzte Fehler; ohne Namen",
     "/boro welcome - das Willkommen-Fenster mit den Basisprofilen",
@@ -49,7 +50,7 @@ local TAKEN = { unlock = true, pick = true, skin = true, settings = true, versio
     frames = true, blizzframes = true, welcome = true, ids = true, meterlayout = true, swinglayout = true,
     anchors = true, layouts = true, auras = true, bars = true, way = true, note = true, copy = true, map = true,
     tray = true, skins = true, scale = true, resetpos = true, reset = true, modules = true, module = true,
-    help = true }
+    help = true, fight = true, kampf = true, history = true, verlauf = true }
 ns.SlashTaken = TAKEN  -- tests
 
 -- One help line for all pages: the keys /boro opens.
@@ -100,6 +101,10 @@ SlashCmdList.BOROMETER = function(msg)
         ns.WaypointUISkin.Report()
     elseif cmd == "perf" then
         ns.Perf.Command(a and a:lower())
+    elseif cmd == "fight" or cmd == "kampf" then
+        ns.FightReport.ToggleCard()
+    elseif cmd == "history" or cmd == "verlauf" then
+        ns.FightReport.ToggleHistory()
     elseif cmd == "status" then
         ns.StatusReport.Show()
     elseif cmd == "xp" then

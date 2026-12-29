@@ -45,6 +45,8 @@ Stand: 2026-10-17. **Nichts davon wurde im Spiel getestet.**
 
 **Im Spiel zu klären (Borometer):** (a) kommen `combatSources` bereits nach Betrag sortiert, auch im Kampf? (b) ab wann sind die Werte nach dem Kampf Klartext, direkt nach `PLAYER_REGEN_ENABLED` oder erst nach `DAMAGE_METER_CURRENT_SESSION_UPDATED`? (c) bleiben `name` und `sourceGUID` in Instanzen/PvP auch nach dem Kampf geheim (dann nur Klasse und Spezialisierung anzeigbar)? (d) was liefert `Overall` über mehrere Kämpfe, und wie lange hält Blizzard Sitzungen vor (Grenze für Verlauf)? (e) `Deaths`: was bedeutet `deathRecapID`, gibt es einen Zugriff auf den Bericht?
 
+**Kampfbericht, im Spiel zu klären (29.12.2026):** (a) Wie lange nach dem Kampf sind die Werte Klartext (Versuche: 0,5 s, dann sieben Mal nach je 1 s)? (b) Ist `EnemyDamageTaken` mit `name` und `sourceCreatureID` in Dungeons, Raids und PvP nach dem Kampf lesbar? (c) Steht der eigene Eintrag immer mit `isLocalPlayer` in der Liste, auch bei vielen Spielern? (d) Liefert `GetCombatSessionSourceFromType` mit `UnitGUID("player")` die eigenen Zauber samt Begleiter? (e) Kommt `ENCOUNTER_START` vor oder nach `PLAYER_REGEN_DISABLED`, und ist der Name der Begegnung Klartext? (f) Gibt es in „Deaths“ einen Eintrag je Tod? (g) Zeigt `Current` nach dem Kampf noch diesen Kampf, auch wenn die Gruppe weiterkämpft? (h) Tragen Mitspieler `sourceDisplayType` Ally oder None (gezählt wird alles außer Enemy mit Klasse)? (i) Zählt `Interrupts` als `totalAmount` die Anzahl?
+
 ## Bekannte Blizzard-Bugs (WoWUIBugs, nur Titel gelesen)
 | Issue | Befund | Betrifft |
 |---|---|---|

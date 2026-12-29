@@ -20,6 +20,7 @@ P.MODULES = {
     { "SwingTimer", "Swingtimer", "Blizzards Schlagbalken: Haupthand, Nebenhand, Distanz", "swing" },
     { "DamageMeterSkin", "Damage Meter", "Blizzards Damage Meter mit BoroUI-Skin", "meter" },
     { "MeterVisibility", "Meter-Sichtbarkeit", "Meter ein- und ausblenden, Kopf erst bei Mausberührung", "meter", "visibility" },
+    { "FightReport", "Kampfbericht", "Deine Zahlen nach jedem Kampf: eine Karte und ein Verlauf je Gegner", "meter", "fight" },
     { "XPBar", "Erfahrungsbalken", "Eigener Balken für Erfahrung, Ruf und Ehre", "xpbar" },
     { "UnitFrames", "Blizzard-Einheitenfenster", "Blizzards Spieler, Ziel und Fokus mit BoroUI-Skin, wenn BoroUIs eigene aus sind", "unitframes" },
     { "Minimap", "Minimap", "Form, Kopfleiste und Knöpfe der Minimap", "minimap" },
@@ -41,6 +42,8 @@ P.MODULES = {
 }
 -- Parts with only a switch in the settings, no module and no skin; they turn on and off at once.
 local LIVE = { InfoBar = "infobar", RestMode = "restmode" }
+-- Also a module that says so itself (M.live).
+local function live(name) return LIVE[name] or ns.modules[name] and ns.modules[name].live end
 -- Whether this client has the part.
 function P.Known(name) return (LIVE[name] or ns.modules[name] or ns.Skin._byName(name)) and true or false end
 -- Features with a module switch and a key of their own: both switches show one state, on
@@ -82,7 +85,7 @@ P.started = {}     -- module or skin -> on at login
 ns.Events:Register("PLAYER_LOGIN", P, function()
     for _, m in ipairs(P.MODULES) do
         local name = m[1]
-        if name and not LIVE[name] and P.started[name] == nil and P.Known(name) then P.started[name] = P.FeatureOn(name) end
+        if name and not live(name) and P.started[name] == nil and P.Known(name) then P.started[name] = P.FeatureOn(name) end
     end
 end)
 
@@ -98,8 +101,9 @@ end
 -- The switch of a module or skin on the page it belongs to, with the note that it waits for a reload.
 function P.Switch(s, name, label)
     if not P.Known(name) then return end
-    if P.started[name] == nil then P.started[name] = P.FeatureOn(name) end
+    if P.started[name] == nil and not live(name) then P.started[name] = P.FeatureOn(name) end
     local c = s.check(label, function() return P.FeatureOn(name) end, function(v) P.SetFeature(name, v) end)
+    if live(name) then return c end
     s.reload()
     c.Refresh0 = c.Refresh
     function c:Refresh() self:Refresh0(P.Waits(name) and L("nach /reload") or nil) end
