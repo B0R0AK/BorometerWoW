@@ -199,6 +199,7 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 - Balkenfarbe, Symbole, eigene Zeile hervorheben, Farbe der Namen und Zahlen.
 - **Zeilen-Designer …** (Row designer): Name, Wert, Symbol und Balken mit der Maus anordnen, getrennt für Meter und Aufschlüsselung (die Zauber eines Spielers). „Nur Vorname“ (First name only) kürzt die Namen.
 - Vorlagen „Streifen“, „Schmal“ und „Details“.
+- Im Zeilen-Designer: „Neben dem Balken“ (Beside the bar) stellt die Zahl neben den Balken; ohne Haken steht sie im Balken. Die Vorlage „Plakat 2“ stellt sie in den Balken, damit ein schmales Fenster den ganzen Balken behält.
 - Fenster 2 und 3 an das Fenster davor koppeln.
 - Zeigen: immer, im Kampf, in Gruppe, oder abdunkeln.
 - Dazu Einstellungen für die Addons **Details!** (gleicher Stil, zwei gekoppelte Fenster).

@@ -362,6 +362,8 @@ local function paint(entry, color)
     Theme:SetRole(bar.Name, "labelBold", nameInk, nameSize)
     local nameFile = face((ne and ne.font) or o.nameFont, Theme.bodyBold)
     local valueInk = (o.valueColor == "gold" and C.gold) or (o.valueColor == "row" and lifted) or C.inkHi
+    -- A number on the golden bar itself is light, gold on gold could not be read.
+    if gold and not (ve and ve.beside) then valueInk = C.text end
     Theme:SetRole(bar.Value, "value", valueInk, valueSize)
     rowFont(bar.Name, nameFile, nameSize, not gold and ne or nil, gold and "none" or edgeMode, gold and "" or flags)
     rowFont(bar.Value, DMS.ValueFile(o, ve), valueSize, ve, edgeMode, flags)
