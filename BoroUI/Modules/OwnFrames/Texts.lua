@@ -104,7 +104,7 @@ end
 -- Default place of a slot: stacked from the frame's bottom left, beside a portrait on the left.
 function OF.TextDefault(index, w, h, key)
     local g = key and OF.Geometry(key)
-    local x = (g and g.portrait > 0 and not g.mirror) and (g.barX + (g.under or 0)) or 0
+    local x = (g and (g.portrait > 0 or g.slant) and not g.mirror) and (g.barX + (g.under or 0)) or 0
     return x + 6, -math.max(4, h - 14 * index)
 end
 
@@ -199,10 +199,12 @@ local function paintTexts(f)
         elseif mode == "class" or (key == "name" and ns.Config:Get("ownframes").nameColor == "class") then
             c = classColor(f)
         end
-        c = c or C[INK[key]]
+        c = c or f.slant and OF.Slant.Ink(f, key) or C[INK[key]]
         fs:SetTextColor(c.r or c[1], c.g or c[2], c.b or c[3])
     end
 end
+
+OF.PaintTexts = paintTexts
 
 -- The same choice in the designer's preview, shown for the player.
 function OF.SampleColor(e)

@@ -180,7 +180,7 @@ function widget:SetGradient(dir, from, to) self.gradient = { dir, from, to } end
 function widget:SetTextureSliceMargins(l, t, r, b) self.slice = { l, t, r, b } end
 function widget:SetFontObject(o) self.fontObject = o end
 function widget:SetStatusBarDesaturated(v) self.desaturated = v end
-function widget:SetStatusBarColor(r, g, b) self.color = { r, g, b } end
+function widget:SetStatusBarColor(r, g, b, a) self.color = { r, g, b, a } end
 function widget:SetVertexColor(r, g, b, a) self.vcolor = { r, g, b, a } end
 function widget:GetParent() return self.parent end
 function widget:SetParent(p) self.parent = p end

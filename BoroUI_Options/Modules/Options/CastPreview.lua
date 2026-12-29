@@ -20,8 +20,8 @@ local function paint(c, key, state, name, w, veil)
     local lay = CL.Layout(key)
     if veil then
         c:SetHeight(veil)
-        CL.ApplyVeil(c, lay, w, veil)
-    else CL.Apply(c, lay, w, key == "player") end
+        CL.ApplyVeil(c, lay, w, veil, nil, nil, CL.Mirror(key))
+    else CL.Apply(c, lay, w, key == "player", CL.Mirror(key)) end
     c:SetWidth(w)
     c.icon:SetTexture("Interface\\Icons\\Spell_Frost_FrostBolt02")
     c.name:SetText(L(name))
@@ -52,7 +52,7 @@ function V.Build(head, page, key)
         end
         if page.area == "general" then
             -- Two columns, one bar per state.
-            local h = CL.Clamp(CL.Layout("player").height, 4, 60, 14)
+            local h = CL.Height(CL.Layout("player"))
             for i, st in ipairs(CL.STATES) do
                 local c = put(i, (i - 1) % 2 * (WIDE + GAP), math.floor((i - 1) / 2) * (h + GAP))
                 paint(c, "player", st[1], st[2], WIDE)
@@ -63,7 +63,7 @@ function V.Build(head, page, key)
         local k = key()
         local place, w = CL.PlaceChoice(k), CL.Width(k)
         local veil
-        local h = CL.Clamp(CL.Layout(k).height, 4, 60, 14)
+        local h = CL.Height(CL.Layout(k))
         if place == "veil" then
             local g = ns.OwnFramesModule.Geometry(k)
             w, veil, h = g.barW, g.health, g.health

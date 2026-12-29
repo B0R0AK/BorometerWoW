@@ -193,6 +193,7 @@ end
 
 -- Cuts the health bar's textures again (one was made later).
 function OF.CutHealth(f)
+    if f.slant then return OF.Slant.CutFrame(f) end
     local e = f.healthCut
     if e then maskBar(f, f.health, e, e.on, e.near) end
 end
@@ -326,8 +327,9 @@ local function applyRound(f, o, g, on)
     end
 end
 
--- Round design: rim and bar edges take the threat colour (nil: their own). True when round.
+-- Round design: rim and bar edges take the threat colour (nil: their own). True when round or slanted.
 function OF.RoundThreat(f, c)
+    if f.slant then OF.Slant.Edge(f, c) return true end
     local r = f.roundParts
     if not (r and r.on) then return false end
     local rim = c or ringColor()
@@ -354,12 +356,13 @@ end
 -- their own colour or the threat colour. True when round.
 function OF.RoundHover(f, on)
     local r = f.roundParts
-    if not (r and r.on) then return false end
+    if not (f.slant or r and r.on) then return false end
     if not on then
         OF.RoundThreat(f, f.threatLast and f.threatColor or nil)
         return true
     end
     local c = C.inkHi
+    if f.slant then OF.Slant.Edge(f, c) return true end
     r.rim:SetVertexColor(c[1], c[2], c[3], 1)
     local sets = { r.body }
     for _, e in pairs(r.edges or {}) do sets[#sets + 1] = e end
@@ -370,11 +373,14 @@ function OF.RoundHover(f, on)
     return true
 end
 
--- After the layout: dress for the round design, or undo it.
+-- After the layout: dress for the round or the slanted design, or undo it.
 function OF.LayoutStyle(f, o, g, S)
     local round = (S.round and g.round) and true or false
+    -- The one that ends gives its textures back first.
+    if not g.slant then OF.Slant.Layout(f, g) end
     applyRound(f, o, g, round)
-    if round then
+    if g.slant then OF.Slant.Layout(f, g) end
+    if round or g.slant then
         f.plate:SetShown(false)
         f.portraitPlate:SetShown(false)
     end

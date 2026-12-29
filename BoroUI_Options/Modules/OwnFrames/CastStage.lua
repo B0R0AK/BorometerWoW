@@ -59,7 +59,7 @@ end
 -- ghost: a switched-off part that is picked or under the pointer; it shows faintly.
 function S.Draw(lay, w, isPlayer, ghost, picked)
     local c, state = sample, S.state
-    local barW = CL.Apply(c, lay, w, isPlayer)
+    local barW = CL.Apply(c, lay, w, isPlayer, CL.Mirror(D.Leaf()))
     local live, channel = state ~= "failed" and state ~= "done", state == "channel"
     local tex = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(SPELL)
     c.icon:SetTexture(tex or "Interface\\Icons\\Spell_Frost_FrostBolt02")

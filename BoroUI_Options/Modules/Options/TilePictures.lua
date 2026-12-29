@@ -29,7 +29,7 @@ local function tint(plan, swap)
         if s then
             local n = math.min(#s, (used[s] or 1) + 1)
             used[s] = n
-            b = { b[1], b[2], b[3], b[4], s[n], b[6], b[7], s[1] }
+            b = { b[1], b[2], b[3], b[4], s[n], b[6], b[7], b[8] or s[1] }
         end
         out[i] = b
     end
@@ -80,6 +80,17 @@ function DRAW.CastBar()
     local icon = lay.icon
     if type(icon) ~= "table" then icon = { show = icon } end
     local h = math.max(8, math.min(18, (tonumber(lay.height) or 14) * 0.8))
+    if CL.Poster() then
+        -- The spell above a slanted bar, the time in gold beside it.
+        local out, x = {}, icon.show ~= false and icon.side ~= "right" and h + 10 or 0
+        local w = 76 - 11 - (icon.show ~= false and h + 10 or 0)
+        if icon.show ~= false then out[1] = { x > 0 and 0 or 76 - h - 8, 28 - h - 6, h + 8, h + 8, C.info } end
+        ns.UI.Slab(out, x, 30 - h, w, h, GROUND)
+        ns.UI.Slab(out, x, 30 - h, math.max(h * 2, w * 0.6), h, CL.Color("cast"))
+        out[#out + 1] = { x + 4, 26 - h - 5, 26, 5, WORD }
+        out[#out + 1] = { x + w + 2, 30 - h / 2 - 2.5, 8, 5, C.gold }
+        return out
+    end
     local y, w = (36 - h) / 2, 76
     local x = 0
     local out = {}

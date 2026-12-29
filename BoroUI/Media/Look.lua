@@ -339,7 +339,7 @@ function Look:Apply()
     -- Fonts: heads and numbers (display), text (body; bold falls back to the same file).
     local oldDisplay, oldBold = Theme.display, Theme.bodyBold
     local display, body = fontPath(o.display), fontPath(o.body)
-    if display then Theme.display = display end
+    if display then Theme.display, Theme.caps = display, display end
     if body then Theme.body, Theme.bodyBold = body, body end
     Theme.font = Theme.body
     Look.DamageFont()

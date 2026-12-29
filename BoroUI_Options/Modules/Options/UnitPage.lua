@@ -21,6 +21,7 @@ local function get(k) return function() return ns.Config:Get("ownframes")[k] end
 local function set(k) return function(v) ns.Config:Get("ownframes")[k] = v end end
 local function round() return ns.OwnFramesModule.DesignName() == "round" end
 local ROUND = "Design „Rund“"
+local function poster() return ns.OwnFramesModule.DesignName() == "poster" end
 
 local function sizeAndPlace(s, f, apply)
     local UI, OF = ns.UI, ns.OwnFramesModule
@@ -30,6 +31,7 @@ local function sizeAndPlace(s, f, apply)
     s.steps(rows.steps)
     s.only(ALL)
     s.row("Design", UI.SwatchPick(f, "plan", OF.DesignChoices("player"), OF.DesignName, OF.PickDesign, apply, UI.PLANS.unit))
+    s.note("„Plakat“ gilt auch für die Zauberleisten. Gruppe und Raid bleiben dabei flach.")
     s.note("Im Designer verschobene Texte gehören zu dem Design, in dem du sie verschoben hast; ein anderes Design zeigt seine eigenen Plätze.")
     s.row("Größe aller Fenster", UI.Stepper(f, function() return get("allScale")() or 0.85 end, set("allScale"),
         0.5, 1.5, 0.05, ns.Theme.Pct, apply))
@@ -139,6 +141,11 @@ local function texts(s, f, apply)
     s.note("Steht auf dem Kraftbalken, wenn er mindestens 8 px hoch ist")
     s.row("Schriftgröße", UI.Stepper(f, function() return o().textSize or 0 end, fset("textSize"), 0, 30, 1,
         function(v) return v == 0 and L("Automatisch") or ("%d pt"):format(v) end, apply))
+    s.needs(poster, "Design „Plakat“")
+    s.row("Größe der Zahl", UI.Stepper(f, function() return o().numberSize or 0 end, fset("numberSize"), 0, 120, 1,
+        function(v) return v == 0 and L("Automatisch") or ("%d pt"):format(v) end, apply))
+    s.note("Automatisch: so hoch wie das Fenster")
+    s.needs(nil)
     s.peers(nil)
     s.only(ALL)
     s.row("Lebenstext", UI.Choice(f, { { "percent", "Prozent" }, { "value", "Zahl" }, { "both", "Beides" },

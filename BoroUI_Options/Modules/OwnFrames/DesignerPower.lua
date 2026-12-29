@@ -73,16 +73,18 @@ function P.Sync()
     panel:SetShown(P.picked)
     if not P.picked then return end
     D._inspector:SetShown(false)
-    local round, tier = OF.StyleFor(D.Current()).round == true, OF.IsTierKey(D.Current())
+    local S, tier = OF.StyleFor(D.Current()), OF.IsTierKey(D.Current())
+    local round, slant = S.round == true, S.slant == true
     for _, part in ipairs(parts.shown) do part:SetShown(on) end
     for _, part in ipairs(parts.height) do part:SetShown(on and not tier) end
     for _, part in ipairs(parts.tierHeight) do part:SetShown(on and tier) end
-    for _, part in ipairs(parts.place) do part:SetEnabled(not round) end
+    for _, part in ipairs(parts.place) do part:SetEnabled(not (round or slant)) end
     for _, part in ipairs(parts.all) do part:Refresh() end
     -- Without a portrait the bar's top 4 lie hidden under the health bar.
     local seen = g.bare and g.power - 4 or g.power
-    local text = round and L("Im Design „Rund“ bilden Lebens- und Kraftbalken einen Körper: Breite, Ausrichtung und Abstand sind dort fest.") or ""
-    if on and seen ~= setting().power then
+    local text = round and L("Im Design „Rund“ bilden Lebens- und Kraftbalken einen Körper: Breite, Ausrichtung und Abstand sind dort fest.")
+        or slant and L("Im Design „Plakat“ folgt der Kraftbalken der Schräge des Lebensbalkens: Breite, Ausrichtung und Abstand sind dort fest.") or ""
+    if on and round and seen ~= setting().power then
         text = L("Zu flach für das Design „Rund“: der Balken ist dort %s hoch."):format(Theme.Px(seen)) .. "\n" .. text
     end
     parts.note:SetText(on and text or "")

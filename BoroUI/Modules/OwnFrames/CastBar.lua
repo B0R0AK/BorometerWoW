@@ -292,7 +292,7 @@ M.Holder = function(k) return holders[k] end
 
 -- Row step of the boss column in free mode.
 local function rowStep(lay)
-    local h = CL.Clamp(lay.height, 4, 60, 14)
+    local h = CL.Height(lay)
     local s = lay.icon.show and CL.Clamp(lay.icon.size, 0, 80, 0) or 0
     return math.max(h, s) + 6
 end
@@ -315,13 +315,18 @@ local function place(c)
         -- The frame's health text would lie under the spell's name: it rests while the veil shows.
         if not c.veilHook then
             c.veilHook = true
-            c:HookScript("OnShow", function(self) if self.veil then f.hpText:SetAlpha(0) end end)
-            c:HookScript("OnHide", function() f.hpText:SetAlpha(1) end)
+            c:HookScript("OnShow", function(self)
+                if self.veil then (f.slant and f.name or f.hpText):SetAlpha(0) end
+            end)
+            c:HookScript("OnHide", function()
+                f.hpText:SetAlpha(1)
+                f.name:SetAlpha(1)
+            end)
         end
     elseif p.mode == "free" then
         local h = holderFor(k)
         local step = rowStep(lay)
-        h:SetSize(w, k == "boss" and step * 5 or CL.Clamp(lay.height, 4, 60, 14))
+        h:SetSize(w, k == "boss" and step * 5 or (CL.Height(lay)))
         h:Show()
         -- A free bar switched off shows no handle.
         ns.Mover:SetActive("CastBar_" .. k, on(c))
@@ -354,12 +359,12 @@ local function place(c)
         local right = g.bare or (g.round and not g.mirror)
         -- Room at an end: for a round end, or for the part of the bar that lies under the portrait ring.
         local function pad(round, atRing) return round and math.floor(g.health * 0.3) or (atRing and g.under or 0) end
-        CL.ApplyVeil(c, lay, w, math.max(12, g.round and g.health or (g.h - (g.power or 0) - (g.extra or 0))),
-            pad(left, not g.mirror), pad(right, g.mirror))
+        CL.ApplyVeil(c, lay, w, math.max(12, (g.round or g.slant) and g.health or (g.h - (g.power or 0) - (g.extra or 0))),
+            pad(left, not g.mirror), pad(right, g.mirror), CL.Mirror(k))
         veilCaps(c, g.health, left, right, g.body)
     else
         veilCaps(c, 1, false, false)
-        CL.Apply(c, lay, w, c.unit == "player")
+        CL.Apply(c, lay, w, c.unit == "player", CL.Mirror(k))
     end
     -- Auras of target and focus move below a bar hanging under the frame.
     if f.auraHolder then
@@ -383,7 +388,7 @@ function M.GroupExtra(key)
     if not c or not on(c) then return 0 end
     local p = CL.Place(key)
     if p.mode == "free" or p.side == "veil" then return 0 end
-    return CL.Clamp(CL.Layout(key).height, 4, 60, 14) + CL.Clamp(p.gap, -20, 60, 3)
+    return (CL.Height(CL.Layout(key))) + CL.Clamp(p.gap, -20, 60, 3)
 end
 
 local EVENTS = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED",

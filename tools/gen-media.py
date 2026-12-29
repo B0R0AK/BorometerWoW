@@ -177,6 +177,18 @@ for CAP, tag in ((128, ""), (64, "-64"), (32, "-32")):
     write_shape("uf-body-right%s.tga" % tag, solid)
     write_shape("uf-body-left%s.tga" % tag, solid[:, ::-1])
 
+# Slanted bar ends for the design "Plakat" (Modules/OwnFrames/Slant.lua): a square picture, solid but
+# for one corner, whose cut takes LEAN of the height. Used as masks, each scaled to the bar's height.
+# tl and br lean a bar forward (/), bl and tr back. LEAN also stands in Slant.lua.
+LEAN = 0.36
+for CAP, tag in ((128, ""), (64, "-64"), (32, "-32")):
+    n = CAP * 8
+    yy, xx = (np.mgrid[0:n, 0:n] + 0.5) / n
+    solid = (xx >= LEAN * (1 - yy)).reshape(CAP, 8, CAP, 8).mean(axis=(1, 3))
+    for corner, pic in (("tl", solid), ("bl", solid[::-1]), ("tr", solid[:, ::-1]), ("br", solid[::-1, ::-1])):
+        write_shape("uf-cut-%s%s.tga" % (corner, tag), pic)
+print("wrote uf-cut-*.tga")
+
 # Shadow under the round portrait ring: dark under the ring, falling off fast at first and then
 # softly to exactly 0. The ring's outer edge lies at SHADOW_EDGE of the half texture.
 SHADOW_EDGE = 0.7

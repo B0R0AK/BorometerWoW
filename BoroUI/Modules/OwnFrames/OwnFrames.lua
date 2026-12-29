@@ -285,15 +285,29 @@ local function readModes(f)
     f.gradient = frameMode(f.key) == "gradient"
 end
 
+-- Design "Plakat": a word in the place of the large number is smaller, so it fits.
+local function wordSize(f, word)
+    local k = f.slant and word and 0.4 or 1
+    if k ~= (f.wordScale or 1) then
+        f.wordScale = k
+        f.hpText:SetTextScale(k)
+    end
+end
+M.WordSize = wordSize  -- DesignerStage.lua
 -- Health text: offline, dead or ghost, else health in the frame's mode. Numbers may be
 -- secret: SetFormattedText only.
 local function healthText(f, u)
     local fs = f.hpText
-    if f.offline then fs:SetText(L("Offline")) return end
-    local status = M.StatusText and M.StatusText(f)
+    local status = f.offline and L("Offline") or M.StatusText and M.StatusText(f)
+    wordSize(f, status)
     if status then fs:SetText(status) return end
     local mode = f.textMode
-    if mode == "percent" then
+    -- "Plakat" has room for one number: the percentage, without its sign.
+    if f.slant and mode ~= "value" then
+        local pct = CurveConstants and CurveConstants.ScaleTo100 and UnitHealthPercent
+            and UnitHealthPercent(u, true, CurveConstants.ScaleTo100)
+        if pct then fs:SetFormattedText("%.0f", pct) return end
+    elseif mode == "percent" then
         local pct = CurveConstants and CurveConstants.ScaleTo100 and UnitHealthPercent
             and UnitHealthPercent(u, true, CurveConstants.ScaleTo100)
         if pct then fs:SetFormattedText("%.0f\194\160%%", pct) return end
@@ -482,6 +496,7 @@ local function updateState(f)
         f:SetAlpha(FAR_ALPHA)
         local g = Theme.seriesRest
         f.health:SetStatusBarColor(g[1], g[2], g[3])
+        wordSize(f, true)
         f.hpText:SetText(L("Offline"))
         return
     end
@@ -509,6 +524,7 @@ El:Register({ name = "name", order = 10, events = { UNIT_NAME_UPDATE = true },
     end })
 El:Register({ name = "level", order = 20, events = { UNIT_LEVEL = true },
     update = function(f)
+        if f.slant then f.level:SetText(M.Slant.LevelLine(f.unit)) return end
         local level = UnitLevel(f.unit)
         if plain(level) and level <= 0 then f.level:SetText("??") else f.level:SetText(level) end
     end })
@@ -519,6 +535,8 @@ El:Register({ name = "color", order = 30, events = { UNIT_NAME_UPDATE = true, UN
         local c = healthColor(f.unit, f.key)
         f.health:SetStatusBarColor(c[1], c[2], c[3])
         if f.gradient then f.health:GetStatusBarTexture():SetVertexColor(1, 1, 1, 1) end
+        -- "Plakat": the number is red for an enemy.
+        if f.slant then M.PaintTexts(f) end
     end })
 El:Register({ name = "portrait", order = 40, events = { UNIT_PORTRAIT_UPDATE = true },
     update = function(f)
@@ -596,6 +614,8 @@ local STYLES = {
     portrait = { pad = 2, alpha = 0.9, lane = 1, portrait = true },
     -- round is drawn by Styles.lua.
     round = { pad = 0, alpha = 0, lane = 1, ring = false, round = true },
+    -- "Plakat" is drawn by Slant.lua.
+    poster = { pad = 0, alpha = 0, lane = 1, ring = false, slant = true },
 }
 M.STYLES = STYLES
 -- Designs that are gone; a profile that still names one gets its nearest relative.
@@ -609,16 +629,17 @@ local function styleOf()
     local s = cfg().style
     return STYLES[GONE[s] or s] or STYLES.flat
 end
--- The design of one frame: raid and party tiles stay flat in round.
+-- The design of one frame: raid and party tiles stay flat in round, every group frame in "Plakat".
 local function styleFor(key)
     local S = styleOf()
     if key and key:find("^raid") then
         -- A raid tier may have its own design.
         local s = M.FrameConfig(key).style or false
         S = STYLES[GONE[s] or s] or S
-        if S.round then return STYLES.flat end
+        if S.round or S.slant then return STYLES.flat end
         return S
     end
+    if S.slant and key and key:find("^party") then return STYLES.flat end
     if S.round and key and key:find("^party") and cfg().partyStyle == "tiles" then return STYLES.flat end
     return S
 end
@@ -630,6 +651,7 @@ M.StyleFor = styleFor
 function M.Geometry(key, o)
     o = o or M.FrameConfig(key)
     local S = styleFor(key)
+    if S.slant then return M.Slant.Geometry(key, o) end
     local small = key == "tot" or key == "pet"
     local powerH = o.power > 0 and math.min(o.power, S.powerMax or o.power) or 0
     local hasPower = powerH > 0 and key ~= "tot"
@@ -815,22 +837,23 @@ local function layout(f)
     -- Shield, heal absorb and incoming heals: texture and colour.
     local sc = type(c0.shieldRGB) == "table" and c0.shieldRGB or C.info
     local sa = c0.shieldAlpha or 0.7
-    for _, b in ipairs({ f.absorb, f.overAbsorb }) do
-        b:SetStatusBarTexture(path(c0.shieldTexture))
-        b:SetStatusBarColor(sc[1], sc[2], sc[3], b == f.absorb and sa or sa * 0.85)
+    -- File, colour and strength stay on the bar for the design "Plakat" (Slant.lua).
+    local function dye(b, key, c, a)
+        b.file, b.ink, b.strength = path(key), c, a
+        b:SetStatusBarTexture(b.file)
+        b:SetStatusBarColor(c[1], c[2], c[3], a)
     end
+    dye(f.absorb, c0.shieldTexture, sc, sa)
+    dye(f.overAbsorb, c0.shieldTexture, sc, sa * 0.85)
     if f.stripes then
         f.stripes:SetShown(c0.shieldStripes ~= false)
         f.overStripes:SetShown(c0.shieldStripes ~= false)
     end
     local hc = type(c0.healAbsorbRGB) == "table" and c0.healAbsorbRGB or C.danger
-    f.healAbsorb:SetStatusBarTexture(path(c0.healAbsorbTexture))
-    f.healAbsorb:SetStatusBarColor(hc[1], hc[2], hc[3], 0.6)
+    dye(f.healAbsorb, c0.healAbsorbTexture, hc, 0.6)
     local ic = type(c0.healRGB) == "table" and c0.healRGB or C.pos
-    f.myHeal:SetStatusBarTexture(path(c0.healTexture))
-    f.myHeal:SetStatusBarColor(ic[1], ic[2], ic[3], 0.62)
-    f.otherHeal:SetStatusBarTexture(path(c0.healTexture))
-    f.otherHeal:SetStatusBarColor(ic[1], ic[2], ic[3], 0.34)
+    dye(f.myHeal, c0.healTexture, ic, 0.62)
+    dye(f.otherHeal, c0.healTexture, ic, 0.34)
 
     f.portrait:SetShown(pw > 0)
     f.portraitPlate:SetShown(pw > 0)
@@ -908,6 +931,8 @@ local function layout(f)
         f.name:SetJustifyH(near)
         f.level:SetPoint(near, f.name, far, 6 * sign, 0)
         f.hpText:SetPoint(far, f.health, far, -math.max(6, math.floor(healthH / 2)) * sign, 0)
+    elseif g.slant then
+        M.Slant.Texts(f, g)
     elseif lay == "tile" then
         -- Tile: name near the top, health near the bottom.
         f.name:SetPoint("TOPLEFT", f.health, "TOPLEFT", 4, -4)
@@ -941,13 +966,19 @@ local function layout(f)
     end
     if (o.textSize or 0) > 0 then size = o.textSize end
     local els = type(o.elements) == "table" and o.elements or nil
-    baseFont(f.name, els and els.name, Theme.bodyBold, size, Theme:Flags(""))
-    baseFont(f.hpText, els and els.health, Theme.bodyBold, size, Theme:Flags(""))
-    baseFont(f.level, els and els.level, Theme.display, size, Theme:Flags("OUTLINE"))
+    if g.slant then
+        baseFont(f.name, els and els.name, Theme.caps, size, Theme:Flags("OUTLINE"))
+        baseFont(f.hpText, els and els.health, Theme.display, g.number, Theme:Flags("OUTLINE"))
+        baseFont(f.level, els and els.level, Theme.bodyBold, 11, Theme:Flags("OUTLINE"))
+    else
+        baseFont(f.name, els and els.name, Theme.bodyBold, size, Theme:Flags(""))
+        baseFont(f.hpText, els and els.health, Theme.bodyBold, size, Theme:Flags(""))
+        baseFont(f.level, els and els.level, Theme.display, size, Theme:Flags("OUTLINE"))
+    end
     -- The same shadow on every frame; a per-text outline (designer) sets its own afterwards.
     local shadow = Theme.outlineShadow or 1
     Theme:ApplyShadow(f.name, shadow)
-    Theme:ApplyShadow(f.hpText, shadow)
+    Theme:ApplyShadow(f.hpText, g.slant and 2 or shadow)
     Theme:ApplyShadow(f.level, shadow)
     f.name:SetShown(o.showName ~= false)
     f.hpText:SetShown(o.showHealth ~= false)
@@ -962,6 +993,7 @@ local function layout(f)
     end
     -- The elements' layouts, in their order.
     El.Layout(f, o, g, S)
+    wordSize(f, nil)
     -- What the events need from the settings.
     readModes(f)
     f.showsPower = (hasPower and f.powerText ~= nil) and true or false

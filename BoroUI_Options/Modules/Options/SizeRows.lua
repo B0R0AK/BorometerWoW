@@ -45,7 +45,9 @@ function R.Unit(key)
         { "width", rows[1] }, { "health", rows[2] }, { "power", rows[3] }, { "gap", rows[5] },
         { "text", frameRow(frame, "textSize", "Schriftgröße", 0, 30, 1, autoPt) },
         { "portrait", frameRow(frame, "portraitSize", "Größe des Porträts", 0, 160, 1, autoPx,
-            { when = function() return OF.DesignName() == "round" end }) } } })
+            { when = function() return OF.DesignName() == "round" end }) },
+        { "number", frameRow(frame, "numberSize", "Größe der Zahl", 0, 120, 1, autoPt,
+            { when = function() return OF.DesignName() == "poster" end }) } } })
     rows.design = { kind = "choice", label = "Design", choices = OF.DesignChoices("player"), get = OF.DesignName, set = OF.PickDesign,
         apply = rows[1].apply }
     return rows

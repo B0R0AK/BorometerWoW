@@ -35949,7 +35949,7 @@ local function pillOf(key) for _, b in ipairs(T.pills) do if b.key == key then r
 
 test("workbench: the stage shows the real frame of every setting, plain and without a unit's events", function()
     local all = ns.Config:Get("ownframes")
-    for _, style in ipairs({ "flat", "portrait", "round" }) do
+    for _, style in ipairs({ "flat", "portrait", "round", "poster" }) do
         for _, fr in ipairs(D.Frames()) do
             bench(fr[1], function()
                 all.style = style
@@ -38550,9 +38550,10 @@ test("unit frame page: the head shows the real frame, follows every change, fits
             f.SetArea("target")
             local s = stage()
             -- Design, size and health texture.
-            for _, name in ipairs({ "flat", "portrait", "round" }) do
+            for _, name in ipairs({ "flat", "portrait", "round", "poster" }) do
                 change(function() o.style = name end)
-                assert(s.portrait.shown == (name ~= "flat") and v.parts.portrait.shown == (name ~= "flat"), name)
+                local face = name == "portrait" or name == "round"
+                assert(s.portrait.shown == face and v.parts.portrait.shown == face, name)
                 assert(s.h == OF.Geometry("target").h, name .. ": height")
             end
             change(function() o.style = "flat" o.frames.target.width, o.frames.target.health = 260, 31 end)
@@ -39933,6 +39934,285 @@ do
         assert(#h.undo == 0, "only tried")
         h:Record()
         assert(#h.undo == 1, "a change")
+    end)
+end
+
+-- Design "Plakat" ------------------------------------------------------------------------------------
+do
+    local OF, CL = ns.OwnFramesModule, ns.CastLayout
+    local function cfg() return ns.Config:Get("ownframes") end
+    -- Shows a design with fresh frame settings; what was stored comes back afterwards.
+    local function design(name, fn)
+        local o = cfg()
+        local keep, print1, bad = ns.Copy(o), ns.Debug.Print, nil
+        ns.Debug.Print = function(...)
+            local line = table.concat({ ... }, " ")
+            if line:find("Error") then bad = bad or line end
+        end
+        for _, k in ipairs({ "player", "target", "focus", "boss", "tot" }) do o.frames[k] = nil end
+        o.style, o.healPrediction = name, true
+        -- A calculator makes the frames show incoming heals before the shield.
+        local calc = {}
+        for key, f in pairs(OF.Frames()) do calc[key], f.calc = f.calc or false, f.calc or {} end
+        OF:Apply()
+        local ok, err = pcall(fn, o)
+        wipe(o)
+        for k, v in pairs(keep) do o[k] = v end
+        for key, f in pairs(OF.Frames()) do f.calc = calc[key] or nil end
+        OF:Apply()
+        ns.Debug.Print = print1
+        assert(ok, err)
+        assert(not bad, bad)
+    end
+    local function up(plate) return plate.fill.shown ~= false end
+    local function masks(t)
+        local n = 0
+        for _ in pairs(t.masks or {}) do n = n + 1 end
+        return n
+    end
+    local function fill(b) return b:GetStatusBarTexture() end
+    -- Everything the design touches on a frame, as text.
+    local function state(f)
+        local out = {}
+        local function add(name, r)
+            if not r then return end
+            -- Place and size of a hidden part do not count.
+            if r.shown == false then out[#out + 1] = name .. ": hidden " .. masks(r) return end
+            local pts = {}
+            for i, p in ipairs(r.points or {}) do pts[i] = tostring(p[1]) .. tostring(p[2]) .. tostring(p[3]) .. tostring(p[4]) .. "," .. tostring(p[5]) end
+            local col = r.vcolor or r.color
+            out[#out + 1] = table.concat({ name, tostring(r.shown), masks(r), tostring(r.reverse or false), tostring(r.w), tostring(r.h),
+                table.concat(pts, "/"), type(col) == "table" and tostring(col[4]) or "", tostring(r.level) }, ":")
+        end
+        for _, k in ipairs({ "plate", "portrait", "health", "power", "absorb", "overAbsorb", "myHeal", "otherHeal", "healAbsorb", "spark",
+            "stripes", "overStripes", "overEdge", "name", "level", "hpText", "targetRing" }) do add(k, f[k]) end
+        for _, k in ipairs({ "health", "power", "absorb", "overAbsorb", "myHeal", "otherHeal", "healAbsorb" }) do
+            if f[k] then
+                add(k .. " fill", fill(f[k]))
+                add(k .. " lane", f[k].lane)
+                for i, t in ipairs(f[k].shade or {}) do add(k .. " shade" .. i, t) end
+            end
+        end
+        return table.concat(out, "\n")
+    end
+
+    test("poster: the player's frame has no box, a large number beside a slanted bar, the name in it", function()
+        design("poster", function(o)
+            local f, g = BorometerUnit_player, OF.Geometry("player")
+            assert(OF.DesignName() == "poster" and g.slant and g.portrait == 0, "chosen")
+            assert(not up(f.plate), "no box")
+            assert(not f.portrait.shown and not up(f.portraitPlate), "no portrait")
+            assert(f.hpText.font[2] >= 2.5 * g.size and f.hpText.font[1] == ns.Theme.display, "a large number: " .. f.hpText.font[2])
+            assert(g.room > 0 and g.barX >= g.room and g.barX + g.barW == g.w, "number left, bar to the right edge")
+            assert(f.hpText.points[1][1] == "RIGHT" and f.hpText.points[1][4] <= g.barX, "the number ends before the bar")
+            assert(f.name.points[1][2] == f.health and f.name.points[2][2] == f.health and f.name.font[1] == ns.Theme.caps, "name in the bar, in capitals")
+            assert(g.powerY < g.barY - g.health and g.powerX < g.barX and g.powerX >= 0, "a strip below, shifted along the slant")
+            assert(-g.powerY + g.power == g.h, "all inside the frame")
+            assert(masks(fill(f.health)) == 2 and masks(f.health.lane) == 2 and masks(fill(f.power)) == 2 and masks(f.power.lane) == 2, "cut")
+            assert(not f.health.reverse and f.slantKit.rims.health.shown and not f.spark.shown, "an edge of its own")
+            assert(not f.threatEdge.shown, "no square edge")
+        end)
+    end)
+
+    test("poster: target and focus are mirrored, also their heals and shields", function()
+        design("poster", function()
+            for _, key in ipairs({ "target", "focus" }) do
+                local f, g = OF.GetFrame(key), OF.Geometry(key)
+                assert(g.mirror and g.barX == 0 and g.barW <= g.w - g.room, key .. ": bar left, number right")
+                assert(f.hpText.points[1][1] == "LEFT" and f.hpText.points[1][3] == "RIGHT" and f.name.justifyH ~= "LEFT", key)
+                assert(f.health.reverse and f.power.reverse and f.absorb.reverse and f.myHeal.reverse and not f.healAbsorb.reverse, key .. ": from the right")
+                assert(f.myHeal.points[1][1] == "TOPRIGHT" and f.myHeal.points[1][2] == fill(f.health) and f.myHeal.points[1][3] == "TOPLEFT", key)
+                assert(f.absorb.points[1][2] == fill(f.otherHeal) and f.absorb.points[1][3] == "TOPLEFT", key .. ": shield behind the heals")
+                -- The pictures lean the other way.
+                assert(OF.Slant.Picture(1, true) ~= OF.Slant.Picture(1, false), "own pictures")
+                -- Heals and shield are drawn from under the bar before them, their real bars are clear.
+                for i, b in ipairs({ f.myHeal, f.otherHeal, f.absorb }) do
+                    local tail = f.slantKit.tail[i]
+                    assert(tail.shown and b.color[4] == 0 and masks(tail) == 2 and tail.points[2][2] == fill(b), key .. ": tail " .. i)
+                end
+            end
+        end)
+    end)
+
+    test("poster: number and red ink follow secret values without reading them", function()
+        design("poster", function(o)
+            local f = BorometerUnit_target
+            local exists, react = UnitExists, UnitReaction
+            UnitExists = function() return true end
+            local ok, err = pcall(function()
+                f.unit = "target"
+                for _, mode in ipairs({ "percent", "value", "both" }) do
+                    o.text = mode
+                    OF:Apply()
+                    OF.UpdateAll(f)
+                    f.scripts.OnEvent(f, "UNIT_HEALTH", "target")
+                end
+                local C = ns.Theme.color
+                local function red() return f.hpText.tc[1] == C.neg[1] and f.hpText.tc[2] == C.neg[2] end
+                assert(not red(), "a secret answer: the text colour")
+                UnitReaction = function() return 2 end
+                OF.UpdateAll(f)
+                assert(red(), "an enemy: red")
+                UnitReaction = function() return 5 end
+                OF.UpdateAll(f)
+                assert(not red() and f.hpText.tc[1] == C.text[1], "a friend: the text colour, never gold")
+            end)
+            UnitExists, UnitReaction = exists, react
+            assert(ok, err)
+        end)
+    end)
+
+    test("poster: value text, own number size and switched-off texts change the room", function()
+        design("poster", function(o)
+            local p = OF.FrameConfig("player")
+            local g = OF.Geometry("player")
+            p.text = "value"
+            assert(OF.Geometry("player").room > g.room, "a value is wider")
+            p.text, p.numberSize = nil, 60
+            assert(OF.Geometry("player").number == 60 and OF.Geometry("player").room > g.room, "own size")
+            p.numberSize, p.showHealth = nil, false
+            assert(OF.Geometry("player").room == 0 and OF.Geometry("player").barW > g.barW, "no number, no gap")
+            p.showHealth, p.showLevel = true, false
+            assert(OF.Geometry("player").head == 0, "no line above the bar")
+            p.showLevel, p.power = true, 0
+            g = OF.Geometry("player")
+            assert(g.power == 0 and g.h == g.head + g.health, "no power bar")
+            OF:Apply()
+            assert(not BorometerUnit_player.slantKit.rims.power.shown, "nor its edge")
+        end)
+    end)
+
+    test("poster: threat and pointer colour the slanted edge, the boss target ring is no box", function()
+        design("poster", function(o)
+            local f = BorometerUnit_player
+            local rim = f.slantKit.rims.health
+            f.threatColor[1], f.threatColor[2], f.threatColor[3] = 1, 0.2, 0
+            assert(OF.RoundThreat(f, f.threatColor) and rim.vcolor[1] == 1 and rim.vcolor[2] == 0.2, "threat")
+            assert(OF.RoundHover(f, true) and rim.vcolor[1] == ns.Theme.color.inkHi[1], "pointer")
+            f.threatLast = nil
+            OF.RoundHover(f, false)
+            assert(rim.vcolor[1] == ns.Theme.color.pitch[1], "dark again")
+            local b = OF.GetFrame("boss1")
+            assert(b.slantKit.rims.ring.shown and masks(b.slantKit.rims.ring) == 2 and not up(b.targetRing.plate), "slanted")
+        end)
+    end)
+
+    test("poster: party and raid stay flat, the old designs and profiles stay as they were", function()
+        design("poster", function()
+            for _, key in ipairs({ "party1", "raid10", "raid20", "raid40" }) do
+                assert(OF.StyleFor(key) == OF.STYLES.flat, key)
+            end
+        end)
+        design("flat", function()
+            assert(OF.Geometry("player").slant == nil and BorometerUnit_player.slant == nil, "only by choice")
+        end)
+        local n = {}
+        for i, d in ipairs(OF.DESIGNS) do n[i] = d[1] end
+        assert(table.concat(n, ",") == "flat,portrait,round,poster", "all four are offered")
+    end)
+
+    test("poster: switching through all designs and back leaves nothing behind", function()
+        local first = {}
+        for pass = 1, 2 do
+            for _, name in ipairs({ "flat", "poster", "portrait", "poster", "round", "poster", "flat", "round", "portrait" }) do
+                design(name, function()
+                    for _, key in ipairs({ "player", "target", "tot", "boss1" }) do
+                        local now = state(OF.GetFrame(key))
+                        local id = name .. key
+                        first[id] = first[id] or now
+                        if first[id] ~= now then
+                            local a, b = {}, {}
+                            for l in first[id]:gmatch("[^\n]+") do a[#a + 1] = l end
+                            for l in now:gmatch("[^\n]+") do b[#b + 1] = l end
+                            for i = 1, #a do assert(a[i] == b[i], id .. ": " .. a[i] .. " | " .. tostring(b[i])) end
+                        end
+                    end
+                end)
+            end
+        end
+    end)
+
+    test("poster: the cast bar takes the design over and gives it back", function()
+        local c, t = BorometerCast_player, BorometerCast_target
+        design("poster", function(o)
+            local lay = CL.Layout("player")
+            local total, h = CL.Height(lay)
+            assert(c.h == total and total > h + 10, "room for the spell above the bar")
+            assert(not up(c.plate) and c.kit.rims.bar.shown, "no box, a slanted edge")
+            assert(c.name.font[1] == ns.Theme.caps and c.name.font[2] > 14 and c.name.points[1][3] == "TOPLEFT", "spell large above")
+            assert(c.time.points[1][1] == "LEFT" and c.time.points[1][3] == "RIGHT", "time beside the bar")
+            local gold = ns.Theme.color.gold
+            assert(c.time.tc[1] == gold[1] and c.time.tc[2] == gold[2], "in gold")
+            assert(masks(fill(c.bar)) == 2 and masks(c.lane) == 2 and not c.bar.reverse and not c.spark.on, "cut")
+            assert(t.bar.reverse and masks(fill(t.bar)) == 2, "the target's leans the other way")
+            assert(c.icon.w == total, "the symbol is as high as both")
+            -- Over the health bar.
+            CL.Place("player").mode, CL.Place("player").side = "attached", "veil"
+            ns.CastBarModule:Apply()
+            assert(masks(fill(c.bar)) == 2 and not c.kit.rims.bar.shown, "veil: cut like the health bar, no edge")
+            c:Hide()
+            c:Show()
+            assert(BorometerUnit_player.name.alpha == 0 and BorometerUnit_player.hpText.alpha ~= 0, "the spell takes the name's place")
+            c:Hide()
+            assert(BorometerUnit_player.name.alpha == 1)
+        end)
+        design("flat", function()
+            local lay = CL.Layout("player")
+            assert(c.h == lay.height and up(c.plate) and masks(fill(c.bar)) == 0 and masks(c.lane) == 0, "back")
+            assert(not c.kit.rims.bar.shown and not t.bar.reverse and c.name.points[1][1] == lay.name.point, "places of the layout")
+            assert(c.time.tc[1] == ns.Theme.color.lite[1], "and its colour")
+        end)
+    end)
+
+    test("poster: choice, tile and stage show it", function()
+        local plan = ns.UI.PLANS.unit.poster
+        local slanted = 0
+        for _, b in ipairs(plan) do
+            assert(b[1] >= 0 and b[2] >= 0 and b[1] + b[3] <= 76 and b[2] + b[4] <= 36, "inside the field")
+            if b[8] then slanted = slanted + 1 end
+        end
+        assert(slanted == 4, "two bars with slanted ends")
+        design("poster", function(o)
+            for _, name in ipairs({ "OwnFrames", "CastBar" }) do
+                local cuts = 0
+                for _, b in ipairs(ns.TilePictures.DRAW[name]()) do
+                    assert(b[1] >= 0 and b[2] >= -0.01 and b[1] + b[3] <= 76.01 and b[2] + b[4] <= 36.01, name .. ": inside the field")
+                    if type(b[8]) == "string" and b[8]:find("uf%-cut") then cuts = cuts + 1 end
+                end
+                assert(cuts == 4, name .. ": slanted")
+            end
+            local D = OF.Designer
+            for _, key in ipairs({ "player", "target", "focus", "tot", "pet", "boss" }) do
+                for _, st in ipairs(D.Stage.STATES) do
+                    D.Open(key)
+                    D.Stage.state = "full"
+                    if st[1] ~= "full" then D.Stage.Set(st[1]) end
+                    local f = D.Stage.Frame()
+                    assert(f.slant and f.h == OF.Geometry(key).h and masks(fill(f.health)) == 2, key .. " " .. st[1])
+                end
+            end
+            D.Open("player")
+            D.Stage.state = "full"
+            D.redraw()
+            assert(D.Stage.Frame().hpText.text == "100", "the number without its sign: " .. tostring(D.Stage.Frame().hpText.text))
+            D.FlushApply()
+            D._state():Hide()
+        end)
+    end)
+
+    test("poster: in the cast bar designer the texts keep their fixed places", function()
+        design("poster", function()
+            local CD = ns.CastDesigner
+            CD.Open("player")
+            local lay = CL.Layout("player")
+            local before = lay.name.x
+            CD.Pick("name")
+            assert(not CD.Nudge(5, 0) and not CD.Drop("name") and lay.name.x == before, "the spell does not move")
+            assert(CD.bench.note.shown ~= false and CD.bench.note.text == ns.L("Design „Plakat“: Zaubername und Restzeit haben feste Plätze. Größe, Schrift und Farbe gelten auch hier."), "said there")
+            CD.Pick("icon")
+            assert(CD.Nudge(5, 0) and lay.icon.x == 5, "the symbol does")
+            CD.win:Hide()
+        end)
     end)
 end
 

@@ -23,6 +23,8 @@ local LABEL = { bar = "Balken", icon = "Zaubersymbol", name = "Zaubername", time
     shield = "Schild", latency = "Latenz" }
 local MOVABLE = { icon = true, name = true, time = true, shield = true }
 local TEXT = { name = true, time = true }
+-- The design "Plakat" has fixed places for the texts.
+local function movable(key) return MOVABLE[key] == true and not (TEXT[key] and CL.Poster()) end
 
 local function lay() return CL.Layout(leaf) end
 D.Layout = lay
@@ -102,7 +104,7 @@ end
 local function autoSize(key, l)
     if TEXT[key] then return CL.TextSize(l[key], l.height) end
     if key == "spark" then return l.height + 4 end
-    local icon = l.icon.size > 0 and l.icon.size or l.height
+    local icon = l.icon.size > 0 and l.icon.size or (CL.Height(l))
     if key == "icon" then return icon end
     return (l.shield.on == "icon" and l.icon.show and icon or l.height) + 6
 end
@@ -127,7 +129,7 @@ D.Snap = snap
 -- A dropped part: texts and shield take the nearest anchor, the icon the nearer side.
 function D.Drop(key)
     local b, e = boxes[key], lay()[key]
-    if not (b and type(e) == "table") then return false end
+    if not (b and type(e) == "table" and movable(key)) then return false end
     local br = K.Rect(b)
     if key == "icon" then
         local cr = K.Rect(sample)
@@ -147,7 +149,7 @@ end
 
 -- Arrow keys: the picked part 1 px (Shift: 10 px).
 function D.Nudge(dx, dy)
-    if not (picked and MOVABLE[picked]) or not open() then return false end
+    if not (picked and movable(picked)) or not open() then return false end
     local e = lay()[picked]
     e.x, e.y = (e.x or 0) + dx, (e.y or 0) + dy
     apply()
@@ -156,7 +158,7 @@ end
 
 -- Aligns the picked text or shield on its reference: left, centre, right; top, middle, bottom.
 function D.Align(where)
-    if not (picked and MOVABLE[picked] and picked ~= "icon") then return end
+    if not (picked and movable(picked) and picked ~= "icon") then return end
     K.AlignPoint(lay()[picked], where)
     apply()
 end
@@ -185,7 +187,7 @@ draw = function()
     local l, w = lay(), CL.Width(leaf, ownerFrame())
     -- Everything around the bar's middle has room: a high symbol, texts moved off the bar.
     local off = math.max(math.abs(l.name.y or 0), math.abs(l.time.y or 0), math.abs(l.icon.y or 0))
-    local high = math.max(20, l.height, l.icon.show and l.icon.size or 0) + 2 * off
+    local high = math.max(20, (CL.Height(l)), l.icon.show and l.icon.size or 0) + 2 * off
     scale = math.max(0.5, math.min(3, bench.roomW / w, bench.roomH / high))
     sample:SetScale(scale)
     sample:SetWidth(w)
@@ -204,7 +206,10 @@ draw = function()
     end
     drawGrid()
     local p = CL.Place(leaf)
-    bench.note:SetShown(p.mode ~= "free" and p.side == "veil")
+    local veil = p.mode ~= "free" and p.side == "veil"
+    bench.note:SetShown(veil or CL.Poster())
+    bench.note:SetText(L(veil and "Diese Leiste läuft gerade im Einheitenfenster (Lichtkante). Was du hier an Höhe und Plätzen einstellst, gilt, sobald sie darunter, darüber oder frei steht."
+        or "Design „Plakat“: Zaubername und Restzeit haben feste Plätze. Größe, Schrift und Farbe gelten auch hier."))
     shared:Refresh()
     bench.Refresh(scale)
     if D.Inspector then D.Inspector.Refresh() end
@@ -220,13 +225,13 @@ end
 local function tools(key)
     local e = lay()[key]
     return { text = TEXT[key], step = STEP[key] ~= nil, hide = key ~= "bar",
-        aligned = MOVABLE[key] and key ~= "icon" and function(where) return K.OnSide(e.point, where) end or nil }
+        aligned = movable(key) and key ~= "icon" and function(where) return K.OnSide(e.point, where) end or nil }
 end
 
 local function build()
     local UI = ns.UI
-    local function get(axis) return function() return picked and MOVABLE[picked] and lay()[picked][axis] or 0 end end
-    local function set(axis) return function(v) if picked and MOVABLE[picked] then lay()[picked][axis] = v end end end
+    local function get(axis) return function() return picked and movable(picked) and lay()[picked][axis] or 0 end end
+    local function set(axis) return function(v) if picked and movable(picked) then lay()[picked][axis] = v end end end
     local pills = {}
     for i, k in ipairs(CL.KEYS) do pills[i] = { k, CL.LABELS[k] } end
     bench = K.Bench(D, { title = "Zauberleisten-Designer", height = HEIGHT, parts = D.ELEMENTS, fixed = { bar = true },
@@ -235,7 +240,7 @@ local function build()
         states = D.Stage.STATES, stateW = 150, state = D.Probe, setState = D.Stage.Set,
         shown = shownOf, tools = tools, history = history, gridDraw = drawGrid,
         titleOf = function(key) return key and LABEL[key] or CL.LABELS[leaf] end,
-        movable = function(key) return MOVABLE[key] == true end,
+        movable = movable,
         posHint = function(key)
             return key and "Dieses Element liegt fest; seine Werte stehen rechts."
                 or "Ein Element in der Liste oder der Vorschau wählen; dann hier genau setzen und ausrichten."
@@ -254,7 +259,6 @@ local function build()
     note:SetPoint("BOTTOMLEFT", 14, 30)
     note:SetWidth(bench.canvasW - 28)
     note:SetJustifyH("LEFT")
-    note:SetText(L("Diese Leiste läuft gerade im Einheitenfenster (Lichtkante). Was du hier an Höhe und Plätzen einstellst, gilt, sobald sie darunter, darüber oder frei steht."))
     bench.note = note
 
     sample = D.Stage.Build(bench.canvas, bench.mid)

@@ -160,44 +160,93 @@ function CL.BuildParts(c)
     return c
 end
 
-local function textSize(e, h) return (e.size or 0) > 0 and e.size or math.max(9, math.min(14, h - 3)) end
+-- The design "Plakat" of the unit frames holds for the cast bars too: slanted, the spell large above
+-- the bar, the time beside it. It takes sizes, fonts, colours and switches from the layout, the
+-- places of spell and time are its own.
+function CL.Poster()
+    local OF = ns.OwnFramesModule
+    return OF ~= nil and OF.DesignName() == "poster"
+end
+-- Target and focus lean and fill the other way, like their frames.
+function CL.Mirror(key)
+    key = CL.Norm(key)
+    return key == "target" or key == "focus"
+end
+
+local function textSize(e, h)
+    if (e.size or 0) > 0 then return e.size end
+    if CL.Poster() then return math.max(14, math.min(24, h + 4)) end
+    return math.max(9, math.min(14, h - 3))
+end
 CL.TextSize = textSize
+
+-- Height of the whole bar; h: without the spell above it.
+function CL.Height(lay)
+    local h = clamp(lay.height, 4, 60, 14)
+    -- A capital is 0.86 of its size high.
+    local head = CL.Poster() and lay.name.show and math.ceil(textSize(lay.name, h) * 0.86) + 6 or 0
+    return h + head, h
+end
 
 -- Font of a text: e.font nil = the text's own face; e.outline nil = the look's setting.
 local function setFont(fs, e, h, flags, defaultFont, baseShadow)
     local key = e.font or defaultFont or "body"
     local path = ns.Look and ns.Look.FontPath and ns.Look:FontPath(key) or Theme.bodyBold
     if key == "display" then path = Theme.display end
+    if key == "body" and CL.Poster() then path = Theme.caps end
     local ok = pcall(Theme.ApplyOutline, Theme, fs, path, textSize(e, h), e.outline, flags, baseShadow)
     if not ok then Theme:ApplyOutline(fs, Theme.bodyBold, textSize(e, h), e.outline, flags, baseShadow) end
 end
 
+-- Cuts the bar for the design "Plakat" (Slant.lua), or gives its textures back. h: height of the bar.
+local function slant(c, h, w, mirror, veil)
+    local on, Slant = CL.Poster(), ns.OwnFramesModule and ns.OwnFramesModule.Slant
+    mirror = on and mirror or false
+    c.bar:SetReverseFill(mirror)
+    c.spark:ClearAllPoints()
+    c.spark:SetPoint("CENTER", c.bar:GetStatusBarTexture(), mirror and "LEFT" or "RIGHT", 0, 0)
+    if c.kit then Slant.Undo(c.kit) end
+    if not on then return end
+    c.kit = c.kit or Slant.Kit(c)
+    local near, far = Slant.Ends(c.kit, "bar", c.bar, h, mirror)
+    local ends, plan = { near, far }, {}
+    for _, t in ipairs({ c.lane, c.groove, c.flash, c.latency, c.spark }) do plan[t] = ends end
+    plan[c.bar:GetStatusBarTexture()] = veil and ends or { near, Slant.Tip(c.kit, "tip", c.bar, h, mirror) }
+    if not veil then
+        local rim, masks = Slant.Rim(c.kit, "bar", c.bar, w, h, 2, mirror)
+        plan[rim] = masks
+    end
+    Slant.Cut(c.kit, plan)
+end
+
 -- Lays out the parts for width w. Only plain numbers from the settings: never read sizes
 -- back from the bar (secret once it runs a secret duration). Returns the bar's width.
-function CL.Apply(c, lay, w, isPlayer)
-    local h = clamp(lay.height, 4, 60, 14)
-    c.plate:SetShown(true)
+function CL.Apply(c, lay, w, isPlayer, mirror)
+    local total, h = CL.Height(lay)
+    local poster = CL.Poster()
+    c.plate:SetShown(not poster)
     c.lane:SetAlpha(1)
     c.groove:SetShown(true)
-    c:SetHeight(h)
+    c:SetHeight(total)
     local ic = lay.icon
     local s = clamp(ic.size, 0, 80, 0)
-    if s == 0 then s = h end
+    if s == 0 then s = total end
     local gap = clamp(ic.gap, 0, 40, 2)
     c.icon:SetShown(ic.show and true or false)
     c.icon:SetSize(s, s)
     c.icon:ClearAllPoints()
     local right = ic.side == "right"
     c.icon:SetPoint(right and "RIGHT" or "LEFT", c, right and "RIGHT" or "LEFT", ic.x or 0, ic.y or 0)
-    local inset = ic.show and (s + gap) or 0
+    local inset = ic.show and (s + gap + (poster and 3 or 0)) or 0  -- the slanted edge is 3 wide
     c.bar:ClearAllPoints()
-    c.bar:SetPoint("TOPLEFT", c, "TOPLEFT", right and 0 or inset, 0)
-    c.bar:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", right and -inset or 0, 0)
+    -- "Plakat": room beside the bar for the time ("12.3" is 1.7 of its size wide).
+    local room = poster and lay.time.show and math.ceil(textSize(lay.time, h) * 1.75) + 4 or 0
+    c.bar:SetPoint("TOPLEFT", c, "TOPLEFT", right and 0 or inset, h - total)
+    c.bar:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", (right and -inset or 0) - room, 0)
     c.bar:SetStatusBarTexture(ns.Look:BarFile(c, lay.texture, h))
-    c.spark:ClearAllPoints()
-    c.spark:SetPoint("CENTER", c.bar:GetStatusBarTexture(), "RIGHT", 0, 0)
-    local barW = math.max(10, (w or 200) - inset)
+    local barW = math.max(10, (w or 200) - inset - room)
     c.barW = barW
+    slant(c, h, barW, mirror)
     -- Texts on the bar.
     for _, k in ipairs({ "name", "time" }) do
         local e, fs = lay[k], c[k]
@@ -209,10 +258,22 @@ function CL.Apply(c, lay, w, isPlayer)
         fs:SetShown(e.show and true or false)
     end
     c.name:SetWidth(math.max(20, barW - 8 - (lay.time.show and 34 or 0)))
+    local gold = poster and C.gold or C.lite
+    c.time:SetTextColor(gold[1], gold[2], gold[3])
+    if poster then
+        local side, lean = mirror and "RIGHT" or "LEFT", ns.OwnFramesModule.Slant.Lean(h)
+        c.name:ClearAllPoints()
+        c.name:SetPoint(side, c.bar, "TOP" .. side, mirror and -lean or lean, (total - h) / 2)
+        c.name:SetJustifyH(side)
+        c.name:SetWidth(math.max(20, barW - lean))
+        c.time:ClearAllPoints()
+        c.time:SetPoint("LEFT", c.bar, "RIGHT", 5, 0)
+        c.time:SetJustifyH("LEFT")
+    end
     -- Spark.
     local sp = lay.spark
     c.spark:SetSize(clamp(sp.w, 1, 12, 2), (sp.h or 0) > 0 and sp.h or h + 4)
-    c.spark.on = sp.show and true or false
+    c.spark.on = sp.show and not poster and true or false
     -- Shield: on the icon or on the bar.
     local sh = lay.shield
     local onIcon = sh.on == "icon" and ic.show
@@ -233,8 +294,13 @@ end
 -- Place "Lichtkante": the unit frame's health bar is the cast bar. A light veil with a bright
 -- edge runs over it; symbol, spell and time stand at its lower left. h: height of the health bar.
 CL.VEIL_ALPHA = 0.4
-function CL.ApplyVeil(c, lay, w, h, pad, padR)
+function CL.ApplyVeil(c, lay, w, h, pad, padR, mirror)
     pad, padR = pad or 0, padR or 0
+    local poster = CL.Poster()
+    if poster then
+        local lean = ns.OwnFramesModule.Slant.Lean(h)
+        pad, padR = lean, lean
+    end
     c.plate:SetShown(false)
     c.lane:SetAlpha(0)
     c.groove:SetShown(false)
@@ -242,8 +308,7 @@ function CL.ApplyVeil(c, lay, w, h, pad, padR)
     c.bar:SetAllPoints(c)
     c.bar:SetStatusBarTexture(Theme.bar)
     c.barW = w
-    c.spark:ClearAllPoints()
-    c.spark:SetPoint("CENTER", c.bar:GetStatusBarTexture(), "RIGHT", 0, 0)
+    slant(c, h, w, mirror, true)
     c.spark:SetSize(2, h)
     c.spark.on = true
     local ic = lay.icon
@@ -251,9 +316,10 @@ function CL.ApplyVeil(c, lay, w, h, pad, padR)
     c.icon:SetShown(ic.show and true or false)
     c.icon:SetSize(s, s)
     c.icon:ClearAllPoints()
-    c.icon:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 5 + pad, 4)
+    -- In "Plakat" the spell takes the place of the unit's name, in the middle.
+    local y = poster and h / 2 or 4 + s / 2
+    c.icon:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 5 + pad, y - s / 2)
     -- Spell after the symbol, the time at the far end; a long spell name is cut off before it.
-    local y = 4 + s / 2
     setFont(c.time, lay.time, s, "OUTLINE", "display", 0)
     c.time:ClearAllPoints()
     c.time:SetPoint("RIGHT", c, "BOTTOMRIGHT", -6 - padR, y)

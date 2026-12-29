@@ -62,7 +62,7 @@ local function measure(fig, key)
         cx, cy, cw, ch = g.barX, g.barY - g.health * 2 / 3, g.barW, g.health / 3
     elseif not cx and key ~= "tot" and ns.Config:IsModuleEnabled("CastBar") and ns.CastBarModule.IsOn(key) then
         -- A bar with a place of its own: shown under the frame.
-        cx, cy, cw, ch = 0, bottom - 8, CL.Width(key), CL.Clamp(CL.Layout(key).height, 4, 60, 14)
+        cx, cy, cw, ch = 0, bottom - 8, CL.Width(key), (CL.Height(CL.Layout(key)))
         fig.castAt = { cx, cy, cw, ch }
         right, bottom = math.max(right, cw), cy - ch
     end

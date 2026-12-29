@@ -120,7 +120,8 @@ local function build(b, w, h, fill, holder)
     buttonsOf(holder)[b] = edges
     -- The wash: anchored, never measured (the fill's size follows secret values).
     local wash = b:CreateTexture(nil, "OVERLAY", nil, 6)
-    if cfg().area ~= "frame" and fill then wash:SetAllPoints(fill) else wash:SetAllPoints(b) end
+    wash.onFill = cfg().area ~= "frame" and fill ~= nil
+    wash:SetAllPoints(wash.onFill and fill or holder.frame and holder.frame.slant and holder.frame.health or b)
     wash.file = { Theme.bar }
     b:AddDispelTypeTexture(wash, { style = S.PreserveAsset, customDispelColorMap = washColors() })
     -- Round bar ends cut the wash too (Styles.lua).

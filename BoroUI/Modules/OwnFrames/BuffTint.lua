@@ -32,6 +32,9 @@ local function paint(h, b)
         fill:SetPoint("TOPLEFT", f.health, "TOPLEFT", 0, 0)
         fill:SetPoint("BOTTOMRIGHT", f.health:GetStatusBarTexture(), "BOTTOMRIGHT", 0, 0)
     end)
+    -- "Plakat": the colour stays on the slanted bar.
+    wash:SetAllPoints(f.slant and f.health or b)
+    if f.slant then OF.CutHealth(f) end
     local mode = t.mode or "fill"
     if mode == "fill" and ok then
         fill:SetColorTexture(col[1], col[2], col[3], 1)

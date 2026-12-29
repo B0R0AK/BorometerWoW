@@ -179,7 +179,7 @@ local function placeOf(key)
     local e = entry(key)
     if e and e.x then return e.x, e.y end
     local ic = iconOf(key)
-    if ic then return OF.IconDefault(ic, frameWidth(), frameHeight(settings())) end
+    if ic then return OF.IconDefault(ic, frameWidth(), frameHeight(settings()), current) end
     if SLOT_INDEX[key] then return OF.TextDefault(SLOT_INDEX[key], frameWidth(), frameHeight(settings()), current) end
     if BAR[key] then
         local x, y = OF.BarDefault(key, frameWidth(), frameHeight(settings()))
@@ -291,8 +291,9 @@ function D.CastPlace(key, g)
     local p = CL.Place(key)
     if p.mode == "free" then return end
     -- "Lichtkante": on the health bar.
+    if p.side == "veil" and g.slant then return g.barX, g.barY, g.barW, g.health end
     if p.side == "veil" then return 0, 0, g.w, g.h - (g.power or 0) - (g.extra or 0) end
-    local h, gap = CL.Clamp(CL.Layout(key).height, 4, 60, 14), CL.Clamp(p.gap, -20, 60, 3)
+    local h, gap = (CL.Height(CL.Layout(key))), CL.Clamp(p.gap, -20, 60, 3)
     return 0, p.side == "above" and (gap + h) or (-g.h - gap), g.w, h
 end
 

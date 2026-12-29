@@ -86,7 +86,9 @@ function S.Set(state)
 end
 
 -- Texts -----------------------------------------------------------------------------------------
-local function healthText(mode, hp)
+-- slant: the design "Plakat" shows one large number, the percentage without its sign.
+local function healthText(mode, hp, slant)
+    if slant and mode ~= "value" then return ("%d"):format(math.floor(hp * 100 + 0.5)) end
     if mode == "percent" then return percent(hp) end
     if mode == "value" then return short(HP * hp) end
     if mode == "both" then return ("%s · %s"):format(short(HP * hp), percent(hp)) end
@@ -107,9 +109,9 @@ end
 function S.Text(key)
     local cur = D.Current()
     if key == "name" then return nameText(cur) end
-    if key == "level" then return levelText() end
+    if key == "level" then return OF.StyleFor(cur).slant and OF.Slant.LevelLine("player") or levelText() end
     if key == "power" then return short(POWER) end
-    return healthText(OF.FrameConfig(cur).text or cfg().text, 1)
+    return healthText(OF.FrameConfig(cur).text or cfg().text, 1, OF.StyleFor(cur).slant)
 end
 
 local function slotText(content, hp)
@@ -164,9 +166,10 @@ local function paintFrame(f)
     fill(f.health, hp, healthColor(f.key, hp))
     for _, b in ipairs({ f.absorb, f.overAbsorb, f.myHeal, f.otherHeal, f.healAbsorb }) do fill(b, 0) end
     f.name:SetText(nameText(f.key))
-    f.level:SetText(levelText())
+    f.level:SetText(f.slant and S.Text("level") or levelText())
     local status = S.state == "offline" and "Offline" or S.state == "dead" and cfg().statusText ~= false and "Tot"
-    f.hpText:SetText(status and L(status) or healthText(f.textMode, hp))
+    f.hpText:SetText(status and L(status) or healthText(f.textMode, hp, f.slant))
+    OF.WordSize(f, status)
     for key, fs in pairs(f.texts) do
         local e = G.entry(key)
         if e and e.content then fs:SetText(slotText(e.content, hp)) end
@@ -317,6 +320,8 @@ local function paintCast(f, g)
     if loan and loan.castAt then x, y, w, h = unpack(loan.castAt) end
     local on = x ~= nil and (S.state == "cast" or loan ~= nil)
     if f.sampleCast then f.sampleCast:SetShown(on) end
+    -- "Plakat" in the frame: the spell stands where the name stands.
+    f.name:SetAlpha(on and f.slant and CL.Place(key).mode ~= "free" and CL.Place(key).side == "veil" and 0 or 1)
     if not on then return end
     local c = f.sampleCast
     if not c then
@@ -334,9 +339,9 @@ local function paintCast(f, g)
     if veil then
         -- Room for the part under the portrait ring and for the round end.
         local ring, tip = g.under or 0, g.round and math.floor(h * 0.3) or 0
-        CL.ApplyVeil(c, lay, w, h, g.mirror and tip or ring, g.mirror and ring or tip)
+        CL.ApplyVeil(c, lay, w, h, g.mirror and tip or ring, g.mirror and ring or tip, CL.Mirror(key))
     else
-        CL.Apply(c, lay, w, key == "player")
+        CL.Apply(c, lay, w, key == "player", CL.Mirror(key))
     end
     c.icon:SetTexture("Interface\\Icons\\Spell_Frost_FrostBolt02")
     c.name:SetText(L("Zaubername"))

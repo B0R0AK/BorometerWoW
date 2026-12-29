@@ -1605,3 +1605,17 @@ Belegt im Forever-Quelltext (`Blizzard_GroupFinder_VanillaStyle`, lädt für `cl
 5. „Anbieten“: Platten sitzen hinter Rollen und Kategorieliste, Häkchen der Rollen und Aktivitäten sichtbar (Blizzard ruft `SetCheckedTexture` neu), Notizfeld lesbar und tippbar.
 6. Eintragen, Austragen, Einladen, Flüstern, Rollenabfrage: auch im Kampf ohne Taint-Meldung.
 7. Klassischer Stil (`LFGVANILLA_SETTING_MODERN_STYLE = false`, untere Reiter) ist ungeprüft.
+
+## Design „Plakat“ (`OwnFrames/Slant.lua`, 29.12.2026): belegt und im Spiel prüfen
+Belegt im Forever-Quelltext: Masken an Füllungen von StatusBars nutzt Blizzard selbst (`PetFrame.lua`, `PlayerFrame.lua`, `TargetFrame.lua`: `GetStatusBarTexture():AddMaskTexture`), auch eine Maske, die an der Kante einer anderen Füllung hängt (`StatusBarOverlaySegment.lua`, `FillMask`). `FontString:SetTextScale` gibt es in beiden Clients.
+
+### Offen / im Spiel prüfen
+Annahmen: (1) Eine Maske darf an der Füllung hängen, die sie selbst schneidet, auch bei geheimem Wert und mit `SetReverseFill(true)`. (2) `CLAMP` setzt die volle Seite des Bildes über den ganzen Balken fort. (3) Die durchsichtigen Balken für Heilung und Schild bewegen ihre Füllungstextur weiter. (4) `SetTextScale` ändert nur die Größe, nicht den Anker.
+1. Spieler und Ziel im und außerhalb des Kampfes: Enden schräg und glatt, die wandernde Kante bleibt schräg, bei sehr wenig Leben kein Rest neben dem Balken. Balken 4 px und 40 px hoch.
+2. Ziel und Fokus: wachsen von rechts, Schräge gespiegelt; Schild und eingehende Heilung schließen ohne Lücke an, Überschild und Heilabsorption bleiben im Balken.
+3. Lesbarkeit auf hellem Boden (Schnee, Sand): große Zahl, Klasse und Stufe, Name auf leerem Balken.
+4. Großbuchstaben: Namen fremder Einheiten im Kampf, Umlaute, ß; kyrillische Namen (die Schrift hat keine).
+5. Zahl: 100, 9, „Tot“, „Offline“, Lebenstext „Zahl“ mit großen Werten; Feind rot, nach Zielwechsel im Kampf richtig.
+6. Zauberleiste: Kanal, Unterbrechung, nicht unterbrechbar, Latenz, Ticks; am Ziel gespiegelt; Platz „Im Fenster“ (der Zauber steht statt des Namens) und „Eigenständig“.
+7. Aggro und Mauszeiger färben den schrägen Rand; Boss als Ziel: heller schräger Rand. Entfernbarer Debuff und Buff-Farbe bleiben im Balken.
+8. Design im Spiel mehrfach wechseln, auch im Kampf (wirkt danach): nichts vom alten bleibt. `/console taintLog 1`, danach nach „BoroUI“ suchen.

@@ -67,6 +67,8 @@ Theme.grad = {
 -- Fonts: Anton for numbers and headings, Source Sans 3 for text. Never Anton on running text.
 local FONTS = "Interface\\AddOns\\BoroUI\\Media\\Fonts\\"
 Theme.display = FONTS .. "Anton.ttf"
+-- Anton with capitals only: text Lua may not read (secret names) shows in capitals too.
+Theme.caps = FONTS .. "BoroCaps.ttf"
 Theme.body = FONTS .. "BoroSans-Regular.ttf"
 Theme.bodyBold = FONTS .. "BoroSans-SemiBold.ttf"
 Theme.font = Theme.body

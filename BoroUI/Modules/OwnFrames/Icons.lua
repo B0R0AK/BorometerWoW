@@ -110,7 +110,17 @@ function OF.BuildIcons(f, parent)
 end
 
 -- Default place of a symbol in a frame of w x h.
-function OF.IconDefault(ic, w, h)
+function OF.IconDefault(ic, w, h, key)
+    local g = key and OF.Geometry(key)
+    if g and g.slant then
+        -- "Plakat": above the bar, at the end where neither number nor level stand.
+        local row = { role = 50, leader = 20, assist = 34 }
+        local in_ = (row[ic.key] or 2) + (g.power > 0 and 4 or 0)
+        local x = g.mirror and in_ or g.w - in_ - ic.size
+        if ic.center or ic.middle then x = math.floor(g.barX + (g.barW - ic.size) / 2) end
+        if ic.middle then return x, -math.floor((h - ic.size) / 2) end
+        return x, ic.key == "raidtarget" and 17 or g.head > 0 and 1 or ic.size
+    end
     local x = ic.x or 0
     if ic.center then x = math.floor((w - ic.size) / 2) end
     if ic.middle then x = math.floor((w - ic.size) / 2) end
@@ -128,7 +138,7 @@ function OF.LayoutIcons(f, o)
     for _, ic in ipairs(ICONS) do
         local t = f.icons[ic.key]
         local e = els[ic.key]
-        local x, y = OF.IconDefault(ic, w, h)
+        local x, y = OF.IconDefault(ic, w, h, f.key)
         if type(e) == "table" and e.x then x, y = e.x, e.y end
         local size = type(e) == "table" and e.size or ic.size
         t:ClearAllPoints()

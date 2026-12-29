@@ -12,6 +12,26 @@ local function bars(x, out)
     out[#out + 1] = { x + 4, 14, 22, 3, WORD }
     return out
 end
+-- "Plakat": a slanted bar, its ends drawn with the pictures that cut the real one.
+local cut = ns.OwnFramesModule.Slant.Picture
+local function slab(out, x, y, w, h, ink)
+    out[#out + 1] = { x, y, h, h, ink, 1, nil, cut(1) }
+    out[#out + 1] = { x + h, y, w - h * 2, h, ink }
+    out[#out + 1] = { x + w - h, y, h, h, ink, 1, nil, cut(2) }
+end
+ns.UI.Slab = slab
+local function poster()
+    -- The number: a 6 and a 5 of strokes.
+    local out = {}
+    for _, s in ipairs({ { 0, 9, 3, 18 }, { 3, 9, 6, 3 }, { 3, 16, 6, 3 }, { 3, 24, 6, 3 }, { 6, 19, 3, 5 },
+        { 12, 9, 9, 3 }, { 12, 12, 3, 7 }, { 15, 16, 6, 3 }, { 18, 19, 3, 5 }, { 12, 24, 9, 3 } }) do
+        out[#out + 1] = { s[1], s[2], s[3], s[4], WORD }
+    end
+    slab(out, 27, 9, 49, 13, LIFE)
+    slab(out, 25, 23, 49, 4, POWER)
+    out[#out + 1] = { 35, 14, 18, 3, WORD }
+    return out
+end
 -- Head and shoulders in a portrait at x.
 local function face(x) return { x + 8, 9, 8, 8, C.dim, 1, true }, { x + 5, 19, 14, 7, C.dim } end
 
@@ -41,6 +61,7 @@ ns.UI.PLANS = {
     unit = {
         flat = bars(0, {}),
         portrait = bars(26, { { 0, 6, 24, 24, GROUND }, face(0) }),
+        poster = poster(),
         round = bars(27, { { 0, 4, 28, 28, C.deep, 1, true }, { 2, 6, 24, 24, GROUND, 1, true }, face(2) }),
     },
     micro = {

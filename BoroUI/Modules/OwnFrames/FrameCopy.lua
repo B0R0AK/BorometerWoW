@@ -13,6 +13,7 @@ OF.DESIGNS = {
     { "flat", "Flach", "Schlichte Balken, Texte im Balken" },
     { "portrait", "Mit Porträt", "Bild der Einheit neben den Balken, am Ziel rechts" },
     { "round", "Rund", "Rundes Porträt im Metallring" },
+    { "poster", "Plakat", "Große Zahl ohne Kasten, schräg geschnittene Balken" },
 }
 -- Designs of a raid tier.
 OF.TIER_DESIGNS = { { "default", "Standard" }, { "flat", "Flach" } }
@@ -137,7 +138,7 @@ end
 
 -- Fields of a frame that belong to its texts and to its size.
 OF.TEXT_FIELDS = { "showName", "showHealth", "showLevel", "showPower", "textSize", "layout", "text" }
-OF.SIZE_KEYS = { "scale", "width", "health", "power", "portraitSize" }
+OF.SIZE_KEYS = { "scale", "width", "health", "power", "portraitSize", "numberSize" }
 
 -- Takes over another frame's layout. what: "elements" | "all". The target keeps its table.
 function OF.CopyFrame(from, to, what)
