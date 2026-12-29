@@ -315,7 +315,8 @@ function S.Sheet(opts)
         -- The card lies under the rows, which are the page's own children.
         local card = CreateFrame("Frame", nil, f)
         card.isTile = true
-        Theme:Plate(card, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong, keepRing = true })
+        Theme:Plate(card, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong, keepRing = true,
+            section = true })
         sec.card = card
         local head = CreateFrame("Frame", nil, f)
         head:SetHeight(24)

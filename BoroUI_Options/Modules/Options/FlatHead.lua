@@ -9,6 +9,7 @@ local Theme = ns.Theme
 local C = Theme.color
 local GAP, BUTTON_H = 6, 24
 H.JUMP_W = 150
+H.BANNER = 42  -- height of the title's banner in the window style "Plakat"
 
 -- A button that opens a menu. entries() gives { { value, "Name" }, ... }, pick(value, button) runs.
 local function menu(parent, text, w, entries, pick)
@@ -64,6 +65,11 @@ function H.Attach(s, f, o)
     title:SetPoint("TOPLEFT", 0, -12)
     title:SetText(Theme.Upper(L(o.title)))
     head.title = title
+    if Theme:Poster() then
+        title:ClearAllPoints()
+        title:SetPoint("LEFT", head, "TOPLEFT", 0, -H.BANNER / 2)
+        head.banner = Theme:Banner(head, ns.Settings.surface or head, H.BANNER, title)
+    end
 
     if o.switch then
         local sw = o.switch
@@ -75,7 +81,7 @@ function H.Attach(s, f, o)
         on.label:Hide()
         on.note:ClearAllPoints()
         on.note:SetPoint("LEFT", on.box, "RIGHT", 8, 0)
-        on:SetPoint("LEFT", title, "RIGHT", 12, 0)
+        on:SetPoint("LEFT", title, "RIGHT", 12 + Theme:BannerRoom(H.BANNER), 0)
         on.Refresh0 = on.Refresh
         function on:Refresh() self:Refresh0(sw.reload and sw.get() ~= start and L("nach /reload") or nil) end
         tooltip(on, sw.label, sw.hint or "")
@@ -216,7 +222,7 @@ function H.Attach(s, f, o)
 
     -- Places the parts for the width w (small: the strip); returns the height.
     function head:Fit(w, small)
-        title:SetWidth(small and w or 0)  -- 0: as wide as its text
+        title:SetWidth(small and w - Theme:BannerRoom(H.BANNER) or 0)  -- 0: as wide as its text
         for _, b in ipairs(list) do b:SetShown(not small) end
         head.part:SetShown(small)
         jump:SetShown(not small and head.side > 0)

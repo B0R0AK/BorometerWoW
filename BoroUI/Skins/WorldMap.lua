@@ -144,6 +144,7 @@ local function border(map, o)
             title:ClearAllPoints()
             title:SetPoint("LEFT", b, "TOPLEFT", 14, -BAND / 2 - 1)
             if type(title.SetJustifyH) == "function" then title:SetJustifyH("LEFT") end
+            o.head:Follow(title)
         end
         o.title = title
         -- Anton for the window's name; coordinates written into the title stay in the text face.

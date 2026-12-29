@@ -14,7 +14,7 @@ local R = Theme.radius
 -- page (the gate). RAIL: width of the sidebar with its gap.
 local PAGE, PAD = 666, 20
 local RAIL, TITLE, STATUS, GAP, HEAD = 218, 38, 26, 8, 66
-local frame, title, hint, scroll, body, current
+local frame, titleBox, title, hint, scroll, body, current
 local navs, built = {}, {}
 
 -- Pages: key, label, hint, builder (returns the page frame, a flat sheet of FlatSheet.lua).
@@ -347,6 +347,7 @@ function Settings.Fit(sizing)
     local room = Win.w - left - GAP - pad * 2
     local headH, side = HEAD + 12, 0
     title:SetShown(not flat)
+    titleBox:SetShown(not flat)
     hint:SetShown(not flat)
     if flat then
         flat.head:ClearAllPoints()
@@ -681,7 +682,7 @@ local function build()
     end)
     if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "BorometerSettings") end
     -- Ground: pitch.
-    Theme:Plate(frame, { radius = R.surface, fill = C.pitch, ring = C.hairStrong, keepRing = true, lit = true })
+    Theme:Plate(frame, { radius = R.surface, fill = C.pitch, ring = not Theme:Poster() and C.hairStrong, keepRing = true, lit = true })
 
     -- Size, place and dragging.
     ns.SettingsWindow.Setup(frame)
@@ -703,11 +704,14 @@ local function build()
     reloadButton = Settings.BuildBar(frame, over, Settings.BuildSearch, STATUS, TITLE)
 
     -- Surface head: page title and hint.
-    title = Theme:Display(over, "section", C.text)
+    titleBox = CreateFrame("Frame", nil, over)
+    titleBox:SetAllPoints(surface)
+    title = Theme:Display(titleBox, "section", C.text)
     Theme:SetRole(title, "section", C.text, Theme.fs.xl)
     title:SetPoint("TOPLEFT", surface, "TOPLEFT", PAD, -11)
     hint = Theme:Text(over, nil, C.dim, "hint")
-    hint:SetPoint("TOPLEFT", surface, "TOPLEFT", PAD, -41)
+    local banner = Theme:Banner(titleBox, surface, 42, title, PAD)
+    hint:SetPoint("TOPLEFT", surface, "TOPLEFT", PAD, banner and -50 or -41)
     hint:SetPoint("RIGHT", surface, "RIGHT", -PAD, 0)
     hint:SetJustifyH("LEFT")
 

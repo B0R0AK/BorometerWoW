@@ -115,11 +115,13 @@ local function build()
     band:RegisterForDrag("LeftButton")
     band:SetScript("OnDragStart", function() win:StartMoving() end)
     band:SetScript("OnDragStop", function() win:StopMovingOrSizing() end)
-    Theme:Plate(win, { anchor = band, fill = C.pitch, alpha = 0.45, ring = false, base = 3 })
-    Theme:Hairline(win, band, "bottom", C.hair)
     win.title = Theme:Display(band, "headline", C.text)
     win.title:SetPoint("LEFT", PAD, 0)
     win.title:SetText(L("Chat kopieren"))
+    if not Theme:Banner(win, win, HEAD + 1, win.title, PAD) then
+        Theme:Plate(win, { anchor = band, fill = C.pitch, alpha = 0.45, ring = false, base = 3 })
+        Theme:Hairline(win, band, "bottom", C.hair)
+    end
     win.close = UI.Glyph(band, "×", function() win:Hide() end)
     win.close:SetPoint("RIGHT", -4, 0)
 

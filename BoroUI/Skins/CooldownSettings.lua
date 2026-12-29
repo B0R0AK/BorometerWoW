@@ -71,6 +71,7 @@ local function chrome(win, o)
             title:ClearAllPoints()
             title:SetPoint("LEFT", win, "TOPLEFT", 14, -BAND / 2 - 1)
             if type(title.SetJustifyH) == "function" then title:SetJustifyH("LEFT") end
+            o.head:Follow(title)
         end
         if o.entry then
             o.entry.title = title
