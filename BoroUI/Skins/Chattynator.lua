@@ -23,6 +23,22 @@ local seen = setmetatable({}, { __mode = "k" })
 local edit                                          -- parts of the input
 
 local function cfg() return ns.Config:Get("chatskin") end
+-- Style "Plakat": no plates, tab names in capitals, a gold line under the chosen one.
+local function poster() return cfg().tabStyle == "poster" end
+local capsFonts = {}
+local function capsFont(ink)
+    local f = capsFonts[ink]
+    if not f then
+        f = CreateFont("BoroUIChatCaps_" .. ink)
+        f:SetFont(Theme.caps, 13, "")
+        f:SetTextColor(C[ink][1], C[ink][2], C[ink][3], 1)
+        f:SetShadowColor(0, 0, 0, 1)
+        f:SetShadowOffset(1, -1)
+        capsFonts[ink] = f
+    end
+    return f
+end
+local plates = setmetatable({}, { __mode = "k" })   -- symbol button -> its plate
 local function usable(f)
     return isWidget(f) and not (type(f.IsForbidden) == "function" and f:IsForbidden())
 end
@@ -67,15 +83,15 @@ local function paintTab(tab)
     local bg = tab.background
     if usable(bg) then empty(bg, bg.glow) end
     for _, key in ipairs({ "Left", "Middle", "Right" }) do empty(tab[key]) end
-    local on = tab.selected == true
-    t.on:SetShown(on)
+    local on, bare = tab.selected == true, poster()
+    t.plate:SetShown(not bare)
+    t.on:SetShown(on and not bare)
     t.mark:SetShown(on)
-    t.chosen = on
+    t.chosen, t.bare = on, bare
     if type(tab.SetNormalFontObject) == "function" then
-        tab:SetNormalFontObject(PS.FontCopy("GameFontNormalSmall", on and "lite" or "inkSoft"))
-        if type(tab.SetHighlightFontObject) == "function" then
-            tab:SetHighlightFontObject(PS.FontCopy("GameFontNormalSmall", "lite"))
-        end
+        local function font(ink) return bare and capsFont(ink) or PS.FontCopy("GameFontNormalSmall", ink) end
+        tab:SetNormalFontObject(font(on and (bare and "text" or "lite") or (bare and "dim" or "inkSoft")))
+        if type(tab.SetHighlightFontObject) == "function" then tab:SetHighlightFontObject(font(bare and "text" or "lite")) end
     end
 end
 function CH.TabState(tab) return tabs[tab] end  -- tests
@@ -88,6 +104,7 @@ end
 
 -- A symbol button: round art goes, symbol in smoke on a quiet plate, own highlight as hover.
 local function button(b)
+    if plates[b] then plates[b]:SetShown(not poster()) end
     if not usable(b) or not CS.IsTexture(b.Icon) or not once(b) then return end
     for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture" }) do
         local t = type(b[get]) == "function" and b[get](b)
@@ -95,7 +112,8 @@ local function button(b)
     end
     local h = type(b.GetHighlightTexture) == "function" and b:GetHighlightTexture()
     if CS.IsTexture(h) then Parts.Wash(h, 2) end
-    Theme:Plate(b, { radius = R.control, fill = C.comb, alpha = 0.85, ring = C.hair, inset = 2 })
+    plates[b] = Theme:Plate(b, { radius = R.control, fill = C.comb, alpha = 0.85, ring = C.hair, inset = 2 })
+    plates[b]:SetShown(not poster())
     Skin.Tint(b.Icon, C.dim, true)
 end
 

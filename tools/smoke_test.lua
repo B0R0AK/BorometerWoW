@@ -28208,6 +28208,14 @@ test("chattynator skin: surfaces and input from the chat page, tabs, buttons, gr
         assert(not CH.TabState(later), "nothing in the same frame")
         S.runTimers(true)
         assert(CH.TabState(later) and CH.TabState(later).chosen, "a tab from the pool, styled after the click")
+        -- Style "Plakat": plates go, the gold line stays, names in capitals; and back.
+        o.tabStyle = "poster"
+        CH.Refresh()
+        assert(not t1.plate.fill.shown and not t1.on.fill.shown and t1.mark.shown and not t2.plate.fill.shown and not t2.mark.shown, "poster: no plates")
+        assert(bzW(fx.tab1).normalFont ~= PS.FontCopy("GameFontNormalSmall", "lite") and select(1, bzW(fx.tab1).normalFont:GetFont()) == T.caps, "poster: capitals")
+        o.tabStyle = "plate"
+        CH.Refresh()
+        assert(t1.plate.fill.shown and t1.on.fill.shown and bzW(fx.tab1).normalFont == PS.FontCopy("GameFontNormalSmall", "lite"), "back to plates")
         assert(bzW(fx.win).points == nil and bzW(fx.tab1).points == nil and bzW(fx.box).points == nil, "nothing of Chattynator is anchored by BoroUI")
     end)
     o.surface, o.alpha, o.input, o.head = was[1], was[2], was[3], was[4]

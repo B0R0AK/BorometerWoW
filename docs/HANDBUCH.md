@@ -327,9 +327,9 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 
 **Die wichtigsten Einstellungen:** Hintergrund (Karte, nur Kopf, Verlauf); Knöpfe und Reiter zeigen oder ausblenden; Eingabezeile oben oder unten; Schriftgröße, Zeitstempel, Verblassen des Textes; Flüstern im Chat oder eigener Reiter.
 
-**Gut zu wissen:** `/boro copy` öffnet die letzten Zeilen zum Markieren und Kopieren. Ist Chattynator geladen, zeichnet dieses den Chat, BoroUI gestaltet nur sein Aussehen.
+**Gut zu wissen:** `/boro copy` öffnet die letzten Zeilen zum Markieren und Kopieren. Ist Chattynator geladen, zeichnet dieses den Chat, BoroUI gestaltet nur sein Aussehen. Dann gibt es die Wahl „Reiter und Knöpfe von Chattynator“ (Chattynator's tabs and buttons): „Mit Platte“ oder „Plakat“ (ohne Platten, Reiternamen in Großbuchstaben, goldene Linie unter dem gewählten Reiter). Die Plakat-Vorlagen wählen „Plakat“.
 
-<sub>**Für Claude:** `BoroUI/Skins/Chat.lua`, `ChatParts.lua`, `ChatCard.lua`, `ChatCopy.lua`, `Chattynator.lua`; Seite `ChatPage.lua`. Config `chatskin`.</sub>
+<sub>**Für Claude:** `BoroUI/Skins/Chat.lua`, `ChatParts.lua`, `ChatCard.lua`, `ChatCopy.lua`, `Chattynator.lua`; Seite `ChatPage.lua`. Config `chatskin` (`tabStyle` für Chattynator).</sub>
 
 ### Infoleiste
 

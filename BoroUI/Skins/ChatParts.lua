@@ -24,6 +24,7 @@ ns.Config:Register("chatskin", {
         minimize = "hover", arrows = "never", bottom = "hover", thumb = "hover", resize = "hover", copy = "hover" },
     copyLines = 200,            -- ChatCopy.lua: lines in the copy window (50 - 1000)
     input = "plate",            -- plate | line | none
+    tabStyle = "plate",         -- plate | poster (Chattynator: no plates, names in capitals)
     inputPos = "below",         -- below | above
     inputHeader = true,
     fadeText = "blizz",         -- blizz | 30 | 60 | 300 | never

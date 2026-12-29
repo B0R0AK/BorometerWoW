@@ -44,6 +44,11 @@ local function look(s, f)
     s.needs(nil)
     s.check("Kopfband mit den Reitern", cfgGet("head"), cfgSet("head"), chat)
     s.note("Das Kopfband gilt für die BoroUI-Karte: die Reiterzeile als dunkleres Band oben in der Karte.")
+    if C_AddOns.IsAddOnLoaded("Chattynator") then
+        s.row("Reiter und Knöpfe von Chattynator", UI.Choice(f, { { "plate", "Mit Platte" }, { "poster", "Plakat" } },
+            cfgGet("tabStyle"), cfgSet("tabStyle"), chat))
+        s.note("„Plakat“: ohne Platten, Reiternamen in Großbuchstaben, eine goldene Linie unter dem gewählten Reiter.")
+    end
     s.more(true)
     s.row("Hintergrund zeigen", UI.Choice(f, { { "always", "Immer" }, { "hover", "Maus darüber" } },
         cfgGet("surfaceShow"), cfgSet("surfaceShow"), chat))
