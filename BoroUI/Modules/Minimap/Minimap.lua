@@ -581,7 +581,11 @@ local function layoutHead()
         -- The mail symbol in the head band stands before the clock and the buttons; the zone name ends at it.
         local mail, mailAt = cluster and cluster.IndicatorFrame, right
         if Skin.IsWidget(mail) then nudge[mail] = "mail" end
-        if Skin.IsWidget(mail) and o.indicatorPos == "head" and not ring and not onMap then right = mail end
+        if Skin.IsWidget(mail) and o.indicatorPos == "head" and not ring and not onMap then
+            -- Placed now: with Blizzard's old anchors the zone name and the sign would hang on each other.
+            place(mail, B, mailAt or head, mailAt and A or B, sign * (mailAt and gap + 2 or pad), 0)
+            right = mail
+        end
         local zone = cluster and cluster.ZoneTextButton
         if Skin.IsWidget(zone) then
             zone:ClearAllPoints()

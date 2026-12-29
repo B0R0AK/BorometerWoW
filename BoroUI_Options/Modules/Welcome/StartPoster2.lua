@@ -31,7 +31,7 @@ for _, key in ipairs({ "target", "focus", "boss" }) do cast.layouts[key] = ns.Co
 cast.layouts.player.height, cast.layouts.player.name.size, cast.layouts.player.time.size = 18, 24, 24
 
 data.meter.selfGold, data.meter.nameSize = true, 15
-for k, v in pairs({ headSize = 16, titleSize = 20, lineSize = 18 }) do data.questtracker[k] = v end
+for k, v in pairs({ headSize = 14, titleSize = 16, lineSize = 14 }) do data.questtracker[k] = v end
 for k, v in pairs({ zoneSize = 26, clockSize = 22 }) do data.minimap[k] = v end
 data.xpbar.lineHeight = 8
 data.actionbars.hotkeySize, data.actionbars.hotkeyPos, data.actionbars.cdSize = 12, "TOPLEFT", 20
@@ -58,7 +58,7 @@ local function place(w, h, k)
     k = k and k / 0.75 or START.posterSize(w)  -- a given k is the size of the unit frames
     local m = measures(w, k)
     k = m.u
-    local row = m.slim + 42 + 62 + 38 * k          -- lower edge of player and target, above both cast bars
+    local row = m.slim + 42 + 62 + 38 * k + 0.08 * h  -- lower edge of player and target, well above the bars
     local group, bar = -0.253 * h, m.near + m.frame * k
     local out = {
         Unit_player = { "BOTTOMRIGHT", "BOTTOM", -m.near, row },
@@ -67,7 +67,7 @@ local function place(w, h, k)
         Unit_focus = { "BOTTOMLEFT", "BOTTOM", m.near, row + 0.47 * m.frame * k + 44 * k },
         Unit_pet = { "TOPLEFT", "BOTTOM", -bar, row - 8 },
         PlayerAuras_debuffs = { "BOTTOMLEFT", "BOTTOM", -bar, row + 0.47 * m.frame * k + 8 },
-        PlayerAuras_buffs = { "TOPRIGHT", "TOPRIGHT", -0.081 * w, -36 },
+        PlayerAuras_buffs = { "TOPRIGHT", "TOPRIGHT", -m.edge, -36 },
         -- The upper row stands a little to the right: both rows lie on one slant.
         ActionBar1 = { "BOTTOM", "BOTTOM", 6, 12 + m.button + m.gap },
         ActionBar2 = { "BOTTOM", "BOTTOM", -6, 16 },
@@ -109,8 +109,6 @@ START.poster2 = {
         d.actionbars.bars[3], d.actionbars.bars[9] = { size = tiny, spacing = 2 }, { size = tiny, spacing = 2 }
         d.xpbar.width = math.floor(w - 32)
         d.questtracker.width = m.trackerW
-        -- A narrow list gets smaller letters, or long quest names break into many lines.
-        if m.trackerW < 300 then d.questtracker.titleSize, d.questtracker.lineSize = 16, 14 end
-        d.questtracker.maxHeight = math.max(200, math.floor((h - m.tracker - 114) / 20) * 20)
+        d.questtracker.maxHeight = math.max(200, math.floor((h - m.tracker - 170) / 20) * 20)  -- ends above bags and micro menu
     end,
 }

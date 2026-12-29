@@ -49,6 +49,15 @@ for _, entry in ipairs(WINDOWS) do
         local frame = _G[name]
         if not Skin.IsWidget(frame) then return end
         Skin.Window(frame, opts)
+        -- The guild charter: Blizzard's heads are made for parchment (dark shadow), its picture hangs over the corner.
+        if name == "PetitionFrame" then
+            for _, key in ipairs({ "CharterTitle", "MasterTitle", "MemberTitle" }) do
+                local fs = _G["PetitionFrame" .. key]
+                Skin.Font(fs, "headline")
+                if Skin.IsWidget(fs) and fs.SetShadowOffset then fs:SetShadowOffset(0, 0) end
+            end
+            Skin.Hide(_G.PetitionFramePortrait)
+        end
         -- The book window: with the dark quest text their backgrounds go, on every show.
         if name == "ItemTextFrame" and Skin.HideQuestBackgrounds then
             Skin.HideQuestBackgrounds(frame)
