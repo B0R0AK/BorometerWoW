@@ -199,7 +199,14 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 - Vorlagen „Streifen“, „Schmal“ und „Details“.
 - Fenster 2 und 3 an das Fenster davor koppeln.
 - Zeigen: immer, im Kampf, in Gruppe, oder abdunkeln.
-- Dazu Einstellungen für die Addons **Details!** (gleicher Stil, zwei gekoppelte Fenster).
+- Dazu Einstellungen für das Addon **Details!** (gleicher Stil, zwei gekoppelte Fenster), siehe unten.
+
+**Details! im BoroUI-Aussehen** (Damage Meter, Bereich „Details“; mit Details! zeigt die Seite nur diesen Bereich):
+- **Skin für Details** (Skin for Details): „BoroUI“ (Tafel mit Klassensymbolen) oder „BoroUI Plakat“ (große goldene Zahlen, Namen in Großbuchstaben, kein Kasten). Die Wahl allein ändert noch nichts.
+- **BoroUI-Skin auf alle Details-Fenster anwenden** (Apply the BoroUI skin to all Details windows): erst dieser Knopf setzt den gewählten Skin. Beide Skins stehen auch in der Skin-Auswahl von Details! selbst.
+- **Hintergrund:** wie dunkel die Fläche hinter den Zeilen ist. Bei „Plakat“ ist sie durchsichtig, bis du sie änderst.
+- **Eigene Zeile in Gold (Details)** (Your own row in gold): schaltet die passende Einstellung von Details! ein. Sie gilt für alle Fenster von Details!; ausgeschaltet kommt deine alte Farbe zurück.
+- **Schräge Balken (Versuch)** (Slanted bars, trial): schneidet die Balken schräg, nur im Skin „BoroUI Plakat“. Flackern die Balken oder fehlen sie, schalte es wieder aus.
 
 ![Meter-Zeilen in zwei Designs](handbuch/bilder/meter-zeilen.png)
 *Links „Eigenes“, rechts „Plakat“.*
@@ -209,7 +216,7 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 - Im Kampf sind Namen und Zahlen geheim. „Nur Vorname“ greift dann nicht.
 - Eine frühere Auswertung als „Glutring“ nach dem Kampf wurde am 01.12.2026 entfernt.
 
-<sub>**Für Claude:** `BoroUI/Modules/DamageMeterSkin/` (`DamageMeterSkin.lua`, `Entries.lua`, `RowDesign.lua`, `Poster.lua`), Seite `BoroUI_Options/Modules/DamageMeterSkin/`. Config `meter` (`barCut`, `selfGold`, `row`, `corner`, `visibility`, `before`). Taint-Regeln (kein Schreiben in Blizzard-Tabellen) stehen in `docs/ARCHITEKTUR.md`.</sub>
+<sub>**Für Claude:** `BoroUI/Modules/DamageMeterSkin/` (`DamageMeterSkin.lua`, `Entries.lua`, `RowDesign.lua`, `Poster.lua`), Seite `BoroUI_Options/Modules/DamageMeterSkin/`. Config `meter` (`barCut`, `selfGold`, `row`, `corner`, `visibility`, `before`). Details!: `BoroUI/Skins/Details.lua` (beide Skins, Anwenden), `DetailsPoster.lua` (Plakat, goldene Zeile), `DetailsSlant.lua` (schräge Balken); Config `detailsskin` (`design`, `bgAlpha`, `posterAlpha`, `slant`, `selfBefore`). Taint-Regeln (kein Schreiben in Blizzard-Tabellen) stehen in `docs/ARCHITEKTUR.md`.</sub>
 
 ### Minimap
 

@@ -227,8 +227,10 @@ U.REDRAW = {
         ns.Mover:Reapply()
     end,
     detailsskin = function()
-        local alpha = ns.Config:Get("detailsskin").bgAlpha
-        if alpha then ns.DetailsSkin.SetGround(alpha) end
+        local o = ns.Config:Get("detailsskin")
+        if o.bgAlpha then ns.DetailsSkin.SetGround(o.bgAlpha, "plain") end
+        if o.posterAlpha then ns.DetailsSkin.SetGround(o.posterAlpha, "poster") end
+        ns.DetailsSlant.Apply()
     end,
     unitframes = function() ns.UnitFrames:Apply() end,
     minimap = function()
