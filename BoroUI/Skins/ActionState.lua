@@ -19,30 +19,32 @@ local function cfg() return ns.Config:Get("actionbars") end
 
 -- Builds the regions of one styled button. Out of combat (called from the skin's pass).
 local forgetSlots
+-- The regions take the shape of the button.
+local function shape(b, s)
+    s.range:SetTexture(AS.Fill(b))
+    s.glow:SetTexture(AS.Fill(b))
+    AS.Ring(s.proc, b)
+    return s
+end
 function ST.Prepare(b)
     local p = AS.Parts(b)
-    if not p or state[b] then return state[b] end
+    if not p then return end
+    if state[b] then return shape(b, state[b]) end
     forgetSlots()
     local over = p.icon or b
     local s = {}
     s.range = b:CreateTexture(nil, "ARTWORK", nil, 2)
-    s.range:SetTexture(Theme.bar)
     s.range:SetVertexColor(C.neg[1], C.neg[2], C.neg[3], ST.RANGE_ALPHA)
     s.range:SetAllPoints(over)
     s.range:Hide()
     -- Proc: a gold wash on the symbol and a pulsing gold ring on the edge.
     s.glow = b:CreateTexture(nil, "ARTWORK", nil, 3)
-    s.glow:SetTexture(Theme.bar)
     s.glow:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], ST.WASH_ALPHA)
     s.glow:SetBlendMode("ADD")
     s.glow:SetAllPoints(over)
     s.glow:Hide()
     s.proc = b:CreateTexture(nil, "OVERLAY", nil, 6)
-    s.proc:SetTexture(AS.RING)
-    if type(s.proc.SetTextureSliceMargins) == "function" then
-        s.proc:SetTextureSliceMargins(10, 10, 10, 10)
-        s.proc:SetTextureSliceMode(Enum.UITextureSliceMode and Enum.UITextureSliceMode.Stretched or 0)
-    end
+    shape(b, s)
     s.proc:SetVertexColor(C.lite[1], C.lite[2], C.lite[3], 1)
     s.proc:SetPoint("TOPLEFT", b, "TOPLEFT", -2, 2)
     s.proc:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 2, -2)

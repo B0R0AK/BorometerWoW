@@ -152,10 +152,17 @@ local function dropText(key, b)
     return true
 end
 
--- Templates: "Streifen", "Details" and "Schmal".
+-- Templates: "Streifen", "Details" and "Schmal"; the design "Plakat" and the way back from it ("own").
 function D.Preset(which)
-    if which ~= "details" and which ~= "lean" and which ~= "strip" then return end
+    if not ({ details = 1, lean = 1, strip = 1, poster = 1, own = 1 })[which] then return end
     view = "row"
+    DMS.SetPoster(which == "poster")
+    if which == "poster" or which == "own" then
+        resetHistory()
+        DMS.ApplyAll()
+        if open() then draw() end
+        return
+    end
     if which == "details" then
         ns.MeterDetailsLook.Apply()
         return apply()
@@ -227,7 +234,7 @@ end
 -- Fields of the picked part, on the card -------------------------------------------------------------
 function fields.Build()
     local UI, flow, card = ns.UI, bench.flow, bench.card
-    local groups = { all = {}, none = {}, icon = {}, iconRow = {}, bar = {}, strip = {}, text = {}, first = {}, last = {} }
+    local groups = { value = {}, all = {}, none = {}, icon = {}, iconRow = {}, bar = {}, strip = {}, text = {}, first = {}, last = {} }
     local function add(group, ...) for _, c in ipairs({ ... }) do table.insert(groups[group], c) end end
     local function field(group, label, control)
         if control.FitTo then control:FitTo(K.FIELD_W) end
@@ -265,6 +272,10 @@ function fields.Build()
     add("bar", mode)
     field("strip", "Höhe", UI.Stepper(card, get("bar", "h"), set("bar", "h"), 1, 20, 1, px, done, { edit = true }))
     field("bar", "Abstand", UI.Stepper(card, get("bar", "gap"), set("bar", "gap"), 0, 12, 1, px, done, { edit = true }))
+    local cut = UI.Check(card, K.INNER_W, "Schräg geschnitten", function() return cfg().barCut end,
+        function(v) cfg().barCut = v end, done)
+    flow.Row(28, { cut })
+    add("bar", cut)
     -- Texts; "Wie alle" stores nothing.
     local function textGet(key) return isText(picked) and row()[picked][key] or nil end
     local function textSet(key, v) if isText(picked) then row()[picked][key] = v end end
@@ -278,6 +289,10 @@ function fields.Build()
     flow.Row(28, { first })
     add("first", first)
     text("first", C.dimmer, "hint", "Ohne Server und Nachnamen; im Kampf voller Name.")
+    local beside = UI.Check(card, K.INNER_W, "Neben dem Balken", get("value", "beside"), set("value", "beside"), done)
+    flow.Row(28, { beside })
+    add("value", beside)
+    text("value", C.dimmer, "hint", "Der Balken endet vor der Zahl.")
     local reset = UI.Button(card, "Zeile zurücksetzen", 170, function()
         local r = row()
         for k, v in pairs(ns.Config:Defaults("meter")[view]) do r[k] = copy(v) end
@@ -291,7 +306,7 @@ function fields.Build()
         local show = { all = true, last = true, none = picked == nil, icon = picked == "icon",
             iconRow = picked == "icon" and view == "row", bar = picked == "bar",
             strip = picked == "bar" and row().bar.mode ~= "full", text = isText(picked),
-            first = picked == "name" and view == "row" }
+            value = picked == "value", first = picked == "name" and view == "row" }
         for name, list in pairs(groups) do
             for _, c in ipairs(list) do
                 c:SetShown(show[name] == true)
@@ -331,6 +346,8 @@ local function build()
     strip:SetPoint("RIGHT", bench.undo, "LEFT", -10, 0)
     local details = UI.Button(win, "Vorlage „Details“", 130, function() D.Preset("details") end)
     details:SetPoint("RIGHT", strip, "LEFT", -6, 0)
+    local poster = UI.Button(win, "Design „Plakat“", 120, function() D.Preset("poster") end)
+    poster:SetPoint("RIGHT", details, "LEFT", -6, 0)
 
     for v, stage in pairs(S.Build(bench.canvas, bench.mid)) do
         for i, key in ipairs({ "bar", "icon", "value", "name" }) do

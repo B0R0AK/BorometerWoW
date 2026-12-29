@@ -4259,3 +4259,11 @@ T["Im Design „Plakat“ folgt der Kraftbalken der Schräge des Lebensbalkens: 
 T["Design „Plakat“: Zaubername und Restzeit haben feste Plätze. Größe, Schrift und Farbe gelten auch hier."] = "Design “Poster”: spell name and time left have fixed places. Size, font and colour hold here too."
 T["Elite"] = "Elite"
 T["Selten"] = "Rare"
+-- Design "Plakat" of the damage meter and the action buttons
+T["Schräg"] = "Slanted"
+T["„Schräg“ passt zum Design „Plakat“. Die Knöpfe rücken optisch etwas auseinander, weil an beiden Seiten eine Ecke fehlt; ein kleinerer Abstand gleicht das aus. Blizzards eigene Effekte (Proc-Leuchten, Zauber-Animation, Rand angelegter Gegenstände) bleiben eckig."] = "“Slanted” goes with the “Poster” design. The buttons look a little further apart because a corner is missing on both sides; a smaller spacing makes up for it. Blizzard's own effects (proc glow, cast animation, border of equipped items) stay square."
+T["Design der Zeilen"] = "Row design"
+T["„Plakat“: schräge Balken ohne Kasten, die Zahl groß daneben. „Eigenes“ bringt die Einstellungen von vorher zurück."] = "“Poster”: slanted bars without a box, the number large beside them. “Your own” brings back the settings from before."
+T["Schräg geschnitten"] = "Cut at a slant"
+T["Neben dem Balken"] = "Beside the bar"
+T["Der Balken endet vor der Zahl."] = "The bar ends before the number."

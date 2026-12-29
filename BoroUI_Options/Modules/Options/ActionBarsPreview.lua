@@ -45,7 +45,6 @@ local function sample(v, i)
     function cd:GetCountdownFontString() return b.Wait end
     -- The swipe stands still: its dark half.
     b.swipe = b:CreateTexture(nil, "ARTWORK", nil, 1)
-    b.swipe:SetTexture(Theme.bar)
     b.swipe:SetVertexColor(0, 0, 0, 0.6)
     b.swipe:SetPoint("TOPRIGHT", b.icon, "TOPRIGHT")
     b.swipe:SetPoint("BOTTOMLEFT", b.icon, "BOTTOM")
@@ -66,6 +65,8 @@ local function dress(b, bar, scene)
     b:SetChecked(spec.checked == true and scene == "mixed")
     b.Wait:SetText(wait or "")
     b.swipe:SetShown(wait ~= nil)
+    b.swipe:SetTexture(ns.ActionButtonSkin.Fill(b))
+    b.swipe:SetTexCoord(0.5, 1, 0, 1)
     local ST = ns.ActionStateSkin
     ns.ActionButtonSkin.Style(b)
     ns.ActionTextSkin.Apply(b)

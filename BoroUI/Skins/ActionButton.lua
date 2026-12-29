@@ -10,6 +10,10 @@ local isWidget = Skin.IsWidget
 local AS = {}
 ns.ActionButtonSkin = AS
 AS.RING = "Interface\\AddOns\\BoroUI\\Media\\slotring.tga"
+-- The shape: square, or cut at a slant (design "Plakat").
+AS.SHAPES = { { "square", "Eckig" }, { "slant", "Schräg" } }
+AS.LEAN = 0.18  -- how far a slanted side leans, in widths of the button (also in tools/gen-media.py)
+local SLOT = "Interface\\AddOns\\BoroUI\\Media\\slot-"
 AS.FRAMES = { { "metal", "Metall" }, { "hair", "Fein" }, { "sharp", "Scharf" }, { "none", "Ohne" } }
 -- "ooc": empty slots show in combat only.
 AS.EMPTY = { { "well", "Dunkles Feld" }, { "hidden", "Ausblenden" }, { "ooc", "Nur im Kampf" } }
@@ -35,12 +39,30 @@ local function get(b, getter)
     return isRegion(t) and t or nil
 end
 
+function AS.Slanted() return cfg().shape == "slant" end
+-- One of the slanted pictures, in the size nearest to the button on the screen.
+local function picture(b, name)
+    return ns.OwnFramesModule.RingArt.CapFile(b, SLOT .. name .. ".tga", b:GetWidth())
+end
+-- What fills a button: a plain square or the slanted picture.
+function AS.Fill(b) return AS.Slanted() and picture(b, "slant") or Theme.bar end
+-- Puts the ring of the shape on a texture. Slices keep the square ring's corners at any size.
+function AS.Ring(t, b)
+    local slant = AS.Slanted()
+    t:SetTexture(slant and picture(b, "slant-ring") or AS.RING)
+    if type(t.SetTextureSliceMargins) ~= "function" then return end
+    local m = slant and 0 or 10
+    t:SetTextureSliceMargins(m, m, m, m)
+    t:SetTextureSliceMode(Enum.UITextureSliceMode and Enum.UITextureSliceMode.Stretched or 0)
+end
+
 -- One of the client's state textures as BoroUI's flat wash over the symbol.
 local function wash(b, setter, getter, color, alpha, anchor)
     if type(b[setter]) ~= "function" then return end
-    b[setter](b, Theme.bar)
+    b[setter](b, AS.Fill(b))
     local t = get(b, getter)
     if not t then return end
+    ns.TexCoord(t, 0, 1, 0, 1)  -- Blizzard showed a cut-out of a large picture here
     t:SetDesaturated(false)
     t:SetVertexColor(color[1], color[2], color[3], 1)
     t:SetAlpha(alpha)
@@ -88,22 +110,53 @@ local function quiet(b)
     -- Extra action button and zone ability carry the frame as NormalTexture only.
 end
 
+-- The dark sweep of a cooldown takes the shape of the button. Until the slant is chosen it stays the game's.
+local function swipes(b, p, slant)
+    if not slant and not p.swiped then return end
+    p.swiped = slant
+    local file = slant and picture(b, "swipe") or SLOT .. "swipe-flat.tga"
+    for key, red in pairs({ cooldown = 0, Cooldown = 0, lossOfControlCooldown = 0.17 }) do
+        local cd = b[key]
+        if usable(cd) and type(cd.SetSwipeTexture) == "function" then cd:SetSwipeTexture(file, red, 0, 0, 1) end
+    end
+end
+
+-- The parts of the slanted shape: a block behind the symbol as its edge, a mask (a picture that cuts
+-- another texture) on the symbol.
+local function slantParts(b, p)
+    if not p.slab then
+        p.slab = b:CreateTexture(nil, "BACKGROUND", nil, -5)
+        p.slab:SetAllPoints(b)
+        p.mask = p.icon and b:CreateMaskTexture()
+    end
+    local ink = p.style == "sharp" and BLACK or C.ridge
+    p.slab:SetTexture(AS.Fill(b))
+    p.slab:SetVertexColor(ink[1], ink[2], ink[3], 1)
+    if p.mask then
+        p.mask:SetTexture(AS.Fill(b), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        p.mask:SetAllPoints(p.icon)
+        p.icon:AddMaskTexture(p.mask)
+    end
+end
+
 -- Geometry and state textures of one button. Repeatable; out of combat.
 local function apply(b, p)
     local o = cfg()
     -- "free" was a look that is gone; who had it gets the plain one.
     if o.frame == "free" then o.frame = "sharp" end
     local style = EDGE[o.frame] and o.frame or "metal"
-    local icon = p.icon
+    local icon, slant = p.icon, AS.Slanted()
     quiet(b)
     if icon then
         -- Square symbol: the rounded mask off, the edges cropped.
         if isRegion(b.IconMask) and type(icon.RemoveMaskTexture) == "function" then icon:RemoveMaskTexture(b.IconMask) end
+        if p.mask then icon:RemoveMaskTexture(p.mask) end  -- the game crops no masked texture
         if o.crop ~= false then ns.TexCoord(icon, CROP, 1 - CROP, CROP, 1 - CROP) else ns.TexCoord(icon, 0, 1, 0, 1) end
         local e = units(b, EDGE[style])
         icon:ClearAllPoints()
-        icon:SetPoint("TOPLEFT", b, "TOPLEFT", e, -e)
-        icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -e, e)
+        local side = slant and e * 1.2 or e  -- a slanted edge needs more sideways to look as thick
+        icon:SetPoint("TOPLEFT", b, "TOPLEFT", side, -e)
+        icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -side, e)
         -- The swipe covers the square symbol (Blizzard insets it for the rounded frame).
         local cd = usable(b.cooldown) and b.cooldown or (usable(b.Cooldown) and b.Cooldown) or nil
         if cd and type(cd.SetAllPoints) == "function" then
@@ -124,6 +177,13 @@ local function apply(b, p)
     end
     if p.rim.lit then p.rim.lit:SetAlpha(style == "metal" and 1 or 0) end
     p.style = style
+    if slant then slantParts(b, p) end
+    p.well:SetTexture(AS.Fill(b))
+    swipes(b, p, slant)
+    -- One of the two edges is in use, the other hidden; showSlot looks at the new one again.
+    local other = slant and p.rim or p.slab
+    p.edge, p.rimOn = slant and p.slab or p.rim, nil
+    if other then other:SetShown(false) end
     local over = icon or b
     -- Pointer: a light wash, shown by the client. Off: no highlight at all.
     local h = wash(b, "SetHighlightTexture", "GetHighlightTexture", C.inkHi, o.hover ~= false and 0.14 or 0, over)
@@ -135,10 +195,8 @@ local function apply(b, p)
         b:SetCheckedTexture(AS.RING)
         local t = get(b, "GetCheckedTexture")
         if t then
-            if type(t.SetTextureSliceMargins) == "function" then
-                t:SetTextureSliceMargins(10, 10, 10, 10)
-                t:SetTextureSliceMode(Enum.UITextureSliceMode and Enum.UITextureSliceMode.Stretched or 0)
-            end
+            ns.TexCoord(t, 0, 1, 0, 1)
+            AS.Ring(t, b)
             t:SetDesaturated(false)
             t:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
             t:SetAlpha(1)
@@ -160,13 +218,13 @@ local function showSlot(p)
     local rim = on and p.style ~= "none"
     if p.rimOn ~= rim then
         p.rimOn = rim
-        p.rim:SetShown(rim)
+        p.edge:SetShown(rim)
     end
     if p.wellOn ~= on then
         p.wellOn = on
         p.well:SetShown(on)
     end
-    local shade = filled and p.style ~= "none" and p.style ~= "sharp"
+    local shade = filled and p.edge ~= p.slab and p.style ~= "none" and p.style ~= "sharp"
     if p.shadeOn ~= shade then
         p.shadeOn = shade
         p.shade:SetShown(shade)

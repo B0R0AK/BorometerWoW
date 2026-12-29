@@ -170,6 +170,7 @@ function widget:SetShadowColor(r, g, b, a) self.shadowColor = { r, g, b, a } end
 function widget:SetSpriteSheetCell(cell) self.cell = cell end
 function widget:SetCooldown(start, dur) self.cd = { start, dur } end
 function widget:Clear() self.cd = nil end
+function widget:SetSwipeTexture(t, r, g, b, a) self.swipeTexture, self.swipe = t, { r, g, b, a } end
 function widget:SetSwipeColor(r, g, b, a) self.swipe = { r, g, b, a } end
 function widget:SetAtlas(a) self.atlas = a end
 function widget:GetAtlas() return self.atlas end

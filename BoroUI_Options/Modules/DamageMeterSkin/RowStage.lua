@@ -258,6 +258,7 @@ function S.Paint(win, view, ghost, dragging, count)
         e:SetPoint("TOPLEFT", win, "TOPLEFT", x, y - (i - 1) * (h + gap))
         e:SetClipsChildren(not dragging)
         e.index = i
+        e.numberDisplayType = layoutValue("numbers") or 1
         e.Icon:SetShown(bd or layoutValue("specIcon") ~= false)
         identity(e, i, view, class)
         local bar = e.StatusBar

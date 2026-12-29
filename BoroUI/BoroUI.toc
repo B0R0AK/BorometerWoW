@@ -171,6 +171,7 @@ Modules\DamageMeterSkin\Entries.lua
 Modules\DamageMeterSkin\DamageMeterSkin.lua
 Modules\DamageMeterSkin\BlizzLayout.lua
 Modules\DamageMeterSkin\RowDesign.lua
+Modules\DamageMeterSkin\Poster.lua
 Modules\DamageMeterSkin\Link.lua
 Modules\DamageMeterSkin\Visibility.lua
 

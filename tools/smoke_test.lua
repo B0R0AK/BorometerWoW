@@ -28470,6 +28470,7 @@ do
         assert(#G.writes == 0, #G.writes .. " fields written into Blizzard's meter, first: " .. tostring(G.writes[1]))
         assert(#G.calls == 0, #G.calls .. " Blizzard methods called from addon code, first: " .. tostring(G.calls[1]))
     end)
+    S.meterKit = { window = blizzWindow, hooks = withHooks, asBlizzard = asBlizzard, source = plainSource, G = G }
 end
 
 -- Edit Mode layouts that name a BoroUI frame as an anchor (Core/EditAnchors.lua) ------------------------
@@ -29071,6 +29072,7 @@ do
         if not ok then error(err, 0) end
         clean("action bars in combat")
     end)
+    S.actionKit = { install = install, keep = keep, counted = counted, asBlizzard = asBlizzard, settle = settle, clean = clean }
 end
 
 -- ChatSpotlight (redesign 02.12.2026): the cards and the options window without hooks. ChatSpotlight's
@@ -40214,6 +40216,234 @@ do
             assert(CD.Nudge(5, 0) and lay.icon.x == 5, "the symbol does")
             CD.win:Hide()
         end)
+    end)
+end
+
+-- Design "Plakat" of the damage meter and the action buttons ---------------------------------------------
+do
+    local DMS, C = ns.DamageMeterSkin, ns.Theme.color
+    local function masks(t)
+        local n = 0
+        for _ in pairs(t.masks or {}) do n = n + 1 end
+        return n
+    end
+    -- Runs with the meter's settings, which come back afterwards.
+    local function meter(fn)
+        local m = ns.Config:Get("meter")
+        local saved = ns.Copy(m)
+        local ok, err = pcall(fn, m)
+        wipe(m)
+        for k, v in pairs(saved) do m[k] = v end
+        DMS.ApplyAll()
+        assert(ok, err)
+    end
+    local function same(a, b, path)
+        if type(a) ~= "table" or type(b) ~= "table" then assert(a == b, path .. ": " .. tostring(a) .. " | " .. tostring(b)) return end
+        for k, v in pairs(a) do same(v, b[k], path .. "." .. tostring(k)) end
+        for k in pairs(b) do assert(a[k] ~= nil, path .. "." .. tostring(k) .. " is new") end
+    end
+
+    test("meter poster: chosen by click only, the way back leaves every setting as it was", function()
+        meter(function(m)
+            assert(not DMS.IsPoster() and not m.barCut, "off without a click")
+            m.nameSize, m.row.nameMode, m.bdNameSize = 11.5, "first", nil
+            local before = ns.Copy(m)
+            DMS.RowDesigner.Preset("poster")
+            assert(DMS.IsPoster() and m.barCut and m.row.on and m.row.value.beside and m.valueColor == "gold", "chosen")
+            assert(m.row.nameMode == "first", "what the names say stays")
+            assert(m.row ~= DMS.POSTER.row and m.row.value ~= DMS.POSTER.row.value, "the profile has its own copy")
+            DMS.RowDesigner.Preset("poster")
+            DMS.RowDesigner.Preset("own")
+            same(before, m, "meter")
+            -- Another template leaves the design first.
+            DMS.RowDesigner.Preset("poster")
+            DMS.RowDesigner.Preset("lean")
+            assert(not DMS.IsPoster() and not m.barCut and not m.row.value.beside and m.nameSize == 11.5, "a template on the own settings")
+        end)
+    end)
+
+    test("meter poster: rows are cut with secret values, nothing is written into Blizzard's rows, and it all comes off again", function()
+        local K = S.meterKit
+        local w0, c0 = #K.G.writes, #K.G.calls
+        meter(function(m)
+            local win, real = K.window("poster")
+            local row = real.rows[1]
+            K.hooks(function()
+                m.row.on = false
+                DMS.StageWindow(win)
+                local bar, d = row.StatusBar, DMS._deco[row]
+                local fill = bar:GetStatusBarTexture()
+                assert(d and masks(fill) == 0 and not d.lane, "square before")
+                DMS.RowDesigner.Preset("poster")
+                S.inCombat = true
+                for _ = 1, 2 do
+                    for i, r in ipairs(real.rows) do K.asBlizzard(win.InitEntry, win, r, K.source(i)) end
+                    K.asBlizzard(function() row:SetBarHeight(24) row:SetStyle(1) row:SetShowBarIcons(true) end)
+                end
+                S.inCombat = false
+                assert(issecretvalue(rawget(bar, "value")), "secret values on the bar")
+                assert(masks(fill) == 2 and masks(d.lane) == 2 and d.lane.shown ~= false, "fill and lane cut")
+                assert(masks(bar.Background) == 0 and bar.Background.color[4] == 0, "Blizzard's track is clear and has no mask")
+                assert(masks(d.edge) == 2 and d.edge.w == d.lean + 3, "the colour edge leans")
+                assert(bar.Name.font[1] == ns.Theme.caps and bar.Value.font[1] == ns.Theme.display and bar.Value.font[2] == 18, "faces")
+                assert(bar.Value.tc[1] == C.gold[1] and bar.Name.tc[1] ~= C.gold[1], "gold on the number only")
+                local n = #bar.points
+                local right
+                for i = 1, n do if bar.points[i][1] == "RIGHT" then right = bar.points[i][4] end end
+                assert(right and right < -30, "the bar ends before the number: " .. tostring(right))
+                assert(bar.Name.points[2][2] == bar, "the name ends in the bar")
+                -- The own row: a golden edge as before.
+                K.asBlizzard(function() row.isLocalPlayer = true end)
+                K.asBlizzard(row.Init, row, K.source(1))
+                DMS.ApplyRows()
+                assert(d.edge.shown ~= false, "own row marked")
+                DMS.RowDesigner.Preset("own")
+                assert(masks(fill) == 0 and masks(d.lane) == 0 and d.lane.shown == false and masks(d.hover) == 0 and d.lean == nil, "square again")
+                assert(d.edge.w == (m.edgeWidth or 3) and (bar.Background.color[4] or 1) > 0, "Blizzard's track is painted again")
+            end)
+            S.inCombat = false
+        end)
+        assert(#K.G.writes == w0, "written: " .. tostring(K.G.writes[w0 + 1]))
+        assert(#K.G.calls == c0, "called: " .. tostring(K.G.calls[c0 + 1]))
+    end)
+
+    test("meter poster: a refresh without a change does not build the cut again", function()
+        meter(function()
+            local row = dmWin.rows[1]
+            row:SetSize(220, 24)
+            DMS.RowDesigner.Preset("poster")
+            local Slant, n = ns.OwnFramesModule.Slant, 0
+            local cut = Slant.Cut
+            Slant.Cut = function(...) n = n + 1 return cut(...) end
+            for _ = 1, 5 do DMS.ApplyRowDesign(row) end
+            Slant.Cut = cut
+            assert(n == 0, n .. " times")
+        end)
+    end)
+
+    test("meter poster: page, preview, designer and tile show it", function()
+        meter(function()
+            local f = ns.MeterOptions:Frame()
+            DMS.RowDesigner.Preset("poster")
+            f.Refresh()
+            local D = DMS.RowDesigner
+            for _, v in ipairs({ "row", "spellRow" }) do
+                for _, st in ipairs(DMS.RowStage.STATES) do
+                    D.Open()
+                    select(5, D._state())(v)
+                    DMS.RowStage.state = st[1]
+                    D.Refresh()
+                    local e = DMS.RowStage.Row(v)
+                    assert(masks(e.StatusBar:GetStatusBarTexture()) == 2, v .. " " .. st[1])
+                end
+            end
+            D.Pick("value")
+            D.Pick("bar")
+            D.bench.win:Hide()
+            local cuts = 0
+            for _, b in ipairs(ns.TilePictures.DRAW.DamageMeterSkin()) do
+                assert(b[1] >= 0 and b[2] >= 0 and b[1] + b[3] <= 76 and b[2] + b[4] <= 36, "inside the field")
+                if type(b[8]) == "string" and b[8]:find("uf%-cut") then cuts = cuts + 1 end
+            end
+            assert(cuts == 12, "three lanes and three bars with slanted ends: " .. cuts)
+        end)
+    end)
+
+    local AS, ST, CD = ns.ActionButtonSkin, ns.ActionStateSkin, ns.ActionCooldownSkin
+    local SLOT = "slot%-slant"
+    -- What the shape touches on a button, as text.
+    local function look(b, r)
+        local p, s = AS.Parts(b), ST.State(b)
+        local out = { masks(r.icon), tostring(r.icon.texCoord[1]), tostring(r.HighlightTexture.texture), tostring(r.PushedTexture.texture),
+            tostring(r.CheckedTexture.texture), tostring(p.well.texture), tostring(p.rimOn), tostring(p.rim.fill:IsShown()), tostring(p.shadeOn),
+            tostring(s.range.texture), tostring(s.glow.texture), tostring(s.proc.texture), tostring(CD.State(b).flash.texture) }
+        for _, t in ipairs({ r.icon, r.HotKey, r.Count, r.Name }) do
+            for _, pt in ipairs(t.points) do out[#out + 1] = pt[1] .. ("%.2f,%.2f"):format(pt[4] or 0, pt[5] or 0) end
+        end
+        return table.concat(out, " ")
+    end
+
+    test("action buttons slanted: symbol, edge, states, sweep and texts; not in combat, and square again without a trace", function()
+        local K, o, SK = S.actionKit, ns.Config:Get("actionbars"), ns.ActionBarSkin
+        assert(ns.Config:Defaults("actionbars").shape == "square" and o.shape == "square", "square unless chosen")
+        local back = K.keep({ "shape", "frame", "hotkeyPos" })
+        local fx = K.install()
+        local ok, err = pcall(K.counted, function()
+            local b, r = fx.buttons[1], fx.reals[1]
+            -- The game refuses to crop a masked symbol.
+            r.icon.SetTexCoord = function(t, ...)
+                assert(masks(t) == 0, "cropped with a mask on")
+                t.texCoord = { ... }
+            end
+            SK.Apply()
+            K.settle()
+            local first, p = look(b, r), AS.Parts(b)
+            assert(r.cooldown.swipeTexture == nil and not p.slab, "the sweep is the game's own")
+            for _, real in ipairs(fx.reals) do S.protect(real) end
+            S.inCombat = true
+            S.fire("PLAYER_REGEN_DISABLED")
+            o.shape = "slant"
+            SK.Apply()
+            K.settle()
+            assert(look(b, r) == first and not p.slab, "nothing changes in combat")
+            S.inCombat = false
+            S.fire("PLAYER_REGEN_ENABLED")
+            K.settle()
+            for pass = 1, 2 do
+                assert(masks(r.icon) == 1 and p.slab.shown ~= false and not p.rim.fill:IsShown() and not p.shadeOn, "cut symbol on a slanted edge")
+                for name, t in pairs({ well = p.well, hover = r.HighlightTexture, pushed = r.PushedTexture, range = ST.State(b).range,
+                    glow = ST.State(b).glow, flash = CD.State(b).flash, edge = p.slab }) do
+                    assert(tostring(t.texture):find(SLOT), pass .. " " .. name .. ": " .. tostring(t.texture))
+                end
+                assert(r.CheckedTexture.texture:find("slant%-ring") and ST.State(b).proc.texture:find("slant%-ring"), "ring")
+                assert(r.cooldown.swipeTexture:find("slot%-swipe") and not r.cooldown.swipeTexture:find("flat"), "sweep")
+                assert(math.abs(r.Count.points[1][4] - (-2 - 45 * AS.LEAN)) < 0.01, "the count stands off the missing corner")
+                assert(r.HotKey.points[1][4] == -2, "the key keeps its corner")
+                SK.Apply()
+            end
+            for _, frame in ipairs({ "hair", "sharp", "none", "metal" }) do
+                o.frame = frame
+                SK.Apply()
+                assert((p.slab.shown ~= false) == (frame ~= "none") and not p.rim.fill:IsShown(), frame)
+            end
+            o.shape = "square"
+            SK.Apply()
+            assert(look(b, r) == first and p.slab.shown == false, "as before: " .. look(b, r) .. " | " .. first)
+            assert(r.cooldown.swipeTexture:find("swipe%-flat"), "a square sweep")
+        end)
+        S.inCombat = false
+        fx.restore()
+        back()
+        K.settle()
+        if not ok then error(err, 0) end
+        K.clean("slanted buttons")
+    end)
+
+    test("action buttons slanted: page, preview and tile show it", function()
+        local o = ns.Config:Get("actionbars")
+        local was = o.shape
+        o.shape = "slant"
+        ns.Settings:Open("actionbars")
+        local f = ns.Settings.Page("actionbars")
+        f.SetArea("general")
+        f.Refresh()
+        local cut = 0
+        for _, fr in ipairs(S.frames) do
+            local up = rawget(fr, "spec") and fr.parent
+            while up and up ~= f.head do up = up.parent end  -- samples of this page only
+            if up and rawget(fr, "swipe") and fr.shown ~= false then
+                assert(fr.swipe.texture:find(SLOT) and masks(fr.icon) == 1, "sample button")
+                cut = cut + 1
+            end
+        end
+        assert(cut >= 6, "samples: " .. cut)
+        local boxes = ns.TilePictures.DRAW.ActionBars()
+        assert(boxes[1][8]:find(SLOT), "tile")
+        o.shape = was
+        f.Refresh()
+        ns.Settings:Open("actionbars")
+        assert(ns.TilePictures.DRAW.ActionBars()[1][8] == nil, "tile square")
+        for _, b in ipairs(ns.UI.PLANS.slots.slant) do assert(b[8] and b[1] + b[3] <= 76, "picture") end
     end)
 end
 

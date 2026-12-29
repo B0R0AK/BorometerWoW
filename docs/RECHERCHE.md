@@ -1619,3 +1619,21 @@ Annahmen: (1) Eine Maske darf an der Füllung hängen, die sie selbst schneidet,
 6. Zauberleiste: Kanal, Unterbrechung, nicht unterbrechbar, Latenz, Ticks; am Ziel gespiegelt; Platz „Im Fenster“ (der Zauber steht statt des Namens) und „Eigenständig“.
 7. Aggro und Mauszeiger färben den schrägen Rand; Boss als Ziel: heller schräger Rand. Entfernbarer Debuff und Buff-Farbe bleiben im Balken.
 8. Design im Spiel mehrfach wechseln, auch im Kampf (wirkt danach): nichts vom alten bleibt. `/console taintLog 1`, danach nach „BoroUI“ suchen.
+
+## Design „Plakat“, Stufe 2: Meter und Aktionsknöpfe (29.12.2026): belegt und im Spiel prüfen
+Belegt im Forever-Quelltext:
+- `DamageMeterEntry.lua`: an der Füllung ruft Blizzard nur `SetVertexColor`; `Background` bekommt in `SetupSharedStyleBackground` bei jedem `UpdateStyle` `SetAtlas`. `DamageMeterSessionWindow:SetupEntry` läuft bei jeder wiederverwendeten Zeile (`SetBarHeight`, `SetShowBarIcons`, `SetStyle`, `SetNumberDisplayType`). Die Zeile schneidet ihre Kinder ab (`clipChildren`).
+- `FrameAPICooldownDocumentation.lua`: `SetSwipeTexture(texture, r, g, b, a)`; Blizzard gibt ihm selbst geformte Bilder (`RuneFrame.lua`, `ActionBarButton.lua` der Gamepad-Leisten). Der Wischer der Aktionsknöpfe ist Schwarz mit 0,64 (`ActionButtonTemplate.xml`), und `ActionButtonCastingAnimFrameMixin:OnHide` ruft danach `SetSwipeColor(0, 0, 0, 1)`: deshalb steckt die Deckkraft im Bild.
+- Blizzards Symbol trägt von Haus aus eine Maske (`IconMask`); Blizzard ruft daran nur `SetTexture`, `SetVertexColor`, `SetDesaturated`.
+
+### Offen / im Spiel prüfen
+Annahmen: (1) Masken an der Füllung von Blizzards Meter-Balken verhalten sich wie an unseren eigenen (dort im Spiel bestätigt) und tainten nichts. (2) `SetSwipeTexture` nimmt ein Bild aus dem Addon-Ordner und dreht den Wischer darin wie im Quadrat.
+1. Taint: `/console taintLog 1`, Meter im Design „Plakat“, mehrere Kämpfe, Fenster scrollen, Edit Mode öffnen und schließen, Layout wechseln: kein „tainted by 'BoroUI'“ aus `DamageMeterEntry.lua`.
+2. Meter im Kampf: Enden schräg, die wandernde Kante auch; sehr kurze Balken; Zeilenhöhe 15 und 40 px; Aufschlüsselung (Zauberzeilen mit Symbol).
+3. Zahl: Formate Minimal, Kompakt, Vollständig, deutsche und englische Kurzzahlen; passt der Platz, liegt nichts über dem Namen? Schmales Fenster (200 px).
+4. Lesbarkeit auf hellem Boden; Umlaute und kyrillische Namen in Großbuchstaben; eigene Zeile mit goldenem Streifen; angeheftete eigene Zeile am unteren Rand.
+5. „Plakat“ und „Eigenes“ mehrfach wechseln, auch im Kampf: Balken, Bahn und Kante danach wie vorher.
+6. Aktionsknöpfe schräg: Symbol, Rand, Mulde leerer Plätze, Maus darüber, gedrückt, aktiv; alle vier Ränder; große und kleine Knöpfe (Haltung, Begleiter); kein „Aktion blockiert“ im Kampf.
+7. Wischer: Form, Dunkelheit wie vorher, auch nach einem gewirkten Zauber (Zauber-Animation) und beim Kontrollverlust; nach dem Zurückstellen auf „Eckig“ so dunkel wie Blizzards.
+8. Glutrand bei Procs, goldener Rand „nutzbar“, Rot außer Reichweite und Blitz am Ende in der schrägen Form; Blizzards eckige Effekte daneben erträglich?
+9. Form im Kampf umstellen: wirkt erst nach dem Kampf.
