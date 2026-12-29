@@ -21,13 +21,15 @@ local function cfg() return ns.Config:Get("minimap") end
 -- Cropped: the round map cuts the square map's corners.
 local function wide() return cfg().square and (Theme.minimapShape[cfg().shape] or {}).round == true end
 Pins.Wide = wide
--- Cut: the visible map is smaller than the square map frame; half its width and height, or nil.
+-- Cut: the visible map is smaller than the square map frame; half its width and height and its lean, or nil.
 local function cut()
     if wide() then return end
     local T = ns.MinimapTakeover
     local w, h = T.ViewSize()
-    if type(w) ~= "number" or type(h) ~= "number" or w == h then return end
-    return w / 2, h / 2
+    if type(w) ~= "number" or type(h) ~= "number" then return end
+    local lean = ns.MinimapLook.Lean()
+    if w == h and lean == 0 then return end
+    return w * (1 - lean) / 2, h / 2, lean
 end
 
 local function locked(f)  -- a protected frame while the game locks them
@@ -356,15 +358,15 @@ end
 Pins._Forget = forgetMeasures  -- tests
 
 -- Is the pin outside the circle of radius `band`? With `halfW` the visible map is a rectangle
--- halfW by band, and the pin's centre counts.
-local function outside(pin, mx, my, ms, band, halfW)
+-- halfW by band (or a parallelogram that leans), and the pin's centre counts.
+local function outside(pin, mx, my, ms, band, halfW, lean)
     if not pin:IsShown() and not pinOff[pin] then return false end
     -- Pins anchored CENTER on the minimap: the offset says where they are.
     local okP, p, rel, rp, ox, oy = pcall(pin.GetPoint, pin, 1)
     if okP and p == "CENTER" and rel == Minimap and rp == "CENTER" and type(oy) == "number" then
         -- The offset counts in the pin's own scale.
         local k, half = measure(pin)
-        if halfW then return math.abs(ox or 0) * k > halfW or math.abs(oy) * k > band end
+        if halfW then return math.abs((ox or 0) - lean * oy) * k > halfW or math.abs(oy) * k > band end
         return math.sqrt((ox or 0) ^ 2 + oy ^ 2) * k + half > band
     end
     -- A hidden pin without a screen position stays out.
@@ -373,7 +375,7 @@ local function outside(pin, mx, my, ms, band, halfW)
     if not cy then return pinOff[pin] and true or false end
     local k = pin:GetEffectiveScale() / ms
     if not (cx and mx) then return pinOff[pin] and true or false end
-    if halfW then return math.abs(cx * k - mx) > halfW or math.abs(cy * k - my) > band end
+    if halfW then return math.abs(cx * k - mx - lean * (cy * k - my)) > halfW or math.abs(cy * k - my) > band end
     return math.sqrt((cx * k - mx) ^ 2 + (cy * k - my) ^ 2) + halfHeight(pin) > band
 end
 
@@ -401,7 +403,7 @@ local function hookZygor(m)
     if ok then clampZygorMarker(m, p, rel, rp, x, y) end
 end
 
-local function checkPin(pin, isWide, mx, my, ms, band, halfW)
+local function checkPin(pin, isWide, mx, my, ms, band, halfW, lean)
     -- A protected pin in combat is left alone.
     if locked(pin) then return end
     if isZygorMarker(pin) then
@@ -409,7 +411,7 @@ local function checkPin(pin, isWide, mx, my, ms, band, halfW)
         if pinHidden[pin] then showPin(pin) end
         return
     end
-    local out = isWide and outside(pin, mx, my, ms, band, halfW) or false
+    local out = isWide and outside(pin, mx, my, ms, band, halfW, lean) or false
     if out then
         -- A pin BoroUI hid with Hide() and that is still hidden needs nothing more; one that only went
         -- to alpha 0 is looked at every tick (regions the owner added since go out too).
@@ -447,7 +449,7 @@ function Pins.Filter()
     local ms = Minimap:GetEffectiveScale()
     local band = (Minimap:GetHeight() or 0) / 2
     -- A cut map hides the pins outside its rectangle.
-    local halfW, halfH = cut()
+    local halfW, halfH, lean = cut()
     if halfW then isWide, band = true, halfH end
     local clock = type(debugprofilestop) == "function" and debugprofilestop
     local t0 = clock and clock()
@@ -460,7 +462,7 @@ function Pins.Filter()
     local t1, n = clock and clock(), 0
     for pin in pairs(set) do
         n = n + 1
-        local ok, err = pcall(checkPin, pin, isWide, mx, my, ms, band, halfW)
+        local ok, err = pcall(checkPin, pin, isWide, mx, my, ms, band, halfW, lean)
         if not ok then
             pinErrors = pinErrors + 1
             lastPinError = err

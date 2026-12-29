@@ -69,7 +69,7 @@ function X.PlaceButtons()
             local k = long > 0 and size / long or 1
             if f.SetScale then f:SetScale(k) end
             f:ClearAllPoints()
-            f:SetPoint(c, M.border, c, sx * (inset + n * (size + 3)) / k, sy * inset / k)
+            f:SetPoint(c, M.border, c, (sx * (inset + n * (size + 3)) + L.CornerCut(c)) / k, sy * inset / k)
             if f:IsShown() then n = n + 1 end
         end
     end

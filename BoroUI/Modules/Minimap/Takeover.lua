@@ -13,7 +13,7 @@ local function cfg() return ns.Config:Get("minimap") end
 function T:Active() return holder ~= nil end
 function T:Holder() return holder end
 
--- Width and height of the visible map from the settings. The round map is always as high as wide.
+-- Width and height of the visible map from the settings. Round and slanted maps are as high as wide.
 -- Other formats snap to the masks there are (Theme:MapShape): eckig in steps of 2 percent of the
 -- long side, rounded to one of five side ratios; the long side is at most 2.5 times the short one.
 T.MIN, T.MAX = 120, 480
@@ -23,7 +23,7 @@ function T.Size(o)
     local w = clamp(o.mapSize or 220)
     local h = clamp(o.mapHeight or w)
     -- Only a map BoroUI shapes (it sets the mask) can be cut to a format.
-    if o.shape == "round" or h == w or not o.square then return w, w end
+    if o.shape == "round" or o.shape == "slant" or h == w or not o.square then return w, w end
     local Theme = ns.Theme
     local tall = h > w
     local share = math.min(w, h) / math.max(w, h)   -- short side as a share of the long one
@@ -69,7 +69,10 @@ function T:ApplyInset()
     local set = C_Minimap and C_Minimap.SetMinimapInsetInfo
     if type(set) ~= "function" then return end
     local k
-    if holder then k = T.InsetFor(T.Size()) end
+    if holder then
+        local w, h = T.Size()
+        k = T.InsetFor(w * (1 - ns.MinimapLook.Lean()), h)  -- a slanted map is narrower at every height
+    end
     if k then
         inset = k
         set(0, 2 * math.pi, k)

@@ -55,23 +55,25 @@ local function build()
     return mark
 end
 
--- Half the visible map and whether it is round.
+-- Half the visible map, whether it is round and how far it leans.
 local function extent()
     local w, h = ns.MinimapTakeover.ViewSize()
     w, h = w or 0, h or 0
     local shape = Theme.minimapShape[cfg().shape] or Theme.minimapShape.square
-    return w / 2 - INSET, h / 2 - INSET, cfg().square and shape.round == true
+    local lean = ns.MinimapLook.Lean()
+    return w * (1 - lean) / 2 - INSET, h / 2 - INSET, cfg().square and shape.round == true, lean
 end
 
 -- The mark's offset from the centre for a facing.
-function N.Offset(facing, hw, hh, round)
+function N.Offset(facing, hw, hh, round, lean)
     local sx, sy = math.sin(facing), math.cos(facing)
     if round then
         local r = math.min(hw, hh)
         return sx * r, sy * r
     end
     local t = math.huge
-    if math.abs(sx) > 1e-6 then t = math.min(t, hw / math.abs(sx)) end
+    local across = sx - (lean or 0) * sy  -- measured from the middle of the map at that height
+    if math.abs(across) > 1e-6 then t = math.min(t, hw / math.abs(across)) end
     if math.abs(sy) > 1e-6 then t = math.min(t, hh / math.abs(sy)) end
     if t == math.huge then t = 0 end
     return sx * t, sy * t
@@ -88,8 +90,7 @@ function N.Update()
     mark:Show()
     if facing == lastFacing then return end
     lastFacing = facing
-    local hw, hh, round = extent()
-    local x, y = N.Offset(facing, hw, hh, round)
+    local x, y = N.Offset(facing, extent())
     local nx, ny = mod().Offset("north")
     x, y = x + nx, y + ny
     mark:ClearAllPoints()
@@ -117,8 +118,7 @@ function N.Watch()
             ticker = nil
         end
         if resting() and build() then
-            local hw, hh, round = extent()
-            local x, y = N.Offset(0, hw, hh, round)
+            local x, y = N.Offset(0, extent())
             local nx, ny = mod().Offset("north")
             x, y = x + nx, y + ny
             mark:ClearAllPoints()

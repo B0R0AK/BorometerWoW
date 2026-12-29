@@ -210,6 +210,18 @@ for size, tag in ((128, ""), (64, "-64"), (32, "-32")):
 write_shape("slot-swipe-flat.tga", np.full((8, 8), SWIPE))
 print("wrote slot-*.tga")
 
+# Minimap shape "Schräg" (Theme.minimapShape.slant): the whole parallelogram as mask and rim, and its
+# hairline. MAP_LEAN (in heights) also stands in Theme.lua.
+MAP_LEAN = 0.12
+n = SIZE * 4
+yy, xx = (np.mgrid[0:n, 0:n] + 0.5) / 4
+left = (xx - MAP_LEAN * (SIZE - yy)) / np.hypot(1, MAP_LEAN)      # distance from the slanted sides, in texels
+right = (SIZE - MAP_LEAN * yy - xx) / np.hypot(1, MAP_LEAN)
+edge = np.minimum(np.minimum(left, right), np.minimum(yy, SIZE - yy))
+for name, pic in (("map-slant", edge >= 0), ("map-slant-ring", (edge >= 0) & (edge <= 1.25))):
+    write_shape(name + ".tga", pic.reshape(SIZE, 4, SIZE, 4).mean(axis=(1, 3)))
+print("wrote map-slant*.tga")
+
 # Shadow under the round portrait ring: dark under the ring, falling off fast at first and then
 # softly to exactly 0. The ring's outer edge lies at SHADOW_EDGE of the half texture.
 SHADOW_EDGE = 0.7

@@ -273,16 +273,22 @@ end
 function DRAW.Minimap()
     local o = get("minimap")
     local shape = Theme.minimapShape[o.shape] or Theme.minimapShape.square
-    local head = o.head and o.headPos ~= "over" and o.headPos ~= "ring"
-    local size, below = head and 29 or 35, o.headPos == "bottom"
+    local head = o.head and (shape.lean or o.headPos ~= "over" and o.headPos ~= "ring")
+    local size, below = head and (shape.lean and 28 or 29) or 35, o.headPos == "bottom" or shape.lean and o.headPos == "ring"
     local x, y = 38 - size / 2, head and not below and 7 or 0.5
     local out = {}
-    if shape.round or o.surface == "none" then out[1] = { x - 0.8, y - 0.8, size + 1.6, size + 1.6, DIM, 0.7, nil, shape.fill }
+    if shape.round or shape.lean or o.surface == "none" then out[1] = { x - 0.8, y - 0.8, size + 1.6, size + 1.6, DIM, 0.7, nil, shape.fill }
     else out[1] = { x - 1, 0, size + 2, 36, GROUND } end
     out[2] = { x, y, size, size, C.comb2, 1, nil, shape.fill }
     out[3] = { x, y, size, size, C.pos, 0.35, nil, shape.fill }
     out[4] = { 36.5, y + size / 2 - 1.5, 3, 3, WORD, 1, true }
-    if o.head then
+    if o.head and shape.lean then
+        -- "Schräg": name and clock below each other, flush with the end of the edge.
+        local right = below and x + size * (1 - shape.lean) or x + size
+        local at = below and 31 or 1
+        if o.show.zone ~= false then out[#out + 1] = { right - 14, at, 14, 2, WORD } end
+        if o.show.clock ~= false then out[#out + 1] = { right - 7, at + 3, 7, 2, C.gold } end
+    elseif o.head then
         local at = head and (below and 32 or 2.5) or y + 4
         if o.show.zone ~= false then out[#out + 1] = { x + (head and 2 or 8), at, 10, 2, WORD } end
         if o.show.clock ~= false then out[#out + 1] = { x + size - (head and 8 or 12), at, 6, 2, o.clockColor == "gold" and C.gold or C.inkSoft } end
@@ -305,6 +311,17 @@ end
 
 function DRAW.QuestTracker()
     local o, out = get("questtracker"), {}
+    if o.style == "poster" then
+        -- Text only, aligned right; the counters gold.
+        out[1] = { 58, 2.2, 12, 1.8, DIM }
+        for i = 0, 2 do
+            local y, w = 8 + i * 9.5, 30 - i * 5
+            out[#out + 1] = { 70 - w, y, w, 2.6, C.text }
+            out[#out + 1] = { 28 + i * 3, y + 4.4, 34 - i * 3, 1.8, DIM }
+            out[#out + 1] = { 64, y + 4, 6, 2.4, C.gold }
+        end
+        return out
+    end
     local thread = o.style == "thread"
     if not thread and (o.background == "card" or o.background == "glass") then
         out[1] = { 6, 0, 64, 36, GROUND, o.background == "glass" and 0.4 or 0.9 }

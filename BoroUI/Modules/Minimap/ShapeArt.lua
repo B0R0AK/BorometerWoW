@@ -1,7 +1,7 @@
 local _, ns = ...
 
--- Round map and rounded square: their own mask, edge textures (fill, ring) and, round, a disc
--- as the card with head band and foot bar as plates of their own.
+-- Round, rounded and slanted map: their own mask, edge textures (fill, ring) and, round, a disc
+-- as the card with head band and foot bar as plates of their own; slanted, a dark rim in its shape.
 local A = {}
 ns.MinimapShapeArt = A
 local Theme = ns.Theme
@@ -121,8 +121,9 @@ function A.Paint(M, surf, alpha, ring)
         tint(art.edgeFill, C.pitch, 1)
         tint(art.edgeRing, C.wellDeep, C.wellDeep[4] or 1)
     end
-    -- Round card: disc and band plates.
-    local disc = round and (surf == "card" or surf == "glass")
+    -- Round card: disc and band plates. Slanted: the same textures are the dark rim.
+    local slant = ns.MinimapLook.Slant()
+    local disc = (round or slant) and (surf == "card" or surf == "glass")
     art.discFill:SetShown(disc)
     art.discRing:SetShown(disc)
     if disc then
@@ -130,16 +131,18 @@ function A.Paint(M, surf, alpha, ring)
         art.discRing:SetTexture(s.ring)
         if surf == "glass" then
             tint(art.discFill, C.pitch, 0.4 * alpha)
+        elseif slant then
+            tint(art.discFill, C.pitch, alpha)
         else
             gradient(art.discFill, Theme.grad.lift1, alpha)
         end
         art.discRing:SetVertexColor(ring[1], ring[2], ring[3], ring[4] or 1)
     end
     for key, frame in pairs({ headCard = M.head, footCard = M.foot }) do
-        local p = disc and bandPlate(M, key, frame) or art[key]
+        local p = disc and round and bandPlate(M, key, frame) or art[key]
         if p then
             -- Ring look: the zone's text stands free, without a plate.
-            local on = disc and frame ~= nil and not (key == "headCard" and ns.MinimapLook.Ring())
+            local on = disc and round and frame ~= nil and not (key == "headCard" and ns.MinimapLook.Ring())
             p:SetShown(on)
             if on then
                 if surf == "glass" then p:SetFill(C.pitch, 0.4 * alpha) else p:SetFill(Theme.grad.lift1, alpha) end

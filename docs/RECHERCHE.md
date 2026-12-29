@@ -1686,3 +1686,15 @@ Annahmen: (1) Ein Aura-Knopf lässt `CreateMaskTexture` zu wie `CreateTexture`, 
 6. Linie: Füllung über die volle Länge sichtbar (nicht nur ein Stück am Anfang), Enden schräg bei 2, 4 und 10 px, Erholt und Quest-Erfahrung auf hellem und dunklem Boden zu erkennen.
 7. Linie am unteren und oberen Bildschirmrand: Zahl ganz im Bild; Maus darüber zeigt Text und Tooltip; sehr breite und schmale Linie; senkrecht; Ruf und Ehre.
 8. „Balken“ und „Linie“ mehrfach wechseln, danach `/reload`: Kasten, Striche, Glut und Text wie vorher.
+
+## Design „Plakat“: Minimap „Schräg“ und Quest-Tracker „Plakat“ (29.12.2026): im Spiel prüfen
+Die Uhr ist in Forever ein Knopf von 40 × 16 mit mittigem Text (`TimeManagerClockTicker`); für den bündigen Rand hängt BoroUI den Text um und merkt sich Blizzards Anker.
+
+### Offen / im Spiel prüfen
+1. Karte: Gelände, Blips und Spielerpfeil sauber an der Schräge geschnitten, auch bei `rotateMinimap`; dunkler Rand ohne Lücke, bei UI-Skalierung 0,64 und 1.
+2. Kopf unter und über der Karte: Name und Uhr enden bündig an der Kartenkante, gespiegelt am anderen Ende; lange Zonennamen, zweite Zeile (Unterzone), 12- und 24-Stunden-Uhr; auf Schnee und Sand lesbar.
+3. Knöpfe: Lupe, Addon-Fach, Kalender, Post, Tasche, Zoom, Schwierigkeit anklickbar, nichts hängt über den Ecken oben links und unten rechts; Knopfplatz „Fuß“; Infofelder im Kopf neben der Uhr bei schmaler Karte.
+4. Nordmarke läuft an der schrägen Kante entlang; Pins fremder Addons (Questie) verschwinden in den fehlenden Ecken; Randpfeil des Questziels bleibt im Bild.
+5. Mehrfach zwischen Eckig, Rund und Schräg wechseln, auch im Kampf: Uhr, Kopf und Karte danach wie vorher.
+6. Tracker „Plakat“ rechts und links am Schirm, beim Verschieben über die Mitte; Umbruch langer Titel, Gegenstandsknopf rechts (anklickbar, auch im Kampf), Gruppen-Marke, eingeklappt, Szenario und Quest mit Frist.
+7. Lesbarkeit ohne Fläche auf hellem Boden; Wechsel zu „Liste“ und „Faden“ ohne Reste.

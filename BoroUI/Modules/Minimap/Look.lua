@@ -23,6 +23,7 @@ local function cfg() return ns.Config:Get("minimap") end
 -- Height of the head band; at least 34 px with a second zone line.
 function Look.HeadHeight()
     local o = cfg()
+    if Look.Slant() then return Look.ZoneRow() + Look.SlantRow() end
     return Look.ZoneRow() + (Look.RingRows() and Look.ROW2 or 0)
 end
 -- Height of the row with the zone name.
@@ -53,8 +54,8 @@ end
 -- card | head | glass | none.
 function Look.Surface() return cfg().surface or "card" end
 -- The head lies on the map instead of in a band of its own.
--- Only on the square map: a band along the upper edge does not fit into a circle.
-function Look.OnMap() return cfg().headPos == "over" and not ns.MinimapShapeArt.Round() end
+-- Only on the square map: a band along the upper edge does not fit into a circle; "Schräg" has free text.
+function Look.OnMap() return cfg().headPos == "over" and not Look.Round() and not Look.Slant() end
 -- "ring": round map with the zone name as free text under (or over) the circle and the buttons
 -- on the ring. On another shape it is the band below the map.
 -- "over" on the round map is the ring look too.
@@ -112,14 +113,15 @@ function Look.ButtonMode(key)
 end
 function Look.OverWorld()
     local s = Look.Surface()
-    return s == "glass" or s == "none" or Look.OnMap()
+    return s == "glass" or s == "none" or Look.OnMap() or Look.Slant()
 end
 
 -- Round shape?
 function Look.Round() return ns.MinimapShapeArt.Round() end
 
--- Extra gap of head band and foot bar: 2 px on the round map, else 0.
+-- Extra gap of head band and foot bar: 2 px on the round map, a little air under the slanted one, else 0.
 function Look.BandGap()
+    if Look.Slant() then return Look.Rim() + 3 end
     if not Look.Round() then return 0 end
     return 2 * Look.Rim() + 1
 end
@@ -168,8 +170,8 @@ function Look.Migrate(o)
     if (o.lookV or 0) < 2 and o.square and o.shape == "round" and (o.headPos or "top") == "top" then
         o.headPos = "ring"
     end
-    -- Only square and round are left: a profile with another shape becomes square.
-    if (o.lookV or 0) < 3 and o.shape ~= "round" then o.shape = "square" end
+    -- A profile with a shape that is gone becomes square.
+    if (o.lookV or 0) < 3 and o.shape ~= "round" and o.shape ~= "slant" then o.shape = "square" end
     o.lookV = 3
 end
 
@@ -220,19 +222,20 @@ function Look.Anchor(M)
     if not M.card then return end
     local rim = Look.Rim()
     M.card:ClearAllPoints()
-    -- The card spans the rim and the bands above and below.
+    -- The card spans the rim and the bands above and below; a slanted map's bands are narrower by the cut.
+    local cut = Look.Cut()
     local below = Look.Below()
     local hd = M.head and M.head:IsShown() and not Look.OnMap() and not Look.Ring() and M.head or nil
     local ft = M.foot and M.foot:IsShown() and M.foot or nil
     local top, bottom = hd, ft
     if below then top, bottom = ft, hd end
     if top then
-        M.card:SetPoint("TOPLEFT", top, "TOPLEFT", -rim, rim)
+        M.card:SetPoint("TOPLEFT", top, "TOPLEFT", -rim - cut, rim)
     else
         M.card:SetPoint("TOPLEFT", M.border, "TOPLEFT", 0, 0)
     end
     if bottom then
-        M.card:SetPoint("BOTTOMRIGHT", bottom, "BOTTOMRIGHT", rim, -rim)
+        M.card:SetPoint("BOTTOMRIGHT", bottom, "BOTTOMRIGHT", rim + cut, -rim)
     else
         M.card:SetPoint("BOTTOMRIGHT", M.border, "BOTTOMRIGHT", 0, 0)
     end
@@ -257,7 +260,8 @@ function Look.Paint(M)
         local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
         if c then ring = { c.r, c.g, c.b, 1 } end
     end
-    local wantCard = surf == "card" or surf == "glass"
+    -- "Schräg" has no box: only a rim in its own shape (ShapeArt.lua).
+    local wantCard = (surf == "card" or surf == "glass") and not Look.Slant()
     -- The round map has its own disc and band plates.
     local card = (wantCard and not Look.Round()) and cardPlate(M, radius) or nil
     for r, p in pairs(cards) do p:SetShown(p == card and r == radius) end
@@ -266,7 +270,7 @@ function Look.Paint(M)
         card:SetRing(ring)
         if card.lit then card.lit:SetShown(surf == "card") end
     end
-    local hp = surf == "head" and not Look.OnMap() and not Look.Ring() and headPlate(M, radius) or nil
+    local hp = surf == "head" and not Look.OnMap() and not Look.Ring() and not Look.Slant() and headPlate(M, radius) or nil
     for _, p in pairs(heads) do p:SetShown(p == hp) end
     if hp then
         hp:SetFill(Theme.grad.lift1, alpha)
@@ -301,7 +305,7 @@ end
 -- Accent colour: zone kind, class, gold or none.
 function Look.AccentColor()
     local o = cfg()
-    if o.show.zone == false then return nil end
+    if o.show.zone == false or Look.Slant() then return nil end
     local mode = o.accentLine or "zone"
     if mode == "gold" then return C.gold end
     if mode == "class" then
@@ -346,11 +350,12 @@ function Look.PaintAccent(M)
     a:SetVertexColor(c[1], c[2], c[3], 0.9)
 end
 
--- Three ready looks. A click writes these settings; everything else stays.
+-- Ready looks. A click writes these settings; everything else stays.
 Look.PRESETS = {
     { "plain", "Rund: Schlicht", "Dünner Rand, Name und Uhr frei darunter, Knöpfe erst unter der Maus" },
     { "plate", "Eckig: Platte", "Eine Platte mit Kopf und Fuß, Infofelder und Knöpfe im Fuß" },
     { "bare", "Eckig: Rahmenlos", "Nur die Karte; Name, Uhr und Knöpfe auf einem Schleier im Bild" },
+    { "poster", "Schräg: Plakat", "Schräge Karte ohne Kasten, Name und Uhr groß darunter" },
 }
 local PRESET = {
     plain = { shape = "round", headPos = "ring", surface = "card", rim = 3, buttonHover = true,
@@ -363,6 +368,10 @@ local PRESET = {
     bare = { shape = "square", headPos = "over", surface = "none", rim = 1, buttonHover = false,
         indicatorPos = "head",
         buttonsPos = "head", headButtons = "plain", veil = true, coords = true, zoneAlign = "side",
+        fields = { coords = "off", fps = "off", latency = "off" } },
+    poster = { shape = "slant", headPos = "bottom", surface = "card", rim = 3, buttonHover = false,
+        indicatorPos = "head", zoneSize = 18, clockSize = 16,
+        buttonsPos = "head", headButtons = "plain", veil = false, coords = false,
         fields = { coords = "off", fps = "off", latency = "off" } },
 }
 -- The settings a preset writes, as one table (for a profile made from it).
@@ -393,7 +402,7 @@ end
 
 -- A dark veil on the map's upper and lower edge, so text on the map stays readable.
 function Look.Veil(M)
-    local on = cfg().veil == true and not Look.Round()
+    local on = cfg().veil == true and not Look.Round() and not Look.Slant()
     if not on and not M.veil then return end
     if not M.veil then
         local v = CreateFrame("Frame", nil, Minimap)
@@ -433,16 +442,24 @@ function Look.TextEdge(fs, face, size, anton)
     Theme:ApplyOutline(fs, face, size, key, (over and anton) and "OUTLINE" or "", over and 2 or 1)
 end
 
+-- Font and size of the zone name, and whether it is the display font. The font of "Schräg" has capitals
+-- only, so the text itself is never changed.
 function Look.ZoneFace()
     local o = cfg()
-    return ns.Look and ns.Look:FontPath(o.zoneFont) or Theme.display, o.zoneSize or Theme.fs.md
+    if Look.Slant() then return Theme.caps, o.zoneSize or Theme.fs.md, true end
+    return ns.Look and ns.Look:FontPath(o.zoneFont) or Theme.display, o.zoneSize or Theme.fs.md, o.zoneFont == "display"
+end
+-- Font of the clock, and whether it is gold (gold is for numbers: the clock may take it).
+function Look.ClockFace()
+    local o = cfg()
+    if Look.Slant() then return Theme.display, true end
+    return ns.Look and ns.Look:FontPath(o.clockFont or "body") or Theme.body, o.clockColor == "gold"
 end
 
 function Look.StyleZone()
     local t = MinimapZoneText
     if not Skin.IsWidget(t) then return end
-    local face, size = Look.ZoneFace()
-    Look.TextEdge(t, face, size, cfg().zoneFont == "display")
+    Look.TextEdge(t, Look.ZoneFace())
 end
 
 -- Zone name colour; nil = Blizzard's own.

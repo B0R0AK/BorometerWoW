@@ -29,7 +29,7 @@ ns.Config:Register("questtracker", {
     combat = "show",         -- show | fade | hide
     combatAlpha = 0.35,
     folded = {},             -- [questID] = true: only the title
-    style = "list",          -- list | thread (no plate, a ring per quest on a line); read it with Rows.Style
+    style = "list",          -- list | thread (no plate, a ring per quest on a line) | poster (no plate, texts only); read it with Rows.Style
     density = "airy",        -- airy | compact: line heights and the gap between quests
     wrap = true,             -- long titles and objectives wrap; false: shortened, in full in the tooltip
     keepBlizzardInScenario = true,  -- scenario, delve, Mythic+: Blizzard's tracker shows, BoroUI's steps aside
@@ -246,6 +246,7 @@ local function layout()
     for _, sec in ipairs(sections) do total = total + #sec.quests end
     ui.count:SetText(("%d"):format(total))
     ui.glyph:SetText(collapsed and "+" or "–")
+    Rows.FindSide(o, frame)
     Card.Paint(ui, o, collapsed)
 
     local d = Rows.Density(o)

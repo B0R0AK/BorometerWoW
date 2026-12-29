@@ -81,20 +81,22 @@ end
 local function paintGround(v, o, W, H, rim)
     local Look = ns.MinimapLook
     local surf, alpha, ink, round = Look.Surface(), o.cardAlpha or 1, rimInk(o), Look.Round()
+    local slant = Look.Slant()
     local whole = surf == "card" or surf == "glass"
-    local pick = whole and not round and (Look.Radius() > 0 and 1 or 2)
+    local pick = whole and not round and not slant and (Look.Radius() > 0 and 1 or 2)
     for i, card in ipairs(v.cards) do
         card:SetShown(i == pick)
         if surf == "glass" then card:SetFill(C.pitch, 0.4 * alpha) else card:SetFill(Theme.grad.lift1, alpha) end
         card:SetRing(ink or C.hair, ink and nil or 0)
     end
-    -- The map, cut to its shape; the round one has its rim as a disc below it.
+    -- The map, cut to its shape; the round and the slanted one have their rim below it.
     local shape = Theme:MapShape(o.square and o.shape or "square", v.w, v.h)
     v.map:SetTexture(shape.fill or Theme.bar)
     v.map:SetVertexColor(C.raise[1], C.raise[2], C.raise[3], 1)
-    v.disc:SetShown(round and whole)
+    v.disc:SetShown((round or slant) and whole)
     v.disc:SetTexture(shape.fill or Theme.bar)
-    v.disc:SetVertexColor(C.comb2[1], C.comb2[2], C.comb2[3], (surf == "glass" and 0.4 or 1) * alpha)
+    local disc = slant and C.pitch or C.comb2
+    v.disc:SetVertexColor(disc[1], disc[2], disc[3], (surf == "glass" and 0.4 or 1) * alpha)
     v.disc:ClearAllPoints()
     v.disc:SetPoint("TOPLEFT", v.map, "TOPLEFT", -rim, rim)
     v.disc:SetPoint("BOTTOMRIGHT", v.map, "BOTTOMRIGHT", rim, -rim)
@@ -102,10 +104,10 @@ local function paintGround(v, o, W, H, rim)
     if shape.ring and ink then
         v.ring:SetTexture(shape.ring)
         v.ring:SetVertexColor(ink[1], ink[2], ink[3], ink[4] or 1)
-        v.ring:SetAllPoints(round and whole and v.disc or v.map)
+        v.ring:SetAllPoints((round or slant) and whole and v.disc or v.map)
     end
     -- The bands: a darker step in the card, or the head as a card of its own.
-    local free = Look.Ring() or Look.OnMap()
+    local free = Look.Ring() or Look.OnMap() or slant
     local style = o.headStyle or "band"
     for _, band in ipairs({ v.head, v.foot }) do
         band.step:SetShown(whole and style ~= "flat" and not (free and band == v.head))
@@ -134,6 +136,10 @@ local function paintButtons(v, o)
                 local r = v.w / 2 + Look.Rim() / 2
                 local a = math.rad(Look.RingAngle((o.ringStart or 52) - n * math.deg((slot + (o.ringGap or 4)) / r)))
                 b:SetPoint("CENTER", v.map, "CENTER", math.cos(a) * r, math.sin(a) * r)
+            elseif Look.Slant() then
+                -- In a row: at the far end of the second row, in the foot bar at the right.
+                local side = (foot or o.headMirror) and "RIGHT" or "LEFT"
+                b:SetPoint(side, band, side, (side == "LEFT" and 1 or -1) * n * (slot + Look.GAP), foot and 0 or -Look.ZoneRow() / 2)
             else
                 -- The lens before the zone, the others at the far end; mirrored the other way round.
                 local side = (key == "tracking") ~= (o.headMirror == true) and "LEFT" or "RIGHT"
@@ -152,6 +158,7 @@ local function paintHead(v, o, left, right)
     local ring, twoRows = Look.Ring(), o.zoneSub == "line"
     local edge = o.textEdge ~= "all" and o.textEdge or nil
     local file, size = Look.ZoneFace()
+    local clockFile, clockGold = Look.ClockFace()
     local function text(fs, on, path, pts, ink, s)
         Theme:ApplyOutline(fs, path, pts, edge, "OUTLINE", 1)
         fs:SetTextColor(ink[1], ink[2], ink[3])
@@ -161,7 +168,7 @@ local function paintHead(v, o, left, right)
     local zoneOn, clockOn = o.show.zone ~= false, o.show.clock ~= false
     text(v.zone, zoneOn, file, size, Look.ZoneInk() or Look.ZoneColor() or C.text, "Nebelforst")
     text(v.sub, zoneOn and twoRows, Theme.body, 11, C.dim, L("Alte Mühle"))
-    text(v.clock, clockOn, ns.Look:FontPath(o.clockFont or "body"), o.clockSize, o.clockColor == "gold" and C.gold or C.inkSoft, "21:47")
+    text(v.clock, clockOn, clockFile, o.clockSize, clockGold and C.gold or C.inkSoft, "21:47")
     -- The first field in the head stands beside the clock.
     local field
     for _, key in ipairs(F.Order()) do
@@ -171,7 +178,14 @@ local function paintHead(v, o, left, right)
     if field then value, unit = ns.InfoBarPreview.Sample(field) end
     text(v.headField, field ~= nil, Theme.body, math.max(9, o.clockSize - 1), C.inkSoft, value .. " " .. unit)
     local rise = twoRows and 6 or 0
-    if Look.RingRows() then
+    if Look.Slant() then
+        -- Free text flush with the end of the map's edge: the zone, below it clock and field.
+        local near, sign = o.headMirror and "LEFT" or "RIGHT", o.headMirror and 1 or -1
+        v.zone:SetPoint(near, v.head, "TOP" .. near, 0, rise - Look.ZoneRow() / 2)
+        v.sub:SetPoint("TOP" .. near, v.zone, "BOTTOM" .. near, 0, 0)
+        v.clock:SetPoint(near, 0, -Look.ZoneRow() / 2)
+        v.headField:SetPoint(near, v.clock, o.headMirror and "RIGHT" or "LEFT", sign * 8, 0)
+    elseif Look.RingRows() then
         -- Free text at the circle: the zone, below it clock and field.
         v.zone:SetPoint("TOP", 0, -3)
         v.sub:SetPoint("TOP", v.zone, "BOTTOM", 0, 0)
@@ -225,10 +239,10 @@ local function draw(v)
     -- The bands: the head at its place, the foot on the other side of the map.
     local function band(f, on, high, atTop, inside)
         f:SetShown(on)
-        f:SetSize(v.w, high)
+        f:SetSize(v.w - v.w * Look.Lean(), high)  -- on a slanted map as wide as its edge
         f:ClearAllPoints()
         if inside then f:SetPoint("TOPLEFT", v.map, "TOPLEFT")
-        elseif atTop then f:SetPoint("BOTTOMLEFT", v.map, "TOPLEFT", 0, 1)
+        elseif atTop then f:SetPoint("BOTTOMRIGHT", v.map, "TOPRIGHT", 0, 1)
         else f:SetPoint("TOPLEFT", v.map, "BOTTOMLEFT", 0, -1) end
     end
     band(v.head, o.head == true, Look.HeadHeight(), not below, onMap)
@@ -242,6 +256,7 @@ local function draw(v)
     v.coords:SetShown(o.coords == true)
     v.north:SetShown(o.north ~= false and (o.northAlways == true or o.rotate == "on"))
     v.zoom:SetShown(o.show.zoom ~= false)
+    v.zoom:SetPoint("BOTTOMRIGHT", -6 - v.w * Look.Lean(), 6)
     -- The parts to click.
     Over(parts.map, v.map)
     Over(parts.head, o.head and v.head or nil)

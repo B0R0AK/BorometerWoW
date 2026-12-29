@@ -29,16 +29,27 @@ R.DENSITY = {
 function R.Density(o) return R.DENSITY[o.density] or R.DENSITY.airy end
 
 -- The look to draw. Old profiles may still hold the removed "focus": it shows as the list.
-function R.Style(o) return o.style == "thread" and "thread" or "list" end
+function R.Style(o) return (o.style == "thread" or o.style == "poster") and o.style or "list" end
+-- "Faden" and "Plakat" stand free over the world, without a surface.
+function R.Free(o) return R.Style(o) ~= "list" end
+
+-- Look "Plakat" at the right half of the screen: every text ends at the right edge. Set by the layout.
+R.right = false
+function R.FindSide(o, frame)
+    local x, half = nil, (UIParent:GetWidth() or 0) / 2
+    if R.Style(o) == "poster" then x = frame:GetCenter() end
+    x = ns.IsPlain(x) and type(x) == "number" and x * frame:GetEffectiveScale() / UIParent:GetEffectiveScale() or 0
+    R.right = x > half and half > 0
+end
 
 -- Where the texts start, from a row's left edge.
 function R.TextX(o) return R.Style(o) == "thread" and R.THREAD_X or R.PAD end
 
 -- Outline keys of titles and of lines. Without a plate the text needs an outline, unless one is chosen.
 function R.Edges(o)
-    local thread = R.Style(o) == "thread"
-    return thread and o.titleEdge == "all" and "outlineshadow" or o.titleEdge,
-        thread and o.lineEdge == "all" and "outlineshadow" or o.lineEdge
+    local free = R.Free(o)
+    return free and o.titleEdge == "all" and "outlineshadow" or o.titleEdge,
+        free and o.lineEdge == "all" and "outlineshadow" or o.lineEdge
 end
 
 -- Sets font and outline of a text, only when they changed (SetFont re-flows the text).
@@ -62,9 +73,9 @@ end
 R.rows, R.heads = {}, {}
 R.NONE = {}  -- the quests of a folded section
 
--- Rest look of a row. On the thread the gold ring and title mark the selected quest, no wash.
+-- Rest look of a row. Without a surface the gold title (and ring) mark the selected quest, no wash.
 local function rest(r)
-    if r.selected and not r.nodeY then
+    if r.selected and not r.free then
         local c = C.tint
         r.wash:SetVertexColor(c[1], c[2], c[3], c[4])
         r.wash:Show()
@@ -207,9 +218,15 @@ local function line(markText, markInk, text, textInk, bold, count, countInk, hav
     l.mark:ClearAllPoints()
     l.mark:SetPoint("TOPLEFT", r, "TOPLEFT", ox, top)
     -- Calm look: no bullet, the text starts where the mark would stand.
-    local marked = not P.calm or markText ~= "•"
+    local marked = not (P.calm or P.right) or markText ~= "•"
     l.mark:SetShown(marked)
     local tx = ox + (marked and R.MARK or 0)
+    if P.right then
+        -- Mirrored: item button, check, counter and text from the right edge inwards, no bullet.
+        l.mark:ClearAllPoints()
+        l.mark:SetPoint("TOPRIGHT", r, "TOPRIGHT", -P.pad, top)
+        pad, tx = P.pad + (marked and R.MARK or 0), ox
+    end
     -- The counter first: its column is as wide as its text.
     local cw = 0
     if count then
@@ -226,6 +243,7 @@ local function line(markText, markInk, text, textInk, bold, count, countInk, hav
     local tw = w - tx - pad - cw
     R.Font(l.text, bold and Theme.bodyBold or Theme.body, lSize, P.font, P.edge)
     l.text:SetTextColor(textInk[1], textInk[2], textInk[3])
+    l.text:SetJustifyH(P.right and "RIGHT" or "LEFT")
     l.text:SetWordWrap(wrap)
     l.text:SetMaxLines(wrap and 0 or 1)
     l.text:ClearAllPoints()
@@ -266,7 +284,9 @@ function R.Quest(r, q, o, ctx)
     local extra = q.extra
     local selected = not extra and ctx.tracked == id
     local folded = not extra and o.folded[id]
-    local thread = R.Style(o) == "thread"
+    local thread, free, flip = R.Style(o) == "thread", R.Free(o), R.right
+    local poster = free and not thread
+    r.free = free
     local tEdge, lEdge = R.Edges(o)
     r.questID, r.selected, r.trimmed = id, selected, not wrap
     r.kind, r.hasItem, r.auto = q.kind or "quest", ctx.item or false, ctx.auto or false
@@ -275,7 +295,7 @@ function R.Quest(r, q, o, ctx)
 
     local calm = o.calm ~= false
     -- State edge colour; the calm look marks a ready quest with a check instead, the thread with its ring.
-    local edge = not thread and (selected and C.gold or (ctx.ready and not calm and C.amber)) or nil
+    local edge = not free and (selected and C.gold or (ctx.ready and not calm and C.amber)) or nil
     if edge then
         r.edge:SetVertexColor(edge[1], edge[2], edge[3], 1)
         r.edge:Show()
@@ -298,7 +318,7 @@ function R.Quest(r, q, o, ctx)
     local y = -d.top
     local level = num(info.level)
     local pad = R.PAD
-    r.itemX = x  -- the item button stands under the title's start (QuestTracker.lua)
+    r.itemX = flip and ctx.width - pad - R.ITEM or x  -- the item button stands under the title's start (QuestTracker.lua)
     local tSize, lSize = o.titleSize, o.lineSize
     local tag = o.tagIcon ~= false and q.tag or nil
     local diff = level and level > 0 and type(GetQuestDifficultyColor) == "function" and GetQuestDifficultyColor(level) or nil
@@ -312,7 +332,7 @@ function R.Quest(r, q, o, ctx)
     -- Ready at the quest giver: one line with a check.
     local check = calm and ctx.ready and not ctx.auto
     local levelText = o.showLevel ~= false and level and level > 0 and level .. (tag == "group" and "+" or "") or nil
-    local plate = levelText ~= nil and not calm and not thread  -- "Plakette": the level at the left
+    local plate = levelText ~= nil and not calm and not free  -- "Plakette": the level at the left
     local pill, note = r.pill, q.note
     pill.plate:SetShown(plate)
     pill.text:ClearAllPoints()
@@ -337,8 +357,8 @@ function R.Quest(r, q, o, ctx)
         pill.plate:SetRing(selected and C.gold or C.hairStrong)
         x = x + pw + 6
     end
-    local tagX = tagFile and x or nil
-    if tagFile then x = x + tSize + 3 + 4 end
+    local tagX = tagFile and not flip and x or nil
+    if tagX then x = x + tSize + 3 + 4 end
     -- Right of the title, from the edge inwards: check, distance or time (else the level), "+" when folded.
     local right = pad
     r.done:SetShown(check and true or false)
@@ -370,6 +390,8 @@ function R.Quest(r, q, o, ctx)
         right = right + column(r.fold, 8) + 6
     end
     r.fold:SetShown(folded and true or false)
+    local tagRight = right
+    if tagFile and flip then right = right + tSize + 3 + 4 end
     -- Without the plate the button lies over the texts at the right (a ready quest has nothing to fold).
     if levelText and not plate then
         pill:ClearAllPoints()
@@ -401,7 +423,8 @@ function R.Quest(r, q, o, ctx)
         r.tag:SetSize(tSize + 3, tSize + 3)
         r.tag:SetVertexColor(ir, ig, ib, 1)
         r.tag:ClearAllPoints()
-        r.tag:SetPoint("TOPLEFT", r, "TOPLEFT", tagX, y - math.floor((tLine - tSize - 3) / 2))
+        local ty = y - math.floor((tLine - tSize - 3) / 2)
+        if flip then r.tag:SetPoint("TOPRIGHT", r, "TOPRIGHT", -tagRight, ty) else r.tag:SetPoint("TOPLEFT", r, "TOPLEFT", tagX, ty) end
         r.tag:Show()
     else
         r.tag:Hide()
@@ -412,13 +435,14 @@ function R.Quest(r, q, o, ctx)
     t:ClearAllPoints()
     t:SetPoint("TOPLEFT", r, "TOPLEFT", x, textTop)
     t:SetWidth(w - x - right)
+    t:SetJustifyH(flip and "RIGHT" or "LEFT")
     t:SetText(info.title or "")
     r.titleTop = y
     r.titleLine = tLine
     y = y - (textHeight(t, tSize, wrap) + d.title)
 
     -- Objectives (not when folded).
-    local bars = o.progressBars ~= false and not thread
+    local bars = o.progressBars ~= false and not free
     if not folded then
         P.r, P.d, P.w, P.lSize, P.wrap, P.selected = r, d, w, o.lineSize, wrap, selected
         P.font, P.edge = o.lineFont, lEdge
@@ -426,8 +450,9 @@ function R.Quest(r, q, o, ctx)
         local ox = tagX or x
         if not (plate or calm) then ox = ox + 12 end
         P.calm = calm
-        local soft, countInk = calm and C.dim or C.inkSoft, (calm or selected) and C.gold or C.text
-        if ctx.item and ox < r.itemX + R.ITEM + 6 then ox = r.itemX + R.ITEM + 6 end
+        local soft, countInk = calm and C.dim or C.inkSoft, (calm or selected or poster) and C.gold or C.text
+        P.right, P.pad = flip, R.PAD + (ctx.item and flip and R.ITEM + 6 or 0)
+        if ctx.item and not flip and ox < r.itemX + R.ITEM + 6 then ox = r.itemX + R.ITEM + 6 end
         P.ox, P.n, P.y = ox, 0, y
         if check then
             -- Nothing under the title: the check says it.
@@ -473,8 +498,8 @@ function R.Quest(r, q, o, ctx)
     -- Room for the item button under the title line.
     if ctx.item then y = math.min(y, r.titleTop - r.titleLine - R.ITEM_GAP - R.ITEM - 2) end
     -- List: one fine track for the whole quest. With tracks under the objectives it would be one too many.
-    if not (thread or folded or ctx.ready or bars) then share = R.Progress(id, ctx.objectives, extra) end
-    if thread or not share then
+    if not (free or folded or ctx.ready or bars) then share = R.Progress(id, ctx.objectives, extra) end
+    if free or not share then
         R.Bar(r, nil)
     else
         local bx = tagX or x

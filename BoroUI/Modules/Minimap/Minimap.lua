@@ -20,7 +20,7 @@ ns.Config:Register("minimap", {
     coords = false,
     trayColumns = 5, traySize = 30,
     takeover = true, mapSize = 220, mapScale = 1,   -- Borometer's own minimap frame (Takeover.lua)
-    shape = "square",  -- square | round
+    shape = "square",  -- square | rounded | round | slant (Slant.lua)
     show = { zone = true, clock = true, calendar = true, tracking = true, compartment = true, zoom = true,
         diel = true, landing = true, event = true },
     ringFieldPos = "bottom",  -- ring look: the text under or over the circle (bottom | top)
@@ -114,15 +114,15 @@ function M.AnchorHead()
     local rim = MLook.Rim()
     local below = MLook.Below()
     -- Round map: the bands stand clear of the circle.
-    local gap = MLook.BandGap()
-    -- Puts a band under or above the map.
+    local gap, cut = MLook.BandGap(), MLook.Cut()
+    -- Puts a band under or above the map, on a slanted map only as wide as that edge.
     local function put(f, under)
         f:ClearAllPoints()
         if under then
             f:SetPoint("TOPLEFT", border, "BOTTOMLEFT", rim, rim - 1 - gap)
-            f:SetPoint("TOPRIGHT", border, "BOTTOMRIGHT", -rim, rim - 1 - gap)
+            f:SetPoint("TOPRIGHT", border, "BOTTOMRIGHT", -rim - cut, rim - 1 - gap)
         else
-            f:SetPoint("BOTTOMLEFT", border, "TOPLEFT", rim, -rim + 1 + gap)
+            f:SetPoint("BOTTOMLEFT", border, "TOPLEFT", rim + cut, -rim + 1 + gap)
             f:SetPoint("BOTTOMRIGHT", border, "TOPRIGHT", -rim, -rim + 1 + gap)
         end
     end
@@ -287,6 +287,7 @@ local function placeZoom()
     -- Head on the map: the corner belongs to the boxed buttons, the zoom pair stands above them.
     local lift = MLook.OnMap() and head and MLook.SlotSize() + 4 or 0
     local zx, zy = M.Offset("zoom")
+    zx = zx + MLook.CornerCut("BOTTOMRIGHT")
     if Skin.IsWidget(zout) then
         if zout.SetScale then zout:SetScale(k) end
         zout:ClearAllPoints()
@@ -441,12 +442,29 @@ function M.AddHeadItem(key, getFrame, boxed, index)
     table.insert(M.HEAD_ORDER, index or (#M.HEAD_ORDER + 1), key)
 end
 
+-- The mail sign in its corner of the map.
+function M.MailCorner(ind)
+    local c = ns.Config:Get("minimap").indicatorPos or "TOPLEFT"
+    local inset = MLook.Corner(MLook.Rim() + 6, MLook.SlotSize())
+    local mx, my = M.Offset("mail")
+    ind:ClearAllPoints()
+    -- Corner of the visible card, not of the square map.
+    ind:SetPoint(c, border or Minimap, c, (c:find("LEFT") and inset or -inset) + mx + MLook.CornerCut(c),
+        (c:find("TOP") and -inset or inset) + my)
+end
+
 local function layoutHead()
     if not head then return end
     ns.Combat:Defer(function()
         local o = ns.Config:Get("minimap")
         head:SetHeight(HEAD())
         M.AnchorHead()
+        if MLook.Slant() then
+            MLook.LayoutSlant(M)
+            MLook.PaintAccent(M)
+            return
+        end
+        MLook.ClockEdge(nil)
         local cluster = MinimapCluster
         local tracking = cluster and cluster.Tracking
         local sc = MLook.ItemScale()
@@ -585,10 +603,7 @@ local function layoutHead()
             elseif c == "head" then
                 place(ind, "TOPLEFT", border, "TOPLEFT", inset, -(inset + HEAD()))
             else
-                -- Corner of the visible card, not of the square map.
-                local mx, my = M.Offset("mail")
-                ind:SetPoint(c, border or Minimap, c, (c:find("LEFT") and inset or -inset) + mx,
-                    (c:find("TOP") and -inset or inset) + my)
+                M.MailCorner(ind)
             end
             ind:SetFrameLevel(Minimap:GetFrameLevel() + 5)
             -- In the head band the sign stands without its tile.
@@ -726,14 +741,13 @@ function M.FitZone()
     local o = ns.Config:Get("minimap")
     local t = MinimapZoneText
     if not (o.zoneFit ~= false and Skin.IsWidget(t)) then return end
-    local face, size = MLook.ZoneFace()
+    local face, size, anton = MLook.ZoneFace()
     local w = t:GetWidth() or 0
     if w <= 0 then return end
     local function width()
         if t.GetUnboundedStringWidth then return t:GetUnboundedStringWidth() or 0 end
         return t:GetStringWidth() or 0
     end
-    local anton = o.zoneFont == "display"
     -- Same name, space and face: the size found last time.
     local name = t:GetText()
     local f = fit
