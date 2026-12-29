@@ -41442,6 +41442,9 @@ do
         for _, b in ipairs(fills) do assert(masks(b:GetStatusBarTexture()) == 0 and at(b, "TOPLEFT")[2] == 2, "uncut, inside its box") end
         assert(not up(W.lane) and not up(W.pct) and masks(W.restMark) == 0 and W.rested:GetStatusBarTexture().vcolor[4] == 0.3, "no trace")
         assert(#tile() ~= line, "the tile shows the look")
+    end)
+end
+
 -- Design "Plakat" of minimap and quest tracker ----------------------------------------------------------
 do
     local C, Theme = ns.Theme.color, ns.Theme
