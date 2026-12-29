@@ -307,7 +307,7 @@ function R.Tooltip()
         { "size", field("tooltips", "size", apply, { label = "Schriftgröße", min = 10, max = 18, step = 1, fmt = pt,
             when = function() return cfg().font end }) },
         { "lineGap", field("tooltips", "lineGap", apply, { label = "Zeilenabstand", min = 2, max = 8, step = 1, fmt = px,
-            when = function() return cfg().band end }) } } })
+            when = function() return cfg().band or cfg().design == "poster" end }) } } })
     return rows
 end
 

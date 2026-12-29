@@ -61,6 +61,7 @@ Skins\Friends.lua
 Skins\GameMenu.lua
 Skins\Tooltips.lua
 Skins\TooltipHead.lua
+Skins\TooltipPoster.lua
 Skins\TooltipPlace.lua
 Skins\Bags.lua
 Skins\ObjectiveTracker.lua
