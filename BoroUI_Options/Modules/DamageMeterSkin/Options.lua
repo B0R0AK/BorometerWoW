@@ -131,8 +131,13 @@ local function buildDetails(s, f)
             if ns.DetailsSkin and Details then fn() else ns.Debug.Print(L("Details ist nicht geladen.")) end
         end
     end
+    local D = ns.DetailsSkin
+    local function skin() return ns.Config:Get("detailsskin") end
+    s.row("Skin für Details", UI.Choice(f, { { "plain", "BoroUI" }, { "poster", "BoroUI Plakat" } }, D.Design,
+        function(v) skin().design = v end))
+    s.note("„BoroUI Plakat“: große goldene Zahlen, Namen in Großbuchstaben, kein Kasten. Die Wahl ändert noch nichts an Details; erst der Knopf darunter wendet sie an")
     s.action("BoroUI-Skin auf alle Details-Fenster anwenden", 320,
-        "Nur das Aussehen: jedes Details-Fenster bekommt den Skin „BoroUI“; Größe, Platz und Inhalt bleiben, eigene Änderungen am Aussehen nicht",
+        "Nur das Aussehen: jedes Details-Fenster bekommt den oben gewählten Skin; Größe, Platz und Inhalt bleiben, eigene Änderungen am Aussehen nicht",
         run(function() ns.DetailsSkin.ApplyToAll() end))
     s.action("Zwei gekoppelte Details-Fenster", 280,
         "Aussehen und Fenster: ein zweites Fenster unter dem ersten, beide im Skin und in den Größen der Vorlage",
@@ -167,6 +172,11 @@ local function buildDetails(s, f)
     s.row("Hintergrund", UI.Stepper(f, function() return ns.DetailsSkin and ns.DetailsSkin.Ground() or 0 end,
         function(v) if ns.DetailsSkin then ns.DetailsSkin.SetGround(v) else ns.Config:Get("detailsskin").bgAlpha = v end end,
         0, 1, 0.05, function(v) return v == 0 and L("Durchsichtig") or pct(v) end))
+    s.check("Eigene Zeile in Gold (Details)", D.SelfGold, D.SetSelfGold)
+    s.note("Schaltet in Details „Use Different Color for You“ ein und setzt die Farbe auf Gold; gilt für alle Fenster des Details-Profils. Aus stellt deine Werte von vorher zurück")
+    s.check("Schräge Balken (Versuch)", function() return skin().slant end, function(v) skin().slant = v end,
+        ns.DetailsSlant.Apply)
+    s.note("Schneidet die Balken der Fenster mit „BoroUI Plakat“ schräg. Ein Versuch: flackern die Balken oder fehlen sie, schalte ihn wieder aus")
 end
 
 -- Place of the meter: linked windows, Blizzard's Edit Mode, or BoroUI's own holder.

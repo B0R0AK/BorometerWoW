@@ -60,6 +60,8 @@ set("tooltips", { design = "poster" })
 set("xpbar", { design = "line", color = "classic" })
 set("questtracker", { style = "poster", showLevel = false, width = 240 })
 set("minimap", ns.MinimapLook.PresetData("poster"))
+-- Only which skin the button for Details applies; Details itself stays as it is until the player clicks.
+set("detailsskin", { design = "poster", version = ns.DetailsSkin.VERSION })
 -- A plain rectangle: the game draws quest areas over the whole map frame, a slanted mask cannot cut them.
 set("minimap", { head = true, mapSize = 250, shape = "square" })
 
