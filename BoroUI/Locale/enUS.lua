@@ -1139,6 +1139,7 @@ T["Fertige Profile je Rolle; alle Charaktere mit derselben Rolle teilen sie"] = 
 T["Willkommen zeigen"] = "Show welcome"
 T["Welche Rolle spielst du?"] = "Which role do you play?"
 T["Deine Spezialisierung"] = "Your specialisation"
+T["Deine Rolle"] = "Your role"
 T["Als %s starten"] = "Start as %s"
 T["Gruppe als große Kacheln"] = "Group as large tiles"
 T["Eingehende Heilung und Schilde"] = "Incoming heals and shields"

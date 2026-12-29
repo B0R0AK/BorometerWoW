@@ -249,7 +249,8 @@ local function baseProfiles(s, f)
             -- The question needs the tile's width.
             tile.state:SetText("")
         end)
-        tile:SetPoint("TOPLEFT", row, "TOPLEFT", (i - 1) % 3 * (tw + GAP), wide and -(TH + GAP) * (i - 3) or 0)
+        -- The three roles side by side, the wide tiles below them, each at the left edge.
+        tile:SetPoint("TOPLEFT", row, "TOPLEFT", wide and 0 or (i - 1) * (tw + GAP), wide and -(TH + GAP) * (i - 3) or 0)
         if wide then
             local pic = ns.TilePictures.New(tile, i == 4 and "Poster" or "Poster2")
             pic:SetPoint("LEFT", 10, 0)
@@ -267,7 +268,7 @@ local function baseProfiles(s, f)
         local cur, suggested = ns.Config:ProfileName(), W.SuggestedRole and W.SuggestedRole()
         for role, tile in pairs(self.tiles) do
             if cur == W.ProfileName(role) then tile:SetOn(true, "In Gebrauch")
-            elseif role == suggested then tile:SetOn(false, "Deine Spezialisierung")
+            elseif role == suggested then tile:SetOn(false, "Deine Rolle")  -- short: it stands beside the title of a narrow tile
             else tile:SetOn(false, "") end
         end
     end
