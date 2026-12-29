@@ -41944,7 +41944,7 @@ do
         end)
     end)
 
-    test("base profile Plakat 2: number on top, own meter row in gold, tracker, rectangular map, bars of 14 % of the screen", function()
+    test("base profile Plakat 2: number on top, own meter row in gold, tracker, rectangular map, bars of 12 % of the screen", function()
         for _, s in ipairs(SCREENS) do
             local w = s[1]
             using(w, s[2], function(p)
@@ -41955,7 +41955,7 @@ do
                 for _, key in ipairs({ "player", "target" }) do
                     local g = OF.Geometry(key)
                     local share = g.barW * OF.ScaleOf(OF.FrameConfig(key)) / w
-                    assert(g.stack and share >= 0.13 and share <= 0.15, ("%s: %.3f of %d"):format(key, share, w))
+                    assert(g.stack and share >= 0.11 and share <= 0.13, ("%s: %.3f of %d"):format(key, share, w))
                     assert(g.number >= 3 * g.size, "a very large number")
                 end
                 local g = OF.Geometry("party1")

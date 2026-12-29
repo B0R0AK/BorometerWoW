@@ -19,7 +19,9 @@ frames.focus.health, frames.focus.numberSize = 26, 0
 frames.pet.health = 20
 frames.party.health, frames.party.power, frames.party.numberSize = 26, 0, 0
 frames.party.elements.level = ON
-frames.party.elements.buffs.max, frames.party.elements.buffs.perRow = 3, 3
+-- Large enough to read at three quarters of the size.
+frames.party.elements.buffs.max, frames.party.elements.buffs.perRow, frames.party.elements.buffs.size = 3, 3, 26
+frames.party.elements.debuffs.size = 28
 frames.boss.numberSize, frames.boss.health = 0, 24
 
 -- The player's cast bar is large, the others are small.
@@ -40,7 +42,7 @@ data.actionbars.hotkeySize, data.actionbars.hotkeyPos, data.actionbars.cdSize = 
 -- u: the unit frames are drawn at three quarters of k (the owner found the first sizes far too large).
 local function measures(w, k)
     local u = 0.75 * k
-    local m = { u = u, near = 0.11 * w, frame = math.floor(0.14 * w / u), tot = math.floor(0.063 * w / u),
+    local m = { u = u, near = 0.11 * w, frame = math.floor(0.12 * w / u), tot = math.floor(0.063 * w / u),
         button = math.floor(0.021 * w), gap = math.floor(0.005 * w), buff = math.floor(0.0215 * w),
         map = math.max(230, math.floor(0.1135 * w)), edge = math.floor(16 + (k - 1) * 148) }
     m.totX = m.near + m.frame * u + 0.016 * w      -- left end of the target's target, from the middle
@@ -58,7 +60,7 @@ local function place(w, h, k)
     k = k and k / 0.75 or START.posterSize(w)  -- a given k is the size of the unit frames
     local m = measures(w, k)
     k = m.u
-    local row = m.slim + 42 + 62 + 38 * k + 0.08 * h  -- lower edge of player and target, well above the bars
+    local row = m.slim + 42 + 62 + 38 * k + 0.11 * h  -- lower edge of player and target, well above the bars
     local group, bar = -0.253 * h, m.near + m.frame * k
     local out = {
         Unit_player = { "BOTTOMRIGHT", "BOTTOM", -m.near, row },
@@ -112,6 +114,6 @@ START.poster2 = {
         d.actionbars.bars[3], d.actionbars.bars[9] = { size = tiny, spacing = 2 }, { size = tiny, spacing = 2 }
         d.xpbar.width = math.floor(w - 32)
         d.questtracker.width = m.trackerW
-        d.questtracker.maxHeight = math.max(200, math.floor((h - m.tracker - 170) / 20) * 20)  -- ends above bags and micro menu
+        d.questtracker.maxHeight = math.max(200, math.floor((h - m.tracker - 300) / 20) * 20)  -- leaves room for the damage meter above bags and micro menu
     end,
 }
