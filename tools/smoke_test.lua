@@ -40083,7 +40083,19 @@ do
             g = OF.Geometry("player")
             assert(g.power == 0 and g.h == g.head + g.health, "no power bar")
             OF:Apply()
-            assert(not BorometerUnit_player.slantKit.rims.power.shown, "nor its edge")
+            local kit = BorometerUnit_player.slantKit
+            assert(not kit.rims.power and not kit.rims.gap.shown, "nor a line under the health bar")
+            -- With a power bar: both bars are one slanted shape, and one edge runs around both.
+            p.power = nil
+            OF:Apply()
+            g = OF.Geometry("player")
+            local S = OF.Slant
+            assert(g.powerW == g.barW - S.Lean(g.health) + S.Lean(g.power), "the power bar ends on the slant of the health bar")
+            local rim = kit.rims.health
+            assert(kit.rims.gap.shown and not kit.rims.power, "one edge, a dark line between the bars")
+            assert(rim.h == g.barY - g.powerY + g.power + 4 and rim.w > g.barW + 6, "the edge is as high and wide as both bars")
+            local t = OF.Geometry("target")
+            assert(t.powerX + t.powerW == t.barX + t.barW + S.Lean(t.barY - t.health - t.powerY + t.power), "mirrored: the same at the other end")
         end)
     end)
 
@@ -40437,7 +40449,7 @@ do
             -- The party as tiles keeps its form.
             o.partyStyle = "tiles"
             OF:Apply()
-            assert(OF.Geometry("party1").party and f.slantKit.rims.power.shown and f.slantKit.tail[1].shown, "no raid tile")
+            assert(OF.Geometry("party1").party and f.slantKit.rims.gap.shown and f.slantKit.tail[1].shown, "no raid tile")
             t.style, o.style = nil, "flat"
             OF:Apply()
             DG.Preview(true)

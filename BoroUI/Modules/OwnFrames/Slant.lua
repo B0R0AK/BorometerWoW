@@ -71,7 +71,7 @@ function Slant.Cut(kit, plan)
 end
 
 -- A slanted block behind a bar, `out` larger on every side: its edge.
-function Slant.Rim(kit, name, bar, w, h, out, mirror, owner, sub)
+function Slant.Rim(kit, name, bar, w, h, out, mirror, owner, sub, dx)
     local t = kit.rims[name]
     if not t then
         t = (owner or kit.owner):CreateTexture(nil, "BACKGROUND", nil, sub or 0)
@@ -81,7 +81,7 @@ function Slant.Rim(kit, name, bar, w, h, out, mirror, owner, sub)
     -- A slanted end needs more sideways to look as thick as the top.
     local side = out * 1.5
     t:ClearAllPoints()
-    t:SetPoint("TOPLEFT", bar, "TOPLEFT", -side, out)
+    t:SetPoint("TOPLEFT", bar, "TOPLEFT", (dx or 0) - side, out)
     t:SetSize(w + side * 2, h + out * 2)
     t:SetVertexColor(C.pitch[1], C.pitch[2], C.pitch[3], 1)
     t:Show()
@@ -125,12 +125,15 @@ function Slant.Geometry(key, o)
     local lean = power > 0 and Slant.Lean(gap + power) or 0
     -- The set width is the bar's; the number stands outside it and makes the frame wider.
     local barW = math.max(1, o.width - lean)
+    -- The power bar runs on along the slant of the health bar at both ends: one shape.
+    local shorter = power > 0 and Slant.Lean(o.health) - Slant.Lean(power) or 0
+    local under = lean + shorter
     local w = barW + math.max(room, lean)
     local barX = mirror and 0 or w - barW
     return { w = w, h = h, pad = 0, head = head, portrait = 0, power = power, health = o.health,
         size = math.max(9, math.min(20, math.floor(o.health * 0.6))), small = small, mirror = mirror, slant = true,
         number = number, room = room, barX = barX, barY = -head, barW = barW,
-        powerX = barX + (mirror and lean or -lean), powerY = -head - o.health - gap, powerW = barW, extra = gap - 1,
+        powerX = barX + (mirror and under or -lean), powerY = -head - o.health - gap, powerW = barW - shorter, extra = gap - 1,
         portraitX = 0, portraitY = 0, portraitSize = 0 }
 end
 
@@ -242,7 +245,11 @@ local function cutFrame(f)
     -- The colours of a debuff to remove (DispelGlow.lua) and of a chosen buff (BuffTint.lua).
     for _, t in pairs(OF.DispelGlow and not f.stage and OF.DispelGlow.Washes(f) or {}) do plan[t] = t.onFill and filled or ends end
     for _, b in ipairs(f.buffTint and f.buffTint.buttons or {}) do plan[b.bmFill], plan[b.bmWash] = filled, ends end
-    local _, rim = Slant.Rim(kit, "health", f.health, g.barW, h, 2, mirror)
+    -- One edge around health and power together; it takes the threat colour.
+    local on = f.power and g.power > 0
+    local left = on and math.min(g.barX, g.powerX) or g.barX
+    local right = on and math.max(g.barX + g.barW, g.powerX + g.powerW) or g.barX + g.barW
+    local _, rim = Slant.Rim(kit, "health", f.health, right - left, on and g.barY - g.powerY + g.power or h, 2, mirror, nil, nil, left - g.barX)
     plan[kit.rims.health] = rim
     if f.power then
         local a, b = Slant.Ends(kit, "power", f.power, math.max(1, g.power), mirror)
@@ -250,9 +257,15 @@ local function cutFrame(f)
         plan[f.power.lane], plan[f.power.shade[3]] = { a, b }, { a, b }
         for _, t in ipairs({ f.power:GetStatusBarTexture(), f.power.shade[1], f.power.shade[2], f.power.shade[4],
             f.manaCost and f.manaCost:GetStatusBarTexture() }) do plan[t] = { a, end_ } end
-        local edge, masks = Slant.Rim(kit, "power", f.power, g.powerW, math.max(1, g.power), 2, mirror)
-        edge:SetShown(g.power > 0)
-        plan[edge] = masks
+        -- A dark line between the two bars, so the threat colour only runs around them.
+        local line = kit.rims.gap or f.health:CreateTexture(nil, "BACKGROUND", nil, 1)
+        kit.rims.gap = line
+        local inset = Slant.Lean(math.max(1, g.power)) + 1
+        line:SetColorTexture(C.pitch[1], C.pitch[2], C.pitch[3], 1)
+        line:ClearAllPoints()
+        line:SetPoint("TOPLEFT", f.power, "TOPLEFT", inset, g.barY - g.health - g.powerY)
+        line:SetPoint("BOTTOMRIGHT", f.power, "TOPRIGHT", -inset, 0)
+        line:SetShown(on)
     end
     -- Boss frames: a light edge around the target. Its frame takes a secret answer as its alpha.
     local ring = f.targetRing
@@ -268,7 +281,7 @@ Slant.CutFrame = cutFrame
 -- Edge of the bars: the threat colour, the light of the pointer, or dark (nil).
 function Slant.Edge(f, c)
     local col = c or C.pitch
-    for _, name in ipairs({ "health", "power" }) do
+    for _, name in ipairs({ "health" }) do
         local t = f.slantKit.rims[name]
         if t then
             OF.SetPulse(t, c ~= nil and c == f.threatColor and ns.Config:Get("ownframes").threatPulse ~= false)

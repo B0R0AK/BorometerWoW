@@ -97,7 +97,8 @@ local function party(o)
         lineY = two and math.floor(health / 2 - 3 - size / 2) or 0,
         -- "Offline" is 3.5 times as wide as its size.
         word = number > 0 and math.min(1, math.max(7, math.min(10, inBar and 9 or (room - 6) / 3.5)) / number) or 1,
-        barX = barX, barY = barY, barW = barW, powerX = barX - shift, powerY = barY - health - gap, powerW = barW, extra = gap - 1 }
+        barX = barX, barY = barY, barW = barW, powerX = barX - shift, powerY = barY - health - gap,
+        powerW = barW - (power > 0 and Slant.Lean(health) - Slant.Lean(power) or 0), extra = gap - 1 }
 end
 
 function Slant.GroupGeometry(key, o)
