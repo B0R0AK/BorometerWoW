@@ -136,7 +136,7 @@ end
 
 -- Name in the bar, the number beside it, class and level small above it.
 function Slant.Texts(f, g)
-    if g.row or g.cell then return Slant.GroupTexts(f, g) end
+    if g.party or g.cell then return Slant.GroupTexts(f, g) end
     local near, far, sign = g.mirror and "RIGHT" or "LEFT", g.mirror and "LEFT" or "RIGHT", g.mirror and -1 or 1
     local lean = Slant.Lean(g.health)
     f.name:SetPoint(near, f.health, near, (lean + 4) * sign, 0)
@@ -151,7 +151,7 @@ local KIND = { elite = "Elite", rareelite = "Elite", worldboss = "Boss", rare = 
 function Slant.LevelLine(unit, g)
     local level, isPlayer, word = UnitLevel(unit), UnitIsPlayer(unit), nil
     if ns.IsPlain(level) and level <= 0 then level = "??" end
-    if g and g.cell then return level end  -- no room for the class
+    if g and (g.cell or g.party and not g.levelUp) then return level end  -- no room for the class
     if ns.IsPlain(isPlayer) and isPlayer then
         word = UnitClass(unit)
     elseif UnitClassification then

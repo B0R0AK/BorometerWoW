@@ -196,7 +196,8 @@ local function onSide(e, side)
 end
 
 -- Place of an element (frame units from the frame's top left): own x, y, else a side, else default.
-function OF.AuraPlace(key, e, w, h, els)
+-- g: the frame's geometry; inside a slanted frame the block keeps off the cut corners.
+function OF.AuraPlace(key, e, w, h, els, g)
     if type(e) == "table" and e.x then return e.x, e.y or 0 end
     local side = type(e) == "table" and e.side
     if not side then return OF.AuraDefault(key, w, h) end
@@ -220,8 +221,10 @@ function OF.AuraPlace(key, e, w, h, els)
         if stacked then lift = lift + select(2, block(d, "debuffs")) + 2 end
         return left and (w - blockW) or 0, lift + holderH
     elseif side == "inside" then
+        if g and g.party then return OF.Slant.AuraPlace(key, g, blockW, blockH, holderH - blockH, left, up) end
+        local cut = g and g.cell and g.lean or 0
         -- The corner the block fills from: debuffs bottom left, buffs top right by default.
-        return left and (w - 3 - blockW) or 3, up and (3 + holderH - h) or -3
+        return left and (w - 3 - cut - blockW) or 3 + cut, up and (3 + holderH - h) or -3
     end
     return OF.AuraDefault(key, w, h)
 end
