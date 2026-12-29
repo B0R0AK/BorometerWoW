@@ -1,7 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- BoroUI's two skins for Details!, through Details' public skin interface only.
+-- BoroUI's skin for Details!, through Details' public skin interface only.
 -- No hook; combat data are never read. Only the total row is written into a window's own table,
 -- because Details leaves it out of skins.
 local Theme = ns.Theme
@@ -16,23 +16,15 @@ D.VERSION = 8
 D.LOOK = 8
 local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\"
 D.FILE = MEDIA .. "details-skin.tga"
--- The second skin (DetailsPoster.lua). The same picture without its ending: the game finds it, and a
--- window's picture still tells which of the two skins it carries.
-D.POSTER_NAME = "BoroUI Plakat"
-D.POSTER_FILE = MEDIA .. "details-skin"
 local HEAD_FILE = MEDIA .. "details-head.tga"
 -- Names in LibSharedMedia: Details looks fonts and textures up there by name.
 local FONT_TEXT, FONT_HEAD, BAR, HEAD, GROUND = "BoroUI Text", "BoroUI Anton", "BoroUI Flach", "BoroUI Kopf", "BoroUI Fläche"
-D.FONT_CAPS = "BoroUI Caps"
 -- A skin every Details has: Details copies skin settings only on a switch, so step there and back.
 local STEP = "Minimalistic"
 
--- bgAlpha: the ground's opacity the player set (nil: the template's); posterAlpha: the same for "Plakat"
--- (nil: clear). design: the skin BoroUI's buttons apply. slant: DetailsSlant.lua.
-ns.Config:Register("detailsskin", { version = 0, design = "plain", slant = false })
+-- bgAlpha: the ground's opacity the player set (nil: the template's).
+ns.Config:Register("detailsskin", { version = 0 })
 local function cfg() return ns.Config:Get("detailsskin") end
-function D.Design() return cfg().design == "poster" and "poster" or "plain" end
-local function nameOf(design) return design == "poster" and D.POSTER_NAME or D.NAME end
 
 local function rgba(c, a) return { c[1], c[2], c[3], a or c[4] or 1 } end
 
@@ -41,7 +33,6 @@ local function register()
     if not lsm then return false end
     lsm:Register("font", FONT_TEXT, Theme.bodyBold)
     lsm:Register("font", FONT_HEAD, Theme.display)
-    lsm:Register("font", D.FONT_CAPS, Theme.caps)
     lsm:Register("statusbar", BAR, Theme.bar)
     lsm:Register("statusbar", HEAD, HEAD_FILE)
     lsm:Register("background", GROUND, Theme.bar)
@@ -87,27 +78,22 @@ function D.TemplateSize(i)
 end
 
 -- The ground's opacity: BoroUI's own setting where the player moved it, else the template's.
-function D.Ground(design)
-    if (design or D.Design()) == "poster" then return cfg().posterAlpha or 0 end
+function D.Ground()
     local own = cfg().bgAlpha
     if type(own) == "number" then return own end
     local t = D.Template()
     return type(t.bg_alpha) == "number" and t.bg_alpha or 0
 end
 
--- The data of one skin; design: "plain" (nil) or "poster".
-function D.SkinTable(design)
-    local poster = design == "poster"
+function D.SkinTable()
     local cprops = D.Template()
-    if poster then D.PosterLook(cprops) end
-    cprops.bg_alpha = D.Ground(design or "plain")
+    cprops.bg_alpha = D.Ground()
     return {
-        file = poster and D.POSTER_FILE or D.FILE,
+        file = D.FILE,
         author = "BoroUI",
-        version = tostring(poster and D.POSTER_LOOK or D.LOOK),
+        version = tostring(D.LOOK),
         site = "",
-        desc = poster and L("BoroUI-Plakat: große goldene Zahlen, Namen in Großbuchstaben, kein Kasten, Zeilenhöhe 24.")
-            or L("BoroUI-Tafel: Rangliste mit Klassensymbol, Füllstand in einer Farbe, Summenzeile, Zeilenhöhe 22."),
+        desc = L("BoroUI-Tafel: Rangliste mit Klassensymbol, Füllstand in einer Farbe, Summenzeile, Zeilenhöhe 22."),
         no_cache = true,
         can_change_alpha_head = true,
         -- Places Details reads from every skin (icons and corners of its frame pieces).
@@ -129,15 +115,12 @@ function D.SkinTable(design)
     }
 end
 
--- Puts both skins into Details' skin list (Details loaded; also again after a setting changed).
+-- Puts the skin into Details' skin list (Details loaded; also again after a setting changed).
 function D.Install()
     if not (Details and type(Details.InstallSkin) == "function") then return false end
     register()
-    for _, design in ipairs({ "poster", "plain" }) do
-        local ok, res = pcall(Details.InstallSkin, Details, nameOf(design), D.SkinTable(design))
-        if not (ok and res) then return false end
-    end
-    return true
+    local ok, res = pcall(Details.InstallSkin, Details, D.NAME, D.SkinTable())
+    return ok and res and true or false
 end
 
 -- Details' windows, through its public list (it fails until Details has started: no list yet).
@@ -151,17 +134,13 @@ local function windows()
     end)
     return list
 end
-D.Windows = windows
 
--- Which of BoroUI's skins a window carries, told by its skin art (instance:GetSkinTexture, public):
--- "plain", "poster" or nil.
-function D.DesignOf(w)
-    if type(w.GetSkinTexture) ~= "function" then return nil end
+-- A window carries this skin when its skin art is ours (instance:GetSkinTexture, public).
+local function ours(w)
+    if type(w.GetSkinTexture) ~= "function" then return false end
     local ok, file = pcall(w.GetSkinTexture, w)
-    if not ok then return nil end
-    return file == D.FILE and "plain" or file == D.POSTER_FILE and "poster" or nil
+    return ok and file == D.FILE
 end
-local function ours(w) return D.DesignOf(w) ~= nil end
 D.Ours = ours
 
 -- Two settings Details never copies from a skin: head buttons only under the mouse, and the total
@@ -181,13 +160,11 @@ function D.Extras(w)
     if type(w.InstanceReset) == "function" then pcall(w.InstanceReset, w) end
 end
 
--- The window takes the skin of a design (nil: the chosen one); one that has it steps onto Details'
--- default and back.
-local function take(w, design)
+-- The window takes the skin; one that has it steps onto Details' default and back.
+local function take(w)
     if type(w.ChangeSkin) ~= "function" then return false end
-    design = design or D.Design()
-    if D.DesignOf(w) == design then w:ChangeSkin(STEP) end
-    w:ChangeSkin(nameOf(design))
+    if ours(w) then w:ChangeSkin(STEP) end
+    w:ChangeSkin(D.NAME)
     D.Extras(w)
     return true
 end
@@ -210,20 +187,18 @@ function D.ApplyToAll()
             if started(w) and pcall(take, w) then n = n + 1 end
         end
         cfg().version = D.VERSION
-        ns.DetailsSlant.Apply()
         ns.Debug.Print(L("Details: BoroUI-Skin auf %d Fenster angewendet."):format(n))
     end)
     return true
 end
 
--- Sets the ground's opacity of a design (nil: the chosen one) in its skin data and on its windows.
-function D.SetGround(alpha, design)
-    design = design or D.Design()
-    cfg()[design == "poster" and "posterAlpha" or "bgAlpha"] = alpha
+-- Sets the ground's opacity in the skin data and on windows with the skin.
+function D.SetGround(alpha)
+    cfg().bgAlpha = alpha
     if not D.Install() then return end
     ns.Combat:Defer(function()
         for _, w in ipairs(windows()) do
-            if D.DesignOf(w) == design and type(w.SetBackgroundAlpha) == "function" then pcall(w.SetBackgroundAlpha, w, alpha) end
+            if ours(w) and type(w.SetBackgroundAlpha) == "function" then pcall(w.SetBackgroundAlpha, w, alpha) end
         end
     end)
 end
@@ -237,10 +212,9 @@ function D.Migrate()
         if (cfg().version or 0) >= D.VERSION then return end
         local n, missed = 0, false
         for _, w in ipairs(list) do
-            local design = D.DesignOf(w)
-            if design then
+            if ours(w) then
                 -- A window Details has not built yet cannot take it: tried again at the next login.
-                if started(w) and pcall(take, w, design) then n = n + 1 else missed = true end
+                if started(w) and pcall(take, w) then n = n + 1 else missed = true end
             end
         end
         if not missed then cfg().version = D.VERSION end
@@ -285,20 +259,16 @@ function D.CreateLinked(show1, show2)
             linked = ok and res ~= false
         end
         cfg().version = D.VERSION
-        ns.DetailsSlant.Apply()
         ns.Debug.Print(linked and L("Details: zwei gekoppelte Fenster (Schaden, darunter Heilung).")
             or L("Details: zwei Fenster mit BoroUI-Skin; koppeln ließen sie sich nicht, bitte in Details aneinanderziehen."))
     end)
     return true
 end
 
--- Installs both skins when Details loads; the one-time update follows once it has its windows.
+-- Installs the skin when Details loads; the one-time update follows once it has its windows.
 ns.Skin:Register("Details", "Details", function()
     D.Install()
-    local function later()
-        ns.Debug.Guard("Skin:Details", D.Migrate)
-        ns.Debug.Guard("Skin:DetailsSlant", ns.DetailsSlant.Apply)
-    end
+    local function later() ns.Debug.Guard("Skin:Details", D.Migrate) end
     later()
     ns.Events:Register("PLAYER_ENTERING_WORLD", D, function()
         later()

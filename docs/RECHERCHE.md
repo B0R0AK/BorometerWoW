@@ -1113,19 +1113,6 @@ Belegt aus der öffentlichen Quelle von Details (`.refs/Details`, Commit vom 26.
 - Details' Einstellungsfenster: wird es nach dem Entfernen des Hakens auf `OpenOptionsWindow` beim ersten Öffnen noch eingekleidet (Container nach `PLAYER_ENTERING_WORLD` gefunden)?
 - Ältere Details-Fassungen ohne `row_info.texts`: dann gelten Schrift und Farbe aus `font_face`/`fixed_text_color` für alle Texte (Zahlen nicht in Anton). Welche Fassung läuft beim Nutzer?
 
-## Details!: Skin „BoroUI Plakat“ und schräge Balken (29.12.2026): im Spiel prüfen
-
-Belegt in `.refs/Details` (`4801e79`): Zeilenbau `frames/window_main.lua` (`CreateNewLine`, `InstanceRefreshRows`), Ereignisse `functions/events.lua`, Zahlentexte `functions/util.lua` (`SimpleFormat`), eigene Farbe `classes/class_damage.lua` (`use_self_color`). Details zählt Forever zum 12.x-Zweig (`IsAddonApocalypseWow`): dort stehen Zahlenspalten im festen Abstand `alignment_space` (Vorgabe 60) und die Abstände eines Skins gelten nicht.
-
-1. Beide Skins in Details' Auswahl; „Skin für Details“ auf „BoroUI Plakat“ ändert nichts, erst der Knopf. Zurück zu „BoroUI“: Fenster wieder wie vorher. Nach /reload trägt das Fenster denselben Skin.
-2. Das Bild ohne Endung (`details-skin`) wird gefunden: Griffe an den Ecken, keine grüne Fläche.
-3. Lesbarkeit auf hellem Boden und auf Priester, Schurke, Jäger; Name und Zahl überlappen sich bei etwa 250 px Breite nicht, auch im Kampf (dort kürzt Details Namen womöglich nicht).
-4. Spalten statt einfachem Format: passen drei Zahlen in Größe 18 in 60 px? Sonst in Details den Abstand erhöhen.
-5. Titel klein in Großbuchstaben, keine Fläche dahinter; die Knöpfe erscheinen unter der Maus.
-6. „Eigene Zeile in Gold“: sofort sichtbar, auch im Kampf; aus stellt die alte Farbe her. Steht der Haken in Details' Optionen gleich?
-7. **Schräge Balken:** Füllung vollständig sichtbar und nicht nur als Keil am Anfang, bei kurzen und vollen Balken; im Kampf, beim Scrollen, bei neuen Zeilen, beim Ändern von Zeilenhöhe und Fenstergröße; unter der Maus. Annahme: eine Maske bleibt über `SetTexture` der Füllung hinweg liegen (Details macht es am Klassensymbol selbst so).
-8. Schalter aus und Skinwechsel in Details: Balken sofort wieder gerade, kein Lua-Fehler.
-
 ## Gildenbank (02.12.2026): belegt und im Spiel prüfen
 
 **Belegt aus dem Forever-Quelltext** (`.refs/wow-ui-forever`, `Blizzard_GuildBankUI.toc`, `Mainline/Blizzard_GuildBankUI.xml`, `.lua`, `Blizzard_SharedXML/ScrollingMessageFrame.lua`, `Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml`)

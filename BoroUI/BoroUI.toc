@@ -90,8 +90,6 @@ Skins\LeatrixMaps.lua
 Skins\BugSack.lua
 Skins\OpenMap.lua
 Skins\Details.lua
-Skins\DetailsPoster.lua
-Skins\DetailsSlant.lua
 Skins\DetailsOptions.lua
 Skins\DetailsProfileData.lua
 Skins\DetailsProfile.lua
