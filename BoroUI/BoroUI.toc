@@ -206,6 +206,7 @@ Modules\OwnFrames\Elements.lua
 Modules\OwnFrames\OwnFrames.lua
 Modules\OwnFrames\Styles.lua
 Modules\OwnFrames\Slant.lua
+Modules\OwnFrames\SlantGroup.lua
 Modules\OwnFrames\Crest.lua
 Modules\OwnFrames\CastLayout.lua
 Modules\OwnFrames\CastBar.lua

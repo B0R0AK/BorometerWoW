@@ -287,7 +287,7 @@ end
 
 -- Design "Plakat": a word in the place of the large number is smaller, so it fits.
 local function wordSize(f, word)
-    local k = f.slant and word and 0.4 or 1
+    local k = f.slant and word and (f.slantAt.word or 0.4) or 1
     if k ~= (f.wordScale or 1) then
         f.wordScale = k
         f.hpText:SetTextScale(k)
@@ -334,6 +334,7 @@ local function healthRest(f, u, setMax)
     -- The calculator clamps heals and shields to the missing health: asked again.
     updatePrediction(f, setMax, not setMax)
     healthText(f, u)
+    if f.lowInk then M.Slant.LowInk(f) end
     if M.UpdateTexts then M.UpdateTexts(f, "health") end
 end
 
@@ -524,7 +525,7 @@ El:Register({ name = "name", order = 10, events = { UNIT_NAME_UPDATE = true },
     end })
 El:Register({ name = "level", order = 20, events = { UNIT_LEVEL = true },
     update = function(f)
-        if f.slant then f.level:SetText(M.Slant.LevelLine(f.unit)) return end
+        if f.slant then f.level:SetText(M.Slant.LevelLine(f.unit, f.slantAt)) return end
         local level = UnitLevel(f.unit)
         if plain(level) and level <= 0 then f.level:SetText("??") else f.level:SetText(level) end
     end })
@@ -629,17 +630,18 @@ local function styleOf()
     local s = cfg().style
     return STYLES[GONE[s] or s] or STYLES.flat
 end
--- The design of one frame: raid and party tiles stay flat in round, every group frame in "Plakat".
+-- The design of one frame: raid and party tiles stay flat in round; the raid is "Plakat" only in a
+-- tier (raid size) that chose it.
 local function styleFor(key)
     local S = styleOf()
     if key and key:find("^raid") then
         -- A raid tier may have its own design.
         local s = M.FrameConfig(key).style or false
         S = STYLES[GONE[s] or s] or S
+        if s == "poster" then return S end
         if S.round or S.slant then return STYLES.flat end
         return S
     end
-    if S.slant and key and key:find("^party") then return STYLES.flat end
     if S.round and key and key:find("^party") and cfg().partyStyle == "tiles" then return STYLES.flat end
     return S
 end
@@ -969,7 +971,7 @@ local function layout(f)
     if g.slant then
         baseFont(f.name, els and els.name, Theme.caps, size, Theme:Flags("OUTLINE"))
         baseFont(f.hpText, els and els.health, Theme.display, g.number, Theme:Flags("OUTLINE"))
-        baseFont(f.level, els and els.level, Theme.caps, 12, Theme:Flags("OUTLINE"))
+        baseFont(f.level, els and els.level, Theme.caps, g.levelSize or 12, Theme:Flags("OUTLINE"))
     else
         baseFont(f.name, els and els.name, Theme.bodyBold, size, Theme:Flags(""))
         baseFont(f.hpText, els and els.health, Theme.bodyBold, size, Theme:Flags(""))

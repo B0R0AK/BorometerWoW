@@ -694,7 +694,10 @@ function UnitClass(unit)
 end
 function UnitReaction() return S.secret("reaction") end
 function UnitPowerType() return S.powerType or 0, S.secret("powertoken") end
-function UnitHealthPercent() return 73.4 end
+function UnitHealthPercent(_, _, curve)
+    if curve and curve.points then return curve.points[#curve.points][2] end  -- a colour curve of a test: its colour
+    return 73.4
+end
 function UnitHealthMissing() return S.secret("missing") end
 function UnitPowerPercent() return 42 end
 function AbbreviateNumbers(v) assert(issecretvalue(v) or type(v) == "number"); return "1.2M" end

@@ -40098,11 +40098,12 @@ do
         end)
     end)
 
-    test("poster: party and raid stay flat, the old designs and profiles stay as they were", function()
+    test("poster: the raid stays flat until a tier picks it, the old designs and profiles stay as they were", function()
         design("poster", function()
-            for _, key in ipairs({ "party1", "raid10", "raid20", "raid40" }) do
+            for _, key in ipairs({ "raid10", "raid20", "raid40" }) do
                 assert(OF.StyleFor(key) == OF.STYLES.flat, key)
             end
+            assert(OF.StyleFor("party1") == OF.STYLES.poster, "the party follows")
         end)
         design("flat", function()
             assert(OF.Geometry("player").slant == nil and BorometerUnit_player.slant == nil, "only by choice")
@@ -40213,6 +40214,217 @@ do
             CD.Pick("icon")
             assert(CD.Nudge(5, 0) and lay.icon.x == 5, "the symbol does")
             CD.win:Hide()
+        end)
+    end)
+
+    -- Party and raid -------------------------------------------------------------------------------
+    local R = OF.Raid
+    -- Party and the first raid tier in their defaults, the tier with the given design. Six in the raid.
+    local function groups(name, tierStyle, fn)
+        design(name, function(o)
+            o.frames.party, o.frames.raid20 = nil, nil
+            local t = OF.FrameConfig("raid20")
+            t.width, t.health, t.style = 92, 44, tierStyle
+            local inRaid = S.inRaid
+            S.inRaid = true
+            raidRoster(6)
+            OF:Apply()
+            local ok, err = pcall(fn, o, OF.GetFrame("party1"), R.Children(1)[1], t)
+            OF.SetPreview(false)
+            raidRoster(0)
+            S.inRaid = inRaid
+            assert(ok, err)
+        end)
+    end
+
+    test("poster: a party row has a number, the name in capitals beside it and thin slanted bars", function()
+        groups("poster", nil, function(o, f)
+            local g, Theme = OF.Geometry("party1"), ns.Theme
+            assert(g.slant and g.row and f.slant and not up(f.plate) and not f.portrait.shown, "no box")
+            assert(f.hpText.font[1] == Theme.display and f.hpText.font[2] == g.number and g.number < OF.Geometry("player").number, "smaller than the player's number")
+            assert(f.hpText.font[3]:find("OUTLINE") and f.name.font[1] == Theme.caps and f.name.points[1][4] == g.room, "name beside the number")
+            assert(g.health < 12 and g.power < g.health and g.power > 0 and g.w == 180, "fine bars, the set width")
+            assert(-g.powerY + g.power == g.h and f.h == g.h and g.barX + g.barW == g.w and g.powerX == 0, "all inside the frame")
+            assert(masks(fill(f.health)) == 2 and masks(f.health.lane) == 2 and masks(fill(f.power)) == 2, "cut")
+            for i = 1, 3 do assert(f.slantKit.tail[i].shown, "heals and shield begin at the slant") end
+            assert(f.targetRing and not up(f.targetRing.plate) and f.slantKit.rims.ring.shown, "target: a slanted edge")
+            -- The signs stand beside each other at the right end, over the bars, clear of each other.
+            local last = g.w
+            for _, key in ipairs({ "role", "leader", "raidtarget", "assist" }) do
+                local p, w = f.icons[key].points[1], f.icons[key].w
+                assert(p[4] + w <= last and p[4] > g.room and p[5] <= 0 and -p[5] + f.icons[key].h <= g.head, key)
+                last = p[4]
+            end
+            -- The column keeps its gap.
+            assert(OF.GetFrame("party2").points[1][5] - f.points[1][5] == -(g.h + (o.partyGap or 8)), "column")
+            o.frames.party.showHealth, o.frames.party.showLevel = false, true
+            OF:Apply()
+            assert(OF.Geometry("party1").room == 0 and f.level.shown and not f.hpText.shown, "texts can be switched off")
+        end)
+    end)
+
+    test("poster: a raid tier only by choice, one slanted tile with few masks, in the size it had", function()
+        assert(OF.TIER_DESIGNS[1][1] == "default" and OF.TIER_DESIGNS[2][1] == "flat" and OF.TIER_DESIGNS[3][1] == "poster", "offered")
+        local flat
+        groups("poster", nil, function(o, _, c)
+            assert(OF.StyleFor("raid20") == OF.STYLES.flat and not c.slant and up(c.plate), "without a click the raid stays flat")
+            flat = R.Block("raid20")
+        end)
+        groups("flat", "poster", function(o, p, c)
+            assert(OF.StyleFor("raid20") == OF.STYLES.poster and OF.StyleFor("raid40") == OF.STYLES.flat and not p.slant, "only this tier")
+            local g, b = OF.Geometry("raid20"), R.Block("raid20")
+            assert(b.w == flat.w and b.h == flat.h and b.bw == flat.bw and b.bh == flat.bh, "the raid keeps its place")
+            assert(g.cell and c.slant and not up(c.plate) and c.unit == "raid1", "dressed")
+            local n = 0
+            for _ in pairs(c.slantKit.masks) do n = n + 1 end
+            assert(n == 6 and not c.slantKit.tail, "six masks a tile, not " .. n)
+            for _, t in ipairs({ fill(c.health), c.health.lane, fill(c.power), c.power.lane, fill(c.absorb), fill(c.myHeal), fill(c.healAbsorb) }) do
+                assert(masks(t) == 2 and t.masks[c.slantKit.masks.health1] and t.masks[c.slantKit.masks.health2], "the same two ends")
+            end
+            local m = c.slantKit.masks.health1
+            assert(m.h == g.body and m.w < m.h, "a gentle slant over both bars")
+            assert(c.name.font[1] == ns.Theme.caps and c.name.font[2] >= 9 and c.hpText.font[2] == g.number and g.number >= 10, "readable")
+            assert(c.icons.role.points[1][4] >= g.lean and c.name.points[1][4] >= g.lean + c.icons.role.w, "role sign, then the name")
+            -- Reads as a word in full size.
+            S.dead = true
+            OF.UpdateAll(c)
+            assert(c.hpText.text == ns.L("Tot") and (c.wordScale or 1) == 1, "dead")
+            S.dead = nil
+        end)
+    end)
+
+    test("poster: party and raid tiles take secret values, little health turns the number red by a curve", function()
+        local C = ns.Theme.color
+        local util, pct, react = C_CurveUtil, UnitHealthPercent, UnitReaction
+        local red = CreateColor(S.secret("r"), S.secret("g"), S.secret("b"), S.secret("a"))
+        local asked
+        UnitHealthPercent = function(_, _, curve)
+            if curve ~= CurveConstants.ScaleTo100 then asked = curve return red end
+            return S.secret("percent")
+        end
+        -- The curve is made once: made here, if the client of the test had none so far.
+        C_CurveUtil = { CreateColorCurve = function()
+            return { points = {}, AddPoint = function(self, x, c) self.points[#self.points + 1] = { x, c } end }
+        end }
+        local ok, err = pcall(groups, "poster", "poster", function(o, f, c)
+            S.unitExists.party1 = true
+            for _, unit in ipairs({ { f, "party1" }, { c, "raid1" } }) do
+                local w = unit[1]
+                for _, mode in ipairs({ "percent", "value", "both" }) do
+                    o.text = mode
+                    OF:Apply()
+                    for _, e in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED",
+                        "UNIT_NAME_UPDATE", "UNIT_FACTION", "UNIT_IN_RANGE_UPDATE" }) do
+                        w.scripts.OnEvent(w, e, unit[2])
+                    end
+                    assert(rawequal(w.hpText.tc[1], red.r), "the engine's colour, unread: " .. unit[2])
+                end
+            end
+            local p = asked.points
+            assert(p[1][1] == 0 and p[1][2].r == C.neg[1] and p[#p][1] == 1 and p[#p][2].r == C.text[1], "red below, text colour above, never gold")
+            -- A colour the player chose stays.
+            o.frames.party.elements.health = { color = "custom", rgb = { 0.1, 0.2, 0.3 } }
+            OF:Apply()
+            f.scripts.OnEvent(f, "UNIT_HEALTH", "party1")
+            assert(f.hpText.tc[1] == 0.1, "own colour")
+        end)
+        C_CurveUtil, UnitHealthPercent, UnitReaction = util, pct, react
+        assert(ok, err)
+    end)
+
+    test("poster: party tiles, auras and the debuff to remove keep to the slanted bar", function()
+        groups("poster", "poster", function(o, f, c, t)
+            local DG = OF.DispelGlow
+            DG.Preview(true)
+            for _, w in ipairs({ f, c }) do
+                local g, s = OF.Geometry(w.key), DG._samples[w.key]
+                assert(s and s.edges[1].points[1][2] == w.health and s.edges[1].h >= 1 and s.edges[3].w < 0.01, w.key .. ": lines above and below only")
+                assert(s.edges[1].points[1][4] == g.lean and masks(s.wash) == 2, w.key .. ": along the slant, the wash cut")
+                -- Aura blocks hang on the frame, whose size is the design's.
+                for _, key in ipairs({ "debuffs", "buffs" }) do
+                    local h, e = w.auraEls[key], OF.FrameConfig(w.key).elements[key]
+                    local x, y = OF.AuraPlace(key, e, g.w, g.h, OF.FrameConfig(w.key).elements)
+                    assert(h.points[1][2] == w and h.points[1][4] == x and h.points[1][5] == y, w.key .. " " .. key)
+                end
+            end
+            DG.Preview(false)
+            assert(OF.RoundThreat(f, { 1, 0.2, 0 }) and f.slantKit.rims.health.vcolor[2] == 0.2, "threat on the edge")
+            assert(OF.RoundHover(c, true) and c.slantKit.rims.health.vcolor[1] == ns.Theme.color.inkHi[1], "pointer")
+            f.threatLast, c.threatLast = nil, nil
+            OF.RoundHover(f, false)
+            OF.RoundHover(c, false)
+            -- The party as tiles takes the raid's form.
+            o.partyStyle = "tiles"
+            OF:Apply()
+            assert(OF.Geometry("party1").cell and not f.slantKit.rims.power.shown and not f.slantKit.tail[1].shown, "a tile")
+            assert(f.absorb.color[4] > 0, "the shield is drawn by its own bar again")
+            t.style, o.style = nil, "flat"
+            OF:Apply()
+            DG.Preview(true)
+            local s = DG._samples.party1
+            assert(s.edges[1].points[1][2] == s and s.edges[3].w >= 1 and masks(s.wash) == 0, "flat: the square edge is back")
+            DG.Preview(false)
+        end)
+    end)
+
+    test("poster: party and raid through all designs and back, nothing is left behind", function()
+        local first = {}
+        for pass = 1, 2 do
+            for _, d in ipairs({ { "flat" }, { "poster", "poster" }, { "round" }, { "poster", "flat" }, { "portrait" }, { "flat", "poster" }, { "poster", nil, "tiles" } }) do
+                groups(d[1], d[2], function(o, f, c)
+                    o.partyStyle = d[3] or "list"
+                    OF:Apply()
+                    for key, w in pairs({ party = f, raid = c }) do
+                        local id = table.concat({ d[1], tostring(d[2]), tostring(d[3]), key }, " ")
+                        local now = state(w)
+                        first[id] = first[id] or now
+                        local rest = now:gmatch("[^\n]+")
+                        for line in first[id]:gmatch("[^\n]+") do
+                            local l = rest()
+                            assert(line == l, id .. ": " .. line .. " | " .. tostring(l))
+                        end
+                    end
+                end)
+            end
+        end
+    end)
+
+    test("poster: choices, tile and stage show party and raid", function()
+        local cuts = 0
+        for _, b in ipairs(ns.UI.PLANS.raid.poster) do
+            assert(b[1] >= 0 and b[2] >= 0 and b[3] > 0 and b[1] + b[3] <= 76 and b[2] + b[4] <= 36, "inside the field")
+            if b[8] then cuts = cuts + 1 end
+        end
+        assert(cuts == 6, "four slanted tiles, two of them full")
+        for _, d in ipairs(OF.TIER_DESIGNS) do assert(ns.UI.PLANS.raid[d[1]], d[1]) end
+        groups("poster", "poster", function(o)
+            for _, style in ipairs({ "list", "tiles" }) do
+                o.partyStyle = style
+                local n = 0
+                for _, b in ipairs(ns.TilePictures.DRAW.groupframes()) do
+                    assert(b[1] >= 0 and b[2] >= -0.01 and b[3] > 0 and b[1] + b[3] <= 76.9 and b[2] + b[4] <= 36.01, style .. ": inside")
+                    if type(b[8]) == "string" and b[8]:find("uf%-cut") then n = n + 1 end
+                end
+                assert(n > 15, style .. ": slanted")
+            end
+            o.partyStyle = "list"
+            local D, C = OF.Designer, ns.Theme.color
+            for _, key in ipairs({ "party", "raid20" }) do
+                for _, st in ipairs(D.Stage.STATES) do
+                    D.Open(key)
+                    D.Stage.state = "full"
+                    if st[1] ~= "full" then D.Stage.Set(st[1]) end
+                    local f, g = D.Stage.Frame(), OF.Geometry(key)
+                    assert(f.slant and f.h == g.h and f.slantAt.cell == g.cell and masks(fill(f.health)) == 2, key .. " " .. st[1])
+                    if st[1] == "low" then assert(f.hpText.tc[1] == C.neg[1] and f.hpText.text == "18", key .. ": little health is red") end
+                    if st[1] == "full" then assert(f.hpText.tc[1] == C.text[1], key .. ": full health is not") end
+                end
+            end
+            D.FlushApply()
+            D._state():Hide()
+            -- The preview in the game.
+            assert(OF.SetPreview(true), "preview on")
+            assert(R._samples[1].slant and R._samples[1].slantAt.cell and OF.GetFrame("party2").slant, "samples in the design")
         end)
     end)
 end

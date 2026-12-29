@@ -28,7 +28,7 @@ local function mask(kit, name, region, end_, h, mirror)
     end
     -- CLAMP: the solid edge of the picture runs on over the rest of the bar.
     m:SetTexture(OF.RingArt.CapFile(kit.owner, Slant.Picture(end_, mirror), h), "CLAMP", "CLAMP")
-    m:SetSize(h, h)
+    m:SetSize(h * (kit.slope or 1), h)  -- a narrower mask leans less
     m:ClearAllPoints()
     m:SetPoint("TOP" .. SIDE[end_], region, "TOP" .. SIDE[end_], 0, 0)
     return m
@@ -94,23 +94,31 @@ function Slant.Undo(kit)
 end
 
 -- Unit frames ----------------------------------------------------------------------------------------
+-- Is a text on: its switch, and its entry of the designer.
+function Slant.Shown(o, field, key)
+    local e = type(o.elements) == "table" and o.elements[key]
+    return o[field] ~= false and not (type(e) == "table" and e.show == false)
+end
+-- Size of the number the player set, 0 when automatic; and its room in sizes: "100" or "12.3K".
+function Slant.Number(o)
+    local e = type(o.elements) == "table" and o.elements.health
+    return type(e) == "table" and e.size or o.numberSize or 0, (o.text or ns.Config:Get("ownframes").text) == "value" and 2 or 1.35
+end
+
 -- Sizes and places (OF.Geometry). The number stands beside the bars, the power bar follows the slant.
 function Slant.Geometry(key, o)
+    if OF.IsGroupKey(key) then return Slant.GroupGeometry(key, o) end
     local small = key == "tot" or key == "pet"
     local mirror = key == "target" or key == "focus"
-    local els = type(o.elements) == "table" and o.elements or {}
-    local function shown(field, e) return o[field] ~= false and not (type(e) == "table" and e.show == false) end
     local power = o.power > 0 and key ~= "tot" and math.max(4, o.power) or 0
     local gap = power > 0 and 3 or 0
-    local head = shown("showLevel", els.level) and 16 or 0
+    local head = Slant.Shown(o, "showLevel", "level") and 16 or 0
     local h = head + o.health + gap + power
     local number, room = 0, 0
-    if shown("showHealth", els.health) then
+    if Slant.Shown(o, "showHealth", "health") then
         -- A capital takes 0.86 of the size: as high as the frame, or the size the player set.
-        local own = type(els.health) == "table" and els.health.size or o.numberSize or 0
+        local own, wide = Slant.Number(o)
         number = own > 0 and own or math.floor(math.max(16, math.min(h / 0.86, o.width * 0.2)))
-        -- "100" is 1.32 of the size wide, "12.3K" 1.95.
-        local wide = (o.text or ns.Config:Get("ownframes").text) == "value" and 2 or 1.35
         room = math.min(math.ceil(number * wide) + 6, math.floor(o.width * 0.6))
     end
     local lean = power > 0 and Slant.Lean(gap + power) or 0
@@ -127,6 +135,7 @@ end
 
 -- Name in the bar, the number beside it, class and level small above it.
 function Slant.Texts(f, g)
+    if g.row or g.cell then return Slant.GroupTexts(f, g) end
     local near, far, sign = g.mirror and "RIGHT" or "LEFT", g.mirror and "LEFT" or "RIGHT", g.mirror and -1 or 1
     local lean = Slant.Lean(g.health)
     f.name:SetPoint(near, f.health, near, (lean + 4) * sign, 0)
@@ -138,9 +147,10 @@ end
 
 -- "PRIESTER · 60", "ELITE · 62". A part Lua may not read is left out; the level goes unread to the text.
 local KIND = { elite = "Elite", rareelite = "Elite", worldboss = "Boss", rare = "Selten" }
-function Slant.LevelLine(unit)
+function Slant.LevelLine(unit, g)
     local level, isPlayer, word = UnitLevel(unit), UnitIsPlayer(unit), nil
     if ns.IsPlain(level) and level <= 0 then level = "??" end
+    if g and g.cell then return level end  -- no room for the class
     if ns.IsPlain(isPlayer) and isPlayer then
         word = UnitClass(unit)
     elseif UnitClassification then
@@ -216,6 +226,7 @@ end
 -- Everything that lies on the bars and has to be cut with them.
 local function cutFrame(f)
     local kit, g = f.slantKit, f.slantAt
+    if g.cell then return Slant.CutCell(f, kit, g) end
     local plan, h, mirror = {}, g.health, g.mirror
     local near, far = Slant.Ends(kit, "health", f.health, h, mirror)
     local tip, ends = Slant.Tip(kit, "tip", f.health, h, mirror), { near, far }
@@ -270,7 +281,8 @@ function Slant.Layout(f, g)
     local ring = f.targetRing
     if g.slant then
         f.slantKit = f.slantKit or Slant.Kit(f)
-        f.slant, f.slantAt = true, g
+        f.slant, f.slantAt, f.slantKit.slope = true, g, g.slope
+        f.lowInk = Slant.WantsLowInk(f, g)
         f.healthCut = { on = true }  -- no square edge from DispelGlow.lua
         direct(f, g.mirror)
         f.spark:Hide()
@@ -282,10 +294,10 @@ function Slant.Layout(f, g)
         cutFrame(f)
         Slant.Edge(f, f.threatLast and f.threatColor or nil)
     elseif f.slant then
-        f.slant = nil
+        f.slant, f.lowInk = nil, nil
         f.healthCut.on = false
         Slant.Undo(f.slantKit)
-        for _, t in ipairs(f.slantKit.tail) do t:Hide() end
+        for _, t in ipairs(f.slantKit.tail or {}) do t:Hide() end
         direct(f, false)
         f.spark:Show()
         if ring then

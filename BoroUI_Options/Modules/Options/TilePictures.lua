@@ -59,14 +59,28 @@ function DRAW.groupframes()
         out[#out + 1] = { x, y, w * part, h, ink, 1, nil, file }
     end
     local list = o.partyStyle ~= "tiles"
+    -- "Plakat": number and name over a thin slanted bar, tiles with slanted ends.
+    local tier = o.frames[ns.OwnFramesModule.RaidTier()]
+    local poster, posterRaid = ns.OwnFramesModule.DesignName() == "poster", tier and tier.style == "poster"
+    local function slanted(x, y, w, h, part)
+        ns.UI.RaidTile(out, x, y, w, h, part, true, ink)
+    end
+    local party, raid = poster and slanted or cell, posterRaid and slanted or cell
+    if poster and list then
+        party = function(x, y, w, h, part)
+            out[#out + 1] = { x, y, 6, 3.6, WORD }
+            out[#out + 1] = { x + 8, y + 0.6, 12, 2.2, DIM }
+            slanted(x, y + 4.4, w, 1.8, part)
+        end
+    end
     for i = 0, 4 do
-        if list then cell(0, i * 7.4, 28, 6, 1 - i * 0.12) else cell(i * 15.4, 0, 14.4, 9, 1 - i * 0.12) end
+        if list then party(0, i * 7.4, 28, 6, 1 - i * 0.12) else party(i * 15.4, 0, 14.4, 9, 1 - i * 0.12) end
     end
     if o.raid.enabled ~= false then
         for i = 0, list and 14 or 9 do
             local col, row = i % (list and 3 or 5), math.floor(i / (list and 3 or 5))
-            if list then cell(33 + col * 14.7, row * 7.4, 13.6, 6, 1 - i % 4 * 0.15)
-            else cell(col * 15.4, 13 + row * 11, 14.4, 9, 1 - i % 4 * 0.15) end
+            if list then raid(33 + col * 14.7, row * 7.4, 13.6, 6, 1 - i % 4 * 0.15)
+            else raid(col * 15.4, 13 + row * 11, 14.4, 9, 1 - i % 4 * 0.15) end
         end
     end
     return out

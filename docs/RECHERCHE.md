@@ -1619,3 +1619,12 @@ Annahmen: (1) Eine Maske darf an der Füllung hängen, die sie selbst schneidet,
 6. Zauberleiste: Kanal, Unterbrechung, nicht unterbrechbar, Latenz, Ticks; am Ziel gespiegelt; Platz „Im Fenster“ (der Zauber steht statt des Namens) und „Eigenständig“.
 7. Aggro und Mauszeiger färben den schrägen Rand; Boss als Ziel: heller schräger Rand. Entfernbarer Debuff und Buff-Farbe bleiben im Balken.
 8. Design im Spiel mehrfach wechseln, auch im Kampf (wirkt danach): nichts vom alten bleibt. `/console taintLog 1`, danach nach „BoroUI“ suchen.
+
+### Gruppe und Raid im „Plakat“ (Stufe 2, `OwnFrames/SlantGroup.lua`): offen / im Spiel prüfen
+Belegt in den API-Dokus beider Clients: `UnitHealthPercent(unit, usePredicted, curve)` wertet eine Kurve aus, `FontString:SetTextColor` nimmt geheime Werte an. Annahmen: (1) Das Farbobjekt der Kurve lässt sich im Kampf mit `GetRGBA()` entpacken, wie beim Verlauf der Lebensfarbe. (2) Eine schmalere als hohe Maske schneidet sauber und flacher.
+1. Gruppe im Kampf: Zahl wird unter etwa 35 % rot und darüber wieder hell; „Tot“, „Offline“, Bereitschaft, Reichweite; keine Lua-Fehler.
+2. Gruppe: Rolle, Leitung, Raidzeichen und Assistent rechts neben langen Namen; Buffs und Debuffs an ihren Plätzen; Abstand der Fenster.
+3. Kraftstreifen von 2 bis 3 px bei kleiner Skalierung noch sichtbar; Lesbarkeit auf hellem Boden.
+4. Heilung, Schild, Heilabsorption, Aggro, Mauszeiger, Ziel und entfernbarer Debuff an Gruppe und Raid.
+5. Raid-Stufe auf „Plakat“ mit 20 und 40 Spielern (auch Vorschau): Namen lesbar, Ecken glatt, Block am selben Platz; `/boro perf` gegen „Flach“ vergleichen.
+6. Gruppe Liste und Kacheln, Raid-Design „Standard“, „Flach“, „Plakat“ mehrfach wechseln: nichts vom alten bleibt. Spieler kommt im Kampf in den Raid: seine Kachel ist schräg.

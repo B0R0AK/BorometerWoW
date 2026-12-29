@@ -16,7 +16,7 @@ OF.DESIGNS = {
     { "poster", "Plakat", "Große Zahl ohne Kasten, schräg geschnittene Balken" },
 }
 -- Designs of a raid tier.
-OF.TIER_DESIGNS = { { "default", "Standard" }, { "flat", "Flach" } }
+OF.TIER_DESIGNS = { { "default", "Standard" }, { "flat", "Flach" }, { "poster", "Plakat" } }
 
 -- Texts moved in the designer sit at fixed spots of one design; another design has other bars.
 local TEXT_KEYS = { "name", "health", "level", "power", "text1", "text2", "text3" }  -- the last three: free texts
