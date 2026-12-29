@@ -99,10 +99,10 @@ Theme.dispel = {
     Curse = { 0.6, 0, 1 }, Disease = { 0.6, 0.4, 0 }, Magic = { 0.2, 0.6, 1 }, Poison = { 0, 0.6, 0 },
     Bleed = { 0.8, 0, 0 },
 }
--- The colours as a map for Blizzard's aura buttons; "None" is transparent.
-function Theme:DispelColorMap(alpha)
+-- The colours as a map for Blizzard's aura buttons; "None" (a debuff without a type) is transparent, or `none`.
+function Theme:DispelColorMap(alpha, none)
     if not CreateColor then return nil end
-    local map = { None = CreateColor(0, 0, 0, 0) }
+    local map = { None = CreateColor(none and none[1] or 0, none and none[2] or 0, none and none[3] or 0, none and 1 or 0) }
     for name, c in pairs(self.dispel) do map[name] = CreateColor(c[1], c[2], c[3], alpha or 1) end
     return map
 end

@@ -155,7 +155,7 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 
 **Die wichtigsten Einstellungen:** Symbolgröße, Reihen, Wachstumsrichtung; Restzeit und Stapelzahl; Sortieren nach Restzeit oder Name; nur eigene, dauerhafte ausblenden; Form gerade oder schräg (Slanted); Rand in der Farbe der Debuff-Art; Ablauf-Spirale und Pulsieren kurz vor Ablauf.
 
-**Gut zu wissen:** Rechtsklick bricht einen Buff ab. Im Kampf sortiert das Spiel selbst, weil Aurenwerte dann geheim sind. Sind die eigenen Fenster aus, stellst du Größe und Reihen in Blizzards Edit Mode ein.
+**Gut zu wissen:** Rechtsklick bricht einen Buff ab. Im Kampf sortiert das Spiel selbst, weil Aurenwerte dann geheim sind. Sind die eigenen Fenster aus, stellst du Größe und Reihen in Blizzards Edit Mode ein. Debuffs tragen einen Rand in der Farbe ihrer Art (Magie blau, Gift grün und so weiter). Auf schrägen Symbolen hat jeder Debuff einen schrägen Rand, ohne Art in Rot.
 
 <sub>**Für Claude:** `BoroUI/Modules/Auras/` (`PlayerAuras.lua`, `SlantIcon.lua`, `DispelLook.lua`), `BoroUI/Skins/Auras.lua` (Blizzards Symbole). Seite `AurasPage.lua`. Config `playerauras` (`buffs`, `debuffs`, `shape`, `highlightOn`), `auralook`, `dispellook`.</sub>
 

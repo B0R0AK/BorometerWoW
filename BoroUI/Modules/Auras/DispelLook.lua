@@ -55,6 +55,8 @@ local function apply(b, rec)
         rec.rim = rec.rim or b:CreateTexture(nil, "BACKGROUND", nil, -5)
         rec.rim:SetTexture(ns.ActionButtonSkin.Picture(b, "slant", slant))
         ns.SlantIcon.Cover(rec.rim, b, slant, 2)
+        -- On the slanted symbol every debuff has a frame: red where it has no type.
+        edge.customDispelColorMap = ns.Theme:DispelColorMap(1, ns.Theme.color.neg)
         pcall(b.AddDispelTypeTexture, b, rec.rim, edge)
         if style ~= "bordericon" then return end
         style = "icon"
