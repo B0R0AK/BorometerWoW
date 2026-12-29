@@ -1140,7 +1140,7 @@ Belegt aus der öffentlichen Quelle von Details (`.refs/Details`, Commit vom 26.
 12. Info: Text lesbar, Bearbeiten und „Speichern“ wie zuvor (erscheint nur mit Recht), Tippen ohne Fehler; Zeichensatz: werden Umlaute und kyrillische Namen in BoroUIs Schrift gezeigt?
 13. Rechtsklick auf ein Fach (mit Recht): Popup mit BoroUIs Karte, Namensfeld, ruhigen Knöpfen, Laufleiste; Symbol wählen und „Okay“ setzt Name und Symbol; liegt die Karte unter den Texten des Popups (Rahmenebene 49 unter `BorderBox` 50) und über dem Bankfenster?
 14. Bank per Taste im Kampf nicht möglich (NPC nötig); trotzdem `/console addonCombatRestrictionsForced 1` und Bank öffnen: kein Fehler.
-15. Mit Baganator: ob Baganator Blizzards `GuildBankFrame` ersetzt oder versteckt, ließ sich hier nicht prüfen (Baganators Quelltext liegt nicht unter `.refs`). Öffnet Baganators Gildenbank, darf von diesem Skin nichts zu sehen sein.
+15. Mit Baganator: ob Baganator Blizzards `GuildBankFrame` ersetzt oder versteckt, ließ sich hier nicht prüfen (Baganators Quelltext liegt nicht unter `.refs`). Öffnet Baganators Gildenbank, darf von diesem Skin nichts zu sehen sein. (Belegt am 29.12.2026: versteckt, siehe „Baganator 879“.)
 ## ForeverWisp: Navigationspfeil (02.12.2026): belegt und im Spiel prüfen
 
 **Belegt** (CurseForge-Paket „foreverwisp“ 1.22.1, nur Aufbau gelesen; kein öffentliches Repo gefunden)
@@ -1713,3 +1713,17 @@ Die Uhr ist in Forever ein Knopf von 40 × 16 mit mittigem Text (`TimeManagerClo
 5. Mehrfach zwischen Eckig, Rund und Schräg wechseln, auch im Kampf: Uhr, Kopf und Karte danach wie vorher.
 6. Tracker „Plakat“ rechts und links am Schirm, beim Verschieben über die Mitte; Umbruch langer Titel, Gegenstandsknopf rechts (anklickbar, auch im Kampf), Gruppen-Marke, eingeklappt, Szenario und Quest mit Frist.
 7. Lesbarkeit ohne Fläche auf hellem Boden; Wechsel zu „Liste“ und „Faden“ ohne Reste.
+
+## Baganator 879: BoroUI-Skin und Plakat (29.12.2026): belegt und im Spiel prüfen
+Gelesen in der Fassung 879, die der Eigentümer geschickt hat; nichts davon liegt im Repo.
+- Öffentlich sind `Baganator.API.Skins.GetCurrentSkin`, `GetAllFrames`, `RegisterListener`. `RegisterSkin` ist intern: kein eigener Eintrag in der Theme-Wahl.
+- Kopfknöpfe entstehen erst nach der Meldung des Fensters, sind dessen Kinder (Ebene 700) und werden bei jedem Druck auf Alt, Umschalt oder Strg neu verankert. `TopButtons` und `CustomiseButton` gibt es nicht mehr, `DropDownWithPopout` auch nicht.
+- Baganator hängt Blizzards `GuildBankFrame` beim Öffnen seiner Gildenbank an einen versteckten Rahmen (Antwort auf Punkt 15 beim Gildenbank-Skin).
+
+### Offen / im Spiel prüfen
+1. Kopf von Taschen, Bank, Kriegsmeutenbank und Gildenbank: Name zwischen den Knöpfen, auch bei schmalem Fenster und langem Namen; Alt, Umschalt und Strg drücken, nichts springt. Baganators Knöpfe auf „nur mit Alt“ stellen: Name bleibt sichtbar.
+2. Fenster Anpassen, Währungen, Charaktere, Protokolle, Hilfe: Titel links im Band, nichts überdeckt ihn.
+3. Geldbeträge golden, auch nach dem Wechsel des Charakters und der Bankansicht; Kästchen in der Kriegsmeutenbank anklickbar.
+4. Taschenplätze ein- und ausschalten: Die Ablage kommt und geht mit ihnen, auch im Kampf umgeschaltet.
+5. Plakat (nach dem Neuladen): Fahne endet hinter dem Namen und vor den Knöpfen rechts; Kategorienamen in Großbuchstaben werden nicht abgeschnitten; Linie folgt dem gewählten Reiter; leere Plätze sind zu erkennen; Qualitätsstrich sichtbar.
+6. Im Kampf Taschen öffnen, Gegenstände benutzen und ziehen: kein „Aktion blockiert“.

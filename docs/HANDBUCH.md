@@ -369,7 +369,11 @@ Skin heißt: nur ein anderes Aussehen, die Funktion bleibt gleich.
 
 **Gut zu wissen:** An- und Ausschalten wirkt meist nach dem Neuladen. Geschützte Fenster ändert BoroUI nur außerhalb des Kampfes. Unter Blizzards Fenstern gibt es auch „Baganator: im Titel nur den Vornamen zeigen“.
 
-<sub>**Für Claude:** `BoroUI/Skins/` (je Datei ein Fenster oder eine Gruppe, Helfer `Common.lua`, `Window.lua`), Liste und Namen `Modules/Skins/Labels.lua`, `Modules/WindowMover/`, `Media/Banner.lua` (Plakat-Fahne). Config `skins`, `skinLook`, `look`, `windows`, `character`.</sub>
+**Baganator:** In Baganator muss das Theme „Blizzard“ gewählt sein, dann legt BoroUI sein Aussehen darüber. Wie es aussieht, folgt „Stil der Fenster“:
+- *Wie bisher:* ruhige Karte, der Name steht zwischen den Knöpfen, jeder Platz hat einen dunklen Kasten, Geld ist golden.
+- *Plakat:* Fahne mit schräger Goldkante hinter dem Namen, Knöpfe und Reiter ohne Kasten, eine goldene Linie unter dem gewählten Reiter, Kategorienamen in Großbuchstaben, flache Plätze.
+
+<sub>**Für Claude:** `BoroUI/Skins/` (je Datei ein Fenster oder eine Gruppe, Helfer `Common.lua`, `Window.lua`), Liste und Namen `Modules/Skins/Labels.lua`, `Modules/WindowMover/`, `Media/Banner.lua` (Plakat-Fahne), Baganator in `Skins/Baganator.lua` und `BaganatorHead.lua`. Config `baganator`, `skins`, `skinLook`, `look`, `windows`, `character`.</sub>
 
 ### Weltkarte
 

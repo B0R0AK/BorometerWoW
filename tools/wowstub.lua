@@ -1968,7 +1968,7 @@ function S.chattynator(mk)
     return fx
 end
 
--- Baganator (third-party): its public skin interface and one region of every kind it reports.
+-- Baganator (third-party, version 879): its public skin interface and one region of every kind it reports.
 function S.baganator(mk, current)
     local k = npcKit(mk)
     local fx = { kit = k, listeners = {}, frames = {} }
@@ -1989,7 +1989,21 @@ function S.baganator(mk, current)
     -- A bag window with Baganator's view buttons on the left and its settings button on the right.
     fx.views = { mk.button("Button"), mk.button("Button"), mk.button("Button") }
     fx.customise = mk.button("Button")
-    fx.bags = k.window({ TopButtons = fx.views, CustomiseButton = fx.customise, CloseButton = fx.close })
+    -- They are direct children of the window, not fields of it, and arrive after it by their tags.
+    -- Unreported parts: money line, the warband bank with its money and checkbox.
+    fx.money, fx.warbandMoney = k.text("12"), k.text("345")
+    fx.reagents = mk.button("CheckButton", { Text = k.text("Reagents") }, { "Normal", "Pushed", "Highlight", "Checked" })
+    fx.bags = k.window({ CloseButton = fx.close, CurrencyWidget = mk.frame("Frame", { Money = fx.money }),
+        Warband = mk.frame("Frame", { Money = fx.warbandMoney, IncludeReagentsCheckbox = fx.reagents }) })
+    function fx.headButtons()
+        for _, b in ipairs({ fx.views[1], fx.views[2], fx.views[3], fx.customise }) do
+            mk.w(b).GetParent = function() return fx.bags end
+        end
+        fx.report("IconButton", fx.views[1], { "bank" })
+        fx.report("IconButton", fx.views[2], { "allCharacters" })
+        fx.report("IconButton", fx.views[3], { "bagSlots" })
+        fx.report("IconButton", fx.customise, { "customise" })
+    end
     -- An item place: Blizzard's protected container button with Baganator's empty-slot art.
     fx.item = mk.button("ItemButton", { icon = mk.tex(), IconBorder = mk.tex(), SlotBackground = mk.tex() }, { "Normal" })
     mk.w(fx.item).protected = true
@@ -1997,7 +2011,8 @@ function S.baganator(mk, current)
     fx.icon = k.panelButton("")
     mk.w(fx.icon).Icon = nil
     fx.iconArt = mk.tex()
-    fx.iconButton = mk.button("Button", { Left = mk.tex(), Middle = mk.tex(), Right = mk.tex(), Icon = fx.iconArt }, { "Highlight" })
+    fx.iconButton = mk.button("Button", { Left = mk.tex(), Middle = mk.tex(), Right = mk.tex(), Icon = fx.iconArt,
+        Icon2 = mk.tex() }, { "Highlight" })
     fx.search = mk.frame("EditBox", { Left = mk.tex(), Middle = mk.tex(), Right = mk.tex(), searchIcon = mk.tex() })
     fx.tab1, fx.tab2 = k.tab(true, "Character"), k.tab(false, "Warband")
     fx.side = mk.button("Button", { Background = mk.tex(), SelectedTexture = mk.tex(), Icon = mk.tex() }, { "Highlight" })

@@ -26944,6 +26944,8 @@ test("baganator: regions through the skin interface; card, boxes, tabs, heads; n
         bzW(fx.bags.TitleContainer.TitleText).text = "Anna Bell's Bags"
         S.stringWidth = function(w) return w.font and w.font[1] == T.display and w.text and #w.text * 2.1 * w.font[2] or nil end
         fx.report("ButtonFrame", fx.bags, { "backpack" })
+        fx.headButtons()
+        S.runTimers(true)
         local np = BG.NamePlate(fx.bags)
         assert(np and np.name.text == "Anna Bell" and np.label.text == "BAGS", "title split into label and name")
         assert(np.name.font[1] == T.display and np.name.font[2] == 11, "a long name shrinks until it fits, got " .. tostring(np.name.font[2]))
@@ -42685,6 +42687,179 @@ do
         assert(card(), "click: the card")
         def.click(def, "RightButton")
         assert(window(), "right click: the history")
+    end)
+end
+
+-- Baganator 879 and its style "Plakat" (29.12.2026, Skins/Baganator.lua, Skins/BaganatorHead.lua) --------------
+do
+    local function bagsFixture(fn)
+        local fx = S.baganator(npcMk, "blizzard")
+        withGlobals({}, function()
+            fx.listeners[1] = ns.BaganatorSkin.OnRegion
+            fn(fx, ns.BaganatorSkin, ns.Theme)
+            bzClean("baganator 879")
+        end)
+    end
+    -- The style is chosen at login; the tests switch it around fresh frames.
+    local function bagsPoster(on, fn)
+        local T = ns.Theme
+        local was = T.look.poster
+        T.look.poster = on
+        local ok, err = pcall(bagsFixture, fn)
+        T.look.poster = was
+        assert(ok, err)
+    end
+    local function places(fx, n, tag)
+        local row, list = bz("Frame"), {}
+        for i = 1, n do
+            list[i] = bzButton("Button")
+            bzW(list[i]).GetParent = function() return row end
+            fx.report("ItemButton", list[i], tag)
+        end
+        return row, list
+    end
+
+    test("baganator 879: money in gold, warband checkbox, second symbol, windows without buttons get the title left", function()
+        bagsPoster(false, function(fx, BG, T)
+            local gold = T.color.gold[1]
+            fx.report("ButtonFrame", fx.bags, { "bank" })
+            assert(bzW(fx.money).tc[1] == gold and bzW(fx.warbandMoney).tc[1] == gold, "amounts in gold")
+            assert(bzW(fx.reagents:GetNormalTexture()).alpha == 0, "the warband bank's checkbox")
+            fx.report("IconButton", fx.iconButton, { "toggleGrouping" })
+            assert(bzW(fx.iconButton.Icon2).vcolor[1] == T.color.inkSoft[1], "both pictures of the grouping button")
+            fx.report("ButtonFrame", fx.win)  -- currency panel, characters, logs: no tag
+            assert(bzW(fx.title).points[1][1] == "LEFT" and BG.NamePlate(fx.win) == nil, "title at the left, no name plate")
+        end)
+    end)
+
+    test("baganator 879: the head reads the buttons that are shown; a title without a name stands in the same place", function()
+        bagsPoster(false, function(fx, BG)
+            local title = bzW(fx.bags.TitleContainer.TitleText)
+            title.text = "Warband Bank"
+            fx.report("ButtonFrame", fx.bags, { "bank" })
+            assert(BG.NamePlate(fx.bags) == nil, "Baganator makes its buttons later")
+            fx.headButtons()
+            S.runTimers(true)
+            local np = BG.NamePlate(fx.bags)
+            assert(np.name.text == "Warband Bank" and np.label.text == "" and title.alpha == 0, "shown whole")
+            -- Baganator can hide its buttons until Alt is held.
+            for _, b in ipairs(fx.views) do bzW(b).shown = false end
+            bzW(fx.customise).shown = false
+            np.Update()
+            local p = np.holder.points
+            assert(p[1][2] == fx.bags and p[2][2] == fx.close, "never tied to a hidden button")
+            title.text = ""
+            np.Update()
+            assert(not np.holder.shown and title.alpha == 1, "no title, no plate")
+        end)
+    end)
+
+    test("baganator 879: guild bank buttons carry the head without a settings button", function()
+        bagsPoster(false, function(fx, BG)
+            bzW(fx.bags.TitleContainer.TitleText).text = "Anna Bell's Guild Bank"
+            fx.report("ButtonFrame", fx.bags, { "guild" })
+            bzW(fx.iconButton).GetParent = function() return fx.bags end
+            fx.report("IconButton", fx.iconButton, { "guildTabText" })
+            local np = BG.NamePlate(fx.bags)
+            assert(np and np.label.text == "GUILD BANK" and np.holder.points[1][2] == fx.iconButton, "name plate")
+            assert(BG.Probe(fx.iconButton), "and it follows the button")
+        end)
+    end)
+
+    test("baganator 879: the tray of the bag places goes when Baganator hides them", function()
+        bagsPoster(false, function(fx, BG)
+            local row, list = places(fx, 2, { "containerBag" })
+            S.runTimers(true)
+            local tray = BG.Tray(row)
+            assert(tray.shown ~= false, "places on: tray")
+            for _, b in ipairs(list) do npcShow(b, false) end
+            S.runTimers(true)
+            assert(tray.shown == false, "places off: no empty tray")
+            npcShow(list[1], true)
+            S.runTimers(true)
+            assert(tray.shown, "back again")
+        end)
+    end)
+
+    test("baganator 879: in combat only pictures of a bag place are touched, its tray waits", function()
+        bagsPoster(false, function(fx, BG)
+            S.inCombat = true
+            local row, list = places(fx, 1, { "containerBag" })
+            assert(ns.Skin.slotPlates[list[1]] and not BG.Tray(row) and not ns.CharacterSkin.ProbeOf(list[1]), "no frames in combat")
+            fx.report("IconButton", fx.iconButton, { "sort" })
+            fx.report("ButtonFrame", fx.bags, { "backpack" })
+            assert(not BG.Extras[fx.iconButton] and not ns.CharacterSkin.Card(fx.bags), "windows and buttons wait too")
+            S.inCombat = false
+            S.fire("PLAYER_REGEN_ENABLED")
+            assert(BG.Tray(row) and BG.Extras[fx.iconButton] and ns.CharacterSkin.Card(fx.bags), "after combat")
+        end)
+    end)
+
+    test("baganator poster: banner behind the name, no boxes, gold line under the chosen tab, capitals by the font", function()
+        bagsPoster(true, function(fx, BG, T)
+            local PS, CS, C = ns.PanelSkin, ns.CharacterSkin, ns.Theme.color
+            bzW(fx.views[3]).left, bzW(fx.views[3]).w = 70, 30
+            bzW(fx.customise).left = 400
+            S.stringWidth = function(w) return w.text and w.font and #w.text * w.font[2] or nil end
+            local title = bzW(fx.bags.TitleContainer.TitleText)
+            title.text = "Anna Bell's Bags"
+            fx.report("ButtonFrame", fx.bags, { "backpack" })
+            fx.headButtons()
+            S.runTimers(true)
+            local np, head = BG.NamePlate(fx.bags), CS.Card(fx.bags).head
+            assert(np.name.font[1] == T.caps and np.name.text == "Anna Bell" and np.name.justify ~= "CENTER", "capitals by the font, text as it is")
+            assert(head.title == np.tail and head.edge.shown and head.edge.vcolor[1] == C.gold[1], "banner with the gold edge ends at the name")
+            assert(np.tail.w == 9 * 13, "as wide as the longer line, got " .. tostring(np.tail.w))
+            title.text = ("Annabell"):rep(6) .. "'s Bags"
+            np.Update()
+            local room = 400 - 100 - 8 - 70 + 8 - T:BannerRoom(25)
+            assert(np.name.font[2] == 9 and np.tail.w == room, "a long name: smallest size, banner ends before the buttons")
+            title.text = ""
+            np.Update()
+            assert(not head.edge.shown and not np.holder.shown, "no title, no banner")
+            S.stringWidth = nil
+            -- Other windows get BoroUI's usual banner.
+            fx.report("ButtonFrame", fx.win, { "customise" })
+            assert(CS.Card(fx.win).head.title == fx.title, "settings window")
+            -- No boxes.
+            fx.report("IconButton", fx.iconButton, { "sort" })
+            assert(BG.Extras[fx.iconButton] == nil and bzW(fx.iconButton.Left).alpha == 0 and bzW(fx.iconArt).vcolor[1] == C.inkSoft[1], "symbol alone")
+            local row, list = places(fx, 1, { "containerBag" })
+            S.runTimers(true)
+            assert(not BG.Tray(row) and not ns.Skin.slotPlates[list[1]] and BG.Extras[list[1]].color[4] == 0.45, "flat item place, no tray")
+            assert(bzW(list[1]).points == nil and bzW(list[1]).w == nil, "never anchored or sized")
+            -- Tabs.
+            fx.report("TabButton", fx.tab1)
+            fx.report("TabButton", fx.tab2)
+            fx.report("SideTabButton", fx.side)
+            assert(not PS.TabState(fx.tab1).pill.fill.shown and BG.Extras[fx.tab1].shown and not BG.Extras[fx.tab2].shown, "a line, no plate")
+            assert(bzW(fx.tab1).normalFont == ns.Skin.CapsFont(12, "text") and bzW(fx.tab2).normalFont == ns.Skin.CapsFont(12, "dim"), "tab names")
+            fx.kit.select(fx.tab1, false)
+            fx.kit.select(fx.tab2, true)
+            BG.Paint()
+            assert(not BG.Extras[fx.tab1].shown and BG.Extras[fx.tab2].shown and not PS.TabState(fx.tab2).pill.fill.shown, "the line follows the choice")
+            bzW(fx.side.SelectedTexture).shown = true
+            BG.Paint()
+            local side = CS.TabState(fx.side)
+            assert(side.mark.shown and not side.base.fill.shown and not side.on.fill.shown, "side tab: only its gold mark")
+            -- Heads of the category view.
+            fx.report("CategoryLabel", fx.label)
+            fx.report("CategorySectionHeader", fx.head)
+            assert(bzW(fx.label).normalFont:GetFont() == T.caps and bzW(fx.head).normalFont:GetFont() == T.caps, "heads in capitals")
+            assert(BG.Extras[fx.head].band.color[4] == 0 and BG.Extras[fx.head].mark.color[4] > 0, "hairline without the band")
+        end)
+        -- Back to the general style: fresh frames know nothing of it.
+        bagsPoster(false, function(fx, BG, T)
+            fx.report("ButtonFrame", fx.bags, { "backpack" })
+            fx.headButtons()
+            fx.report("TabButton", fx.tab1)
+            fx.report("ItemButton", fx.item)
+            fx.report("CategoryLabel", fx.label)
+            assert(not ns.CharacterSkin.Card(fx.bags).head.flag and BG.NamePlate(fx.bags).tail == nil, "no banner")
+            assert(ns.PanelSkin.TabState(fx.tab1).pill.fill.shown ~= false and BG.Extras[fx.tab1] == nil, "the pill, no line")
+            assert(ns.Skin.slotPlates[fx.item] and BG.Extras[fx.item] == nil, "the box")
+            assert(bzW(fx.label).normalFont == T:FontObject("hint", "dim"), "the old face")
+        end)
     end)
 end
 

@@ -2,7 +2,9 @@ local _, ns = ...
 local L = ns.L
 
 -- Baganator: bags, bank, guild bank, side panels and settings, through its public skin interface.
--- Only on top of its theme "blizzard". Hookless; item buttons are protected: regions only, never script, anchor or size.
+-- Only on top of its theme "blizzard": themes of other addons have no public way in (state: version 879).
+-- Hookless (a hook is own code that runs after someone else's); item buttons are protected (the game
+-- blocks addon changes to them in combat): only their pictures and texts, never script, anchor or size.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -11,8 +13,8 @@ local Parts = ns.EditModeSkin.Parts
 local CS = ns.CharacterSkin
 local PS = ns.PanelSkin
 
-local BG = {}
-ns.BaganatorSkin = BG
+local BG = ns.BaganatorSkin  -- made in Skins/BaganatorHead.lua
+local usable = BG.Usable
 
 local seen = setmetatable({}, { __mode = "k" })      -- region -> true (styled once)
 local tabs = setmetatable({}, { __mode = "k" })      -- tab -> "tab" | "side"
@@ -29,10 +31,6 @@ local function once(obj)
     return true
 end
 
-local function usable(region)
-    return isWidget(region) and not (type(region.IsForbidden) == "function" and region:IsForbidden())
-end
-
 local function empty(tex)
     if not CS.IsTexture(tex) then return end
     tex:SetTexture(nil)
@@ -47,250 +45,84 @@ local function emptyArt(frame)
     end
 end
 
-local function paintTabs()
-    for tab, kind in pairs(tabs) do
-        if kind == "side" then CS.SideTab(tab) else PS.Tab(tab) end
+-- Parts Baganator does not report: the money (gold, a number) and the warband bank's checkbox.
+local checkBox
+local MONEY_IN = { "CurrencyWidget", "Character", "Warband" }
+local function unreported(frame)
+    for _, key in ipairs(MONEY_IN) do
+        local part = frame[key]
+        if usable(part) then
+            if usable(part.Money) then part.Money:SetTextColor(C.gold[1], C.gold[2], C.gold[3], 1) end
+            if not InCombatLockdown() and usable(part.IncludeReagentsCheckbox) then checkBox(part.IncludeReagentsCheckbox) end
+            unreported(part)
+        end
     end
+end
+
+-- Style "Plakat": no plates; a gold line under the chosen tab, names in the capitals face.
+local function posterTab(t, frame)
+    local mark = extras[frame]
+    if not mark then
+        mark = frame:CreateTexture(nil, "OVERLAY")
+        mark:SetTexture(Theme.bar)
+        mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
+        mark:SetHeight(2)
+        mark:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 6, 3)
+        mark:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, 3)
+        extras[frame] = mark
+    end
+    t.pill:SetShown(false)
+    mark:SetShown(t.chosen)
+    if type(frame.SetNormalFontObject) ~= "function" then return end
+    frame:SetNormalFontObject(Skin.CapsFont(12, t.chosen and "text" or "dim"))
+    frame:SetHighlightFontObject(Skin.CapsFont(12, "text"))
+    frame:SetDisabledFontObject(Skin.CapsFont(12, t.chosen and "text" or "dimmer"))
+end
+
+local function paintTab(tab)
+    if tabs[tab] == "side" then
+        CS.SideTab(tab)
+        local t = CS.TabState(tab)
+        -- The gold mark at the edge stays; it is the line of an upright tab.
+        if t and Theme:Poster() then
+            t.base:SetShown(false)
+            t.on:SetShown(false)
+        end
+        return
+    end
+    PS.Tab(tab)
+    local t = PS.TabState(tab)
+    if t and Theme:Poster() then posterTab(t, tab) end
+end
+
+local function paint()
+    for tab in pairs(tabs) do paintTab(tab) end
+    for frame in pairs(watchers) do unreported(frame) end
     Parts.PaintInks()
 end
-BG.Paint = paintTabs
+BG.Paint = paint
 
--- Baganator puts all buttons of the head back in place whenever a modifier key (Alt, Shift, Ctrl)
--- goes down or up: the view buttons on the window's corner, the others on the close button. So
--- BoroUI moves no button. It moves the close button to the height of the view buttons, and the
--- buttons on the right follow it by Baganator's own anchor.
-local heads = setmetatable({}, { __mode = "k" })  -- window -> { views = {...}, all = {...}, right = button }
-local plates = setmetatable({}, { __mode = "k" })  -- window -> name plate { holder, name, label, Update }
-local function middle(b)
-    local top, bottom = b:GetTop(), b:GetBottom()
-    if type(top) == "number" and type(bottom) == "number" and ns.IsPlain(top) and ns.IsPlain(bottom) then
-        return (top + bottom) / 2
-    end
-end
-function BG.Level(frame)
-    local head = heads[frame] or {}
-    local views = type(frame.TopButtons) == "table" and frame.TopButtons or head.views
-    local close = frame.CloseButton
-    if type(views) ~= "table" or not usable(close) then return end
-    local to
-    for _, view in ipairs(views) do to = to or (usable(view) and middle(view)) end
-    local from = middle(close)
-    if not (to and from) or math.abs(to - from) < 0.5 then return end
-    local point, rel, relPoint, x, y = close:GetPoint(1)
-    if point and type(y) == "number" then close:SetPoint(point, rel, relPoint, x, y + to - from) end
-end
-
--- After Baganator arranged the buttons again, the name plate finds its room between them anew.
-local waiting = {}
-local function relevel(frame)
-    if waiting[frame] then return end
-    waiting[frame] = true
-    C_Timer.After(0, function()
-        waiting[frame] = nil
-        -- The name plate hangs between the buttons: it follows them (its update levels the rows itself).
-        local plate = plates[frame]
-        ns.Debug.Guard("Skin:Baganator:Level", plate and plate.Update or BG.Level, frame)
-    end)
-end
--- No hook on Baganator's buttons: a frame of our own spans from the view button to the button on
--- the right, so its size changes whenever one of them moves.
-local probes = setmetatable({}, { __mode = "k" })  -- view button -> our frame
-local function follow(frame, view, right)
-    if probes[view] or not usable(right) then return end
-    local probe = CreateFrame("Frame", nil, frame)
-    probe:SetPoint("TOPLEFT", view, "TOPLEFT", 0, 0)
-    probe:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", 0, 0)
-    -- At once, so the buttons are never drawn at Baganator's height; the timer catches what is
-    -- not laid out yet.
-    probe:SetScript("OnSizeChanged", function()
-        local plate = plates[frame]
-        ns.Debug.Guard("Skin:Baganator:Level", plate and plate.Update or BG.Level, frame)
-        relevel(frame)
-    end)
-    probes[view] = probe
-end
-function BG.Probe(view) return probes[view] end  -- tests
-
--- The name plate: Baganator's title ("Anna Bell's Bags") becomes two lines of BoroUI's own between
--- the buttons of the head, a small label ("BAGS") and below it the name alone. The name shrinks
--- until it fits; Baganator's own title only turns invisible. A title that cannot be split stays.
-ns.Config:Register("baganator", { firstName = false })
-local NAME_MAX, NAME_MIN, GAP = 13, 9, 8
-function BG.Split(text)
-    if type(text) ~= "string" or not ns.IsPlain(text) then return end
-    local name, label = text:match("^(.-)'s%s+(.+)$")
-    if not name then
-        -- Other languages: the player's own name, the rest is the label.
-        local own = UnitName("player")
-        local from, to = nil, nil
-        if type(own) == "string" and ns.IsPlain(own) then from, to = text:find(own, 1, true) end
-        if not from then return end
-        name, label = own, (text:sub(1, from - 1) .. text:sub(to + 1)):match("^%s*(.-)%s*$")
-    end
-    if name == "" or label == "" then return end
-    if ns.Config:Get("baganator").firstName then name = name:match("^(%S+)") or name end
-    -- Capitals only for plain letters: string.upper does not know umlauts.
-    if not label:find("[\128-\255]") then label = label:upper() end
-    return name, label
-end
-
--- The room for the name: the widest gap between two neighbouring buttons of the head, whatever
--- Baganator calls them. Answers the button left of the gap and the one right of it.
-local function within(frame, parent)
-    for _ = 1, 4 do
-        if parent == frame then return true end
-        parent = isWidget(parent) and type(parent.GetParent) == "function" and parent:GetParent()
-    end
-end
-local function widestGap(frame, right)
-    local level, row, all = middle(right), {}, {}
-    -- Every symbol button in the window, whichever frame inside it is the parent.
-    for parent, head in pairs(heads) do
-        if within(frame, parent) then
-            for _, b in ipairs(head.all) do all[#all + 1] = b end
-        end
-    end
-    for _, b in ipairs(all) do
-        local left, edge, at = b:GetLeft(), b:GetRight(), middle(b)
-        if level and at and math.abs(at - level) < 8 and type(left) == "number" and type(edge) == "number"
-            and ns.IsPlain(left) and ns.IsPlain(edge) then
-            row[#row + 1] = { b = b, left = left, right = edge }
-        end
-    end
-    table.sort(row, function(a, b) return a.left < b.left end)
-    local from, to, wide = nil, nil, 0
-    for i = 1, #row - 1 do
-        local gap = row[i + 1].left - row[i].right
-        if gap > wide then from, to, wide = row[i].b, row[i + 1].b, gap end
-    end
-    return from, to
-end
-
--- The button of the head that stands furthest left on the right side: the name ends before it.
-local function rightEdge(head, last, right)
-    local from, level, best, bestLeft = last:GetRight(), middle(right), nil, nil
-    for _, b in ipairs(head.all or {}) do
-        local left, at = b:GetLeft(), middle(b)
-        if type(left) == "number" and ns.IsPlain(left) and type(from) == "number" and ns.IsPlain(from) and at and level
-            and left > from and math.abs(at - level) < 8 and (not bestLeft or left < bestLeft) then
-            best, bestLeft = b, left
-        end
-    end
-    -- Nothing known yet: leave room for two more buttons beside the settings button.
-    if best then return best, GAP end
-    return right, GAP + 62
-end
-
-function BG.NamePlate(frame) return plates[frame] end  -- tests
-local titles = setmetatable({}, { __mode = "k" })  -- window -> its title text
--- The buttons of a window's head: from the window's own fields, or the ones remembered by their tags
--- (their parent is the window or a frame inside it).
-local function headOf(frame)
-    if heads[frame] then return heads[frame] end
-    for parent, head in pairs(heads) do
-        local up = parent
-        for _ = 1, 3 do
-            up = isWidget(up) and type(up.GetParent) == "function" and up:GetParent()
-            if up == frame then return head end
-        end
-    end
-end
--- Runs when the window is reported and again with every symbol button: whichever comes last builds it.
-local function namePlate(frame)
-    local title, head = titles[frame], headOf(frame) or {}
-    local views = type(frame.TopButtons) == "table" and frame.TopButtons or head.views
-    local right = usable(frame.CustomiseButton) and frame.CustomiseButton or head.right
-    if plates[frame] or not title or type(views) ~= "table" or not usable(views[1]) or not usable(right) then return end
-    for _, view in ipairs(views) do
-        if usable(view) then follow(frame, view, right) end
-    end
-    -- The view button that stands furthest right: the name starts after it.
-    local function lastView()
-        local best, bestRight = views[#views], nil
-        for _, view in ipairs(views) do
-            local edge = usable(view) and view:GetRight()
-            if type(edge) == "number" and ns.IsPlain(edge) and (not bestRight or edge > bestRight) then
-                best, bestRight = view, edge
-            end
-        end
-        return best
-    end
-    local holder = CreateFrame("Frame", nil, frame)
-    holder:SetHeight(24)  -- two lines inside the head, which is about 30 high
-    local label = holder:CreateFontString(nil, "OVERLAY")
-    label:SetFont(Theme.bodyBold, 8, "")
-    label:SetTextColor(C.dim[1], C.dim[2], C.dim[3], 1)
-    label:SetPoint("TOP", holder, "TOP", 0, 0)
-    local name = holder:CreateFontString(nil, "OVERLAY")
-    name:SetFont(Theme.display, NAME_MAX, "")
-    name:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3], 1)
-    name:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 0, 0)
-    name:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, 0)
-    name:SetJustifyH("CENTER")
-    name:SetWordWrap(false)
-    local p = { holder = holder, name = name, label = label }
-    plates[frame] = p
-    local measure = name.GetUnboundedStringWidth or name.GetStringWidth
-    local function update()
-        BG.Level(frame)
-        local who, what = BG.Split(title:GetText())
-        holder:SetShown(who ~= nil)
-        title:SetAlpha(who and 0 or 1)
-        if not who then return end
-        local last, edge = widestGap(frame, right)
-        local pad = GAP
-        -- Positions not known yet: the last view button and the settings button, as reported.
-        if not last then
-            last = lastView()
-            edge, pad = rightEdge(head, last, right)
-        end
-        holder:ClearAllPoints()
-        -- Baganator's buttons stand 2 above the window's edge: the plate hangs lower, inside the head.
-        holder:SetPoint("LEFT", last, "RIGHT", GAP, -5)
-        holder:SetPoint("RIGHT", edge, "LEFT", -pad, -5)
-        label:SetText(what)
-        name:SetText(who)
-        local from, to = last:GetRight(), edge:GetLeft()
-        local room = type(from) == "number" and type(to) == "number" and ns.IsPlain(from) and ns.IsPlain(to)
-            and to - pad - from - GAP
-        local size = NAME_MAX
-        name:SetFont(Theme.display, size, "")
-        while room and size > NAME_MIN do
-            local wide = measure(name)
-            if type(wide) ~= "number" or not ns.IsPlain(wide) or wide <= room then break end
-            size = size - 1
-            name:SetFont(Theme.display, size, "")
-        end
-    end
-    -- Baganator writes its title again whenever it shows a character: a frame of our own on the
-    -- title tells when the window opens or the title's size changes. No hook on Baganator's.
-    local watch = CreateFrame("Frame", nil, frame)
-    watch:SetPoint("TOPLEFT", title, "TOPLEFT", 0, 0)
-    watch:SetPoint("BOTTOMRIGHT", title, "BOTTOMRIGHT", 0, 0)
-    local function later() C_Timer.After(0, function() ns.Debug.Guard("Skin:Baganator:Title", update) end) end
-    watch:SetScript("OnShow", later)
-    watch:SetScript("OnSizeChanged", later)
-    p.Update = update
-    update()
-end
-
--- One of Baganator's windows.
+-- One of Baganator's windows. Bags, bank and guild bank have buttons in the head, so the name plate
+-- shows their title; the others get it at the left like every window of BoroUI.
+local HEAD_TAGS = { backpack = true, bank = true, guild = true }
 local function window(frame, tags)
-    local first = once(frame)
     local title = isWidget(frame.TitleContainer) and frame.TitleContainer.TitleText or frame.TitleText
-    if first then
+    local name, head
+    for tag in pairs(tags) do
+        name, head = name or WINDOW_NAME[tag], head or HEAD_TAGS[tag]
+    end
+    if once(frame) then
         emptyArt(frame)
-        CS.Once(title)
+        Skin.InkGold(frame)
+        if head then CS.Once(title) end
+        -- The lists of the currency panel and of the characters: heads in Blizzard's gold turn quiet.
+        PS.Rows(usable(frame.ScrollBox) and frame.ScrollBox or frame.scrollBox, Skin.InkGold, "Baganator")
     end
-    local name
-    for tag in pairs(tags) do name = name or WINDOW_NAME[tag] end
     CS.Window(frame, name)
-    if first then
-        if isWidget(title) then titles[frame] = title end
-    end
-    namePlate(frame)
+    if head then BG.HeadWindow(frame, title) end
+    unreported(frame)
     if not watchers[frame] then
-        local w = PS.Watcher("Baganator", paintTabs)
+        local w = PS.Watcher("Baganator", paint)
         watchers[frame] = w
         w.Attach(frame)
     end
@@ -309,33 +141,57 @@ local function dialog(frame)
     Parts.Ink(frame.text, "body", C.text)
 end
 
--- An item place: one quiet box; quality border and corner texts keep their colours.
 -- The bag places above the window stand on one tray: a frame of our own behind the row, from the
--- first place to the last. The places themselves are not touched.
+-- first place to the last. The places themselves are not touched. Baganator only hides the places when
+-- they are switched off, so the tray asks them.
 local trays = setmetatable({}, { __mode = "k" })  -- parent of the places -> tray
 function BG.Tray(parent) return trays[parent] end  -- tests
-local function bagPlace(button)
-    local parent = type(button.GetParent) == "function" and button:GetParent()
+local function bagPlace(place)
+    local parent = type(place.GetParent) == "function" and place:GetParent()
     if not isWidget(parent) then return end
     local tray = trays[parent]
     if not tray then
         tray = CreateFrame("Frame", nil, parent)
         tray:SetFrameLevel(math.max(0, (parent:GetFrameLevel() or 1)))
-        tray:SetPoint("TOPLEFT", button, "TOPLEFT", -4, 4)
+        tray:SetPoint("TOPLEFT", place, "TOPLEFT", -4, 4)
         Theme:Plate(tray, { radius = R.control, grad = Theme.grad.lift1, ring = C.hairStrong })
+        local places, asked = {}, false
+        tray.places = places
+        local function ask()
+            asked = false
+            local any = false
+            for _, p in ipairs(places) do any = any or p:IsShown() ~= false end
+            tray:SetShown(any)
+        end
+        function tray.Later()
+            if asked then return end
+            asked = true
+            C_Timer.After(0, ask)
+        end
         trays[parent] = tray
     end
-    tray:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 4, -2)
+    tray:SetPoint("BOTTOMRIGHT", place, "BOTTOMRIGHT", 4, -2)
+    tray.places[#tray.places + 1] = place
+    CS.Probe(place, tray.Later, tray.Later)
+    tray.Later()
 end
 
-local function itemButton(button, tags)
-    if not once(button) then return end
-    Skin.Hide(button.SlotBackground)
-    Skin.ItemSlot(button)
-    -- Baganator marks the bag places with a tag; items in the bags come without one.
-    for tag in pairs(tags or {}) do
-        if tag:lower():find("bag", 1, true) then return bagPlace(button) end
+-- An item place: one quiet box; quality border and corner texts keep their colours. Style "Plakat":
+-- no box, only a faint dark field.
+local function itemButton(place, tags)
+    if not once(place) then return end
+    Skin.Hide(place.SlotBackground)
+    if Theme:Poster() then
+        Skin.SlotArt(place, place)
+        local field = place:CreateTexture(nil, "BACKGROUND")
+        field:SetAllPoints(place)
+        field:SetColorTexture(C.pitch[1], C.pitch[2], C.pitch[3], 0.45)
+        extras[place] = field
+        return
     end
+    Skin.ItemSlot(place)
+    -- Baganator marks the bag places with a tag; items in the bags come without one.
+    if tags and tags.containerBag then ns.Combat:Defer(bagPlace, place) end
 end
 
 local function button(b)
@@ -345,8 +201,7 @@ local function button(b)
 end
 
 -- Symbol buttons: every one the same raised box with a clear edge, the symbol in soft ink, a light
--- field under the pointer.
-local VIEW = { bank = true, guild = true, guildBank = true, allCharacters = true }
+-- field under the pointer. Style "Plakat": the symbol alone.
 local function iconButton(b, tags)
     if seen[b] or not CS.Free(b) then return end
     seen[b] = true
@@ -355,29 +210,16 @@ local function iconButton(b, tags)
         local t = type(b[get]) == "function" and b[get](b)
         if CS.IsTexture(t) then t:SetAlpha(0) end
     end
-    extras[b] = Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift3, ring = C.ctlEdge, keepRing = true, inset = 1 })
+    if not Theme:Poster() then
+        extras[b] = Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift3, ring = C.ctlEdge, keepRing = true, inset = 1 })
+    end
     local h = type(b.GetHighlightTexture) == "function" and b:GetHighlightTexture()
     if CS.IsTexture(h) then Parts.Wash(h, 2) end
-    if CS.IsTexture(b.Icon) then Skin.Tint(b.Icon, C.inkSoft, true) end
-    -- Remember the buttons of the head, for the height of the rows and the room of the name.
-    local frame = type(b.GetParent) == "function" and b:GetParent()
-    if not isWidget(frame) then return end
-    local head = heads[frame] or { views = {}, all = {} }
-    heads[frame] = head
-    head.all[#head.all + 1] = b
-    if tags.customise then head.right = b end
-    for tag in pairs(tags) do
-        if VIEW[tag] then head.views[#head.views + 1] = b break end
+    -- The button "group by category" is drawn from two pictures.
+    for _, key in ipairs({ "Icon", "Icon2" }) do
+        if CS.IsTexture(b[key]) then Skin.Tint(b[key], C.inkSoft, true) end
     end
-    for _, view in ipairs(head.views) do follow(frame, view, head.right) end
-    if head.right then relevel(frame) end
-    -- The window is the parent or stands a few steps above it.
-    local win = frame
-    for _ = 1, 4 do
-        if not isWidget(win) then break end
-        if titles[win] then namePlate(win) break end
-        win = type(win.GetParent) == "function" and win:GetParent()
-    end
+    BG.HeadButton(b, tags)
 end
 
 local function editBox(box)
@@ -388,7 +230,7 @@ end
 
 local function tab(t)
     tabs[t] = "tab"
-    PS.Tab(t)
+    paintTab(t)
 end
 
 local function sideTab(t)
@@ -398,34 +240,39 @@ local function sideTab(t)
         if CS.IsTexture(h) then Parts.Wash(h, 2) end
         if CS.IsTexture(t.Icon) then ns.TexCoord(t.Icon, 0.08, 0.92, 0.08, 0.92) end
     end
-    CS.SideTab(t)
+    paintTab(t)
 end
 
-local function checkBox(cb)
-    if not once(cb) then return end
+function checkBox(cb)
+    if not CS.Free(cb) or not once(cb) then return end
     if type(cb.GetCheckedTexture) == "function" then Skin.CheckButton(cb) end
+end
+
+-- The face of a head in the category view. Style "Plakat": capitals by the font, the text is not changed.
+local function headFont(role, size, ink)
+    return Theme:Poster() and Skin.CapsFont(size, ink) or Theme:FontObject(role, ink)
 end
 
 -- Group names of the category view: ash, small; the player's own colours stay.
 local function categoryLabel(b)
     if type(b.SetNormalFontObject) ~= "function" then return end
-    b:SetNormalFontObject(Theme:FontObject("hint", "dim"))
-    if type(b.SetHighlightFontObject) == "function" then b:SetHighlightFontObject(Theme:FontObject("hint", "text")) end
+    b:SetNormalFontObject(headFont("hint", 11, "dim"))
+    if type(b.SetHighlightFontObject) == "function" then b:SetHighlightFontObject(headFont("hint", 11, "text")) end
 end
 
 -- A section head of the category view: heading face on a dark band as wide as the bag, over the
--- hairline every BoroUI head has.
+-- hairline every BoroUI head has. Style "Plakat": the hairline alone.
 local function sectionHeader(b)
     if type(b.SetNormalFontObject) == "function" then
-        b:SetNormalFontObject(Theme:FontObject("headline", "text"))
+        b:SetNormalFontObject(headFont("headline", 15, "text"))
         if type(b.SetHighlightFontObject) == "function" then
-            b:SetHighlightFontObject(Theme:FontObject("headline", "lite"))
+            b:SetHighlightFontObject(headFont("headline", 15, "lite"))
         end
     end
     if CS.IsTexture(b.arrow) then Skin.Tint(b.arrow, C.dim, true) end
     if extras[b] or type(b.CreateTexture) ~= "function" then return end
     local band, mark = b:CreateTexture(nil, "BACKGROUND"), b:CreateTexture(nil, "ARTWORK")
-    band:SetColorTexture(C.pitch[1], C.pitch[2], C.pitch[3], 0.42)
+    band:SetColorTexture(C.pitch[1], C.pitch[2], C.pitch[3], Theme:Poster() and 0 or 0.42)
     local wide = type(b.GetParent) == "function" and b:GetParent()
     wide = usable(wide) and wide or b
     band:SetPoint("TOP", b, "TOP", 0, 2)
@@ -481,7 +328,7 @@ local HANDLERS = {
     SearchBox = editBox, EditBox = editBox, TabButton = tab, TopTabButton = tab, SideTabButton = sideTab,
     TrimScrollBar = function(bar) Parts.ScrollBar(bar) end, InsetFrame = inset,
     CategoryLabel = categoryLabel, CategorySectionHeader = sectionHeader, Divider = divider,
-    Dropdown = function(dd) Parts.Dropdown(dd) end, DropDownWithPopout = function(dd) Parts.Dropdown(dd) end,
+    Dropdown = function(dd) Parts.Dropdown(dd) end,
     CheckBox = checkBox, Slider = slider,
     CornerWidget = cornerWidget,
 }

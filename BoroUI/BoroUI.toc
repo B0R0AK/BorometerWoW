@@ -140,6 +140,7 @@ Skins\Talents.lua
 Skins\TalentData.lua
 Skins\TalentBuild.lua
 Skins\TalentOverview.lua
+Skins\BaganatorHead.lua
 Skins\Baganator.lua
 Skins\AuctionParts.lua
 Skins\SpellBook.lua

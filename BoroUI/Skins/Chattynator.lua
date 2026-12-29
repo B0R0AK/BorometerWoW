@@ -25,19 +25,6 @@ local edit                                          -- parts of the input
 local function cfg() return ns.Config:Get("chatskin") end
 -- Style "Plakat": no plates, tab names in capitals, a gold line under the chosen one.
 local function poster() return cfg().tabStyle == "poster" end
-local capsFonts = {}
-local function capsFont(ink)
-    local f = capsFonts[ink]
-    if not f then
-        f = CreateFont("BoroUIChatCaps_" .. ink)
-        f:SetFont(Theme.caps, 13, "")
-        f:SetTextColor(C[ink][1], C[ink][2], C[ink][3], 1)
-        f:SetShadowColor(0, 0, 0, 1)
-        f:SetShadowOffset(1, -1)
-        capsFonts[ink] = f
-    end
-    return f
-end
 local plates = setmetatable({}, { __mode = "k" })   -- symbol button -> its plate
 local function usable(f)
     return isWidget(f) and not (type(f.IsForbidden) == "function" and f:IsForbidden())
@@ -89,7 +76,7 @@ local function paintTab(tab)
     t.mark:SetShown(on)
     t.chosen, t.bare = on, bare
     if type(tab.SetNormalFontObject) == "function" then
-        local function font(ink) return bare and capsFont(ink) or PS.FontCopy("GameFontNormalSmall", ink) end
+        local function font(ink) return bare and Skin.CapsFont(13, ink) or PS.FontCopy("GameFontNormalSmall", ink) end
         tab:SetNormalFontObject(font(on and (bare and "text" or "lite") or (bare and "dim" or "inkSoft")))
         if type(tab.SetHighlightFontObject) == "function" then tab:SetHighlightFontObject(font(bare and "text" or "lite")) end
     end

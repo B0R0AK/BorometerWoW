@@ -427,20 +427,35 @@ function Skin.Strip(owner)
 end
 
 -- Item slots: slot art off, a dark mark, cropped icon.
+-- Style "Plakat": a font object of the capitals face for buttons that carry their own text.
+local capsFonts = {}
+function Skin.CapsFont(size, ink)
+    local key = size .. ink
+    local f = capsFonts[key]
+    if not f then
+        f = CreateFont("BoroUICaps_" .. size .. "_" .. ink)
+        f:SetFont(Theme.caps, size, "")
+        f:SetTextColor(C[ink][1], C[ink][2], C[ink][3], 1)
+        f:SetShadowColor(0, 0, 0, 1)
+        f:SetShadowOffset(1, -1)
+        capsFonts[key] = f
+    end
+    return f
+end
+
 -- Plates are kept by button so skins can colour the ring later.
 Skin.slotPlates = setmetatable({}, { __mode = "k" })
 
--- `square`: the symbol, when the button is wider than it (a reward with its name beside the symbol).
-function Skin.ItemSlot(button, square)
-    if not Skin.Once(button) then return end
+-- Blizzard's slot art goes, the symbol is cropped, the quality frame becomes a stroke. Regions only:
+-- safe on protected buttons. `place`: the region the stroke stands in.
+function Skin.SlotArt(button, place)
     local name = button:GetName()
     if type(name) == "string" then Skin.Hide(_G[name .. "Frame"]) end
     if isWidget(button.BorderFrame) then button.BorderFrame:SetAlpha(0) end
     if type(button.GetNormalTexture) == "function" then Skin.Hide(button:GetNormalTexture()) end
-    local place = square or button
     local icon = isWidget(button.icon) and button.icon or button.Icon
     if isWidget(icon) then ns.TexCoord(icon, 0.08, 0.92, 0.08, 0.92) end
-    -- Blizzard's quality frame becomes the stroke: it keeps colouring, showing and hiding it;
+    -- Blizzard keeps colouring, showing and hiding its quality frame;
     -- only its place and the piece of the picture it shows (the frame's lower edge) are ours.
     local border = button.IconBorder
     if Skin.QualityAsStroke() and isWidget(border) and type(border.ClearAllPoints) == "function" then
@@ -450,6 +465,13 @@ function Skin.ItemSlot(button, square)
         border:SetHeight(3)
         ns.TexCoord(border, 0.3, 0.7, 0.95, 0.98)
     end
+end
+
+-- `square`: the symbol, when the button is wider than it (a reward with its name beside the symbol).
+function Skin.ItemSlot(button, square)
+    if not Skin.Once(button) then return end
+    local place = square or button
+    Skin.SlotArt(button, place)
     -- With `square` the button has a box of its own; the slot lies above it.
     local plate = Theme:Plate(button, { anchor = place, base = square and 4, fill = C.pitch, ring = C.hairStrong,
         inset = -1, keepRing = true })
