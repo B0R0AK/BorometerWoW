@@ -25,9 +25,10 @@ DMS.POSTER = {
 
 -- Choosing the design keeps the settings it replaces (`before`); leaving it puts them back.
 function DMS.IsPoster() return cfg().before ~= nil end
-function DMS.SetPoster(on)
-    local o = cfg()
-    if on == DMS.IsPoster() then return end
+-- o: other meter settings than those in use (base profile "Plakat").
+function DMS.SetPoster(on, o)
+    o = o or cfg()
+    if on == (o.before ~= nil) then return end
     local before = o.before or {}
     for k, v in pairs(DMS.POSTER) do
         if on then before[k], o[k] = ns.Copy(o[k]), ns.Copy(v) else o[k] = before[k] end
