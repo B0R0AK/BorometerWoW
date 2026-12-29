@@ -1628,3 +1628,14 @@ Belegt in den API-Dokus beider Clients: `UnitHealthPercent(unit, usePredicted, c
 4. Heilung, Schild, Heilabsorption, Aggro, Mauszeiger, Ziel und entfernbarer Debuff an Gruppe und Raid.
 5. Raid-Stufe auf „Plakat“ mit 20 und 40 Spielern (auch Vorschau): Namen lesbar, Ecken glatt, Block am selben Platz; `/boro perf` gegen „Flach“ vergleichen.
 6. Gruppe Liste und Kacheln, Raid-Design „Standard“, „Flach“, „Plakat“ mehrfach wechseln: nichts vom alten bleibt. Spieler kommt im Kampf in den Raid: seine Kachel ist schräg.
+## Fensterstil „Plakat“ (`Media/Banner.lua`, 29.12.2026): im Spiel prüfen
+
+### Offen / im Spiel prüfen
+Annahmen, nur im Testgerüst geprüft: (1) Eine Textur mit den Ankern TOPLEFT (Fenster) und RIGHT (Titel) und fester Höhe behält ihre Oberkante. (2) Eine Textur ohne Bild taugt als Anker. (3) `CLAMP` setzt die volle Seite der Maske über die ganze Fahne fort.
+1. „Aussehen → Stil der Fenster → Plakat“, neu laden: Fahne endet kurz nach dem Titel, Schräge glatt, Goldkante gleichmäßig dünn, bei Skalierung 0,65 und 1,0.
+2. Blizzards Fenster (Charakter, Händler, Post, Bank, Berufe, Gruppensuche, Weltkarte, Abklingzeiten): Fahne so lang wie der Titel. Setzt Blizzard dem Titel eine feste Breite, wird sie zu lang.
+3. Reiter im Kopf (Charakterfenster, Gruppensuche): Pillen stehen neben der Fahne, nicht darauf. Titel wechselt mit dem Reiter, die Fahne folgt.
+4. Schmale Fenster mit langem Titel (Taschen): Fahne läuft nicht unter den Schließen-Knopf.
+5. Einstellungen: Titel, Untertitel, Zurücksetzen und Suche überlappen nicht, auch im schmalen Fenster; große Zahlen der Regler passen in ihre Spalte.
+6. Abschnitte ohne Kästen: Text auf der Fensterfläche bleibt lesbar (Questtext, Post, Listen), auch bei verringerter Deckkraft.
+7. Zurück auf „Wie bisher“, neu laden: alles wie vorher. `/console taintLog 1`, Fenster auch im Kampf öffnen, danach nach „BoroUI“ suchen.

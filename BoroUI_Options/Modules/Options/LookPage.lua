@@ -82,6 +82,10 @@ local function theme(s, f, changed)
     for _, e in ipairs(Look.SURFACES) do surfaces[#surfaces + 1] = { e[1], e[2] } end
     s.row("Farbthema", UI.Choice(f, surfaces, cfgGet("surface"), cfgSet("surface"), changed))
     s.note("Die Grundfarbe aller Flächen. Schrift und Akzentfarbe bleiben.")
+    s.row("Stil der Fenster", UI.Choice(f, { { "plain", "Wie bisher" }, { "poster", "Plakat" } }, cfgGet("windows"),
+        cfgSet("windows"), changed))
+    s.note("„Plakat“: Der Titel steht in Großbuchstaben auf einer schräg geschnittenen Fahne, feine Linien ersetzen "
+        .. "Rahmen und Kästen, Zahlen sind größer. Gilt für BoroUIs Fenster und Blizzards Fenster mit BoroUI-Skin.")
     s.more(true)
     -- With a backup, and also what no row shows.
     P.reset = s.action("Auf Vorgabe zurücksetzen", 200, "Schriften, Kontur, Akzentfarbe und Flächen gehen auf BoroUIs Vorgabe zurück.", function()

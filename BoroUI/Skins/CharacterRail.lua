@@ -42,7 +42,11 @@ local function ownTitle(holder, win, room, bare)
     -- bare: the pills fill the whole head, no title at all.
     if isWidget(theirs) then theirs:SetAlpha((room or bare) and 0 or 1) end
     if own then own.frame:SetShown(room ~= nil) end
-    if not room then return end
+    local head = CS.Card(win) and CS.Card(win).head
+    if not room then
+        if head then head:Follow(not bare and isWidget(theirs) and theirs or nil) end
+        return
+    end
     if not own then
         own = { frame = CreateFrame("Frame", nil, win) }
         own.frame:SetSize(1, 1)
@@ -56,6 +60,7 @@ local function ownTitle(holder, win, room, bare)
     local entry = CS.Card(win) and CS.Card(win).entry
     if entry then entry.title = own.text end  -- the title size of the page "Fenster" goes to this one
     Skin.TitleFont(own.text, entry)
+    if head then head:Follow(own.text) end
     -- With rank or title if that fits, else the bare name, cut off at the first pill.
     own.text:SetWidth(0)
     own.text:SetText(UnitPVPName("player"))
@@ -91,9 +96,10 @@ local function words(holder, win, mode, tight)
         end
     end
     -- Measured with the window, never with Blizzard's title: that one changes from page to page.
-    local room = pill and plain(win:GetWidth(), 631) - CLOSE - total - TITLE_X - TITLE_GAP or nil
+    local gap = math.max(TITLE_GAP, Theme:BannerRoom(ROW_H) + 4)
+    local room = pill and plain(win:GetWidth(), 631) - CLOSE - total - TITLE_X - gap or nil
     if tight then
-        if room + TITLE_GAP + 8 < 0 then return false end  -- they may start 6 from the left edge
+        if room + gap + 8 < 0 then return false end  -- they may start 6 from the left edge
         room = nil
     elseif room and room < NAME_MIN then
         return false

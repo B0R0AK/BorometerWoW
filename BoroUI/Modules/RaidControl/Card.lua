@@ -137,6 +137,7 @@ function Card.Build(button, onToggle)
     local y = PAD
     card.title = Theme:Text(card, nil, C.dim, "labelBold")
     card.title:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -y - 2)
+    Theme:Banner(card, card, PAD + 20, card.title, PAD)
     card.count = Theme:Display(card, "headline", C.gold)   -- a number: gold
     card.count:SetPoint("TOPRIGHT", card, "TOPRIGHT", -PAD, -y)
     y = y + 16 + 10

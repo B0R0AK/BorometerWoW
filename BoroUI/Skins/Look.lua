@@ -54,7 +54,7 @@ function Skin.TitleFont(title, entry)
     local size = entry and Skin.LookValue(entry.name, "titleSize") or 17
     size = math.min(size, Skin.titleCap[title] or size)
     Skin.Font(title, "section", C.text)
-    if type(title.SetFont) == "function" then title:SetFont(Theme.display, size, Theme:Flags("")) end
+    if type(title.SetFont) == "function" then title:SetFont(Theme.roles.section[1], size, Theme:Flags("")) end
 end
 
 -- Contrast "high": pitch instead of the lift gradient, the stronger ring.

@@ -288,6 +288,8 @@ function GF.Paint()
         if isWidget(page) and (not painted[page] or shown(page)) then
             painted[page] = true
             e[2](page, o.entry)
+            local title = shown(page) and isWidget(page.TitleContainer) and page.TitleContainer.TitleText
+            if isWidget(title) then o.head:Follow(title) end
         end
     end
     Parts.PaintInks()

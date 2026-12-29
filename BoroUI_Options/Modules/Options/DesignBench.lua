@@ -13,7 +13,7 @@ function K.Pills(parent, list, choose, x, y, after)
     local pills, at = {}, 0
     for i, e in ipairs(list) do
         local b = K.Pill(parent, e[2], function() choose(e[1]) end)
-        if after then b:SetPoint("LEFT", after, "RIGHT", 18 + at, 3) else b:SetPoint("TOPLEFT", x + at, y) end
+        if after then b:SetPoint("LEFT", after, "RIGHT", 18 + Theme:BannerRoom(46) + at, 3) else b:SetPoint("TOPLEFT", x + at, y) end
         b.key = e[1]
         at = at + b.natural + 6
         pills[i] = b
@@ -293,7 +293,7 @@ function K.Bench(D, o)
     B.list = list
     list:SetPoint("TOPLEFT", PAD, -TOP)
     list:SetSize(LIST_W, o.height + 44)
-    list.card = Theme:Plate(list, { radius = Theme.radius.nest, fill = C.pitch, alpha = 0.42, ring = false })
+    list.card = Theme:Plate(list, { radius = Theme.radius.nest, fill = C.pitch, alpha = 0.42, ring = false, section = true })
     UI.FieldHead(list, "Teile"):SetPoint("TOPLEFT", 10, -8)
     for i, el in ipairs(o.parts) do
         local r = K.ListRow(list, { height = 22, hover = true, tip = true, onDot = function() D.ToggleShown(el.key) end })
@@ -316,7 +316,7 @@ function K.Bench(D, o)
     B.card = card
     card:SetPoint("TOPLEFT", X0 + CANVAS_W + 12, -TOP)
     card:SetSize(CARD_W, o.height + 44)
-    Theme:Plate(card, { radius = Theme.radius.nest, fill = C.pitch, alpha = 0.42, ring = false })
+    Theme:Plate(card, { radius = Theme.radius.nest, fill = C.pitch, alpha = 0.42, ring = false, section = true })
     B.flow = K.Flow(card, CARD_PAD, -14)
     B.title = UI.FieldHead(card, "Element")
     B.flow.Row(36, { B.title })

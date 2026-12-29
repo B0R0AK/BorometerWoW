@@ -130,6 +130,9 @@ for _, r in ipairs({ 14, 26 }) do
 end
 -- A full circle (Theme:Plate with round = true): one stretched picture, no margin.
 Theme.shape.round = { fill = MEDIA .. "disc.tga", ring = MEDIA .. "disc-ring.tga" }
+-- The banner under a window's title (Media/Banner.lua): room right of the title, how far the end leans
+-- (in heights; the lean of the pictures, tools/gen-media.py), width of the gold edge.
+Theme.banner = { pad = 14, lean = 0.36, edge = 2, cut = MEDIA .. "uf-cut-%s-64.tga" }
 Theme.shadow = { file = MEDIA .. "shadow.tga", margin = 24 }
 -- Minimap shapes: the mask texture, and for the round map its fill and ring. "rounded" (a square
 -- with a slight radius) is the mask of the cooldown icons.

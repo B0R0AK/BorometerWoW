@@ -67,6 +67,16 @@ function LP.Build(parent, width, height)
     pv.title = top:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     pv.title:SetPoint("TOPLEFT", 16, -14)
     pv.title:SetText("BoroUI")
+    -- The banner of the window style "Plakat", one per corner style.
+    for k, v in pairs(pv.variants) do
+        local saved = Theme.look
+        Theme.look = { alpha = 1, corners = k, rings = true, poster = true }
+        v.banner = CreateFrame("Frame", nil, v)
+        v.banner:SetAllPoints(v)
+        v.head = Theme:Band(v.banner, v, 40)
+        v.head:Follow(pv.title)
+        Theme.look = saved
+    end
     pv.text = top:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     pv.text:SetPoint("TOPLEFT", 16, -46)
     pv.text:SetPoint("RIGHT", pv, "RIGHT", -16, 0)
@@ -94,10 +104,17 @@ function LP.Build(parent, width, height)
         local rp = Look.AccentRamp(o.accent)
         local corners = self.variants[o.corners] and o.corners or "round"
         local alpha = math.max(0.4, math.min(1, tonumber(o.alpha) or 1))
-        local rings = o.rings ~= false
+        local poster = o.windows == "poster"
+        local rings = o.rings ~= false and not poster
+        self.title:SetText(poster and "BOROUI" or "BoroUI")
+        self.title:ClearAllPoints()
+        if poster then self.title:SetPoint("LEFT", self, "TOPLEFT", 16, -20)
+        else self.title:SetPoint("TOPLEFT", 16, -14) end
         self.shown = corners
         for k, v in pairs(self.variants) do
             v:SetShown(k == corners)
+            v.banner:SetShown(poster)
+            v.head.edge:SetVertexColor(rp[2][1], rp[2][2], rp[2][3], 1)
             for _, p in ipairs(v.plates) do p.fill:SetAlpha(alpha) end
             for _, t in ipairs(v.card.ring or {}) do t:SetShown(rings) end
             fill(v.hot, { rp[1], rp[5] })

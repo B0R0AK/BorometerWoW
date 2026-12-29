@@ -14,6 +14,7 @@ ns.Config:Register("look", {
     alpha = 1,              -- opacity of surfaces (0.4 .. 1)
     corners = "round",      -- round | soft | square
     rings = true,           -- hairline rings around surfaces
+    windows = "plain",      -- windows: plain | poster (title on a slanted banner, hairlines instead of boxes)
     grain = false,          -- fine metal grain on the large surfaces
     sharp = false,          -- test: corners from pictures four times as large, drawn scaled down
     outline = "role",       -- text outline: role (Borometer's design) | a key of Look.OUTLINE_LIST
@@ -353,6 +354,10 @@ function Look:Apply()
         r[2] = r[2] * scale
     end
 
+    -- Heads of the window style "Plakat": in capitals.
+    local poster = o.windows == "poster"
+    Theme.roles.section[1] = poster and Theme.caps or Theme.display
+
     -- Outline: every role takes the chosen flags; direct SetFont calls ask Theme:Flags.
     Look.MigrateOutline(o)
     local spec = OUTLINE[o.outline]
@@ -391,6 +396,7 @@ function Look:Apply()
         rings = o.rings ~= false,
         grain = o.grain == true,
         sharp = o.sharp == true,
+        poster = poster,
     }
     -- What is in use now: the settings page compares with it ("waits for /reload").
     Look.inUse = {}

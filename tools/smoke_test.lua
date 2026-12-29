@@ -40431,4 +40431,175 @@ do
     end)
 end
 
+-- Window style "Plakat" (look.windows = "poster", Media/Banner.lua) -----------------------------------
+do
+    local Theme, Look, Skin, C = ns.Theme, ns.Look, ns.Skin, ns.Theme.color
+    -- Runs fn as after a /reload with this window style, then goes back to the old one.
+    local function style(name, fn)
+        local o = ns.Config:Get("look")
+        o.windows = name
+        Look:_Reset()
+        Look:Apply()
+        local ok, err = pcall(fn)
+        o.windows = "plain"
+        Look:_Reset()
+        Look:Apply()
+        assert(ok, err)
+    end
+    local function count(set)
+        local n = 0
+        for _ in pairs(set or {}) do n = n + 1 end
+        return n
+    end
+    -- A skinned window of Blizzard's with a title.
+    local function skinned(name)
+        local f = CreateFrame("Frame", name)
+        f.TitleText = f:CreateFontString()
+        Skin.current = name
+        Skin.Window(f)
+        Skin.current = nil
+        return f, Skin.WindowEntry(name)
+    end
+    -- What a head draws, as text.
+    local function look(head)
+        local out = {}
+        for _, t in ipairs(head.parts) do
+            out[#out + 1] = ("%s %s %s %d %.2f"):format(tostring(t.texture), tostring(t.shown), tostring(t.h), count(t.masks), t.vcolor[4])
+        end
+        return table.concat(out, "|")
+    end
+    local function follows(head, title, name)
+        assert(head and head.flag and head.title == title, name .. ": a banner")
+        local p = head.flag.points
+        assert(#p == 2 and p[1][2] == head.anchor and p[2][1] == "RIGHT" and p[2][2] == title and p[2][3] == "RIGHT", name .. ": ends at its title")
+        assert(math.abs(p[2][4] - (Theme.banner.pad + head.height * Theme.banner.lean)) < 1e-6, name .. ": with room for the slant")
+        assert(head.edge.shown and head.edge.vcolor[1] == C.gold[1] and count(head.edge.masks) == 2, name .. ": gold edge, cut on both sides")
+        assert(count(head.parts[1].masks) == 1 and head.parts[1].vcolor[1] == C.pitch[1], name .. ": dark and cut")
+        assert(title.font[1] == Theme.caps, name .. ": capitals by the font")
+    end
+
+    test("window style: plain is the default and draws no banner; poster gives skinned windows one, and plain again leaves nothing", function()
+        assert(ns.Config:Defaults("look").windows == "plain" and not Theme:Poster() and Theme:BannerRoom(40) == 0, "only by choice")
+        local _, before = skinned("BorometerBannerPlain")
+        assert(not before.head.flag and before.title.font[1] == Theme.display and before.plate.ringOn, "as before")
+        style("poster", function()
+            local f, e = skinned("BorometerBannerPoster")
+            follows(e.head, f.TitleText, "window")
+            assert(f.TitleText.text == nil, "the title's text is not touched")
+            assert(e.head.parts[3].shown == false and e.head.line.points[1][2] == f, "no band on the right, the hairline runs across")
+            assert(not e.plate.ringOn, "no frame around the window")
+            e.plate:SetRing(C.gold)
+            assert(e.plate.ringOn, "but a colour the player picked for it")
+            Skin.ApplyWindowLook(e)
+            assert(f.TitleText.font[1] == Theme.caps, "kept by a repaint")
+            local win = CreateFrame("Frame")
+            win.TitleText = win:CreateFontString()
+            local card = ns.CharacterSkin.Window(win, "BorometerBannerCard")
+            follows(card.head, win.TitleText, "card")
+            local at = card.head.flag.points
+            ns.CharacterSkin.Window(win, "BorometerBannerCard")
+            assert(card.head.flag.points == at, "a repaint moves nothing")
+            card.head:Follow(nil)
+            assert(not card.head.edge.shown and not card.head.parts[1].shown and card.head.line.shown ~= false, "without a title only the hairline stays")
+            -- A box inside a window: a hairline above it, no fill.
+            local field = Skin.Field(CreateFrame("Frame"))
+            assert(#field.ring == 1 and field.gradLo == nil and field.flat.a == 0, "a line instead of a box")
+            assert(Theme:Band(CreateFrame("Frame"), CreateFrame("Frame"), 25).flag == nil, "a head whose title stays elsewhere keeps the band")
+        end)
+        local f, after = skinned("BorometerBannerAfter")
+        assert(look(after.head) == look(before.head) and not after.head.flag and after.plate.ringOn, "the old head again")
+        assert(f.TitleText.font[1] == Theme.display and Theme.roles.section[1] == Theme.display, "the old font")
+        assert(Skin.Field(CreateFrame("Frame")).ring == nil, "the old field")
+    end)
+
+    test("window style: BoroUI's dialogs and large slider numbers", function()
+        local UI = ns.UI
+        local function slider()
+            local st = UI.Stepper(CreateFrame("Frame"), function() return 0.5 end, function() end, 0, 1, 0.05, Theme.Pct)
+            return st
+        end
+        local small, plain = slider().value.font[2], UI.Dialog("Fenster", "Text", 400, 200, true)
+        assert(plain.banner == nil and plain.titleText.font[1] == Theme.display, "plain")
+        style("poster", function()
+            local d = UI.Dialog("Fenster", "Text", 400, 200, true)
+            follows(d.banner, d.titleText, "dialog")
+            local s = slider()
+            assert(s.value.font[2] > small and s.value.font[1] == Theme.caps, "large number")
+            s:SetEnabled(false)
+            assert(s.value.font[2] > small and s.value.tc[1] == C.dimmer[1], "also while disabled")
+            local typed = UI.Stepper(CreateFrame("Frame"), function() return 5 end, function() end, 0, 9, 1, Theme.Px, nil, { edit = true })
+            assert(typed.input.font[2] > small, "also in a field")
+        end)
+        assert(slider().value.font[2] == small, "small again")
+    end)
+
+    test("window style: the settings window and every page are built with banner, and plain again without", function()
+        local St = ns.Settings
+        local old = {}  -- a few pages (meter) keep their own frame; they are not built again
+        -- Forgets the built window, as a /reload does.
+        local function fresh()
+            if BorometerSettings then BorometerSettings:Hide() end
+            for _, p in ipairs(St.PAGES) do if not p.header then old[p[1]] = St.Page(p[1]) end end
+            local seen = 0
+            for _, fn in ipairs({ St.Fit, St.Page }) do
+                for i = 1, 60 do
+                    local name, v = debug.getupvalue(fn, i)
+                    if name == "frame" then debug.setupvalue(fn, i, nil) seen = seen + 1 end
+                    if name == "built" then wipe(v) seen = seen + 1 end
+                end
+            end
+            assert(seen == 2, "window and pages")
+        end
+        local function all(check)
+            local n = 0
+            for _, p in ipairs(St.PAGES) do
+                if not p.header and not (p.hide and p.hide()) then
+                    St:Open(p[1])
+                    local f = St.EnsurePage(p)
+                    if f and f.flat and f ~= old[p[1]] then
+                        f.Refresh(f)
+                        check(f, p[1])
+                        n = n + 1
+                    end
+                end
+            end
+            assert(n > 10, "pages: " .. n)
+        end
+        fresh()
+        style("poster", function()
+            all(function(f, key) follows(f.head.banner, f.head.title, key) end)
+            local f = St.Page("look")
+            assert(f.sections[1].card and f.head.preview, "the look page")
+        end)
+        fresh()
+        all(function(f, key) assert(f.head.banner == nil and f.head.title.font[1] == Theme.display, key .. ": as before") end)
+        BorometerSettings:Hide()
+    end)
+
+    test("window style: the row on the look page waits for a reload, the sample shows the banner at once", function()
+        local o = ns.Config:Get("look")
+        local pv = ns.LookPreview.Build(CreateFrame("Frame"), 300, 140)
+        pv:Refresh(o)
+        assert(not pv.variants.round.banner.shown and pv.title.text == "BoroUI", "plain")
+        o.windows = "poster"
+        assert(ns.LookPage.Pending(), "waits for /reload")
+        pv:Refresh(o)
+        local v = pv.variants.round
+        assert(v.banner.shown and v.head.title == pv.title and v.head.edge.shown and pv.title.text == "BOROUI", "the banner")
+        assert(v.card.ring[1].shown == false, "no frame")
+        o.windows = "plain"
+        pv:Refresh(o)
+        assert(not v.banner.shown and v.card.ring[1].shown and pv.title.points[1][1] == "TOPLEFT", "and gone")
+        ns.Settings:Open("look")
+        local row
+        for _, c in ipairs(ns.Settings.Page("look").cells) do if c.name == ns.L("Stil der Fenster") then row = c.control end end
+        assert(row, "the row")
+        row.items[2].scripts.OnClick(row.items[2])
+        assert(o.windows == "poster", "picked")
+        row.items[1].scripts.OnClick(row.items[1])
+        assert(o.windows == "plain" and not ns.LookPage.Pending(), "and back")
+        BorometerSettings:Hide()
+    end)
+end
+
 print(("OK %d tests"):format(passed))

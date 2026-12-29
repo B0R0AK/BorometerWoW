@@ -70,7 +70,7 @@ function Theme:RefreshPixelLines()
     end
 end
 
-local function lineRing(owner, anchor, layer, sublevel)
+local function lineRing(owner, anchor, layer, sublevel, topOnly)
     local lines = {}
     local function line(p1, p2, horizontal)
         local t = owner:CreateTexture(nil, layer, nil, sublevel)
@@ -81,13 +81,15 @@ local function lineRing(owner, anchor, layer, sublevel)
         lines[#lines + 1] = t
     end
     line("TOPLEFT", "TOPRIGHT", true)
+    if topOnly then return lines end
     line("BOTTOMLEFT", "BOTTOMRIGHT", true)
     line("TOPLEFT", "BOTTOMLEFT", false)
     line("TOPRIGHT", "BOTTOMRIGHT", false)
     return lines
 end
 
--- opts: fill, ring, radius, shadow and the region to cover.
+-- opts: fill, ring, radius, shadow and the region to cover. section = true: a box inside a window; in the
+-- window style "Plakat" only a hairline above it is left.
 function Theme:Plate(owner, opts)
     opts = opts or {}
     local anchor, inset = opts.anchor or owner, opts.inset or 0
@@ -97,6 +99,12 @@ function Theme:Plate(owner, opts)
     local radius = opts.radius or 0
     -- Quiet rings: small plates draw no ring at rest.
     local quiet = radius < (self.radius and self.radius.popover or 9) and not opts.keepRing
+    local section = opts.section and self:Poster()
+    -- "Plakat": the card of a window shows its ring only in a colour the player chose.
+    if self:Poster() and radius == self.radius.surface and opts.grad == self.grad.lift1 and not opts.round then
+        quiet = not opts.keepRing
+    end
+    if section then quiet = false end
     if look and look.corners == "square" then radius = 0
     elseif look and look.corners == "soft" and radius > 5 then radius = 5 end
     local ringOpt = opts.ring
@@ -138,7 +146,7 @@ function Theme:Plate(owner, opts)
     p.fill = fill
     -- Grain (Media/Look.lua, off by default): on windows and cards only. It shares the ring's
     -- sublevel and stays inside the rounded corners, so the two never overlap.
-    if look and look.grain and opts.grain ~= false and (opts.radius or 0) >= self.radius.popover then
+    if look and look.grain and opts.grain ~= false and not section and (opts.radius or 0) >= self.radius.popover then
         local g = owner:CreateTexture(nil, layer, nil, SUB.ring + base)
         g:SetTexture(self.grain, "REPEAT", "REPEAT")
         g:SetHorizTile(true)
@@ -148,9 +156,12 @@ function Theme:Plate(owner, opts)
         g:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", -d, d)
         p.grain = g
     end
-    p:SetFill(opts.grad or opts.fill or self.color.comb, opts.alpha)
+    p:SetFill(opts.grad or opts.fill or self.color.comb, section and 0 or opts.alpha)
 
-    if ringOpt ~= false then
+    if section then
+        p.ring = lineRing(owner, fill, layer, SUB.ring + base, true)
+        p:SetRing(self.color.hairStrong)
+    elseif ringOpt ~= false then
         if shape then
             local ring = owner:CreateTexture(nil, layer, nil, SUB.ring + base)
             if shape.margin then sliced(ring, shape.ring, shape.margin, k) else ring:SetTexture(shape.ring) end
@@ -254,6 +265,7 @@ end
 -- The head band of every window: a dark strip across the top of `anchor`, a hairline under it.
 -- Its pieces lie side by side (two round corners cut from the plate's shape, plain blocks between and
 -- under them), so the see-through dark is even and no clipping frame is needed.
+-- band:Follow(title) makes it a banner in the window style "Plakat" (Media/Banner.lua).
 -- `lineOwner` (optional): the frame that carries the hairline, when the band can be hidden without it.
 local BAND_ALPHA, SHAPE_PX = 0.62, 32  -- SHAPE_PX: side of the shape pictures (tools/gen-media.py)
 function Theme:Band(owner, anchor, height, lineOwner)
@@ -264,7 +276,7 @@ function Theme:Band(owner, anchor, height, lineOwner)
     local shape = self.shape[radius]
     local m = shape and shape.margin or 0
     local c, a = self.color.pitch, BAND_ALPHA * (look and look.alpha or 1)
-    local band = { parts = {}, height = height }
+    local band = setmetatable({ parts = {}, height = height, margin = m, owner = owner, anchor = anchor }, self.Head)
     local function piece(file)
         local t = owner:CreateTexture(nil, "BACKGROUND", nil, -4)  -- above the plate's fill, ring and light edge
         t:SetTexture(file or self.bar)

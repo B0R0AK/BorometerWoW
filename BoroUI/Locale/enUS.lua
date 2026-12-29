@@ -4260,3 +4260,7 @@ T["Im Design „Plakat“ folgt der Kraftbalken der Schräge des Lebensbalkens: 
 T["Design „Plakat“: Zaubername und Restzeit haben feste Plätze. Größe, Schrift und Farbe gelten auch hier."] = "Design “Poster”: spell name and time left have fixed places. Size, font and colour hold here too."
 T["Elite"] = "Elite"
 T["Selten"] = "Rare"
+-- Window style "Plakat"
+T["Stil der Fenster"] = "Window style"
+T["Wie bisher"] = "As before"
+T["„Plakat“: Der Titel steht in Großbuchstaben auf einer schräg geschnittenen Fahne, feine Linien ersetzen Rahmen und Kästen, Zahlen sind größer. Gilt für BoroUIs Fenster und Blizzards Fenster mit BoroUI-Skin."] = "“Poster”: the title stands in capitals on a banner cut at a slant, fine lines replace frames and boxes, numbers are larger. Holds for BoroUI's windows and Blizzard's windows with BoroUI's skin."

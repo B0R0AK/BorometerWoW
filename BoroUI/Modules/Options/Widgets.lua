@@ -353,6 +353,7 @@ function UI.Stepper(parent, get, set, min, max, step, fmt, onChange, opts)
     local row = CreateFrame("Frame", nil, parent)
     row:SetSize(opts and opts.edit and 132 or 120, 24)
     local value
+    local role = Theme:Poster() and "section" or "labelBold"  -- "Plakat": large numbers
     -- by: a finer step than the row's own (the mouse wheel with Shift). session: see Undo.lua.
     local function commit(v, by, session)
         by = by or step
@@ -377,7 +378,8 @@ function UI.Stepper(parent, get, set, min, max, step, fmt, onChange, opts)
         box:SetPoint("CENTER")
         box:SetJustifyH("CENTER")
         box:SetTextInsets(4, 4, 0, 0)
-        box:SetFont(Theme.bodyBold, Theme.fs.sm, "")
+        if Theme:Poster() then box:SetFont(Theme.caps, Theme.fs.lg, "")
+        else box:SetFont(Theme.bodyBold, Theme.fs.sm, "") end
         box:SetTextColor(C.lite[1], C.lite[2], C.lite[3])
         box:SetMaxLetters(8)
         box:HookScript("OnEditFocusGained", function(self)
@@ -395,7 +397,7 @@ function UI.Stepper(parent, get, set, min, max, step, fmt, onChange, opts)
         row.input = box
         function row:Refresh() if not box:HasFocus() then box:SetText(fmt(get())) end end
     else
-        value = Theme:Text(row, nil, C.lite, "labelBold")
+        value = Theme:Text(row, nil, C.lite, role)
         value:SetPoint("CENTER")
         function row:Refresh() value:SetText(fmt(get())) end
     end
@@ -412,7 +414,7 @@ function UI.Stepper(parent, get, set, min, max, step, fmt, onChange, opts)
             row.input:EnableMouse(on)
             row.input:SetTextColor(ink[1], ink[2], ink[3])
         else
-            Theme:SetRole(value, "labelBold", ink)
+            Theme:SetRole(value, role, ink)
         end
     end
     row.Commit, row.minus, row.plus = commit, minus, plus
@@ -478,9 +480,10 @@ function UI.Dialog(title, hint, width, height, root)
     t:SetPoint("TOPLEFT", word, "BOTTOMLEFT", 0, -1)
     t:SetText(Theme.Upper(L(title)))
     f.titleText = t  -- tests
+    f.banner = Theme:Banner(head, f, 46, t)
     if hint then
         local h = Theme:Text(head, nil, C.dim, "hint")
-        h:SetPoint("BOTTOMLEFT", t, "BOTTOMRIGHT", 8, 2)
+        h:SetPoint("BOTTOMLEFT", t, "BOTTOMRIGHT", 8 + Theme:BannerRoom(46), 2)
         h:SetText(L(hint))
     end
     local close = UI.Glyph(head, "×", function() f:Hide() end)

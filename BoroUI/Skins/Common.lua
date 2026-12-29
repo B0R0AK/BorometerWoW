@@ -68,7 +68,7 @@ end
 
 -- Field (DESIGN.md "Feld"): comb, square, hairline edge.
 function Skin.Field(owner, anchor, inset)
-    return Theme:Plate(owner, { anchor = anchor, inset = inset, fill = C.pitch, alpha = 0.42, ring = false })
+    return Theme:Plate(owner, { anchor = anchor, inset = inset, fill = C.pitch, alpha = 0.42, ring = false, section = true })
 end
 
 -- The quiet hover of every control: a light veil the game shows by itself under the pointer. Never gold.
