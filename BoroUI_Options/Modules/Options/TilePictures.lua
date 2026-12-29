@@ -152,17 +152,18 @@ function DRAW.ActionBars()
         end
     end
     local slant = ns.ActionButtonSkin.Slanted() and "Interface\\AddOns\\BoroUI\\Media\\slot-slant-32.tga" or nil
+    local wide = slant and 1 + ns.ActionButtonSkin.LEAN or 1  -- the slanted picture is wider than its button
     local out, room = {}, 76 - sides * 8
     local rows = math.min(3, #lines)
     local size = room / 12 - 1
     local bottom = 18 + rows * (size + 2.5) / 2  -- bar 1 lies lowest, as in the game
     for r = 1, rows do
         for c = 0, lines[r] - 1 do
-            out[#out + 1] = { (room - lines[r] * (size + 1)) / 2 + c * (size + 1), bottom - r * (size + 2.5), size, size, C.catNormal, 1, nil, slant }
+            out[#out + 1] = { (room - lines[r] * (size + 1)) / 2 + c * (size + 1), bottom - r * (size + 2.5), size * wide, size, C.catNormal, 1, nil, slant }
         end
     end
     for s = 1, sides do
-        for r = 0, 4 do out[#out + 1] = { 76 - s * 8 + 2, r * 7.4, 6, 6, C.catNormal, 1, nil, slant } end
+        for r = 0, 4 do out[#out + 1] = { 76 - s * 8 + (slant and 1 or 2), r * 7.4, 6 * wide, 6, C.catNormal, 1, nil, slant } end
     end
     return out
 end
@@ -217,8 +218,8 @@ function DRAW.DamageMeterSkin()
         for i, b in ipairs(ns.UI.PLANS.rows.poster) do
             local ink = b[5]
             if ink == C.amber then
-                n = n + 1
-                ink = swap[math.ceil(n / 3) + 1]  -- a bar is three boxes
+                if b[1] == 0 then n = n + 1 end  -- each bar begins at the left edge
+                ink = swap[n + 1]
             end
             out[i] = { b[1], b[2], b[3], b[4], ink, b[6], b[7], b[8] }
         end

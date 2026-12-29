@@ -12,7 +12,7 @@ ns.ActionButtonSkin = AS
 AS.RING = "Interface\\AddOns\\BoroUI\\Media\\slotring.tga"
 -- The shape: square, or cut at a slant (design "Plakat").
 AS.SHAPES = { { "square", "Eckig" }, { "slant", "Schräg" } }
-AS.LEAN = 0.18  -- how far a slanted side leans, in widths of the button (also in tools/gen-media.py)
+AS.LEAN = 0.15  -- how far a slanted side leans, in widths of the button (also in tools/gen-media.py)
 local SLOT = "Interface\\AddOns\\BoroUI\\Media\\slot-"
 AS.FRAMES = { { "metal", "Metall" }, { "hair", "Fein" }, { "sharp", "Scharf" }, { "none", "Ohne" } }
 -- "ooc": empty slots show in combat only.
@@ -43,6 +43,17 @@ function AS.Slanted() return cfg().shape == "slant" end
 -- One of the slanted pictures, in the size nearest to the button on the screen.
 local function picture(b, name)
     return ns.OwnFramesModule.RingArt.CapFile(b, SLOT .. name .. ".tga", b:GetWidth())
+end
+-- How far the slanted picture reaches past each side of a button. So the shape is as wide as the button at
+-- every height, and the gap between two buttons is the one of square buttons.
+function AS.Out(b) return AS.Slanted() and b:GetWidth() * AS.LEAN / 2 or 0 end
+-- Lays a texture over the whole shape, `more` larger on every side.
+function AS.Cover(t, b, more)
+    local out = AS.Out(b)
+    more = more or 0
+    t:ClearAllPoints()
+    t:SetPoint("TOPLEFT", b, "TOPLEFT", -out - more, more)
+    t:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", out + more, -more)
 end
 -- What fills a button: a plain square or the slanted picture.
 function AS.Fill(b) return AS.Slanted() and picture(b, "slant") or Theme.bar end
@@ -126,10 +137,10 @@ end
 local function slantParts(b, p)
     if not p.slab then
         p.slab = b:CreateTexture(nil, "BACKGROUND", nil, -5)
-        p.slab:SetAllPoints(b)
         p.mask = p.icon and b:CreateMaskTexture()
     end
     local ink = p.style == "sharp" and BLACK or C.ridge
+    AS.Cover(p.slab, b)
     p.slab:SetTexture(AS.Fill(b))
     p.slab:SetVertexColor(ink[1], ink[2], ink[3], 1)
     if p.mask then
@@ -151,10 +162,13 @@ local function apply(b, p)
         -- Square symbol: the rounded mask off, the edges cropped.
         if isRegion(b.IconMask) and type(icon.RemoveMaskTexture) == "function" then icon:RemoveMaskTexture(b.IconMask) end
         if p.mask then icon:RemoveMaskTexture(p.mask) end  -- the game crops no masked texture
-        if o.crop ~= false then ns.TexCoord(icon, CROP, 1 - CROP, CROP, 1 - CROP) else ns.TexCoord(icon, 0, 1, 0, 1) end
+        local x = o.crop ~= false and CROP or 0
+        -- The slanted symbol is wider than high: less of its height shows, so nothing is stretched.
+        local y = slant and 0.5 - (0.5 - x) / (1 + AS.LEAN) or x
+        ns.TexCoord(icon, x, 1 - x, y, 1 - y)
         local e = units(b, EDGE[style])
         icon:ClearAllPoints()
-        local side = slant and e * 1.2 or e  -- a slanted edge needs more sideways to look as thick
+        local side = slant and e * (1 + AS.LEAN) - AS.Out(b) or e  -- the slanted edge stays e thick
         icon:SetPoint("TOPLEFT", b, "TOPLEFT", side, -e)
         icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -side, e)
         -- The swipe covers the square symbol (Blizzard insets it for the rounded frame).
@@ -201,8 +215,7 @@ local function apply(b, p)
             t:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
             t:SetAlpha(1)
             t:SetBlendMode("BLEND")
-            t:ClearAllPoints()
-            t:SetAllPoints(b)
+            AS.Cover(t, b)
             p.checked = t
         end
     end

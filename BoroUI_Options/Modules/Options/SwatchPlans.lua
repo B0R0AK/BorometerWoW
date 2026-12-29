@@ -67,10 +67,12 @@ end
 -- Action buttons: three with a symbol, one empty. slant: cut with the picture of the real ones.
 local function slots(slant)
     local file, out = slant and "Interface\\AddOns\\BoroUI\\Media\\slot-slant-64.tga" or nil, {}
+    local lean = slant and ns.ActionButtonSkin.LEAN or 0
+    local size = 18 - lean * 6  -- the picture is one lean wider than the button
     for i, ink in ipairs({ C.amber, C.info, C.pos, C.pitch }) do
-        local x = (i - 1) * 19
-        out[#out + 1] = { x, 9, 18, 18, GROUND, 1, nil, file }
-        out[#out + 1] = { x + 1.2, 10, 15.6, 16, ink, 1, nil, file }
+        local x = (i - 1) * (size + 1)
+        out[#out + 1] = { x, 9, size * (1 + lean), size, GROUND, 1, nil, file }
+        out[#out + 1] = { x + 1 + lean, 10, (size - 2) * (1 + lean), size - 2, ink, 1, nil, file }
     end
     return out
 end
@@ -86,7 +88,12 @@ local function blades()
     local out = {}
     for i = 0, 2 do
         slab(out, 0, 1 + i * 12, 60, 10, GROUND)
-        slab(out, 0, 1 + i * 12, 58 - i * 14, 10, C.amber)
+        -- The end that moves is straight; only a full bar reaches the slant.
+        if i == 0 then slab(out, 0, 1, 60, 10, C.amber)
+        else
+            out[#out + 1] = { 0, 1 + i * 12, 10, 10, C.amber, 1, nil, cut(1) }
+            out[#out + 1] = { 10, 1 + i * 12, 48 - i * 14, 10, C.amber }
+        end
         out[#out + 1] = { 6, 4.5 + i * 12, 16, 3, WORD }
         out[#out + 1] = { 64, 3 + i * 12, 12 - i * 2, 6, C.gold }
     end

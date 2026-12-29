@@ -4266,7 +4266,7 @@ T["Wie bisher"] = "As before"
 T["„Plakat“: Der Titel steht in Großbuchstaben auf einer schräg geschnittenen Fahne, feine Linien ersetzen Rahmen und Kästen, Zahlen sind größer. Gilt für BoroUIs Fenster und Blizzards Fenster mit BoroUI-Skin."] = "“Poster”: the title stands in capitals on a banner cut at a slant, fine lines replace frames and boxes, numbers are larger. Holds for BoroUI's windows and Blizzard's windows with BoroUI's skin."
 -- Design "Plakat" of the damage meter and the action buttons
 T["Schräg"] = "Slanted"
-T["„Schräg“ passt zum Design „Plakat“. Die Knöpfe rücken optisch etwas auseinander, weil an beiden Seiten eine Ecke fehlt; ein kleinerer Abstand gleicht das aus. Blizzards eigene Effekte (Proc-Leuchten, Zauber-Animation, Rand angelegter Gegenstände) bleiben eckig."] = "“Slanted” goes with the “Poster” design. The buttons look a little further apart because a corner is missing on both sides; a smaller spacing makes up for it. Blizzard's own effects (proc glow, cast animation, border of equipped items) stay square."
+T["„Schräg“ passt zum Design „Plakat“. Blizzards eigene Effekte (Proc-Leuchten, Zauber-Animation, Rand angelegter Gegenstände) bleiben eckig."] = "“Slanted” goes with the “Poster” design. Blizzard's own effects (proc glow, cast animation, border of equipped items) stay square."
 T["Design der Zeilen"] = "Row design"
 T["„Plakat“: schräge Balken ohne Kasten, die Zahl groß daneben. „Eigenes“ bringt die Einstellungen von vorher zurück."] = "“Poster”: slanted bars without a box, the number large beside them. “Your own” brings back the settings from before."
 T["Schräg geschnitten"] = "Cut at a slant"

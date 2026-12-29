@@ -244,6 +244,11 @@ local function rowFont(fs, file, size, e, edgeMode, flags)
     end
 end
 
+-- Picture of the fill. "gradient" is painted as a colour gradient: it needs the plain one.
+function DMS.FillFile(o)
+    return o.barTexture ~= "gradient" and ns.Look and ns.Look:BarPath(o.barTexture) or Theme.bar
+end
+
 local function paint(entry, color)
     local d = deco[entry]
     if not d then return end
@@ -259,8 +264,7 @@ local function paint(entry, color)
     end
     -- Fill texture on Blizzard's own fill object, so its anchors stay.
     local fill = entry.StatusBar:GetStatusBarTexture()
-    -- "gradient" is painted as a colour gradient below: it needs the plain texture.
-    local tex = o.barTexture ~= "gradient" and ns.Look and ns.Look:BarPath(o.barTexture) or Theme.bar
+    local tex = DMS.FillFile(o)
     -- Rounded ends: BoroUI's round shape as a nine-slice.
     local round = o.barRound and not DMS.IsCut(entry) and Theme.shape[5]
     if round then tex = round.fill end
@@ -274,6 +278,11 @@ local function paint(entry, color)
         end
         d.round5 = round and true or nil
         d.tex = tex
+    end
+    -- A cut row shows a fill of our own (Poster.lua); Blizzard's only moves its end.
+    if d.lean then
+        fill:SetVertexColor(0, 0, 0, 0)
+        fill = d.fill
     end
     d.sheenTop:SetShown(o.sheen and not round)
     d.sheenBottom:SetShown(o.sheen and not round)
@@ -294,7 +303,7 @@ local function paint(entry, color)
         d.c2:SetRGBA(math.min(1, m[1] * 1.18), math.min(1, m[2] * 1.18), math.min(1, m[3] * 1.18), 1)
         fill:SetGradient("VERTICAL", d.c1, d.c2)
     else
-        fill:SetVertexColor(m[1], m[2], m[3])  -- sets every vertex: also undoes a gradient
+        fill:SetVertexColor(m[1], m[2], m[3], 1)  -- sets every vertex: also undoes a gradient
     end
     d.edge:SetWidth((d.lean or 0) + (o.edgeWidth or 3))
     if o.laneColor == "row" then tintLane(entry, DMS.Mix(c, 0.22)) end
@@ -331,12 +340,15 @@ local function paint(entry, color)
     -- Font and outline per text from the row designer; never touches text or values.
     local lay = DMS.LayoutOf and DMS.LayoutOf(entry)
     local ne, ve = lay and lay.name, lay and lay.value
-    Theme:SetRole(bar.Name, "labelBold", nameInk, o.nameSize)
+    -- A cut row caps the sizes (RowDesign.lua).
+    local cap = d.fit or math.huge
+    local nameSize, valueSize = math.min(o.nameSize, cap), math.min(o.valueSize, cap)
+    Theme:SetRole(bar.Name, "labelBold", nameInk, nameSize)
     local nameFile = face((ne and ne.font) or o.nameFont, Theme.bodyBold)
     local valueInk = (o.valueColor == "gold" and C.gold) or (o.valueColor == "row" and lifted) or C.inkHi
-    Theme:SetRole(bar.Value, "value", valueInk, o.valueSize)
-    rowFont(bar.Name, nameFile, o.nameSize, ne, edgeMode, flags)
-    rowFont(bar.Value, DMS.ValueFile(o, ve), o.valueSize, ve, edgeMode, flags)
+    Theme:SetRole(bar.Value, "value", valueInk, valueSize)
+    rowFont(bar.Name, nameFile, nameSize, ne, edgeMode, flags)
+    rowFont(bar.Value, DMS.ValueFile(o, ve), valueSize, ve, edgeMode, flags)
 end
 
 local function recolor(entry, color)

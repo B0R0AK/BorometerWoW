@@ -1,8 +1,8 @@
 local _, ns = ...
 
 -- Row design "Plakat" for Blizzard's damage meter: no box, bars cut at a slant, the number large beside
--- the bar. The bars stay Blizzard's; the cut comes from masks (pictures that cut another texture) of our
--- own, on our textures and the bar's fill. No value is read (secret: hidden from addons in combat).
+-- the bar. Blizzard's bar still moves, but unseen: a texture of ours follows its fill and carries the
+-- masks (pictures that cut another texture). No value is read (secret: hidden from addons in combat).
 local DMS, Theme = ns.DamageMeterSkin, ns.Theme
 local function cfg() return ns.Config:Get("meter") end
 
@@ -49,35 +49,37 @@ function DMS.BarHeight(r, h)
 end
 function DMS.RowLean(r, h) return ns.OwnFramesModule.Slant.Lean(DMS.BarHeight(r, h)) end
 
--- Room for the number beside the bar. The real one may be secret, so a made-up long one is measured, in
+-- The largest font size a cut row `h` high can show; a row clips what is taller. With its brackets a
+-- line of the title font is as high as its size; 3 is for the outline. The game multiplies by `scale`.
+function DMS.FitSize(h, scale) return math.max(6, math.floor((h - 3) / 1.03 / scale)) end
+
+-- Room for the number beside the bar. The real one may be secret, so a made-up one is measured, in
 -- the same font and in the format chosen in Edit Mode (entry.numberDisplayType, only read).
 local FORMAT = { [0] = "MINIMAL", "COMPACT", "COMPLETE" }
 local probe
 local rooms = setmetatable({}, { __mode = "k" })  -- entry -> what was measured and the result
 function DMS.ValueRoom(entry, r, w, scale)
-    local kind = entry.numberDisplayType
+    local kind = DMS.IsSpellRow(entry) and 2 or entry.numberDisplayType  -- spell rows: always the long format
     if not ns.IsPlain(kind) or not FORMAT[kind] then kind = 0 end
     if not ns.IsPlain(scale) or type(scale) ~= "number" then scale = 1 end
     local m = rooms[entry] or {}
     rooms[entry] = m
-    if m.gen == DMS.generation and m.kind == kind and m.scale == scale and m.w == w then return m.room end
     local o = DMS.SettingsOf(entry)
+    local size = math.min(o.valueSize, DMS._deco[entry].fit or o.valueSize)
+    if m.gen == DMS.generation and m.kind == kind and m.scale == scale and m.w == w and m.size == size then return m.room end
     probe = probe or UIParent:CreateFontString()
     probe:Hide()
-    probe:SetFont(DMS.ValueFile(o, r.value), o.valueSize, "")
+    probe:SetFont(DMS.ValueFile(o, r.value), size, "")
     local text = rawget(_G, "DAMAGE_METER_ENTRY_FORMAT_" .. FORMAT[kind])
-    local wide = 0
-    for _, n in ipairs({ 888888, 8888888 }) do
-        local short = type(AbbreviateLargeNumbers) == "function" and AbbreviateLargeNumbers(n) or "888.8K"
-        local ok, line = pcall(string.format, text or "%s", short, short, 88)
-        probe:SetText(ok and line or short)
-        local width = probe:GetStringWidth()
-        wide = math.max(wide, width or 0)
-    end
-    if wide == 0 then wide = o.valueSize * (2.2 + 2.4 * kind) end  -- not measured yet
+    local short = type(AbbreviateLargeNumbers) == "function" and AbbreviateLargeNumbers or function() return "888K" end
+    -- An amount and an amount per second of usual length.
+    local ok, line = pcall(string.format, text or "%s", short(888888), short(8888), 88)
+    probe:SetText(ok and line or short(888888))
+    local wide = probe:GetStringWidth() or 0
+    if wide == 0 then wide = size * (2.2 + 2.4 * kind) end  -- not measured yet
     -- At most half of the row; a longer number stands on the bar's end.
     m.room = math.floor(math.min(wide * scale + 8, (w or 260) / 2) + 0.5)
-    m.gen, m.kind, m.scale, m.w = DMS.generation, kind, scale, w
+    m.gen, m.kind, m.scale, m.w, m.size = DMS.generation, kind, scale, w, size
     return m.room
 end
 
@@ -92,6 +94,7 @@ function DMS.CutRow(entry, h)
             c.h = nil
             Slant.Undo(c.kit)
             d.lane:Hide()
+            d.fill:Hide()
             d.lean = nil
             d.edge:SetWidth(cfg().edgeWidth or 3)
             d.hover:SetAllPoints(entry)
@@ -103,12 +106,25 @@ function DMS.CutRow(entry, h)
     if c.h == h and c.gen == DMS.generation then return end
     c.h, c.gen = h, DMS.generation
     local kit, bar = c.kit, entry.StatusBar
-    local near, far = Slant.Ends(kit, "bar", bar, h)
-    local ends, filled = { near, far }, { near, Slant.Tip(kit, "tip", bar, h) }
+    -- Our fill reaches as far as Blizzard's and has the masks of the lane. In the game a mask that hung on
+    -- the moving end left only the first bit of the fill, so that end stays straight.
+    if not d.fill then
+        d.fill = bar:CreateTexture(nil, "BORDER")
+        d.fill:SetPoint("TOPLEFT", bar, "TOPLEFT")
+        d.fill:SetPoint("BOTTOMRIGHT", bar:GetStatusBarTexture(), "BOTTOMRIGHT")
+    end
+    local file = DMS.FillFile(DMS.SettingsOf(entry))
+    if c.file ~= file then
+        c.file = file
+        Slant.Cut(kit, {})  -- the picture goes on without a mask
+        d.fill:SetTexture(file)
+    end
+    d.fill:Show()
+    local ends = { Slant.Ends(kit, "bar", bar, h) }
     -- The colour edge follows the slant: a narrow strip that leans like the bar.
     d.lean = Slant.Lean(h)
     d.edge:SetWidth(d.lean + (cfg().edgeWidth or 3))
     d.hover:SetAllPoints(bar)
-    Slant.Cut(kit, { [d.lane] = ends, [d.wash] = ends, [d.hover] = ends, [bar:GetStatusBarTexture()] = filled,
-        [d.sheenTop] = filled, [d.sheenBottom] = filled, [d.edge] = { Slant.Ends(kit, "edge", d.edge, h) } })
+    Slant.Cut(kit, { [d.lane] = ends, [d.wash] = ends, [d.hover] = ends, [d.fill] = ends,
+        [d.sheenTop] = ends, [d.sheenBottom] = ends, [d.edge] = { Slant.Ends(kit, "edge", d.edge, h) } })
 end

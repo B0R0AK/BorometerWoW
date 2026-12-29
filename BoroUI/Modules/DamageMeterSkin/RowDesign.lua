@@ -211,6 +211,11 @@ function DMS.ApplyRowDesign(entry)
         iconFrame:ClearAllPoints()
         iconFrame:SetPoint(side, entry, side, 0, 0)
     end
+    -- Texts of a cut row are never taller than the row.
+    local cut, d = DMS.IsCut(entry), DMS._deco[entry]
+    local fit = cut and DMS.FitSize(h, okScale and ns.IsPlain(ts) and ts and ts > 0 and ts or 1) or nil
+    local resized = d.fit ~= fit
+    d.fit = fit
     -- Bar.
     local gap = r.bar.gap or 2
     local room = r.value and r.value.beside and DMS.ValueRoom(entry, r, real.w, okScale and ts) or 0
@@ -236,8 +241,8 @@ function DMS.ApplyRowDesign(entry)
         bar:SetPoint("TOP", entry, "TOP", 0, -1)
         bar:SetPoint("BOTTOM", entry, "BOTTOM", 0, 1)
     end
-    local cut = DMS.IsCut(entry)
     DMS.CutRow(entry, cut and DMS.BarHeight(r, h) or nil)
+    if resized then DMS.PaintRow(entry) end
     -- Texts: the name runs from its point to the value's edge or the row's edge; never a fixed width.
     local n, v = r.name, r.value
     -- Name and value can be hidden.
@@ -260,9 +265,8 @@ function DMS.ApplyRowDesign(entry)
         local sameLine = v and bar.Value and vertOf(v.point) == vert
         local dy = (n.y or 0) - ((sameLine and v.y) or 0)
         if nh == "LEFT" then
-            if room > 0 and vert == "" then
-                fs:SetPoint("RIGHT", bar, "RIGHT", cut and -DMS.RowLean(r, h) or -4, n.y or 0)
-            elseif sameLine and justifyOf(v.point) == "RIGHT" then
+            -- Also beside the bar the name runs on to the real number, which the game measures.
+            if sameLine and justifyOf(v.point) == "RIGHT" then
                 fs:SetPoint(vert .. "RIGHT", bar.Value, vert .. "LEFT", -4, dy)
             else
                 fs:SetPoint(vert .. "RIGHT", entry, vert .. "RIGHT", -4, n.y or 0)

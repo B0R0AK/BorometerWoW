@@ -220,7 +220,7 @@ local function lookRows(s, f)
     local function on(key) return function() return ns.Config:Get("actionbars")[key] ~= false end end
     s.section("Knöpfe")
     s.row("Form", UI.SwatchPick(f, "plan", AS.SHAPES, cfgGet("actionbars", "shape"), cfgSet("actionbars", "shape"), look, UI.PLANS.slots))
-    s.note("„Schräg“ passt zum Design „Plakat“. Die Knöpfe rücken optisch etwas auseinander, weil an beiden Seiten eine Ecke fehlt; ein kleinerer Abstand gleicht das aus. Blizzards eigene Effekte (Proc-Leuchten, Zauber-Animation, Rand angelegter Gegenstände) bleiben eckig.")
+    s.note("„Schräg“ passt zum Design „Plakat“. Blizzards eigene Effekte (Proc-Leuchten, Zauber-Animation, Rand angelegter Gegenstände) bleiben eckig.")
     s.row("Rand", UI.Choice(f, AS.FRAMES, cfgGet("actionbars", "frame"), cfgSet("actionbars", "frame"), look))
     s.note("Auch für Haltungs-, Begleiter- und Besitzleiste")
     s.row("Leere Plätze", UI.Choice(f, AS.EMPTY, cfgGet("actionbars", "empty"), cfgSet("actionbars", "empty"), look))

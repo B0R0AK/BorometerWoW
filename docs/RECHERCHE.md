@@ -1656,3 +1656,6 @@ Annahmen: (1) Masken an der Füllung von Blizzards Meter-Balken verhalten sich w
 7. Wischer: Form, Dunkelheit wie vorher, auch nach einem gewirkten Zauber (Zauber-Animation) und beim Kontrollverlust; nach dem Zurückstellen auf „Eckig“ so dunkel wie Blizzards.
 8. Glutrand bei Procs, goldener Rand „nutzbar“, Rot außer Reichweite und Blitz am Ende in der schrägen Form; Blizzards eckige Effekte daneben erträglich?
 9. Form im Kampf umstellen: wirkt erst nach dem Kampf.
+10. Im Spiel gesehen (29.12.2026, zwei Bilder des Eigentümers): Annahme (1) hält am Meter nicht. Mit den Masken `near` (Balkenanfang) und `Tip` (an der Füllung selbst) war von der Füllung nur ein Stück so breit wie das Maskenbild zu sehen, auch in der Vorschau ohne geheime Werte; die Bahn mit zwei Masken am Balken war ganz zu sehen. Warum dieselbe `Tip`-Maske an den Einheitenfenstern hält, ist offen. Neu: eigene Füllung mit den Masken der Bahn. Prüfen: Farbe über die volle Länge, im Kampf mitlaufend, nach Klassenfarbwechsel keine zweite Füllung darunter.
+11. Zahl und Name in jeder Zeilenhöhe und Textgröße des Edit Mode ganz zu sehen; lange Namen enden erst an der Zahl.
+12. Aktionsknöpfe: Lücke überall gleich schmal, Symbol unverzerrt, Wischer deckt die ganze Form; die Klickfläche bleibt das Quadrat.

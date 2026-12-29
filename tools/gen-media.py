@@ -194,13 +194,14 @@ print("wrote uf-cut-*.tga")
 # Slanted action buttons (Skins/ActionButton.lua): the whole parallelogram, its outline, and the
 # cooldown swipe, which takes one picture and no masks. The swipe carries its strength (0.64) itself,
 # as the game's colour does; "slot-swipe-flat" is the square one that undoes it.
-# SLOT_LEAN also stands in ActionButton.lua.
-SLOT_LEAN, SLOT_EDGE, SWIPE = 0.18, 0.055, 0.64
+# SLOT_LEAN (in widths of the button) also stands in ActionButton.lua. The picture is one lean wider than
+# the button, so the shape is as wide as the button at every height.
+SLOT_LEAN, SLOT_EDGE, SWIPE = 0.15, 0.055, 0.64
 for size, tag in ((128, ""), (64, "-64"), (32, "-32")):
     n = size * 8
     yy, xx = (np.mgrid[0:n, 0:n] + 0.5) / n
-    left = xx - SLOT_LEAN * (1 - yy)       # distance from the left and right side
-    right = 1 - SLOT_LEAN * yy - xx
+    left = xx * (1 + SLOT_LEAN) - SLOT_LEAN * (1 - yy)  # distance from the left and right side
+    right = 1 - left
     side = np.minimum(left, right) / np.hypot(1, SLOT_LEAN)
     inside = side >= 0
     ring = inside & (np.minimum(side, np.minimum(yy, 1 - yy)) <= SLOT_EDGE)

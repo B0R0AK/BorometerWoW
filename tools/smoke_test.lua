@@ -40667,22 +40667,28 @@ do
                 end
                 S.inCombat = false
                 assert(issecretvalue(rawget(bar, "value")), "secret values on the bar")
-                assert(masks(fill) == 2 and masks(d.lane) == 2 and d.lane.shown ~= false, "fill and lane cut")
+                -- The fill in view is BoroUI's: with the masks of the lane, none that hangs on the moving end.
+                assert(masks(fill) == 0 and fill.vertex[4] == 0, "Blizzard's fill only moves")
+                assert(masks(d.fill) == 2 and masks(d.lane) == 2 and d.lane.shown ~= false and d.fill.shown ~= false, "fill and lane cut")
+                for k in pairs(d.lane.masks) do assert(d.fill.masks[k], "the same masks as the lane") end
+                assert(d.fill.points[1][2] == bar and d.fill.points[2][2] == fill, "from the bar's start to the end of Blizzard's fill")
+                assert(d.fill.vcolor[4] == 1 and d.fill.vcolor[1] + d.fill.vcolor[2] + d.fill.vcolor[3] > 0.5, "in the row's colour")
                 assert(masks(bar.Background) == 0 and bar.Background.color[4] == 0, "Blizzard's track is clear and has no mask")
                 assert(masks(d.edge) == 2 and d.edge.w == d.lean + 3, "the colour edge leans")
-                assert(bar.Name.font[1] == ns.Theme.caps and bar.Value.font[1] == ns.Theme.display and bar.Value.font[2] == 18, "faces")
+                assert(bar.Name.font[1] == ns.Theme.caps and bar.Value.font[1] == ns.Theme.display and bar.Value.font[2] == math.min(18, d.fit), "faces")
                 assert(bar.Value.tc[1] == C.gold[1] and bar.Name.tc[1] ~= C.gold[1], "gold on the number only")
                 local n = #bar.points
                 local right
                 for i = 1, n do if bar.points[i][1] == "RIGHT" then right = bar.points[i][4] end end
                 assert(right and right < -30, "the bar ends before the number: " .. tostring(right))
-                assert(bar.Name.points[2][2] == bar, "the name ends in the bar")
+                assert(bar.Name.points[2][2] == bar.Value and bar.Name.points[2][3] == "LEFT", "the name runs on to the number")
                 -- The own row: a golden edge as before.
                 K.asBlizzard(function() row.isLocalPlayer = true end)
                 K.asBlizzard(row.Init, row, K.source(1))
                 DMS.ApplyRows()
                 assert(d.edge.shown ~= false, "own row marked")
                 DMS.RowDesigner.Preset("own")
+                assert(fill.vertex[4] == 1 and d.fill.shown == false and masks(d.fill) == 0, "Blizzard's fill is back")
                 assert(masks(fill) == 0 and masks(d.lane) == 0 and d.lane.shown == false and masks(d.hover) == 0 and d.lean == nil, "square again")
                 assert(d.edge.w == (m.edgeWidth or 3) and (bar.Background.color[4] or 1) > 0, "Blizzard's track is painted again")
             end)
@@ -40706,6 +40712,46 @@ do
         end)
     end)
 
+    test("meter poster: number and name fit into any row, the number takes only the room it needs", function()
+        meter(function()
+            local row = dmWin.rows[1]
+            local d, bar = DMS._deco[row], row.StatusBar
+            local scaleOf, measured = bar.Name.GetTextScale, S.stringWidth
+            local scale = 1
+            bar.Name.GetTextScale = function() return scale end
+            -- About the width of the title font: half its size for each letter.
+            S.stringWidth = function(fs) return fs.font and #tostring(fs.text or "") * fs.font[2] * 0.45 or 0 end
+            row.numberDisplayType = 1
+            DMS.RowDesigner.Preset("poster")
+            local ok, err = pcall(function()
+                for _, h in ipairs({ 15, 20, 24, 40 }) do
+                    for _, s in ipairs({ 0.8, 1, 1.2, 1.5 }) do
+                        scale = s
+                        row:SetSize(250, h)
+                        DMS.ApplyRowDesign(row)
+                        -- Brackets of the title font are as high as its size; 2 for the outline.
+                        for _, fs in ipairs({ bar.Name, bar.Value }) do
+                            assert(fs.font[2] * s + 2 <= h, h .. " px, scale " .. s .. ": " .. fs.font[2])
+                        end
+                    end
+                end
+                assert(bar.Value.font[2] == 18, "a high row shows the chosen size")
+                scale = 1.2
+                row:SetSize(250, 20)
+                DMS.ApplyRowDesign(row)
+                local right
+                for _, p in ipairs(bar.points) do if p[1] == "RIGHT" then right = p[4] end end
+                assert(right > -110 and right < -40, "the bar keeps most of a row 250 wide: " .. right)
+                assert(bar.Name.points[2][2] == bar.Value, "the name ends at the real number")
+            end)
+            S.stringWidth, bar.Name.GetTextScale = measured, scaleOf
+            row.numberDisplayType = nil
+            row:SetSize(220, 24)
+            assert(ok, err)
+            assert(d.fill, "a fill of its own")
+        end)
+    end)
+
     test("meter poster: page, preview, designer and tile show it", function()
         meter(function()
             local f = ns.MeterOptions:Frame()
@@ -40719,7 +40765,7 @@ do
                     DMS.RowStage.state = st[1]
                     D.Refresh()
                     local e = DMS.RowStage.Row(v)
-                    assert(masks(e.StatusBar:GetStatusBarTexture()) == 2, v .. " " .. st[1])
+                    assert(masks(DMS._deco[e].fill) == 2, v .. " " .. st[1])
                 end
             end
             D.Pick("value")
@@ -40730,7 +40776,7 @@ do
                 assert(b[1] >= 0 and b[2] >= 0 and b[1] + b[3] <= 76 and b[2] + b[4] <= 36, "inside the field")
                 if type(b[8]) == "string" and b[8]:find("uf%-cut") then cuts = cuts + 1 end
             end
-            assert(cuts == 12, "three lanes and three bars with slanted ends: " .. cuts)
+            assert(cuts == 10, "three lanes and the full bar with two slanted ends, two bars with one: " .. cuts)
         end)
     end)
 
@@ -40782,8 +40828,16 @@ do
                 end
                 assert(r.CheckedTexture.texture:find("slant%-ring") and ST.State(b).proc.texture:find("slant%-ring"), "ring")
                 assert(r.cooldown.swipeTexture:find("slot%-swipe") and not r.cooldown.swipeTexture:find("flat"), "sweep")
-                assert(math.abs(r.Count.points[1][4] - (-2 - 45 * AS.LEAN)) < 0.01, "the count stands off the missing corner")
+                assert(math.abs(r.Count.points[1][4] - (-2 - 45 * AS.LEAN / 2)) < 0.01, "the count stands off the missing corner")
                 assert(r.HotKey.points[1][4] == -2, "the key keeps its corner")
+                -- The shape leans little and is as wide as the button at every height.
+                local wide = b:GetWidth() + p.slab.points[2][4] - p.slab.points[1][4]
+                assert(AS.LEAN <= 0.18 and math.abs(wide - 45 * (1 + AS.LEAN)) < 0.01, "as wide as a square one: " .. wide)
+                local left, top = r.icon.points[1][4] - p.slab.points[1][4], -r.icon.points[1][5]
+                assert(left > 0 and left < top * 1.2, "the symbol fills it up to the edge")
+                local tc = r.icon.texCoord
+                assert(math.abs((tc[2] - tc[1]) / (tc[4] - tc[3]) - (1 + AS.LEAN)) < 0.001, "the symbol is not stretched")
+                assert(r.CheckedTexture.points[1][4] == p.slab.points[1][4], "the ring covers the same shape")
                 SK.Apply()
             end
             for _, frame in ipairs({ "hair", "sharp", "none", "metal" }) do

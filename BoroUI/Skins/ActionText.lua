@@ -15,8 +15,8 @@ AT.PLACES = { { "TOPLEFT", "Oben links" }, { "TOPRIGHT", "Oben rechts" }, { "CEN
     { "BOTTOMRIGHT", "Unten rechts" } }
 local OFFSET = { TOPRIGHT = { -2, -3 }, TOPLEFT = { 2, -3 }, TOP = { 0, -3 }, CENTER = { 0, 0 },
     BOTTOMRIGHT = { -2, 2 }, BOTTOMLEFT = { 2, 2 }, BOTTOM = { 0, 2 } }
--- A slanted button lacks its corners at the top left and bottom right: texts there move in, in leans.
-local SLANT = { TOPLEFT = 1, TOP = 0.5, BOTTOM = -0.5, BOTTOMRIGHT = -1 }
+-- A slanted button lacks its corners at the top left and bottom right: texts there move in, in half leans.
+local SLANT = { TOPLEFT = 1, TOP = 1, BOTTOM = -1, BOTTOMRIGHT = -1 }
 local JUSTIFY = { TOPRIGHT = "RIGHT", BOTTOMRIGHT = "RIGHT", TOPLEFT = "LEFT", BOTTOMLEFT = "LEFT" }
 
 -- Short names of keys (raw binding keys of GetBindingKey).
@@ -65,7 +65,7 @@ local function isText(fs)
 end
 
 -- Face, size, outline, ink, place and switch of one text.
--- lean: how far the button's sides lean (0: square).
+-- lean: half of how far the button's sides lean (0: square).
 local function dress(fs, rel, fallback, o, key, ink, lean)
     if not isText(fs) then return end
     local edge = o[key .. "Edge"]
@@ -129,7 +129,7 @@ function AT.Apply(b)
     local w = b:GetWidth()
     if type(w) ~= "number" then w = 0 end
     local AS = ns.ActionButtonSkin
-    local lean = AS.Slanted() and AS.LEAN * w or 0
+    local lean = AS.Out(b)
     local overlay = b.TextOverlayContainer
     local key, count, name = b.HotKey, b.Count, b.Name
     if isWidget(overlay) then
@@ -155,7 +155,7 @@ function AT.Apply(b)
     local cd = isWidget(b.cooldown) and b.cooldown or b.Cooldown
     if isWidget(cd) and type(cd.GetCountdownFontString) == "function" then
         local fs = cd:GetCountdownFontString()
-        if dress(fs, cd, Theme.display, o, "cd", C.inkHi, lean) then
+        if dress(fs, lean > 0 and b or cd, Theme.display, o, "cd", C.inkHi, lean) then
             fs:SetAlpha(o.showCooldown ~= false and 1 or 0)
         end
     end
