@@ -169,7 +169,7 @@ end
 -- The look "sharp" in one click: black edge, tight rows, no bar ground, own proc ring.
 function P.SetSharp()
     local o = ns.Config:Get("actionbars")
-    o.frame, o.crop, o.procGlow = "sharp", true, "ember"
+    o.frame, o.shape, o.crop, o.procGlow = "sharp", "square", true, "ember"
     for _, bar in pairs(o.bars) do
         if type(bar) == "table" then bar.spacing, bar.plate = 3, false end
     end
@@ -219,6 +219,8 @@ local function lookRows(s, f)
     end
     local function on(key) return function() return ns.Config:Get("actionbars")[key] ~= false end end
     s.section("Knöpfe")
+    s.row("Form", UI.SwatchPick(f, "plan", AS.SHAPES, cfgGet("actionbars", "shape"), cfgSet("actionbars", "shape"), look, UI.PLANS.slots))
+    s.note("„Schräg“ passt zum Design „Plakat“. Die Knöpfe rücken optisch etwas auseinander, weil an beiden Seiten eine Ecke fehlt; ein kleinerer Abstand gleicht das aus. Blizzards eigene Effekte (Proc-Leuchten, Zauber-Animation, Rand angelegter Gegenstände) bleiben eckig.")
     s.row("Rand", UI.Choice(f, AS.FRAMES, cfgGet("actionbars", "frame"), cfgSet("actionbars", "frame"), look))
     s.note("Auch für Haltungs-, Begleiter- und Besitzleiste")
     s.row("Leere Plätze", UI.Choice(f, AS.EMPTY, cfgGet("actionbars", "empty"), cfgSet("actionbars", "empty"), look))

@@ -158,11 +158,12 @@ local function applyWindow(win)
     w.hair:SetVertexColor(lc[1], lc[2], lc[3], lc[4] or 1)
     local ink = o.titleColor == "dim" and C.dim or o.titleColor == "accent" and C.gold or C.text
     Theme:SetRole(w.title, "headline", ink, o.titleSize)
-    if o.titleFont == "body" then w.title:SetFont(Theme.bodyBold, o.titleSize, Theme:Flags("")) end
+    local titleFile = o.titleFont == "body" and Theme.bodyBold or o.titleFont == "caps" and Theme.caps or Theme.display
+    if titleFile ~= Theme.display then w.title:SetFont(titleFile, o.titleSize, Theme:Flags("")) end
     -- An own outline for the head's texts (title, session letter, time).
     -- Also without one: a text that had an outline takes the standard edge again.
     if o.headEdge or ns.Look.Touched(w.session) then
-        Theme:ApplyOutline(w.title, o.titleFont == "body" and Theme.bodyBold or Theme.display, o.titleSize, o.headEdge)
+        Theme:ApplyOutline(w.title, titleFile, o.titleSize, o.headEdge)
         Theme:ApplyOutline(w.session, Theme.bodyBold, 12, o.headEdge)
         Theme:ApplyOutline(w.timer, Theme.body, 11, o.headEdge)
     end

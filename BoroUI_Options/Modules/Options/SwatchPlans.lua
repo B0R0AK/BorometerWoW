@@ -64,9 +64,32 @@ local function signs(out)
     return out
 end
 
+-- Action buttons: three with a symbol, one empty. slant: cut with the picture of the real ones.
+local function slots(slant)
+    local file, out = slant and "Interface\\AddOns\\BoroUI\\Media\\slot-slant-64.tga" or nil, {}
+    for i, ink in ipairs({ C.amber, C.info, C.pos, C.pitch }) do
+        local x = (i - 1) * 19
+        out[#out + 1] = { x, 9, 18, 18, GROUND, 1, nil, file }
+        out[#out + 1] = { x + 1.2, 10, 15.6, 16, ink, 1, nil, file }
+    end
+    return out
+end
+
 -- A meter: head and three rows, or parts of them.
 local function meter(out)
     for i = 0, 2 do out[#out + 1] = { 4, 13 + i * 7, 66 - i * 16, 5, C.amber } end
+    return out
+end
+
+-- The rows of "Plakat": slanted bars, the number beside them.
+local function blades()
+    local out = {}
+    for i = 0, 2 do
+        slab(out, 0, 1 + i * 12, 60, 10, GROUND)
+        slab(out, 0, 1 + i * 12, 58 - i * 14, 10, C.amber)
+        out[#out + 1] = { 6, 4.5 + i * 12, 16, 3, WORD }
+        out[#out + 1] = { 64, 3 + i * 12, 12 - i * 2, 6, C.gold }
+    end
     return out
 end
 
@@ -99,5 +122,7 @@ ns.UI.PLANS = {
         bare = meter({ { 0, 0, 76, 10, GROUND }, { 4, 4, 20, 3, WORD } }),
         flat = meter({ { 4, 4, 20, 3, WORD } }),
     },
+    rows = { own = meter({ { 4, 4, 20, 3, WORD } }), poster = blades() },
+    slots = { square = slots(), slant = slots(true) },
     info = { off = fields(), light = fields(0.45), strong = fields(1) },
 }

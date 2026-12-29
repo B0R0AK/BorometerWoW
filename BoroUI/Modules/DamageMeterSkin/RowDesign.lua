@@ -155,13 +155,16 @@ DMS.Staged = setmetatable({}, { __mode = "k" })  -- sample rows of the designer:
 local designed = setmetatable({}, { __mode = "k" })
 
 -- `fromBar`: the x offset counts from the bar's edges instead of the row's.
-function DMS.BarInsetX(r, e, h)
+-- iconShown = false: Blizzard shows no symbol on this row.
+function DMS.BarInsetX(r, e, h, iconShown)
     if not (e and e.fromBar) then return 0 end
-    if r.icon.show == false then return 0 end
-    local s = (r.icon.size or 0) > 0 and r.icon.size or h
-    local inset = s + (r.bar.gap or 2)
     local left, right = 0, 0
-    if r.icon.side == "right" then right = inset else left = inset end
+    if r.icon.show ~= false and iconShown ~= false then
+        local s = (r.icon.size or 0) > 0 and r.icon.size or h
+        local inset = s + (r.bar.gap or 2)
+        if r.icon.side == "right" then right = inset else left = inset end
+    end
+    if cfg().barCut then left = left + DMS.RowLean(r, h) end
     local p = e.point or "LEFT"
     if p:find("LEFT$") then return left end
     if p:find("RIGHT$") then return -right end
@@ -174,6 +177,7 @@ function DMS.ApplyRowDesign(entry)
         -- Switched off: hand the row back to Blizzard's layout once.
         if designed[entry] then
             designed[entry] = nil
+            DMS.CutRow(entry, nil)
             if ns.Skin.IsWidget(entry.Icon) then entry.Icon:SetAlpha(1) end
             local sb = entry.StatusBar
             if sb and sb.Name then sb.Name:SetAlpha(1) end
@@ -209,6 +213,7 @@ function DMS.ApplyRowDesign(entry)
     end
     -- Bar.
     local gap = r.bar.gap or 2
+    local room = r.value and r.value.beside and DMS.ValueRoom(entry, r, real.w, okScale and ts) or 0
     bar:ClearAllPoints()
     if iconOn and r.icon.side ~= "right" then
         bar:SetPoint("LEFT", iconFrame, "RIGHT", gap, 0)
@@ -216,9 +221,9 @@ function DMS.ApplyRowDesign(entry)
         bar:SetPoint("LEFT", entry, "LEFT", 0, 0)
     end
     if iconOn and r.icon.side == "right" then
-        bar:SetPoint("RIGHT", iconFrame, "LEFT", -gap, 0)
+        bar:SetPoint("RIGHT", iconFrame, "LEFT", -gap - room, 0)
     else
-        bar:SetPoint("RIGHT", entry, "RIGHT", -1, 0)
+        bar:SetPoint("RIGHT", entry, "RIGHT", -1 - room, 0)
     end
     local mode = r.bar.mode or "full"
     if mode == "bottom" then
@@ -231,15 +236,17 @@ function DMS.ApplyRowDesign(entry)
         bar:SetPoint("TOP", entry, "TOP", 0, -1)
         bar:SetPoint("BOTTOM", entry, "BOTTOM", 0, 1)
     end
+    local cut = DMS.IsCut(entry)
+    DMS.CutRow(entry, cut and DMS.BarHeight(r, h) or nil)
     -- Texts: the name runs from its point to the value's edge or the row's edge; never a fixed width.
     local n, v = r.name, r.value
     -- Name and value can be hidden.
     if bar.Value then bar.Value:SetAlpha(v and v.show == false and 0 or 1) end
     if bar.Name then bar.Name:SetAlpha(n and n.show == false and 0 or 1) end
+    local iconShown = iconFrame ~= nil and iconFrame:IsShown()
     if bar.Value and v then
         bar.Value:ClearAllPoints()
-        local iconShown = iconFrame and iconFrame:IsShown()
-        bar.Value:SetPoint(v.point, entry, v.point, (v.x or 0) + (iconShown and DMS.BarInsetX(r, v, h) or 0), v.y or 0)
+        bar.Value:SetPoint(v.point, entry, v.point, (v.x or 0) + DMS.BarInsetX(r, v, h, iconShown), v.y or 0)
         bar.Value:SetJustifyH(justifyOf(v.point))
     end
     local fs = bar.Name
@@ -248,13 +255,14 @@ function DMS.ApplyRowDesign(entry)
         fs:SetWidth(0)
         fs:SetWordWrap(false)
         fs:SetJustifyH(justifyOf(n.point))
-        local iconShown = iconFrame and iconFrame:IsShown()
-        fs:SetPoint(n.point, entry, n.point, (n.x or 0) + (iconShown and DMS.BarInsetX(r, n, h) or 0), n.y or 0)
+        fs:SetPoint(n.point, entry, n.point, (n.x or 0) + DMS.BarInsetX(r, n, h, iconShown), n.y or 0)
         local nh, vert = justifyOf(n.point), vertOf(n.point)
         local sameLine = v and bar.Value and vertOf(v.point) == vert
         local dy = (n.y or 0) - ((sameLine and v.y) or 0)
         if nh == "LEFT" then
-            if sameLine and justifyOf(v.point) == "RIGHT" then
+            if room > 0 and vert == "" then
+                fs:SetPoint("RIGHT", bar, "RIGHT", cut and -DMS.RowLean(r, h) or -4, n.y or 0)
+            elseif sameLine and justifyOf(v.point) == "RIGHT" then
                 fs:SetPoint(vert .. "RIGHT", bar.Value, vert .. "LEFT", -4, dy)
             else
                 fs:SetPoint(vert .. "RIGHT", entry, vert .. "RIGHT", -4, n.y or 0)

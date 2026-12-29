@@ -191,6 +191,24 @@ for CAP, tag in ((128, ""), (64, "-64"), (32, "-32")):
         write_shape("uf-cut-%s%s.tga" % (corner, tag), pic)
 print("wrote uf-cut-*.tga")
 
+# Slanted action buttons (Skins/ActionButton.lua): the whole parallelogram, its outline, and the
+# cooldown swipe, which takes one picture and no masks. The swipe carries its strength (0.64) itself,
+# as the game's colour does; "slot-swipe-flat" is the square one that undoes it.
+# SLOT_LEAN also stands in ActionButton.lua.
+SLOT_LEAN, SLOT_EDGE, SWIPE = 0.18, 0.055, 0.64
+for size, tag in ((128, ""), (64, "-64"), (32, "-32")):
+    n = size * 8
+    yy, xx = (np.mgrid[0:n, 0:n] + 0.5) / n
+    left = xx - SLOT_LEAN * (1 - yy)       # distance from the left and right side
+    right = 1 - SLOT_LEAN * yy - xx
+    side = np.minimum(left, right) / np.hypot(1, SLOT_LEAN)
+    inside = side >= 0
+    ring = inside & (np.minimum(side, np.minimum(yy, 1 - yy)) <= SLOT_EDGE)
+    for name, pic, strength in (("slot-slant", inside, 1), ("slot-slant-ring", ring, 1), ("slot-swipe", inside, SWIPE)):
+        write_shape(name + tag + ".tga", pic.reshape(size, 8, size, 8).mean(axis=(1, 3)) * strength)
+write_shape("slot-swipe-flat.tga", np.full((8, 8), SWIPE))
+print("wrote slot-*.tga")
+
 # Shadow under the round portrait ring: dark under the ring, falling off fast at first and then
 # softly to exactly 0. The ring's outer edge lies at SHADOW_EDGE of the half texture.
 SHADOW_EDGE = 0.7

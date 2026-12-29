@@ -15,6 +15,8 @@ AT.PLACES = { { "TOPLEFT", "Oben links" }, { "TOPRIGHT", "Oben rechts" }, { "CEN
     { "BOTTOMRIGHT", "Unten rechts" } }
 local OFFSET = { TOPRIGHT = { -2, -3 }, TOPLEFT = { 2, -3 }, TOP = { 0, -3 }, CENTER = { 0, 0 },
     BOTTOMRIGHT = { -2, 2 }, BOTTOMLEFT = { 2, 2 }, BOTTOM = { 0, 2 } }
+-- A slanted button lacks its corners at the top left and bottom right: texts there move in, in leans.
+local SLANT = { TOPLEFT = 1, TOP = 0.5, BOTTOM = -0.5, BOTTOMRIGHT = -1 }
 local JUSTIFY = { TOPRIGHT = "RIGHT", BOTTOMRIGHT = "RIGHT", TOPLEFT = "LEFT", BOTTOMLEFT = "LEFT" }
 
 -- Short names of keys (raw binding keys of GetBindingKey).
@@ -63,14 +65,15 @@ local function isText(fs)
 end
 
 -- Face, size, outline, ink, place and switch of one text.
-local function dress(fs, rel, fallback, o, key, ink)
+-- lean: how far the button's sides lean (0: square).
+local function dress(fs, rel, fallback, o, key, ink, lean)
     if not isText(fs) then return end
     local edge = o[key .. "Edge"]
     Theme:ApplyOutline(fs, face(o[key .. "Font"], fallback), o[key .. "Size"], edge ~= "all" and edge or nil, "OUTLINE", 1)
     if ink then fs:SetTextColor(ink[1], ink[2], ink[3]) end
     local place = OFFSET[o[key .. "Pos"]] and o[key .. "Pos"] or "CENTER"
     fs:ClearAllPoints()
-    fs:SetPoint(place, rel, place, OFFSET[place][1], OFFSET[place][2])
+    fs:SetPoint(place, rel, place, OFFSET[place][1] + lean * (SLANT[place] or 0), OFFSET[place][2])
     if type(fs.SetJustifyH) == "function" then fs:SetJustifyH(JUSTIFY[place] or "CENTER") end
     return true
 end
@@ -123,26 +126,28 @@ function AT.Apply(b)
     -- A bar can switch a text off for its own buttons.
     local AB = ns.ActionBarsModule
     local bar = AB and AB.BarOf(b) or nil
+    local w = b:GetWidth()
+    if type(w) ~= "number" then w = 0 end
+    local AS = ns.ActionButtonSkin
+    local lean = AS.Slanted() and AS.LEAN * w or 0
     local overlay = b.TextOverlayContainer
     local key, count, name = b.HotKey, b.Count, b.Name
     if isWidget(overlay) then
         key = isWidget(overlay.HotKey) and overlay.HotKey or key
         count = isWidget(overlay.Count) and overlay.Count or count
     end
-    if dress(key, b, Theme.bodyBold, o, "hotkey", C.inkHi) then
+    if dress(key, b, Theme.bodyBold, o, "hotkey", C.inkHi, lean) then
         -- Room for the whole binding.
-        local w = b:GetWidth()
-        if type(w) == "number" and w > 0 then key:SetSize(w, 0) end
+        if w > 0 then key:SetSize(w, 0) end
         key:SetAlpha((o.showHotkey ~= false and not (bar and bar.hotkey == false)) and 1 or 0)
         keyText(b, key, o)
     end
-    if dress(count, b, Theme.display, o, "count", C.lite) then
+    if dress(count, b, Theme.display, o, "count", C.lite, lean) then
         count:SetAlpha((o.showCount ~= false and not (bar and bar.counts == false)) and 1 or 0)
     end
-    if dress(name, b, Theme.body, o, "name", C.inkSoft) then
+    if dress(name, b, Theme.body, o, "name", C.inkSoft, lean) then
         -- One line as wide as the button.
-        local w = b:GetWidth()
-        if type(w) == "number" and w > 0 then name:SetSize(w, 0) end
+        if w > 0 then name:SetSize(w - lean, 0) end
         if type(name.SetWordWrap) == "function" then name:SetWordWrap(false) end
         name:SetAlpha((o.showMacroName ~= false and not (bar and bar.macro == false)) and 1 or 0)
     end
@@ -150,7 +155,7 @@ function AT.Apply(b)
     local cd = isWidget(b.cooldown) and b.cooldown or b.Cooldown
     if isWidget(cd) and type(cd.GetCountdownFontString) == "function" then
         local fs = cd:GetCountdownFontString()
-        if dress(fs, cd, Theme.display, o, "cd", C.inkHi) then
+        if dress(fs, cd, Theme.display, o, "cd", C.inkHi, lean) then
             fs:SetAlpha(o.showCooldown ~= false and 1 or 0)
         end
     end

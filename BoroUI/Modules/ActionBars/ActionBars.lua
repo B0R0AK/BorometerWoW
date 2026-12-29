@@ -43,7 +43,7 @@ local function barDefaults(i)
 end
 -- Additive: look of the buttons and texts; alphaOOC = opacity out of combat.
 local defaults = { takeover = true, bars = {}, hotkeySize = 12, countSize = 14, showHotkey = true, showMacroName = true,
-    frame = "metal", empty = "well", crop = true, hover = true, extraArt = true,
+    frame = "metal", shape = "square", empty = "well", crop = true, hover = true, extraArt = true,
     shortKeys = true, hotkeyFont = "all", hotkeyEdge = "all", hotkeyPos = "TOPRIGHT",
     showCount = true, countFont = "all", countEdge = "all", countPos = "BOTTOMRIGHT",
     nameSize = 10, nameFont = "all", nameEdge = "all", namePos = "BOTTOM",

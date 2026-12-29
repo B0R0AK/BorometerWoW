@@ -31,6 +31,7 @@ ns.Config:Register("meter", ns.MeterDetailsLook.Defaults({
     numberFont = "display", -- display (Anton) | body
     nameSize = 12.5, valueSize = 14, outline = true,
     -- Row designer: off = Blizzard's layout; points are anchor points of the row, offsets in px.
+    barCut = false,        -- bars cut at a slant (Poster.lua); needs the own row layout below
     row = { on = false, icon = { show = true, side = "left", size = 0 }, bar = { mode = "full", h = 4, gap = 2 },
         name = { point = "LEFT", x = 4, y = 0 }, value = { point = "RIGHT", x = -4, y = 0 },
         iconSet = "spec", nameMode = "full" },
@@ -129,24 +130,51 @@ function DMS.Tint(texture, color, desaturate)
     texture:SetVertexColor(color[1], color[2], color[3])
 end
 
+local deco = setmetatable({}, { __mode = "k" })  -- entry -> our regions
+
+local function line(bar, layer)
+    local t = bar:CreateTexture(nil, layer)
+    t:SetTexture(Theme.bar)
+    return t
+end
+
+-- Paints the lane under the fill. A cut row shows a lane of our own: Blizzard gives its track a new
+-- picture all the time, and a mask (it cuts a texture into a shape) must not be in the way of that.
+local function tintLane(entry, c)
+    local track, a = entry.StatusBar.Background, cfg().laneAlpha or 1
+    if DMS.IsCut(entry) then
+        local d = deco[entry]
+        if not d.lane then
+            d.lane = line(entry.StatusBar, "BACKGROUND")
+            d.lane:SetAllPoints(entry.StatusBar)
+        end
+        track:SetColorTexture(0, 0, 0, 0)
+        d.lane:SetVertexColor(c[1], c[2], c[3], a)
+        d.lane:Show()
+    elseif cfg().barRound then
+        track:SetVertexColor(c[1], c[2], c[3], a)
+    else
+        track:SetColorTexture(c[1], c[2], c[3], a)
+    end
+end
+
 -- Post-hook of UpdateStyle: Blizzard re-sets the track there, so it is redone each time.
 local function restyle(entry)
     local bar = entry.StatusBar
     local track = bar.Background
     -- The lane under the fill.
     local p = cfg().laneColor == "pitch" and C.pitch or C.comb
-    local round = cfg().barRound and Theme.shape[5]
+    local round = cfg().barRound and not DMS.IsCut(entry) and Theme.shape[5]
     if round then
         -- Rounded lane.
         track:SetTexture(round.fill)
         track:SetTextureSliceMargins(round.margin, round.margin, round.margin, round.margin)
         track:SetTextureSliceMode(Enum.UITextureSliceMode and Enum.UITextureSliceMode.Stretched or 0)
-        track:SetVertexColor(p[1], p[2], p[3], cfg().laneAlpha or 1)
     else
         track:SetTextureSliceMargins(0, 0, 0, 0)
         track:SetVertexColor(1, 1, 1, 1)
-        track:SetColorTexture(p[1], p[2], p[3], cfg().laneAlpha or 1)
     end
+    tintLane(entry, p)
     track:ClearAllPoints()
     track:SetPoint("TOPLEFT", bar, "TOPLEFT", -1, 1)
     track:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 1, -1)
@@ -184,14 +212,6 @@ local function pick(entry, color)
     return { r, g, b }
 end
 
-local deco = setmetatable({}, { __mode = "k" })  -- entry -> our regions
-
-local function line(bar, layer)
-    local t = bar:CreateTexture(nil, layer)
-    t:SetTexture(Theme.bar)
-    return t
-end
-
 local function textEdge(o)
     if o.textEdge then return o.textEdge end
     -- A string in the old switch names the outline.
@@ -202,8 +222,15 @@ DMS.TextEdge = textEdge
 
 local function face(key, fallback)
     if key == nil then return fallback end
+    if key == "caps" then return Theme.caps end  -- a font whose small letters look like capitals
     return ns.Look and ns.Look:FontPath(key) or fallback
 end
+
+-- Font file of the numbers. ve: the value's own settings in the row layout.
+function DMS.ValueFile(o, ve)
+    return face((ve and ve.font) or o.valueFont or (o.numberFont == "body" and "body" or "display"), Theme.display)
+end
+function DMS.SettingsOf(entry) return settingsOf(entry) end
 
 -- Font and outline of one row text.
 local function rowFont(fs, file, size, e, edgeMode, flags)
@@ -235,7 +262,7 @@ local function paint(entry, color)
     -- "gradient" is painted as a colour gradient below: it needs the plain texture.
     local tex = o.barTexture ~= "gradient" and ns.Look and ns.Look:BarPath(o.barTexture) or Theme.bar
     -- Rounded ends: BoroUI's round shape as a nine-slice.
-    local round = o.barRound and Theme.shape[5]
+    local round = o.barRound and not DMS.IsCut(entry) and Theme.shape[5]
     if round then tex = round.fill end
     if d.tex ~= tex then
         fill:SetTexture(tex)
@@ -269,15 +296,8 @@ local function paint(entry, color)
     else
         fill:SetVertexColor(m[1], m[2], m[3])  -- sets every vertex: also undoes a gradient
     end
-    d.edge:SetWidth(o.edgeWidth or 3)
-    if o.laneColor == "row" then
-        local lane = DMS.Mix(c, 0.22)
-        if o.barRound then
-            entry.StatusBar.Background:SetVertexColor(lane[1], lane[2], lane[3], o.laneAlpha or 1)
-        else
-            entry.StatusBar.Background:SetColorTexture(lane[1], lane[2], lane[3], o.laneAlpha or 1)
-        end
-    end
+    d.edge:SetWidth((d.lean or 0) + (o.edgeWidth or 3))
+    if o.laneColor == "row" then tintLane(entry, DMS.Mix(c, 0.22)) end
     if d.iconFrame then
         local style = o.iconStyle or "frame"
         -- The row designer may hide the symbol; then it stays hidden.
@@ -294,8 +314,6 @@ local function paint(entry, color)
     d.edge:SetVertexColor(edgeColor[1], edgeColor[2], edgeColor[3], 1)
     d.edge:SetShown(o.edge or goldEdge)
     d.wash:SetShown(me and (o.self == "wash" or o.self == "both"))
-    d.sheenTop:SetShown(o.sheen and not o.barRound)
-    d.sheenBottom:SetShown(o.sheen and not o.barRound)
 
     -- Fonts and inks of name and value.
     local bar = entry.StatusBar
@@ -317,10 +335,8 @@ local function paint(entry, color)
     local nameFile = face((ne and ne.font) or o.nameFont, Theme.bodyBold)
     local valueInk = (o.valueColor == "gold" and C.gold) or (o.valueColor == "row" and lifted) or C.inkHi
     Theme:SetRole(bar.Value, "value", valueInk, o.valueSize)
-    local valueFace = (ve and ve.font) or o.valueFont or (o.numberFont == "body" and "body" or "display")
-    local valueFile = face(valueFace, Theme.display)
     rowFont(bar.Name, nameFile, o.nameSize, ne, edgeMode, flags)
-    rowFont(bar.Value, valueFile, o.valueSize, ve, edgeMode, flags)
+    rowFont(bar.Value, DMS.ValueFile(o, ve), o.valueSize, ve, edgeMode, flags)
 end
 
 local function recolor(entry, color)
@@ -335,18 +351,13 @@ function DMS.PaintRow(entry) paint(entry, entry.statusBarColor) end
 
 -- Lane in the row colour after Blizzard re-set the track.
 function DMS.PaintLane(entry)
-    if not deco[entry] then return end
-    local lane = DMS.Mix(pick(entry, entry.statusBarColor), 0.22)
-    local bg = entry.StatusBar.Background
-    -- A round bar keeps its texture: only the tint changes.
-    if cfg().barRound then bg:SetVertexColor(lane[1], lane[2], lane[3], cfg().laneAlpha or 1)
-    else bg:SetColorTexture(lane[1], lane[2], lane[3], cfg().laneAlpha or 1) end
+    if deco[entry] then tintLane(entry, DMS.Mix(pick(entry, entry.statusBarColor), 0.22)) end
 end
 
 -- After Init: repaint only when colour, own row, place (series) or settings changed.
 local sig = setmetatable({}, { __mode = "k" })
-local generation = 0
-function DMS.SettingsChanged() generation = generation + 1 end
+DMS.generation = 0
+function DMS.SettingsChanged() DMS.generation = DMS.generation + 1 end
 local function reinit(entry)
     -- Init re-sets icon and name on every call.
     if DMS.ApplyIdentity and not spellRows[entry] then DMS.ApplyIdentity(entry) end
@@ -357,9 +368,9 @@ local function reinit(entry)
     -- The place only matters in the mode "series".
     if settingsOf(entry).colorMode ~= "series" then idx = nil end
     local s = sig[entry]
-    if s and s[1] == col and s[2] == me and s[3] == idx and s[4] == generation then return end
+    if s and s[1] == col and s[2] == me and s[3] == idx and s[4] == DMS.generation then return end
     s = s or {}
-    s[1], s[2], s[3], s[4] = col, me, idx, generation
+    s[1], s[2], s[3], s[4] = col, me, idx, DMS.generation
     sig[entry] = s
     paint(entry, col)
 end
@@ -481,9 +492,8 @@ function DMS.ApplyRows()
     end
 end
 
--- Tests only.
-DMS._hooked = hooked
-DMS._deco = deco
+DMS._deco = deco  -- also for Poster.lua
+DMS._hooked = hooked  -- tests only
 
 -- /boro perf: measured only while the profiler runs.
 ns.Perf:Site("Meter", "Meter-Zeile malen", function() return paint end, function(fn) paint = fn end)

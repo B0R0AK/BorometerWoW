@@ -44,10 +44,14 @@ end
 -- Builds the flash of one styled button. Out of combat (called from the skin's pass).
 function CD.Prepare(b)
     local skin = AS.Parts(b)
-    if not skin or parts[b] then return parts[b] end
+    if not skin then return end
+    if parts[b] then
+        parts[b].flash:SetTexture(AS.Fill(b))  -- the shape may have changed
+        return parts[b]
+    end
     local p = { icon = skin.icon }
     p.flash = b:CreateTexture(nil, "OVERLAY", nil, 5)
-    p.flash:SetTexture(Theme.bar)
+    p.flash:SetTexture(AS.Fill(b))
     p.flash:SetVertexColor(C.lite[1], C.lite[2], C.lite[3], 1)
     p.flash:SetBlendMode("ADD")
     p.flash:SetAllPoints(skin.icon or b)

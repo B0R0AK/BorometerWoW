@@ -64,6 +64,9 @@ local EDGE = { narrow = 3, wide = 6 }
 local function buildRows(s, f, onChange)
     local UI = ns.UI
     s.section("Zeilen")
+    s.row("Design der Zeilen", UI.SwatchPick(f, "plan", { { "own", "Eigenes" }, { "poster", "Plakat" } },
+        function() return DMS.IsPoster() and "poster" or "own" end, DMS.RowDesigner.Preset, function() Options:Refresh() end, UI.PLANS.rows))
+    s.note("„Plakat“: schräge Balken ohne Kasten, die Zahl groß daneben. „Eigenes“ bringt die Einstellungen von vorher zurück.")
     s.row("Farbe", UI.Choice(f, { { "class", "Klasse" }, { "amber", "Akzent" }, { "series", "Reihenfarben" } },
         getter("colorMode"), setter("colorMode"), onChange))
     local function barChoices()
@@ -104,10 +107,10 @@ local function buildTexts(s, f, onChange)
         { "title", { label = "Schriftgröße des Titels", get = getter("titleSize"), set = setter("titleSize"), fmt = pt } } } }))
     s.row("Schriftgröße der Zeilen", UI.Stepper(f, getter("nameSize"), setLines, 9, 20, 0.5, pt, onChange))
     s.note("Schrift, Kontur und Größe je Text stehen im Zeilen-Designer")
+    s.fine()
     s.only(nil)
     s.row("Schriftgröße des Titels", UI.Stepper(f, winGet("titleSize"), winSet("titleSize"), 11, 21, 0.5, pt, onChange))
     s.only(ALL)
-    s.fine()
     s.row("Farbe der Namen", UI.Choice(f, { { "text", "Hell" }, { "row", "Zeilenfarbe" } },
         getter("nameColor"), setter("nameColor"), onChange))
     s.row("Farbe der Zahlen", UI.Choice(f, { { "white", "Weiß" }, { "gold", "Akzent" }, { "row", "Zeilenfarbe" } },
