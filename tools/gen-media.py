@@ -190,6 +190,8 @@ for CAP, tag in ((128, ""), (64, "-64"), (32, "-32")):
     for corner, pic in (("tl", solid), ("bl", solid[::-1]), ("tr", solid[:, ::-1]), ("br", solid[::-1, ::-1])):
         write_shape("uf-cut-%s%s.tga" % (corner, tag), pic)
 print("wrote uf-cut-*.tga")
+# Nothing to see: for a status bar of Blizzard's whose fill BoroUI draws itself.
+write_shape("clear.tga", np.zeros((8, 8)))
 
 # Slanted action buttons (Skins/ActionButton.lua): the whole parallelogram, its outline, and the
 # cooldown swipe, which takes one picture and no masks. The swipe carries its strength (0.64) itself,

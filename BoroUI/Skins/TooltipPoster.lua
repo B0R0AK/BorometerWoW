@@ -9,6 +9,7 @@ local T = ns.TooltipSkin
 local plain, usable, heads = ns.IsPlain, T.Usable, T._heads
 
 T.POSTER_MORE = 5  -- how much larger the first line is than the text
+T.STRIP_SLOPE = 4  -- the health is 4 px high: its ends must lean more than a bar's to be seen
 local PAD = 10     -- left of the name (Blizzard's place) and right of it
 local BESIDE = 56  -- room for the number beside the flag
 
@@ -132,8 +133,8 @@ end
 -- What the health strip hangs on: the invisible strip over the first line.
 function T.PosterStrip(tooltip) return heads[tooltip] and heads[tooltip].box end
 
--- The health bar: its end and its fill are cut at a slant, a cover in the unit's colour lies on the fill
--- (Blizzard paints the bar green at every change). Its value is never read.
+-- The health bar: both ends are cut at a slant. Blizzard's fill gets an empty picture and no mask; a cover
+-- in the unit's colour reaches as far as it does (the moving end stays straight). Its value is never read.
 function T.PosterBar(bar, track, thick)
     local kit, Slant = bars[bar], ns.OwnFramesModule.Slant
     if not T.Poster() then
@@ -147,17 +148,18 @@ function T.PosterBar(bar, track, thick)
     if not usable(fill) then return end
     if not kit then
         kit = Slant.Kit(bar)
-        kit.slope = 2  -- so thin a bar leans too little otherwise
+        kit.slope = T.STRIP_SLOPE
         kit.cover = bar:CreateTexture(nil, "ARTWORK", nil, 7)
         kit.cover:SetTexture(Theme.bar)
         kit.cover:SetVertexColor(C.pos[1], C.pos[2], C.pos[3], 1)
+        kit.cover:SetPoint("TOPLEFT", bar, "TOPLEFT")
+        kit.cover:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
         bars[bar] = kit
     end
-    kit.cover:SetAllPoints(fill)
+    bar:SetStatusBarTexture(Theme.clear)
     kit.cover:Show()
-    local _, far = Slant.Ends(kit, "strip", bar, thick)
-    local tip = Slant.Tip(kit, "tip", bar, thick)
-    Slant.Cut(kit, { [track] = { far }, [fill] = { tip }, [kit.cover] = { tip } })
+    local ends = { Slant.Ends(kit, "strip", bar, thick) }
+    Slant.Cut(kit, { [track] = ends, [kit.cover] = ends })
 end
 
 local function apply(tooltip)

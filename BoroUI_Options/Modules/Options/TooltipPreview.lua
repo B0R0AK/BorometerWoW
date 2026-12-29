@@ -63,7 +63,7 @@ local function posterParts(t)
     if not t.poster then
         t.poster = ns.TooltipSkin.PosterParts(t)
         t.kit = ns.OwnFramesModule.Slant.Kit(t)
-        t.kit.slope = 2
+        t.kit.slope = ns.TooltipSkin.STRIP_SLOPE
     end
     return t.poster
 end
@@ -177,10 +177,8 @@ local function paint(t, lines, first, ink, number, health)
         if t.kit then
             local Slant, plan = ns.OwnFramesModule.Slant, {}
             if poster then
-                for name, strip in pairs({ track = t.track, health = t.health }) do
-                    local _, far = Slant.Ends(t.kit, name, strip, high)
-                    plan[strip] = { far }
-                end
+                local ends = { Slant.Ends(t.kit, "track", t.track, high) }
+                plan[t.track], plan[t.health] = ends, ends
             end
             Slant.Cut(t.kit, plan)
         end

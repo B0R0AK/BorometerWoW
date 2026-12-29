@@ -108,6 +108,7 @@ function Theme:DispelColorMap(alpha)
 end
 Theme.bar = "Interface\\Buttons\\WHITE8X8"
 Theme.edge = "Interface\\Buttons\\WHITE8X8"
+Theme.clear = "Interface\\AddOns\\BoroUI\\Media\\clear.tga"  -- nothing to see
 Theme.ring = "Interface\\AddOns\\BoroUI\\Media\\ring.tga"
 Theme.glow = "Interface\\AddOns\\BoroUI\\Media\\glow.tga"
 -- A fade from the top edge down, and thin stripes that repeat (debuff colour "like Blizzard").

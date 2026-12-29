@@ -40343,16 +40343,63 @@ do
                                     seen = seen + 1
                                 end
                             end
-                            -- Blocks above the bar stand beside each other.
+                            -- Blocks above the bar do not touch each other.
                             if g.over.debuffs and g.over.buffs then
-                                local dx, _, dw = icons(f, "debuffs")
-                                assert(dx + dw <= icons(f, "buffs"), id .. ": side by side")
+                                local dx, dy, dw, dh = icons(f, "debuffs")
+                                local bx, by = icons(f, "buffs")
+                                assert(dx + dw <= bx or dy - dh > by, id .. ": side by side, or one over the other")
                             end
                         end
                     end
                 end
             end
             assert(seen > 0)
+        end)
+    end)
+
+    test("poster: over many sizes no aura symbol of the party cuts the edge of the bar", function()
+        groups("poster", nil, function(o)
+            local p, above, inside = OF.FrameConfig("party"), 0, 0
+            for _, key in ipairs({ "debuffs", "buffs" }) do OF.SetAuraSide(p.elements[key], key, "inside") end
+            for width = 90, 330, 40 do
+                for health = 14, 60, 4 do
+                    for _, power in ipairs({ 0, 4, 10 }) do
+                        for size = 8, 26, 3 do
+                            for shape = 1, 6 do
+                                local per, max = shape % 2 == 0 and 5 or 2, shape > 4 and 6 or 2
+                                p.width, p.health, p.power, p.showLevel = width, health, power, shape > 2
+                                for key, e in pairs({ debuffs = p.elements.debuffs, buffs = p.elements.buffs }) do
+                                    e.show, e.size, e.perRow, e.max = key == "buffs" or shape ~= 3, size, per, max
+                                end
+                                p.elements.debuffs.ownSize = shape == 5 and size + 6 or nil
+                                local g = OF.Geometry("party1")
+                                local id = table.concat({ width, health, power, size, shape }, " ")
+                                assert(g.health >= 12, id .. ": a bar is left")
+                                for _, key in ipairs({ "debuffs", "buffs" }) do
+                                    local e = p.elements[key]
+                                    if e.show then
+                                        local w, h, holder = OF.AuraBlock(e, key)
+                                        local sp = e.spacing or 2
+                                        local x, y = OF.AuraPlace(key, e, g.w, g.h, p.elements, g)
+                                        if e.grow == "left" then x = x + sp end
+                                        if e.growY == "up" then y = y - (holder - h) end
+                                        local low = y - h
+                                        if key == "debuffs" and e.ownSize then y = y + 6 end
+                                        w = w - sp
+                                        -- With its own dark edge (1): clear of the target's edge (3.5), or whole inside the bar.
+                                        if low - 1 >= g.barY + 3.5 + 1 then above = above + 1
+                                        else
+                                            assert(y + 1 <= g.barY and low - 1 >= g.barY - g.health and between(g, x, y, w, h), id .. ": " .. key .. " on the edge")
+                                            inside = inside + 1
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+            assert(above > 1000 and inside > 1000, above .. " above, " .. inside .. " inside")
         end)
     end)
 
@@ -41053,7 +41100,15 @@ do
                 assert(tip:GetMinimumWidth() >= s.flag.w + 40, "room for the number beside the flag")
                 local kit = TS._posterBars[bar]
                 assert(bar.h >= 4 and bar.points[1][2] == h.box and bar.points[1][3] == "BOTTOMLEFT", "health under the flag")
-                assert(count(bar:GetStatusBarTexture().masks) == 1 and count(kit.cover.masks) == 1 and count(TS._tracks[bar].masks) == 1, "slanted")
+                -- Both ends cut; Blizzard's fill has no mask and nothing to see, our cover follows its end.
+                local ours, fill = kit.cover, bar:GetStatusBarTexture()
+                assert(count(fill.masks) == 0 and bar.barTexture == Theme.clear, "Blizzard's fill: empty, no mask")
+                for _, t in ipairs({ ours, TS._tracks[bar] }) do
+                    local left, right = kit.masks.strip1, kit.masks.strip2
+                    assert(count(t.masks) == 2 and t.masks[left] and t.masks[right], "slanted at both ends")
+                    assert(left.points[1][2] == bar and right.points[1][2] == bar and left.w * 0.36 >= 5, "on the bar, enough to be seen")
+                end
+                assert(ours.points[1][2] == bar and ours.points[2][2] == fill and ours.points[2][1] == "BOTTOMRIGHT", "ends where the health ends")
                 assert(kit.cover.shown and inks(kit.cover, { 1, 0 }), "in the unit's colour")
                 assert(issecretvalue(bar.value), "the value stays Blizzard's")
                 -- Refilled while it is open: the flag waits, colour and number come back with the data.
@@ -41078,7 +41133,7 @@ do
                     o.design = "plain"
                     TS.Apply()
                     assert(plate.fill.shown and plate.ring[1].shown and not s.flag.shown and not s.edge.shown and not s.card.fill.shown, "plate again")
-                    assert(count(bar:GetStatusBarTexture().masks) == 0 and count(TS._tracks[bar].masks) == 0 and not kit.cover.shown, "straight bar")
+                    assert(count(bar:GetStatusBarTexture().masks) == 0 and count(TS._tracks[bar].masks) == 0 and not kit.cover.shown and bar.barTexture == Theme.bar, "straight bar")
                     assert(GameTooltipHeaderText.font[1] == font, "font again")
                     shows(tip)
                     S.runTimers(true)
@@ -41201,6 +41256,7 @@ do
                     n = n + 1
                     assert(c.poster.flag.shown and c.poster.card.fill.shown and c.plate.fill.shown == false, "flag and card")
                     assert(c.lines[1].left.font[1] == ns.Theme.caps, "name in capitals")
+                    if c.health.shown ~= false then assert(count(c.health.masks) == 2 and count(c.track.masks) == 2, "health slanted at both ends") end
                 end
             end
             assert(n >= 2, "unit and item: " .. n)

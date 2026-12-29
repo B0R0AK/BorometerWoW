@@ -35,26 +35,45 @@ end
 -- Width and height of an aura block with the place "inside", nil for any other.
 local function auraBlock(o, key)
     local e = type(o.elements) == "table" and o.elements[key]
-    if type(e) == "table" and e.show ~= false and not e.x and e.side == "inside" then return OF.AuraBlock(e, key) end
+    if type(e) ~= "table" or e.show == false or e.x or e.side ~= "inside" then return end
+    local w, h = OF.AuraBlock(e, key)
+    return w, h + math.max(0, (tonumber(e.ownSize) or 0) - OF.AuraValue(e, key, "size"))  -- own debuffs may be larger
 end
 
--- What stands above the bar if `free` allows it: aura blocks, else class and level. right: the end of
--- the bar. Returns the height of that line, which blocks are in it, and whether the level is.
-local function above(o, free, right)
+-- What stands above the bar: aura blocks, else class and level. full: height of the bar with nothing
+-- above it; right: its right end. Returns the height of that line, which blocks are in it, whether the
+-- level is, and the height the bar needs for the blocks inside it.
+local BAR, WIDE = 16, 110  -- least height of the bar; its least width beside a number of automatic size
+local OVER = 6  -- from the bar to the symbols above it: the target's edge (3.5), their own edge (1) and a gap
+local function above(o, full, barW, right)
     local dw, dh = auraBlock(o, "debuffs")
     local bw, bh = auraBlock(o, "buffs")
+    local free = full - BAR
+    -- Whole inside a bar `high` high: up to two pixels under it, one for its edge, and between the slanted ends.
+    local function fits(w, h, high) return not w or h + 3 <= high and w + 2 * Slant.Lean(high) + 4 <= barW end
     local over = { buffs = bw ~= nil }
-    -- The last place where the debuffs still end before the buffs; no such place: they stay in the bar.
+    -- The last place where the debuffs still end before the buffs.
     if dw then over.debuffs = right - dw - (bw or 0) end
-    if bw and dw and over.debuffs < 2 then dh, over.debuffs = nil, nil end
+    local beside = not (bw and dw) or over.debuffs >= 2
     local tall = math.max(dh or 0, bh or 0)
-    if tall > 0 and tall + 3 <= free then return tall + 3, over end
-    if Slant.Shown(o, "showLevel", "level") and free >= 12 then return 12, {}, true end
-    return 0, {}
+    if tall > 0 then
+        if beside and tall + OVER <= free then return tall + OVER, over, false, 0 end
+        if not beside and bh + OVER <= free and fits(dw, dh, full - bh - OVER) then
+            return bh + OVER, { buffs = true }, false, dh + 3
+        end
+        if not (fits(dw, dh, full) and fits(bw, bh, full)) then
+            -- No room at all: above the bar all the same, out of the frame, never on the bar's edge.
+            if not beside then over.debuffs, over.lift = right - dw, bh + 3 end
+            return math.max(0, free), over, false, 0
+        end
+    end
+    if Slant.Shown(o, "showLevel", "level") and free >= 12 and fits(dw, dh, full - 12) and fits(bw, bh, full - 12) then
+        return 12, {}, true, tall + 3
+    end
+    return 0, {}, false, tall + 3
 end
 
 -- A party frame, list and tiles alike: the number beside the bar, or in it when the frame is narrow.
-local BAR, WIDE = 16, 110  -- least height of the bar; its least width beside a number of automatic size
 local function party(o)
     local w, high = o.width, inner(o)
     local power = o.power > 0 and clamp(o.power, 4, math.max(4, high / 4)) or 0
@@ -72,14 +91,14 @@ local function party(o)
     -- The dark edge is 3 wide at the sides and 2 high.
     local barX = math.max(room, 3) + shift
     local barW = math.max(1, w - 3 - barX)
-    local head, over, levelUp = above(o, high - gap - power - BAR, barX + barW)
+    local head, over, levelUp, need = above(o, high - gap - power, barW, barX + barW)
     local health = math.max(1, high - gap - power - head)
     local rest = 0
     if not inBar then  -- a bar, not a block
-        local most = math.max(BAR, math.floor(barW * 0.28))
+        local most = math.max(BAR, need, math.floor(barW * 0.28))
         health, rest = math.min(health, most), math.max(0, health - most)
     end
-    local two = inBar and health >= 26  -- name above, number below
+    local two = inBar and health >= 24  -- name above, number below
     if inBar then number = math.min(own > 0 and own or clamp(health * (two and 0.45 or 0.6), 9, 16), math.floor(health / 0.86)) end
     local size = two and clamp(math.min(w / 6.5, health * 0.4), 9, 14) or clamp(math.min(health * 0.6, barW / 8), 9, 16)
     -- Icons above may reach over the number.
@@ -163,7 +182,7 @@ function Slant.AuraPlace(key, g, wide, high, spacing, left, up)
     wide = wide - spacing  -- the block counts a gap after its last icon
     if g.over[key] then
         x = debuffs and g.over.debuffs or g.barX + g.barW - wide
-        y = g.barY + 3 + high
+        y = g.barY + OVER + high + (debuffs and g.over.lift or 0)
     else
         local edge = math.min(2, math.floor((g.health - high) / 2))
         x = debuffs and g.barX + g.lean + 2 or g.barX + g.barW - g.lean - 2 - wide
