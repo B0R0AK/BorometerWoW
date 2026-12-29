@@ -112,7 +112,7 @@ end
 -- Default place of a symbol in a frame of w x h.
 function OF.IconDefault(ic, w, h, key)
     local g = key and OF.Geometry(key)
-    if g and g.party then
+    if g and (g.party or g.stack) then
         local els = OF.FrameConfig(key).elements
         local e = type(els) == "table" and els[ic.key]
         return OF.Slant.SignPlace(g, ic.key, type(e) == "table" and e.size or ic.size)
@@ -160,6 +160,7 @@ local function wanted(f, ic)
     local o = OF.FrameConfig(f.key)
     local e = type(o.elements) == "table" and o.elements[ic.key]
     if type(e) == "table" and e.show ~= nil then return e.show end
+    if ic.key == "role" and OF.Slant.RoleWord(f.key) then return false end  -- the word says it
     return ic.default(f.key)
 end
 OF.IconWanted = wanted
@@ -348,7 +349,10 @@ local function pass()
     pending = false
     -- Only frames on screen; others update in full when they show.
     for _, f in pairs(OF.Frames()) do
-        if f:IsVisible() then OF.UpdateIcons(f) end
+        if f:IsVisible() then
+            OF.UpdateIcons(f)
+            if f.slant and f.slantAt.stack and f.slantAt.party then f.level:SetText(OF.Slant.LevelLine(f.unit, f.slantAt)) end
+        end
     end
 end
 local function queue()

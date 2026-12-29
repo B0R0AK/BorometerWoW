@@ -40,6 +40,8 @@ local function auraBlock(o, key)
     return w, h + math.max(0, (tonumber(e.ownSize) or 0) - OF.AuraValue(e, key, "size"))  -- own debuffs may be larger
 end
 
+Slant.AuraBlock = auraBlock
+
 -- What stands above the bar: aura blocks, else class and level. full: height of the bar with nothing
 -- above it; right: its right end. Returns the height of that line, which blocks are in it, whether the
 -- level is, and the height the bar needs for the blocks inside it.
@@ -159,6 +161,7 @@ end
 
 -- Place of a sign (left, top) in a party frame. The role stands in the bar, leader and assistant above it.
 function Slant.SignPlace(g, key, size)
+    if g.stack then return Slant.StackSign(g, key, size) end
     local last = g.barX + g.barW
     if key == "ready" or key == "otherparty" then
         return math.floor(g.barX + (g.barW - size) / 2), g.barY - math.floor((g.health - size) / 2)
@@ -180,7 +183,9 @@ function Slant.AuraPlace(key, g, wide, high, spacing, left, up)
     local debuffs = key == "debuffs"
     local x, y
     wide = wide - spacing  -- the block counts a gap after its last icon
-    if g.over[key] then
+    if g.stack then
+        x, y = Slant.StackAura(g, key, wide, high)
+    elseif g.over[key] then
         x = debuffs and g.over.debuffs or g.barX + g.barW - wide
         y = g.barY + OVER + high + (debuffs and g.over.lift or 0)
     else

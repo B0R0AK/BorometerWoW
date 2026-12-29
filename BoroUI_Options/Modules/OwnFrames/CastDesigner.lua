@@ -209,7 +209,7 @@ draw = function()
     local veil = p.mode ~= "free" and p.side == "veil"
     bench.note:SetShown(veil or CL.Poster())
     bench.note:SetText(L(veil and "Diese Leiste läuft gerade im Einheitenfenster (Lichtkante). Was du hier an Höhe und Plätzen einstellst, gilt, sobald sie darunter, darüber oder frei steht."
-        or "Design „Plakat“: Zaubername und Restzeit haben feste Plätze. Größe, Schrift und Farbe gelten auch hier."))
+        or "Designs „Plakat 1“ und „Plakat 2“: Zaubername und Restzeit haben feste Plätze. Größe, Schrift und Farbe gelten auch hier."))
     shared:Refresh()
     bench.Refresh(scale)
     if D.Inspector then D.Inspector.Refresh() end

@@ -81,6 +81,10 @@ local function buildRows(s, f, onChange)
     s.row("Eigene Zeile", UI.Choice(f, { { "off", "Aus" }, { "edge", "Goldkante" }, { "wash", "Schimmer" } },
         getter("self"), setter("self"), onChange))
     s.fine()
+    s.needs(function() return cfg().barCut == true end, "Design der Zeilen: Plakat")
+    s.check("Eigene Zeile in Gold", getter("selfGold"), setter("selfGold"), onChange)
+    s.note("Dein Balken ist golden, dein Name darauf dunkel.")
+    s.needs(nil)
     s.row("Füllung", UI.Stepper(f, getter("fill"), setter("fill"), 0.3, 1, 0.05, pct, onChange))
     s.row("Farbkante", UI.Choice(f, { { "off", "Aus" }, { "narrow", "Schmal" }, { "wide", "Breit" } },
         function()

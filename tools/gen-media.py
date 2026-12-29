@@ -222,6 +222,14 @@ right = (SIZE - MAP_LEAN * yy - xx) / np.hypot(1, MAP_LEAN)
 edge = np.minimum(np.minimum(left, right), np.minimum(yy, SIZE - yy))
 for name, pic in (("map-slant", edge >= 0), ("map-slant-ring", (edge >= 0) & (edge <= 1.25))):
     write_shape(name + ".tga", pic.reshape(SIZE, 4, SIZE, 4).mean(axis=(1, 3)))
+# The wide one: a band in the middle of the square map frame, MAP_WIDE as wide as high. The rim of the
+# visible map takes the pictures above, stretched.
+MAP_WIDE = 1.12
+high = SIZE / MAP_WIDE
+row = yy - (SIZE - high) / 2
+cut = MAP_LEAN * SIZE
+wide = (row >= 0) & (row <= high) & (xx >= cut * (1 - row / high)) & (xx <= SIZE - cut * row / high)
+write_shape("map-slant-wide.tga", wide.reshape(SIZE, 4, SIZE, 4).mean(axis=(1, 3)))
 print("wrote map-slant*.tga")
 
 # Shadow under the round portrait ring: dark under the ring, falling off fast at first and then

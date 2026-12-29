@@ -13,7 +13,8 @@ OF.DESIGNS = {
     { "flat", "Flach", "Schlichte Balken, Texte im Balken" },
     { "portrait", "Mit Porträt", "Bild der Einheit neben den Balken, am Ziel rechts" },
     { "round", "Rund", "Rundes Porträt im Metallring" },
-    { "poster", "Plakat", "Große Zahl ohne Kasten, schräg geschnittene Balken" },
+    { "poster", "Plakat 1", "Kräftiger schräger Balken, große Zahl daneben" },
+    { "poster2", "Plakat 2", "Sehr große Zahl, darunter Name und ein feiner schräger Strich" },
 }
 -- Designs of a raid tier.
 OF.TIER_DESIGNS = { { "default", "Standard" }, { "flat", "Flach" }, { "poster", "Plakat" } }
@@ -21,8 +22,8 @@ OF.TIER_DESIGNS = { { "default", "Standard" }, { "flat", "Flach" }, { "poster", 
 -- Texts moved in the designer sit at fixed spots of one design; another design has other bars.
 local TEXT_KEYS = { "name", "health", "level", "power", "text1", "text2", "text3" }  -- the last three: free texts
 local function eachFrame(fn)
-    for _, o in pairs(ns.Config:Get("ownframes").frames) do
-        if type(o) == "table" then fn(o) end
+    for key, o in pairs(ns.Config:Get("ownframes").frames) do
+        if type(o) == "table" then fn(o, key) end
     end
 end
 -- Those of the keys that have a stored setting; reading one with FrameConfig would make it.
@@ -31,14 +32,20 @@ function OF.StoredFrames(keys)
     for _, k in ipairs(keys) do if type(frames[k]) == "table" then out[#out + 1] = k end end
     return out
 end
+-- "Plakat 2" shows more texts from the start: the number of small frames, the role of party members.
+function OF.NumberTexts(key)
+    if key == "tot" or key == "pet" then return { health = { show = true } } end
+    if key == "party" then return { level = { show = true } } end
+    return {}
+end
 -- Picks a design: each frame's moved texts stay with the old design and come back with it.
 function OF.PickDesign(name)
     local c = ns.Config:Get("ownframes")
-    local old = OF.GONE_STYLES[c.style] or c.style
+    local old = OF.DesignName()
     if name ~= old then
-        eachFrame(function(o)
+        eachFrame(function(o, key)
             local els = type(o.elements) == "table" and o.elements or {}
-            local kept, back = {}, type(o.textPlaces) == "table" and o.textPlaces[name] or {}
+            local kept, back = {}, type(o.textPlaces) == "table" and o.textPlaces[name] or name == "poster2" and OF.NumberTexts(key) or {}
             for _, k in ipairs(TEXT_KEYS) do
                 kept[k] = els[k]
                 els[k] = back[k]
@@ -51,7 +58,10 @@ function OF.PickDesign(name)
             end
         end)
     end
-    c.style = name
+    -- The two "Plakat" designs share a style and differ in the form.
+    if name == "poster2" then c.style, c.posterForm = "poster", "number"
+    elseif name == "poster" then c.style, c.posterForm = name, "blade"
+    else c.style = name end
 end
 -- Puts every moved text back on the design's own spot.
 function OF.ResetTextPlaces()

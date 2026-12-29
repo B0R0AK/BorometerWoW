@@ -61,7 +61,7 @@ local function extent()
     w, h = w or 0, h or 0
     local shape = Theme.minimapShape[cfg().shape] or Theme.minimapShape.square
     local lean = ns.MinimapLook.Lean()
-    return w * (1 - lean) / 2 - INSET, h / 2 - INSET, cfg().square and shape.round == true, lean
+    return w * (1 - lean) / 2 - INSET, h / 2 - INSET, cfg().square and shape.round == true, ns.MinimapLook.Slope()
 end
 
 -- The mark's offset from the centre for a facing.

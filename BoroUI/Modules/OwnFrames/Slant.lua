@@ -107,6 +107,7 @@ end
 
 -- Sizes and places (OF.Geometry). The number stands beside the bars, the power bar follows the slant.
 function Slant.Geometry(key, o)
+    if Slant.IsStack(key) then return Slant.StackGeometry(key, o) end
     if OF.IsGroupKey(key) then return Slant.GroupGeometry(key, o) end
     local small = key == "tot" or key == "pet"
     local mirror = key == "target" or key == "focus"
@@ -139,6 +140,7 @@ end
 
 -- Name in the bar, the number beside it, class and level small above it.
 function Slant.Texts(f, g)
+    if g.stack then return Slant.StackTexts(f, g) end
     if g.party or g.cell then return Slant.GroupTexts(f, g) end
     local near, far, sign = g.mirror and "RIGHT" or "LEFT", g.mirror and "LEFT" or "RIGHT", g.mirror and -1 or 1
     local lean = Slant.Lean(g.health)
@@ -152,6 +154,8 @@ end
 -- "PRIESTER · 60", "ELITE · 62". A part Lua may not read is left out; the level goes unread to the text.
 local KIND = { elite = "Elite", rareelite = "Elite", worldboss = "Boss", rare = "Selten" }
 function Slant.LevelLine(unit, g)
+    local role = Slant.RoleLine(unit, g)
+    if role then return role end
     local level, isPlayer, word = UnitLevel(unit), UnitIsPlayer(unit), nil
     if ns.IsPlain(level) and level <= 0 then level = "??" end
     if g and (g.cell or g.party and not g.levelUp) then return level end  -- no room for the class
@@ -173,6 +177,8 @@ local function hostile(f)
 end
 function Slant.Ink(f, key)
     if key == "health" and hostile(f) then return C.neg end
+    -- "Plakat 2": the small lines are quieter than number and name.
+    if f.slantAt.stack and (key == "level" or key == "name" and f.slantAt.small) then return C.dim end
     return C.text
 end
 

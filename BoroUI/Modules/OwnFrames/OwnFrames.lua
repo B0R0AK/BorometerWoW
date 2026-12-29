@@ -46,6 +46,8 @@ local function frameDefaults(key)
         textSize = 0, layout = "split" }
 end
 local defaults = { enabled = true, text = "percent", classColor = true, style = "flat", frames = {},
+    -- With the style "poster": blade ("Plakat 1", a strong bar) | number ("Plakat 2", a thin line under the number).
+    posterForm = "blade",
     -- Colours: health class | reaction | fixed | gradient; lane comb | pitch | loss; power type | accent.
     colorMode = nil, fixedColor = "jade", lane = "comb", powerColor = "type", barTexture = "brushed",
     -- A soft shadow under single frames and the portrait ring.
@@ -626,8 +628,11 @@ local GONE = { metal = "flat", forge = "round", glass = "flat", compact = "flat"
 M.GONE_STYLES = GONE
 function M.DesignName()
     local s = cfg().style
+    if s == "poster" and cfg().posterForm == "number" then return "poster2" end
     return STYLES[GONE[s] or s] and (GONE[s] or s) or "flat"
 end
+-- One of the two designs "Plakat".
+function M.IsPoster() return cfg().style == "poster" end
 local function styleOf()
     local s = cfg().style
     return STYLES[GONE[s] or s] or STYLES.flat
@@ -973,7 +978,7 @@ local function layout(f)
     if g.slant then
         baseFont(f.name, els and els.name, Theme.caps, size, Theme:Flags("OUTLINE"))
         baseFont(f.hpText, els and els.health, Theme.display, g.number, Theme:Flags("OUTLINE"))
-        baseFont(f.level, els and els.level, Theme.caps, g.levelSize or 12, Theme:Flags("OUTLINE"))
+        baseFont(f.level, els and els.level, g.stack and Theme.bodyBold or Theme.caps, g.levelSize or 12, Theme:Flags(g.stack and "" or "OUTLINE"))
     else
         baseFont(f.name, els and els.name, Theme.bodyBold, size, Theme:Flags(""))
         baseFont(f.hpText, els and els.health, Theme.bodyBold, size, Theme:Flags(""))
@@ -983,7 +988,7 @@ local function layout(f)
     local shadow = Theme.outlineShadow or 1
     Theme:ApplyShadow(f.name, shadow)
     Theme:ApplyShadow(f.hpText, g.slant and 2 or shadow)
-    Theme:ApplyShadow(f.level, shadow)
+    Theme:ApplyShadow(f.level, g.stack and 2 or shadow)
     f.name:SetShown(o.showName ~= false)
     f.hpText:SetShown(o.showHealth ~= false)
     f.level:SetShown(o.showLevel ~= false)

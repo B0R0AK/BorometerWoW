@@ -29,7 +29,7 @@ local function cut()
     if type(w) ~= "number" or type(h) ~= "number" then return end
     local lean = ns.MinimapLook.Lean()
     if w == h and lean == 0 then return end
-    return w * (1 - lean) / 2, h / 2, lean
+    return w * (1 - lean) / 2, h / 2, ns.MinimapLook.Slope()
 end
 
 local function locked(f)  -- a protected frame while the game locks them

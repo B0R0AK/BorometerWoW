@@ -104,6 +104,8 @@ end
 -- Default place of a slot: stacked from the frame's bottom left, beside a portrait on the left.
 function OF.TextDefault(index, w, h, key)
     local g = key and OF.Geometry(key)
+    -- "Plakat 2": the free half beside the number.
+    if g and g.stack then return g.mirror and 6 or math.floor(g.w / 2), -14 * (index - 1) end
     local x = (g and (g.portrait > 0 or g.slant) and not g.mirror) and (g.barX + (g.under or 0)) or 0
     return x + 6, -math.max(4, h - 14 * index)
 end

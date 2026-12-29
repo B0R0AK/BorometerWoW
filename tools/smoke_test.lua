@@ -40126,7 +40126,7 @@ do
         end)
         local n = {}
         for i, d in ipairs(OF.DESIGNS) do n[i] = d[1] end
-        assert(table.concat(n, ",") == "flat,portrait,round,poster", "all four are offered")
+        assert(table.concat(n, ",") == "flat,portrait,round,poster,poster2", "all five are offered")
     end)
 
     test("poster: switching through all designs and back leaves nothing behind", function()
@@ -40226,7 +40226,7 @@ do
             local before = lay.name.x
             CD.Pick("name")
             assert(not CD.Nudge(5, 0) and not CD.Drop("name") and lay.name.x == before, "the spell does not move")
-            assert(CD.bench.note.shown ~= false and CD.bench.note.text == ns.L("Design „Plakat“: Zaubername und Restzeit haben feste Plätze. Größe, Schrift und Farbe gelten auch hier."), "said there")
+            assert(CD.bench.note.shown ~= false and CD.bench.note.text == ns.L("Designs „Plakat 1“ und „Plakat 2“: Zaubername und Restzeit haben feste Plätze. Größe, Schrift und Farbe gelten auch hier."), "said there")
             CD.Pick("icon")
             assert(CD.Nudge(5, 0) and lay.icon.x == 5, "the symbol does")
             CD.win:Hide()
@@ -40566,6 +40566,7 @@ do
             assert(R._samples[1].slant and R._samples[1].slantAt.cell and OF.GetFrame("party2").slant, "samples in the design")
         end)
     end)
+    S.posterKit = { design = design, groups = groups, state = state, masks = masks, fill = fill, up = up }
 end
 
 -- Window style "Plakat" (look.windows = "poster", Media/Banner.lua) -----------------------------------
@@ -41799,11 +41800,10 @@ do
     end)
 end
 
--- Base profile "Plakat" (BoroUI_Options, StartPoster.lua) --------------------------------------------
+-- Base profiles "Plakat 1" and "Plakat 2" (BoroUI_Options, StartPoster.lua, StartPoster2.lua) --------------------------------------------
 do
     local W, Cfg, Mover, OF, DMS = ns.Welcome, ns.Config, ns.Mover, ns.OwnFramesModule, ns.DamageMeterSkin
     local QT, MM, AB, PA = ns.QuestTrackerModule, ns:GetModule("Minimap"), ns.ActionBarsModule, ns.PlayerAurasModule
-    local NAME = W.ProfileName("poster")
     local function same(a, b)
         if type(a) ~= "table" or type(b) ~= "table" then return a == b end
         for k, v in pairs(a) do if not same(v, b[k]) then return false end end
@@ -41824,7 +41824,9 @@ do
         S.runTimers()
     end
     -- Runs fn(profile, old profile's copy) with the base profile in use on a screen of w x h units.
-    local function using(w, h, fn)
+    local function using(w, h, fn, role)
+        role = role or "poster"
+        local NAME = W.ProfileName(role)
         local gw, gh = rawget(UIParent, "GetWidth"), rawget(UIParent, "GetHeight")
         local saved, arrange = Cfg:ProfileName(), BorometerDB.arrangeMovers
         -- The headless client knows no effective scale: the frame's own one (all hang from UIParent).
@@ -41835,7 +41837,7 @@ do
         function UIParent:GetWidth() return w end
         function UIParent:GetHeight() return h end
         local ok, err = pcall(function()
-            assert(W.UseRole("poster") and Cfg:ProfileName() == NAME, "made and in use")
+            assert(W.UseRole(role) and Cfg:ProfileName() == NAME, "made and in use")
             assert(same(before, BorometerDB.profiles[saved]), "the profile before is as it was")
             Cfg._init()
             draw()
@@ -41937,13 +41939,39 @@ do
         end)
     end)
 
-    test("base profile Plakat: everything is on the screen, nothing lies on another part, on 3840 x 1600 and 2560 x 1440", function()
+    test("base profile Plakat 2: number on top, own meter row in gold, larger tracker, wide map, bars of 18 % of the screen", function()
+        for _, s in ipairs(SCREENS) do
+            local w = s[1]
+            using(w, s[2], function(p)
+                local o = p.ownframes
+                assert(OF.DesignName() == "poster2" and o.partyStyle == "list" and p.meter.selfGold and DMS.IsPoster(), "design and gold")
+                assert(p.minimap.shape == "slant" and p.minimap.slantWide, "wide map")
+                assert(p.questtracker.style == "poster" and p.questtracker.titleSize >= 18 and p.questtracker.lineSize >= 16, "tracker")
+                for _, key in ipairs({ "player", "target" }) do
+                    local g = OF.Geometry(key)
+                    local share = g.barW * OF.ScaleOf(OF.FrameConfig(key)) / w
+                    assert(g.stack and share >= 0.17 and share <= 0.19, ("%s: %.3f of %d"):format(key, share, w))
+                    assert(g.number >= 3 * g.size, "a very large number")
+                end
+                local g = OF.Geometry("party1")
+                local share = g.w * o.allScale / w
+                assert(g.stack and g.list and g.levelSize > 1 and share > 0.11 and share < 0.13, "group: number, name, role")
+                assert(OF.Geometry("tot").number > 0, "a small number on the target's target")
+            end, "poster2")
+        end
+        -- Both templates have their own data and their own profile.
+        assert(W.PRESETS.poster.data.ownframes.posterForm == "blade" and not W.PRESETS.poster.data.meter.selfGold, "Plakat 1 stays")
+        assert(W.ProfileName("poster") ~= W.ProfileName("poster2"), "two profiles")
+    end)
+
+    for _, role in ipairs({ "poster", "poster2" }) do
+    test("base profile " .. W.PRESETS[role].title .. ": everything is on the screen, nothing lies on another part, on 3840 x 1600 and 2560 x 1440", function()
         for _, s in ipairs(SCREENS) do
             local w, h = s[1], s[2]
             using(w, h, function()
                 -- As placed, and as it stands after the reload on a screen narrower than the places are made for.
                 for pass = 1, w < W.SCREEN.w and 2 or 1 do
-                    if pass == 2 then W.Arrange("poster") end
+                    if pass == 2 then W.Arrange(role) end
                     local all, list = rects(w, h), {}
                     for _, id in ipairs({ "Unit_player", "Unit_target", "Unit_tot", "Unit_focus", "Unit_party", "Unit_boss", "CastBar_player",
                         "ActionBar1", "ActionBar2", "ActionBar3", "XPBar", "Minimap", "QuestTracker", "PlayerAuras_buffs" }) do
@@ -41966,9 +41994,10 @@ do
                     assert(all.Unit_player.r < w / 2 and all.Unit_target.l > w / 2 and all.Unit_player.t < h / 2, "player left, target right, below the middle")
                     assert(all.Unit_tot.l > all.Unit_target.r and all.CastBar_player.b > all.ActionBar3.t, "target of target right, cast bar over the bars")
                 end
-            end)
+            end, role)
         end
     end)
+    end
 
     test("base profile Plakat: chosen again it is backed up; not in combat; other addons and Blizzard's meter stay alone", function()
         using(2842, 1184, function(p)
@@ -41976,6 +42005,7 @@ do
             p.ownframes.threatEnemy = true
             BorometerDB.placeAddons = nil
             local cvar, meterOn = rawget(_G, "C_CVar"), false
+            local NAME = W.ProfileName("poster")
             C_CVar = { SetCVar = function() meterOn = true end }
             S.inCombat = true
             W.Choose("poster", true)
@@ -41995,19 +42025,300 @@ do
     test("base profile Plakat: a wide tile with a picture, the first click asks and says what happens", function()
         local St, P, L = ns.Settings, ns.ProfilesPage, ns.L
         St:Open("profiles")
-        local tile, chosen = P.baseTiles.poster, nil
-        assert(tile.w > P.baseTiles.tank.w and #tile.picture.boxes > 20 and tile.text.text == L(W.PRESETS.poster.points[1]), "wide, with a picture")
+        for _, role in ipairs({ "poster", "poster2" }) do
+        local tile, chosen = P.baseTiles[role], nil
+        assert(tile.w > P.baseTiles.tank.w and #tile.picture.boxes > 20 and tile.text.text == L(W.PRESETS[role].points[1]), "wide, with a picture")
         for _, b in ipairs(tile.picture.boxes) do
             assert(b[1] >= 0 and b[1] + b[3] <= 76 and b[2] >= 0 and b[2] + b[4] <= 36, "inside the picture")
         end
         local choose = W.Choose
         W.Choose = function(role, again) chosen = role .. tostring(again) end
         tile.scripts.OnClick(tile)
-        assert(tile.armed and not chosen and P.baseWarn:GetText():find(NAME, 1, true), "asks")
+        assert(tile.armed and not chosen and P.baseWarn:GetText():find(W.ProfileName(role), 1, true), "asks")
         tile.scripts.OnClick(tile)
         W.Choose = choose
-        assert(chosen == "postertrue", "second click chooses")
+        assert(chosen == role .. "true", "second click chooses")
+        end
         BorometerSettings:Hide()
+    end)
+end
+
+-- Design "Plakat 2": the number on top, a thin line below (OwnFrames/SlantNumber.lua) --------------------
+do
+    local OF, Theme = ns.OwnFramesModule, ns.Theme
+    local Slant, K, C = OF.Slant, S.posterKit, Theme.color
+    local masks, fill = K.masks, K.fill
+    -- fn(settings) with the second form, picked as a click does it.
+    local function number(fn)
+        K.design("flat", function(o)
+            o.frames.pet, o.frames.party = nil, nil
+            for _, key in ipairs({ "tot", "pet", "party" }) do OF.FrameConfig(key) end
+            OF.PickDesign("poster2")
+            OF:Apply()
+            fn(o)
+        end)
+    end
+    -- Upper and lower edge of a text row, counted down from the frame's top; a capital is 0.86 high.
+    local function row(y, size) return y - size * 0.86 / 2, y + size * 0.86 / 2 end
+
+    test("poster 2: only by a click; a profile without the key keeps the strong bar", function()
+        assert(ns.Config:Defaults("ownframes").posterForm == "blade", "default")
+        K.design("poster", function(o)
+            local strong = K.state(BorometerUnit_player)
+            assert(OF.DesignName() == "poster" and not OF.Geometry("player").stack, "Plakat 1")
+            OF.PickDesign("poster2")
+            OF:Apply()
+            assert(o.style == "poster" and o.posterForm == "number" and OF.DesignName() == "poster2" and OF.Geometry("player").stack, "Plakat 2")
+            assert(K.state(BorometerUnit_player) ~= strong, "looks different")
+            OF.PickDesign("poster")
+            OF:Apply()
+            assert(o.posterForm == "blade" and K.state(BorometerUnit_player) == strong, "back as it was")
+        end)
+    end)
+
+    test("poster 2: number, name, level, line and power strip stand below each other, nothing overlaps", function()
+        number(function()
+            for _, key in ipairs({ "player", "target", "focus", "tot", "pet" }) do
+                for _, width in ipairs({ 120, 200, 340, 420 }) do
+                    local o = OF.FrameConfig(key)
+                    o.width = width
+                    for _, power in ipairs({ 0, 7 }) do
+                        o.power, o.showLevel = power, true
+                        OF:Apply()
+                        local f, g = OF.GetFrame(key), OF.Geometry(key)
+                        local id = key .. " " .. width .. " " .. power
+                        local _, a = row(g.numberY, g.number)
+                        local b, c = row(g.nameY, g.size)
+                        local d, e = row(g.levelY, g.levelSize)
+                        assert(g.number > g.size and g.size >= g.levelSize, id .. ": sizes fall")
+                        assert(a <= b and c <= d and e <= -g.barY + 1, id .. ": rows")
+                        assert(g.health >= 6 and g.health < o.health * 0.5 + 6, id .. ": a thin line")
+                        if g.power > 0 then assert(g.powerY <= g.barY - g.health and g.power <= g.health / 2 + 0.5, id .. ": thinner strip below") end
+                        assert(g.h >= -g.barY + g.health and f.h == g.h, id .. ": inside the frame")
+                        assert(masks(fill(f.health)) == 2 and masks(f.health.lane) == 2, id .. ": cut")
+                        local near = g.mirror and "RIGHT" or "LEFT"
+                        assert(f.hpText.points[1][1] == near and f.name.points[1][1] == near and f.level.points[1][1] == near, id .. ": flush")
+                        assert(math.abs(f.name.points[1][4]) == math.abs(f.hpText.points[1][4]), id .. ": one edge")
+                        assert(f.health.reverse == g.mirror or not f.health.reverse and not g.mirror, id .. ": grows from its side")
+                    end
+                end
+            end
+            local f, g = BorometerUnit_player, OF.Geometry("player")
+            assert(g.barX + g.barW == g.w and f.hpText.font[1] == Theme.display and f.name.font[1] == Theme.caps, "full width, faces")
+            assert(not K.up(f.plate) and not f.portrait.shown, "no box")
+            for i = 1, 3 do assert(f.slantKit.tail[i].masks[f.slantKit.masks.health2], "heals and shield are cut at the bar's start") end
+        end)
+    end)
+
+    test("poster 2: the edge for threat runs round the line and the power strip", function()
+        number(function()
+            for _, key in ipairs({ "player", "target" }) do
+                local f, g = OF.GetFrame(key), OF.Geometry(key)
+                local rim = f.slantKit.rims.health
+                assert(rim.shown and f.slantKit.rims.gap.shown and masks(rim) == 2, key .. ": cut, a dark line between both")
+                assert(rim.points[1][2] == f.health and rim.h == g.barY - g.powerY + g.power + 4, key .. ": round both")
+                f.threatColor[1], f.threatColor[2], f.threatColor[3] = 1, 0.2, 0
+                assert(OF.RoundThreat(f, f.threatColor), key)
+                assert(rim.vcolor[2] == 0.2, key .. ": threat")
+                f.threatLast = nil
+                OF.RoundHover(f, false)
+                assert(f.slantKit.rims.health.vcolor[1] == C.pitch[1], key .. ": dark again")
+            end
+        end)
+    end)
+
+    test("poster 2: secret values go to the engine unread, an enemy's number is red", function()
+        number(function(o)
+            local exists, react = UnitExists, UnitReaction
+            UnitExists = function() return true end
+            local ok, err = pcall(function()
+                for _, key in ipairs({ "player", "target", "tot", "pet", "party1", "boss1" }) do
+                    local f = OF.GetFrame(key)
+                    for _, mode in ipairs({ "percent", "value", "both" }) do
+                        o.text = mode
+                        OF:Apply()
+                        for _, e in ipairs({ "UNIT_HEALTH", "UNIT_POWER_UPDATE", "UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_NAME_UPDATE" }) do
+                            f.scripts.OnEvent(f, e, f.unit)
+                        end
+                        OF.UpdateAll(f)
+                    end
+                end
+                UnitReaction = function() return 2 end
+                OF.UpdateAll(BorometerUnit_target)
+                assert(BorometerUnit_target.hpText.tc[1] == C.neg[1], "red")
+            end)
+            UnitExists, UnitReaction = exists, react
+            assert(ok, err)
+        end)
+    end)
+
+    test("poster 2: the group as a list: number, beside it name and role, the line below; tiles and raid keep the strong bar", function()
+        local role, party = rawget(_G, "UnitGroupRolesAssigned"), nil
+        K.groups("poster", "poster", function(o, f, c)
+            o.posterForm = "number"
+            o.frames.party.elements = o.frames.party.elements or {}
+            o.frames.party.elements.level = { show = true }
+            for _, width in ipairs({ 170, 230, 267, 340 }) do
+                o.frames.party.width = width
+                OF:Apply()
+                local g = OF.Geometry("party1")
+                local _, a = row(g.nameY, g.size)
+                local b, d = row(g.levelY, g.levelSize)
+                assert(g.stack and g.list and g.barW == g.w - g.inset and a <= b + 0.5 and d <= -g.barY, width .. ": rows")
+                assert(g.nameX >= g.inset + g.number * 1.6 and g.number * 0.86 <= -g.barY, width .. ": beside the number")
+                assert(g.nameEnd + g.nameX < width, width .. ": room for the name")
+            end
+            local word
+            o.frames.party.showLevel = true
+            for answer, want in pairs({ TANK = "Tank", HEALER = "Heiler", DAMAGER = "Schaden" }) do
+                UnitGroupRolesAssigned = function() return answer end
+                word = Slant.RoleLine("party1", OF.Geometry("party1"))
+                assert(word:find(Theme.Upper(ns.L(want)), 1, true) == 1, answer .. ": " .. word)
+            end
+            o.frames.party.showLevel = false
+            assert(Slant.RoleLine("party1", OF.Geometry("party1")) == word:match("^(.-) ·"), "without the level")
+            UnitGroupRolesAssigned = function() return S.secret("role") end
+            assert(Slant.RoleLine("party1", OF.Geometry("party1")), "a secret role is not read")
+            assert(not OF.IconWanted(f, { key = "role", default = function() return true end }), "the word replaces the sign")
+            assert(not OF.Geometry("raid20").stack and c.slant, "raid")
+            o.partyStyle = "tiles"
+            OF:Apply()
+            assert(not OF.Geometry("party1").stack and OF.Geometry("party1").slant, "tiles")
+            party = true
+        end)
+        UnitGroupRolesAssigned = role
+        assert(party)
+    end)
+
+    test("poster 2: through all designs and back, nothing is left behind", function()
+        local first = {}
+        for _ = 1, 2 do
+            for _, d in ipairs({ "poster", "poster2", "flat", "poster2", "round", "poster2", "portrait", "poster" }) do
+                K.design(d == "poster2" and "poster" or d, function(o)
+                    if d == "poster2" then o.posterForm = "number" OF:Apply() end
+                    for _, key in ipairs({ "player", "target", "tot", "party1", "boss1" }) do
+                        local id, now = d .. " " .. key, K.state(OF.GetFrame(key))
+                        first[id] = first[id] or now
+                        local rest = now:gmatch("[^\n]+")
+                        for line in first[id]:gmatch("[^\n]+") do
+                            local l = rest()
+                            assert(line == l, id .. ": " .. line .. " | " .. tostring(l))
+                        end
+                    end
+                end)
+            end
+        end
+    end)
+
+    test("poster 2: picked, small frames get their number and the party its role; both designs keep their own texts", function()
+        K.design("poster", function(o)
+            o.frames.pet, o.frames.party = nil, nil
+            for _, key in ipairs({ "player", "tot", "party" }) do
+                local e = OF.FrameConfig(key)
+                e.elements = e.elements or {}
+            end
+            o.frames.player.elements.name = { x = 5, y = 6 }
+            OF.PickDesign("poster2")
+            assert(o.frames.tot.elements.health.show and o.frames.party.elements.level.show, "shown")
+            assert(not o.frames.player.elements.name, "moved texts stay with Plakat 1")
+            o.frames.player.elements.name = { x = 9, y = 9 }
+            OF.PickDesign("poster")
+            assert(o.frames.player.elements.name.x == 5 and not (o.frames.tot.elements.health or {}).show, "Plakat 1 again")
+            OF.PickDesign("poster2")
+            assert(o.frames.player.elements.name.x == 9 and o.frames.tot.elements.health.show, "Plakat 2 again")
+        end)
+    end)
+
+    test("poster 2: the picture of the choice, the tiles and the stage show it", function()
+        for _, b in ipairs(ns.UI.PLANS.unit.poster2) do
+            assert(b[1] >= 0 and b[2] >= 0 and b[1] + b[3] <= 76 and b[2] + b[4] <= 36, "inside the field")
+        end
+        assert(#ns.UI.PLANS.unit.poster2 ~= #ns.UI.PLANS.unit.poster, "a picture of its own")
+        number(function(o)
+            o.partyStyle = "list"
+            for _, name in ipairs({ "OwnFrames", "groupframes", "CastBar" }) do
+                for _, b in ipairs(ns.TilePictures.DRAW[name]()) do
+                    assert(b[1] >= 0 and b[2] >= -0.01 and b[1] + b[3] <= 76.9 and b[2] + b[4] <= 36.01, name .. ": inside the field")
+                end
+            end
+            local D = OF.Designer
+            for _, key in ipairs({ "player", "target", "tot", "pet", "party", "boss" }) do
+                for _, st in ipairs(D.Stage.STATES) do
+                    D.Open(key)
+                    D.Stage.state = "full"
+                    if st[1] ~= "full" then D.Stage.Set(st[1]) end
+                    local f, g = D.Stage.Frame(), OF.Geometry(key)
+                    assert(g.stack and f.h == g.h and masks(fill(f.health)) == 2, key .. " " .. st[1])
+                end
+            end
+            D.FlushApply()
+            D._state():Hide()
+        end)
+    end)
+
+    test("meter poster: the own row in gold only by choice and only on a cut row, never by a secret answer", function()
+        local DMS, M = ns.DamageMeterSkin, S.meterKit
+        local m = ns.Config:Get("meter")
+        local saved = ns.Copy(m)
+        assert(ns.Config:Defaults("meter").selfGold == false, "off by default")
+        local ok, err = pcall(function()
+            local win, real = M.window("poster")
+            local r = real.rows[1]
+            M.hooks(function()
+                DMS.StageWindow(win)
+                DMS.RowDesigner.Preset("poster")
+                M.asBlizzard(function() r.isLocalPlayer = true end)
+                local function draw()
+                    M.asBlizzard(r.Init, r, M.source(1))
+                    DMS.ApplyRows()
+                end
+                draw()
+                local d, name = DMS._deco[r], r.StatusBar.Name
+                assert(not d.gold and name.tc[1] ~= C.pitch[1], "off")
+                m.selfGold = true
+                draw()
+                assert(d.gold and name.tc[1] == C.pitch[1] and not (name.font[3] or ""):find("OUTLINE"), "gold, a dark name")
+                assert(d.c1.r == C.gold[1] and d.c2.r == C.lite[1], "from gold to light gold")
+                for _, other in ipairs({ false, S.secret("own") }) do
+                    M.asBlizzard(function() r.isLocalPlayer = other end)
+                    draw()
+                    assert(not d.gold and name.tc[1] ~= C.pitch[1], "another row, or an answer that is secret")
+                end
+                M.asBlizzard(function() r.isLocalPlayer = true end)
+                draw()
+                DMS.RowDesigner.Preset("own")
+                assert(not d.gold and name.tc[1] ~= C.pitch[1], "a square row stays as it was")
+            end)
+        end)
+        wipe(m)
+        for k, v in pairs(saved) do m[k] = v end
+        DMS.ApplyAll()
+        assert(ok, err)
+    end)
+
+    test("minimap slanted: wider than high only by choice, with its own mask, and back", function()
+        local mm, T = ns:GetModule("Minimap"), ns.MinimapTakeover
+        local o = ns.Config:Get("minimap")
+        local saved = ns.Copy(o)
+        assert(ns.Config:Defaults("minimap").slantWide == false, "off by default")
+        local ok, err = pcall(function()
+            o.square, o.shape, o.mapSize = true, "slant", 280
+            local w, h = T.Size()
+            assert(w == h, "square")
+            o.slantWide = true
+            w, h = T.Size()
+            assert(w == 280 and h == 250, "wide: " .. w .. " x " .. h)
+            local mask = Theme:MapShape("slant", w, h).mask
+            assert(mask ~= Theme.minimapShape.slant.mask, "its own mask")
+            assert(io.open(root .. "/BoroUI/Media/" .. mask:match("[^\\/]+$"), "rb")):close()
+            o.shape = "square"
+            w, h = T.Size()
+            assert(w == h, "only when slanted")
+        end)
+        wipe(o)
+        for k, v in pairs(saved) do o[k] = v end
+        mm:Apply()
+        assert(ok, err)
     end)
 end
 

@@ -47,7 +47,7 @@ function R.Unit(key)
         { "portrait", frameRow(frame, "portraitSize", "Größe des Porträts", 0, 160, 1, autoPx,
             { when = function() return OF.DesignName() == "round" end }) },
         { "number", frameRow(frame, "numberSize", "Größe der Zahl", 0, 120, 1, autoPt,
-            { when = function() return OF.DesignName() == "poster" end }) } } })
+            { when = OF.IsPoster }) } } })
     rows.design = { kind = "choice", label = "Design", choices = OF.DesignChoices("player"), get = OF.DesignName, set = OF.PickDesign,
         apply = rows[1].apply }
     return rows
@@ -264,7 +264,7 @@ function R.Minimap()
         row("mapHeight", MO.MAP_HEIGHT, px, { get = function() return select(2, ns.MinimapTakeover.Size()) end,
             when = function() return own() and cfg().shape ~= "round" and cfg().shape ~= "slant" end,
             needs = "„Eckig“ oder „Abgerundet“ und „Minimap in BoroUIs Rahmen“",
-            help = "Rund und Schräg sind immer so hoch wie breit. Sonst ist die lange Seite höchstens 2,5-mal so lang wie die kurze; mit runden Ecken gibt es fünf feste Seitenverhältnisse." }),
+            help = "Rund und Schräg haben keine eigene Höhe. Sonst ist die lange Seite höchstens 2,5-mal so lang wie die kurze; mit runden Ecken gibt es fünf feste Seitenverhältnisse." }),
         row("mapScale", MO.MAP_SCALE, pct, { when = own, needs = OWN, more = true }),
         row("iconScale", MO.ICON_SCALE, pct, { help = "Bei 100\194\160% gilt Blizzards Wert aus dem Edit Mode (Minimap, Symbolgröße); jeder andere Wert ist BoroUIs und wird nach dem Edit Mode wieder gesetzt." }),
     }
@@ -294,9 +294,9 @@ function R.QuestTracker()
             when = function() return ns.Config:Get("questtracker").background ~= "none" end, needs = "Hintergrund" }),
     }
     rows.steps = Steps.Of({ values = function() return V.questtracker end, apply = apply, parts = { { "width", rows[1] }, { "density", rows[4] },
-        { "head", row("headSize", { label = "Überschrift", min = 11, max = 22, step = 0.5, fmt = pt }) },
-        { "title", row("titleSize", { label = "Questtitel", min = 10, max = 17, step = 0.5, fmt = pt }) },
-        { "line", row("lineSize", { label = "Ziele", min = 9, max = 16, step = 0.5, fmt = pt }) } } })
+        { "head", row("headSize", { label = "Überschrift", min = 11, max = 24, step = 0.5, fmt = pt }) },
+        { "title", row("titleSize", { label = "Questtitel", min = 10, max = 22, step = 0.5, fmt = pt }) },
+        { "line", row("lineSize", { label = "Ziele", min = 9, max = 20, step = 0.5, fmt = pt }) } } })
     return rows
 end
 

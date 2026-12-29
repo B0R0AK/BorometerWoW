@@ -1,5 +1,5 @@
 local ns = BoroUI_NS
--- Base profile "Plakat": every part in the design "Plakat", large and placed for a wide screen.
+-- Base profile "Plakat 1": every part in the design "Plakat", large and placed for a wide screen.
 -- What it does not name is as in the start profile of damage and tank. Sizes and places that follow
 -- the screen: `fit` and `place` at the end.
 local START = ns.StartProfile
@@ -29,7 +29,7 @@ local frames = {
         elements = { debuffs = auras("own", 20, 6, 6, { side = "right", grow = "right" }) } },
     pet = { width = 130, health = 14, power = 4, wide170 = true },
     party = { width = 260, health = 44, power = 5, showName = true, showHealth = true, showLevel = false, groupAuras = true,
-        elements = { debuffs = auras("dispellable", 22, 6, 6, { side = "right", grow = "right" }),
+        elements = { level = { show = false }, debuffs = auras("dispellable", 22, 6, 6, { side = "right", grow = "right" }),
             buffs = auras("timed", 14, 5, 5, { side = "inside", grow = "left" }) } },
     boss = START_FRAMES.boss,
 }
@@ -37,7 +37,7 @@ for _, tier in ipairs(data.ownframes.raid.tiers) do
     frames[tier.id] = START_FRAMES[tier.id]
     frames[tier.id].style = "poster"
 end
-set("ownframes", { style = "poster", auraShape = "slant", text = "percent", partyStyle = "list",
+set("ownframes", { style = "poster", posterForm = "blade", auraShape = "slant", text = "percent", partyStyle = "list",
     partyGap = 14, groupGap = 8, frames = frames })
 
 local cast = data.ownframes.cast
@@ -103,7 +103,11 @@ local function place(w, h, k)
     for _, id in ipairs({ "Unit_party", "Unit_raid", "Unit_raid20", "Unit_raid30", "Unit_raid40" }) do
         out[id] = { "TOPLEFT", "TOPLEFT", 40, group }
     end
-    -- A scaled window counts in its own units.
+    return START.posterRound(out, k)
+end
+
+-- Whole numbers; a scaled window counts in its own units.
+function START.posterRound(out, k)
     for _, id in ipairs({ "Unit_player", "Unit_target", "Unit_tot", "Unit_focus", "Unit_pet" }) do
         out[id][3], out[id][4] = out[id][3] / k, out[id][4] / k
     end
@@ -111,9 +115,12 @@ local function place(w, h, k)
     return out
 end
 
+START.posterSize = sizeFor  -- also for "Plakat 2"
+
+-- The profile keeps the name "Plakat" it always had.
 START.poster = {
-    name = "Plakat", title = "Plakat", data = data, place = place, fromStart = true,
-    points = { "Alles im Design „Plakat“: große Zahlen, schräge Balken, Plätze für breite Bildschirme. Legt ein neues Profil an; dein jetziges bleibt." },
+    name = "Plakat", title = "Plakat 1", data = data, place = place, fromStart = true,
+    points = { "Große Zahlen neben kräftigen schrägen Balken, Plätze für breite Bildschirme. Legt ein neues Profil an; dein jetziges bleibt." },
     -- The sizes that follow the screen, written into the new profile's data.
     fit = function(d, w, h)
         local k = sizeFor(w)

@@ -165,7 +165,7 @@ end
 -- places of spell and time are its own.
 function CL.Poster()
     local OF = ns.OwnFramesModule
-    return OF ~= nil and OF.DesignName() == "poster"
+    return OF ~= nil and OF.IsPoster()
 end
 -- Target and focus lean and fill the other way, like their frames.
 function CL.Mirror(key)
@@ -318,6 +318,7 @@ function CL.ApplyVeil(c, lay, w, h, pad, padR, mirror)
     c.icon:ClearAllPoints()
     -- In "Plakat" the spell takes the place of the unit's name, in the middle.
     local y = poster and h / 2 or 4 + s / 2
+    if poster and ns.OwnFramesModule.Slant.IsNumberForm() then y = h + 5 + s / 2 end  -- above the thin line
     c.icon:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 5 + pad, y - s / 2)
     -- Spell after the symbol, the time at the far end; a long spell name is cut off before it.
     setFont(c.time, lay.time, s, "OUTLINE", "display", 0)

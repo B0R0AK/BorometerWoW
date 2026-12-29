@@ -10,12 +10,17 @@ local Skin = ns.Skin
 local function cfg() return ns.Config:Get("minimap") end
 local function shown(f) return Skin.IsWidget(f) and f:IsShown() end
 
--- How far the map leans, as a share of its height; 0 for the other shapes.
+-- How far the map leans, as a share of its width; 0 for the other shapes.
 function Look.Lean()
     local o = cfg()
     return o.square and (Theme.minimapShape[o.shape] or {}).lean or 0
 end
 function Look.Slant() return Look.Lean() > 0 end
+-- How far its edge moves sideways for one step up.
+function Look.Slope()
+    local w, h = ns.MinimapTakeover.ViewSize()
+    return (h or 0) > 0 and Look.Lean() * w / h or 0
+end
 -- The width missing at the upper left and at the lower right corner.
 function Look.Cut() return Look.Lean() * (ns.MinimapTakeover.ViewSize() or 0) * (Minimap:GetScale() or 1) end
 -- How far something in a corner of the map moves sideways to stay on it.
@@ -28,8 +33,9 @@ end
 function Look.Inside(x, y, half)
     local lean, w, h = Look.Lean(), ns.MinimapTakeover.ViewSize()
     if lean == 0 or math.abs(x) > w / 2 or math.abs(y) > h / 2 then return x end
-    local room = w * (1 - lean) / 2 - half * (1 + lean)
-    return math.max(lean * y - room, math.min(lean * y + room, x))
+    local slope = Look.Slope()
+    local room = w * (1 - lean) / 2 - half * (1 + slope)
+    return math.max(slope * y - room, math.min(slope * y + room, x))
 end
 
 -- Height of the second row: buttons or clock, the higher one.

@@ -317,10 +317,12 @@ local function place(c)
             c.veilHook = true
             c:HookScript("OnShow", function(self)
                 if self.veil then (f.slant and f.name or f.hpText):SetAlpha(0) end
+                if self.veil and f.slant and f.slantAt.stack then f.level:SetAlpha(0) end
             end)
             c:HookScript("OnHide", function()
                 f.hpText:SetAlpha(1)
                 f.name:SetAlpha(1)
+                f.level:SetAlpha(1)
             end)
         end
     elseif p.mode == "free" then
@@ -359,7 +361,7 @@ local function place(c)
         local right = g.bare or (g.round and not g.mirror)
         -- Room at an end: for a round end, or for the part of the bar that lies under the portrait ring.
         local function pad(round, atRing) return round and math.floor(g.health * 0.3) or (atRing and g.under or 0) end
-        CL.ApplyVeil(c, lay, w, math.max(12, (g.round or g.slant) and g.health or (g.h - (g.power or 0) - (g.extra or 0))),
+        CL.ApplyVeil(c, lay, w, math.max(g.stack and 1 or 12, (g.round or g.slant) and g.health or (g.h - (g.power or 0) - (g.extra or 0))),
             pad(left, not g.mirror), pad(right, g.mirror), CL.Mirror(k))
         veilCaps(c, g.health, left, right, g.body)
     else

@@ -223,7 +223,7 @@ local function otherProfiles(s, f)
     s.more(false)
 end
 
--- Base profiles: a tile per role and a wide one for "Plakat"; the first click asks.
+-- Base profiles: a tile per role and a wide one for each "Plakat"; the first click asks.
 local function baseProfiles(s, f)
     local UI, W, K = ns.UI, ns.Welcome, ns.DesignKit
     s.section("Basisprofile", "Fertige Profile je Rolle; alle Charaktere mit derselben Rolle teilen sie")
@@ -233,11 +233,11 @@ local function baseProfiles(s, f)
     end
     local GAP, TH = 10, 76
     local row = CreateFrame("Frame", nil, f)
-    row:SetSize(s.inner, 2 * TH + GAP)
+    row:SetSize(s.inner, 3 * TH + 2 * GAP)
     local tw = math.floor((s.inner - 2 * GAP) / 3)
     local warn
     row.tiles = {}
-    for i, role in ipairs({ "tank", "dps", "healer", "poster" }) do
+    for i, role in ipairs({ "tank", "dps", "healer", "poster", "poster2" }) do
         local p, wide = W.PRESETS[role], i > 3
         local tile
         tile = UI.ActionTile(row, wide and s.inner or tw, TH, p.title, p.points and p.points[1] or "", function()
@@ -249,9 +249,9 @@ local function baseProfiles(s, f)
             -- The question needs the tile's width.
             tile.state:SetText("")
         end)
-        tile:SetPoint("TOPLEFT", row, "TOPLEFT", (i - 1) % 3 * (tw + GAP), wide and -(TH + GAP) or 0)
+        tile:SetPoint("TOPLEFT", row, "TOPLEFT", (i - 1) % 3 * (tw + GAP), wide and -(TH + GAP) * (i - 3) or 0)
         if wide then
-            local pic = ns.TilePictures.New(tile, "Poster")
+            local pic = ns.TilePictures.New(tile, i == 4 and "Poster" or "Poster2")
             pic:SetPoint("LEFT", 10, 0)
             pic:Draw()
             tile.picture = pic
@@ -271,7 +271,7 @@ local function baseProfiles(s, f)
             else tile:SetOn(false, "") end
         end
     end
-    s.custom(row, 2 * TH + GAP + 6)
+    s.custom(row, 3 * TH + 2 * GAP + 6)
     warn = s.text("Was das Basisprofil nicht nennt, bleibt, wie du es geändert hast. Erst der zweite Klick wählt; dann lädt die Oberfläche neu.")
     for _, tile in pairs(row.tiles) do
         local c = K.Confirm(tile, W.PRESETS[tile.role].title, 6, warn)

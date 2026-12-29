@@ -61,7 +61,7 @@ function DRAW.groupframes()
     local list = o.partyStyle ~= "tiles"
     -- "Plakat": the number beside a slanted bar with the name in it, a thin strip below; raid tiles slanted.
     local tier = o.frames[ns.OwnFramesModule.RaidTier()]
-    local poster, posterRaid = ns.OwnFramesModule.DesignName() == "poster", tier and tier.style == "poster"
+    local poster, posterRaid = ns.OwnFramesModule.IsPoster(), tier and tier.style == "poster"
     local function slanted(x, y, w, h, part, own)
         ns.UI.RaidTile(out, x, y, w, h, part, true, own or ink)
     end
@@ -73,6 +73,14 @@ function DRAW.groupframes()
             slanted(x + number + 0.5, y, w - number - 0.5, h - 2, part)
             slanted(x + number, y + h - 1.4, w - number - 0.5, 1.4, 1, power())
             out[#out + 1] = { x + number + h * 0.5, y + (h - 2) / 2 - 0.7, w * 0.3, 1.4, WORD }
+        end
+    end
+    if ns.OwnFramesModule.Slant.IsStack("party") then  -- "Plakat 2": number, name and role over a thin line
+        party = function(x, y, w, h, part)
+            out[#out + 1] = { x, y, 5, 3.6, WORD }
+            out[#out + 1] = { x + 8, y, 9, 1.7, WORD }
+            out[#out + 1] = { x + 8, y + 2.6, 6, 1, DIM }
+            slanted(x, y + 4.6, w, 1.4, part)
         end
     end
     for i = 0, 4 do
@@ -226,7 +234,7 @@ function DRAW.DamageMeterSkin()
             local ink = b[5]
             if ink == C.amber then
                 if b[1] == 0 then n = n + 1 end  -- each bar begins at the left edge
-                ink = swap[n + 1]
+                ink = n == 1 and o.selfGold and C.gold or swap[n + 1]
             end
             out[i] = { b[1], b[2], b[3], b[4], ink, b[6], b[7], b[8] }
         end
@@ -276,12 +284,14 @@ function DRAW.Minimap()
     local head = o.head and (shape.lean or o.headPos ~= "over" and o.headPos ~= "ring")
     local size, below = head and (shape.lean and 28 or 29) or 35, o.headPos == "bottom" or shape.lean and o.headPos == "ring"
     local x, y = 38 - size / 2, head and not below and 7 or 0.5
+    local high = shape.wide and o.slantWide and size / shape.aspect or size
+    if below then y = y + size - high end
     local out = {}
-    if shape.round or shape.lean or o.surface == "none" then out[1] = { x - 0.8, y - 0.8, size + 1.6, size + 1.6, DIM, 0.7, nil, shape.fill }
+    if shape.round or shape.lean or o.surface == "none" then out[1] = { x - 0.8, y - 0.8, size + 1.6, high + 1.6, DIM, 0.7, nil, shape.fill }
     else out[1] = { x - 1, 0, size + 2, 36, GROUND } end
-    out[2] = { x, y, size, size, C.comb2, 1, nil, shape.fill }
-    out[3] = { x, y, size, size, C.pos, 0.35, nil, shape.fill }
-    out[4] = { 36.5, y + size / 2 - 1.5, 3, 3, WORD, 1, true }
+    out[2] = { x, y, size, high, C.comb2, 1, nil, shape.fill }
+    out[3] = { x, y, size, high, C.pos, 0.35, nil, shape.fill }
+    out[4] = { 36.5, y + high / 2 - 1.5, 3, 3, WORD, 1, true }
     if o.head and shape.lean then
         -- "Schräg": name and clock below each other, flush with the end of the edge.
         local right = below and x + size * (1 - shape.lean) or x + size
@@ -470,6 +480,38 @@ function DRAW.Poster()
     for i = 0, 2 do box(68, 16.5 + i * 3, 6, 1, i == 0 and C.gold or DIM) end
     box(1, 34.6, 74, 0.6, GROUND)
     box(1, 34.6, 31, 0.6, C.info)
+    return out
+end
+
+-- The template "Plakat 2": numbers on top of thin lines, two rows of large buttons, a golden own row.
+function DRAW.Poster2()
+    local slab, out = ns.UI.Slab, { { 0, 0, 76, 36, C.wellDeep } }
+    local function box(x, y, w, h, ink) out[#out + 1] = { x, y, w, h, ink } end
+    for i = 0, 3 do  -- the group: number, name, line
+        box(2, 7 + i * 3.4, 2, 1.8, WORD)
+        box(5.2, 7 + i * 3.4, 3, 0.8, WORD)
+        slab(out, 2, 9.2 + i * 3.4, 9, 0.6, C.pos)
+    end
+    box(15.8, 18.5, 3.4, 3.6, WORD)
+    box(15.8, 22.8, 4, 1, WORD)
+    slab(out, 15.7, 24.8, 13.8, 1, C.pos)
+    slab(out, 15.5, 26, 13.8, 0.5, C.power)
+    box(56.8, 18.5, 3.4, 3.6, C.neg)
+    box(55, 22.8, 5.2, 1, WORD)
+    slab(out, 46.5, 24.8, 13.8, 1, C.neg)
+    box(61.5, 21, 2, 1.6, WORD)
+    slab(out, 61.5, 23.6, 5, 0.6, C.pos)
+    box(36, 26.6, 4, 1.2, WORD)
+    slab(out, 29, 28.2, 18, 1, C.gold)
+    for r = 0, 1 do for i = 0, 7 do slab(out, 24.4 - r * 0.4 + i * 3.4, 30 + r * 2.4, 3, 2, EDGE) end end
+    for i = 0, 2 do slab(out, 2, 26.6 + i * 2.2, 11 - i * 3, 1.6, i == 0 and C.gold or DIM) end
+    for i = 0, 4 do slab(out, 56 + i * 2.8, 1.5, 2.2, 2, C.info) end
+    slab(out, 65.5, 6, 9.5, 8, C.pos)
+    box(69.5, 14.8, 4.5, 1.2, WORD)
+    box(71, 16.6, 3, 1, C.gold)
+    for i = 0, 2 do box(69, 19.4 + i * 2.6, 5.5, 1, i == 1 and C.gold or WORD) end
+    box(0, 35.2, 76, 0.8, GROUND)
+    box(0, 35.2, 32, 0.8, C.info)
     return out
 end
 

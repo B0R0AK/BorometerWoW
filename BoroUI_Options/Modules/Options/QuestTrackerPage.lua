@@ -50,9 +50,9 @@ local function look(s, f)
         local o = cfg()
         local d = v - o.titleSize
         o.titleSize = v
-        o.headSize = math.max(11, math.min(22, o.headSize + d))
-        o.lineSize = math.max(9, math.min(16, o.lineSize + d))
-    end, 10, 17, 0.5, pt, apply))
+        o.headSize = math.max(11, math.min(24, o.headSize + d))
+        o.lineSize = math.max(9, math.min(20, o.lineSize + d))
+    end, 10, 22, 0.5, pt, apply))
     s.note("Die Zahl ist die Größe der Questtitel; Überschrift und Ziele wachsen mit. Schriftart und Kontur kommen aus "
         .. "„Aussehen für alles“.")
     s.more(true)

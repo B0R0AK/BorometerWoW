@@ -1620,6 +1620,19 @@ Annahmen: (1) Eine Maske darf an der Füllung hängen, die sie selbst schneidet,
 7. Aggro und Mauszeiger färben den schrägen Rand; Boss als Ziel: heller schräger Rand. Entfernbarer Debuff und Buff-Farbe bleiben im Balken.
 8. Design im Spiel mehrfach wechseln, auch im Kampf (wirkt danach): nichts vom alten bleibt. `/console taintLog 1`, danach nach „BoroUI“ suchen.
 
+### „Plakat 2“ (`OwnFrames/SlantNumber.lua`, 29.12.2026): offen / im Spiel prüfen
+Annahmen: Eine Maske schneidet auch einen 6 bis 20 px hohen Strich glatt; `UnitGroupRolesAssigned` ist für Gruppenmitglieder im Kampf Klartext (sonst steht die Klasse da); ein Großbuchstabe von Anton ist 0,86 der Schriftgröße hoch (danach sind die Zeilen gesetzt).
+1. Spieler, Ziel, Fokus, Ziel des Ziels, Begleiter: Zahl, Name, Stufe, Strich und Kraftstreifen untereinander, nichts berührt sich; Ziel und Fokus rechtsbündig. Name kürzer als die Zahl und sehr lang.
+2. Strich bei 100 %, 50 %, 1 % und leer: Enden schräg, kein Rest und kein Dreieck daneben; Heilung, Schild, Heilabsorption auf dem feinen Strich noch zu erkennen.
+3. Aggro, Mauszeiger, Boss als Ziel: der Rand läuft um Strich und Kraftstreifen. Entfernbarer Debuff: Linien über und unter dem Strich.
+4. Gruppe als Liste: „TANK“, „HEILER“, „SCHADEN“ stimmen, ändern sich mit der Rolle, auch im Kampf; Auren neben dem Namen verdecken nichts; wenig Leben färbt die Zahl rot. Kacheln und Raid sehen aus wie in „Plakat 1“.
+5. „Tot“, „Offline“, Lebenstext „Zahl“ mit großen Werten: das Wort bleibt über dem Namen.
+6. Zauberleiste „Im Fenster“: der Zauber steht über dem Strich, danach sind Name und Stufe wieder da.
+7. Zwischen „Plakat 1“, „Plakat 2“ und den anderen Designs wechseln, auch im Kampf (wirkt danach): nichts bleibt zurück.
+8. Meter „Eigene Zeile in Gold“: Name auf vollem und sehr kurzem Balken lesbar; beim Scrollen und nach Platzwechsel wandert das Gold mit; auch im Kampf (`isLocalPlayer` muss Klartext sein, sonst bleibt die Zeile in ihrer Farbe).
+9. Minimap „Etwas breiter als hoch“: Kanten glatt, Pins und Nordmarke an der schrägen Kante, die Welt nicht verzerrt.
+10. Vorlagen „Plakat 1“ und „Plakat 2“ auf 3840 × 1600 und 2560 × 1440 anlegen und neu laden: alles am Platz, nichts übereinander; langer Zaubername, 5 Bosse, 12 Buffs. Platz und Breite des Meters im Bearbeitungsmodus setzen.
+
 ### Gruppe und Raid im „Plakat“ (Stufe 2, `OwnFrames/SlantGroup.lua`): offen / im Spiel prüfen
 Belegt in den API-Dokus beider Clients: `UnitHealthPercent(unit, usePredicted, curve)` wertet eine Kurve aus, `FontString:SetTextColor` nimmt geheime Werte an. Annahmen: (1) Das Farbobjekt der Kurve lässt sich im Kampf mit `GetRGBA()` entpacken, wie beim Verlauf der Lebensfarbe. (2) Eine schmalere als hohe Maske schneidet sauber und flacher.
 1. Gruppe im Kampf: Zahl wird unter etwa 35 % rot und darüber wieder hell; „Tot“, „Offline“, Bereitschaft, Reichweite; keine Lua-Fehler.

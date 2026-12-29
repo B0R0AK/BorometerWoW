@@ -160,6 +160,12 @@ function OF.LayoutStatus(f, o)
     if not f.statusIcon then return end
     local s = math.max(12, math.min(24, (o.health or 20) - 2))
     f.statusIcon:SetSize(s, s)
+    f.statusIcon:ClearAllPoints()
+    if f.slant and f.slantAt.stack then
+        f.statusIcon:SetPoint("TOPLEFT", f, "TOPLEFT", OF.Slant.StackSign(f.slantAt, "status", s))
+    else
+        f.statusIcon:SetPoint("CENTER")
+    end
 end
 
 -- Resurrection and summon events: one pass over the frames of that unit.

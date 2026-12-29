@@ -257,8 +257,9 @@ if HEAL then
     W.ROLE_PLACES.healer = places
 end
 
--- The base profile "Plakat" (StartPoster.lua) belongs to no role: not in W.ORDER, not in the welcome window.
+-- The base profiles "Plakat 1" and "Plakat 2" (StartPoster.lua, StartPoster2.lua) belong to no role: not in W.ORDER, not in the welcome window.
 W.PRESETS.poster = START and START.poster
+W.PRESETS.poster2 = START and START.poster2
 
 -- Preset values over a profile, table by table; a place is replaced whole.
 local function merge(into, from)

@@ -69,6 +69,9 @@ local function sizeAndPlace(s, f)
     local size = ns.SizeRows.Minimap()
     s.steps(size.steps)
     s.rows(size)
+    s.needs(function() return cfg().square and cfg().shape == "slant" end, "Form: Schräg")
+    s.check("Etwas breiter als hoch", getter("slantWide"), setter("slantWide"), apply)
+    s.needs(nil)
     -- A list that only writes: a look is many values, so none of them is "chosen".
     local looks, words = { { "", "Wählen …" } }, {}
     for _, p in ipairs(Look.PRESETS) do

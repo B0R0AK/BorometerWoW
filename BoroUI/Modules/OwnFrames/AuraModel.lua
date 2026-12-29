@@ -221,7 +221,7 @@ function OF.AuraPlace(key, e, w, h, els, g)
         if stacked then lift = lift + select(2, block(d, "debuffs")) + 2 end
         return left and (w - blockW) or 0, lift + holderH
     elseif side == "inside" then
-        if g and g.party then return OF.Slant.AuraPlace(key, g, blockW, blockH, holderH - blockH, left, up) end
+        if g and (g.party or g.stack and g.list) then return OF.Slant.AuraPlace(key, g, blockW, blockH, holderH - blockH, left, up) end
         local cut = g and g.cell and g.lean or 0
         -- The corner the block fills from: debuffs bottom left, buffs top right by default.
         return left and (w - 3 - cut - blockW) or 3 + cut, up and (3 + holderH - h) or -3

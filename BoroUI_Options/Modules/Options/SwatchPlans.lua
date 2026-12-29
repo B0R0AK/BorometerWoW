@@ -20,16 +20,30 @@ local function slab(out, x, y, w, h, ink)
     out[#out + 1] = { x + w - h, y, h, h, ink, 1, nil, cut(2) }
 end
 ns.UI.Slab = slab
-local function poster()
-    -- The number: a 6 and a 5 of strokes.
+-- The number: a 6 and a 5 of strokes.
+local function digits()
     local out = {}
     for _, s in ipairs({ { 0, 9, 3, 18 }, { 3, 9, 6, 3 }, { 3, 16, 6, 3 }, { 3, 24, 6, 3 }, { 6, 19, 3, 5 },
         { 12, 9, 9, 3 }, { 12, 12, 3, 7 }, { 15, 16, 6, 3 }, { 18, 19, 3, 5 }, { 12, 24, 9, 3 } }) do
         out[#out + 1] = { s[1], s[2], s[3], s[4], WORD }
     end
+    return out
+end
+local function poster()
+    local out = digits()
     slab(out, 27, 9, 49, 13, LIFE)
     slab(out, 25, 23, 49, 4, POWER)
     out[#out + 1] = { 35, 14, 18, 3, WORD }
+    return out
+end
+-- "Plakat 2": the number on top, name and class below it, then a thin line.
+local function poster2()
+    local out = digits()
+    for _, b in ipairs(out) do b[2] = b[2] - 8 end
+    out[#out + 1] = { 0, 21.5, 20, 3.5, WORD }
+    out[#out + 1] = { 0, 27, 13, 1.5, C.dim }
+    slab(out, 1, 30, 75, 3.5, LIFE)
+    slab(out, 0, 34.2, 75, 1.5, POWER)
     return out
 end
 -- One tile of the raid, `part` of it filled; slanted: its lower right corner shows only when full.
@@ -129,6 +143,7 @@ ns.UI.PLANS = {
         flat = bars(0, {}),
         portrait = bars(26, { { 0, 6, 24, 24, GROUND }, face(0) }),
         poster = poster(),
+        poster2 = poster2(),
         round = bars(27, { { 0, 4, 28, 28, C.deep, 1, true }, { 2, 6, 24, 24, GROUND, 1, true }, face(2) }),
     },
     raid = { default = raid(), flat = raid(), poster = raid(true) },

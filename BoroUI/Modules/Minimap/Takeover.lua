@@ -22,6 +22,9 @@ function T.Size(o)
     o = o or cfg()
     local w = clamp(o.mapSize or 220)
     local h = clamp(o.mapHeight or w)
+    if o.square and o.shape == "slant" and o.slantWide then
+        return w, math.floor(w / ns.Theme.minimapShape.slant.aspect + 0.5)
+    end
     -- Only a map BoroUI shapes (it sets the mask) can be cut to a format.
     if o.shape == "round" or o.shape == "slant" or h == w or not o.square then return w, w end
     local Theme = ns.Theme

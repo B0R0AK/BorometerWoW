@@ -333,6 +333,7 @@ local function paintCast(f, g)
     if f.sampleCast then f.sampleCast:SetShown(on) end
     -- "Plakat" in the frame: the spell stands where the name stands.
     f.name:SetAlpha(on and f.slant and CL.Place(key).mode ~= "free" and CL.Place(key).side == "veil" and 0 or 1)
+    f.level:SetAlpha(f.slant and f.slantAt.stack and f.name:GetAlpha() or 1)
     if not on then return end
     local c = f.sampleCast
     if not c then

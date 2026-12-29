@@ -143,10 +143,13 @@ Theme.minimapShape = {
         fill = MEDIA .. "maskround.tga", ring = MEDIA .. "ringround.tga" },
     rounded = { mask = MEDIA .. "maskrounded.tga",
         fill = MEDIA .. "maskrounded.tga", ring = MEDIA .. "ringrounded.tga" },
-    -- A parallelogram; lean: the share of its height it leans (the lean of the pictures, tools/gen-media.py).
-    slant = { mask = MEDIA .. "map-slant.tga", lean = 0.12,
+    -- A parallelogram; lean: the share of its width it leans (the lean of the pictures, tools/gen-media.py).
+    -- slantWide: the same, a little wider than high; the mask on the square map frame is a band.
+    slant = { mask = MEDIA .. "map-slant.tga", lean = 0.12, aspect = 1.12,
         fill = MEDIA .. "map-slant.tga", ring = MEDIA .. "map-slant-ring.tga" },
 }
+Theme.minimapShape.slant.wide = { mask = MEDIA .. "map-slant-wide.tga", lean = 0.12,
+    fill = MEDIA .. "map-slant.tga", ring = MEDIA .. "map-slant-ring.tga" }
 -- A map that is wider or taller than a square: the map frame stays square (the engine draws the
 -- terrain off centre otherwise) and a mask cuts it to the format (tools/gen-masks.py).
 -- Eckig: a band, the short side 40 to 98 percent of the long one in steps of 2.
@@ -157,6 +160,7 @@ local cut = {}
 -- The shape of a visible map w wide and h high: `mask` goes on the square map frame.
 function Theme:MapShape(key, w, h)
     local s = self.minimapShape[key] or self.minimapShape.square
+    if s.wide and w ~= h then return s.wide end
     if s.round or s.lean or type(w) ~= "number" or type(h) ~= "number" or w <= 0 or h <= 0 then return s end
     local side = w > h and "w" or "h"
     local tag

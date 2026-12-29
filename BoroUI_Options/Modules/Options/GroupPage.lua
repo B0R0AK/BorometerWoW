@@ -35,7 +35,8 @@ local function partySize(s, f, apply)
             if v ~= "list" then os_("partyDir")(v) end
         end, apply))
     s.rows(rows)
-    s.note("Im Design „Plakat“ gelten Breite und Höhe für das ganze Fenster: Zahl, Lebensbalken und Kraftstreifen teilen sich den Platz. In einem schmalen Fenster steht die Zahl im Balken.")
+    s.note("Im Design „Plakat 1“ gelten Breite und Höhe für das ganze Fenster: Zahl, Lebensbalken und Kraftstreifen teilen sich den Platz. In einem schmalen Fenster steht die Zahl im Balken.")
+    s.note("„Plakat 2“ gilt für die Liste: Zahl, Name und Rolle über einem feinen Strich. Kacheln sehen aus wie in „Plakat 1“.")
     s.more(true)
     s.needs(function() return og("party")() and og("partyStyle")() == "tiles" end, "Anordnung: Kacheln")
     s.row("Je Reihe", UI.Stepper(f, og("partyPerRow"), os_("partyPerRow"), 1, 5, 1, tostring, apply))
@@ -90,7 +91,7 @@ local function partyTexts(s, f, apply)
     s.note("Steht auf dem Kraftbalken, wenn er mindestens 8 px hoch ist")
     s.row("Schriftgröße", UI.Stepper(f, function() return o().textSize or 0 end, set("textSize"), 0, 30, 1,
         function(v) return v == 0 and L("Automatisch") or ("%d pt"):format(v) end, apply))
-    s.needs(function() return OF.DesignName() == "poster" end, "Design „Plakat“")
+    s.needs(OF.IsPoster, "Design „Plakat 1“ oder „Plakat 2“")
     s.row("Größe der Zahl", UI.Stepper(f, function() return o().numberSize or 0 end, set("numberSize"), 0, 120, 1,
         function(v) return v == 0 and L("Automatisch") or ("%d pt"):format(v) end, apply))
     s.needs(nil)

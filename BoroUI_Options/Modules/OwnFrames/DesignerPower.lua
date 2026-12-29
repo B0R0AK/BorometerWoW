@@ -83,7 +83,7 @@ function P.Sync()
     -- Without a portrait the bar's top 4 lie hidden under the health bar.
     local seen = g.bare and g.power - 4 or g.power
     local text = round and L("Im Design „Rund“ bilden Lebens- und Kraftbalken einen Körper: Breite, Ausrichtung und Abstand sind dort fest.")
-        or slant and L("Im Design „Plakat“ folgt der Kraftbalken der Schräge des Lebensbalkens: Breite, Ausrichtung und Abstand sind dort fest.") or ""
+        or slant and L("In den Designs „Plakat 1“ und „Plakat 2“ folgt der Kraftbalken der Schräge des Lebensbalkens: Breite, Ausrichtung und Abstand sind dort fest.") or ""
     if on and round and seen ~= setting().power then
         text = L("Zu flach für das Design „Rund“: der Balken ist dort %s hoch."):format(Theme.Px(seen)) .. "\n" .. text
     end

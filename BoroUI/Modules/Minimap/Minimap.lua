@@ -19,6 +19,7 @@ ns.Config:Register("minimap", {
     wheelZoom = true, autoZoom = 0,   -- seconds until the map zooms out again; 0 = never
     coords = false,
     trayColumns = 5, traySize = 30,
+    slantWide = false,  -- shape "slant": a little wider than high
     takeover = true, mapSize = 220, mapScale = 1,   -- Borometer's own minimap frame (Takeover.lua)
     shape = "square",  -- square | rounded | round | slant (Slant.lua)
     show = { zone = true, clock = true, calendar = true, tracking = true, compartment = true, zoom = true,

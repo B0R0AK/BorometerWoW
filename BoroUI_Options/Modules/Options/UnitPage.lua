@@ -21,7 +21,7 @@ local function get(k) return function() return ns.Config:Get("ownframes")[k] end
 local function set(k) return function(v) ns.Config:Get("ownframes")[k] = v end end
 local function round() return ns.OwnFramesModule.DesignName() == "round" end
 local ROUND = "Design „Rund“"
-local function poster() return ns.OwnFramesModule.DesignName() == "poster" end
+local function poster() return ns.OwnFramesModule.IsPoster() end
 
 local function sizeAndPlace(s, f, apply)
     local UI, OF = ns.UI, ns.OwnFramesModule
@@ -31,7 +31,8 @@ local function sizeAndPlace(s, f, apply)
     s.steps(rows.steps)
     s.only(ALL)
     s.row("Design", UI.SwatchPick(f, "plan", OF.DesignChoices("player"), OF.DesignName, OF.PickDesign, apply, UI.PLANS.unit))
-    s.note("„Plakat“ gilt auch für Gruppe und Zauberleisten. Den Raid stellst du je Raidstufe um, auf der Seite „Gruppe und Raid“.")
+    s.note("„Plakat 1“ und „Plakat 2“ gelten auch für Gruppe und Zauberleisten. Den Raid stellst du je Raidstufe um, auf der Seite „Gruppe und Raid“.")
+    s.note("„Plakat 2“: der Strich ist 40 % so hoch wie „Lebensbalken“ eingestellt.")
     s.note("Im Designer verschobene Texte gehören zu dem Design, in dem du sie verschoben hast; ein anderes Design zeigt seine eigenen Plätze.")
     s.row("Größe aller Fenster", UI.Stepper(f, function() return get("allScale")() or 0.85 end, set("allScale"),
         0.5, 1.5, 0.05, ns.Theme.Pct, apply))
@@ -130,7 +131,7 @@ local function texts(s, f, apply)
     -- A window with the text switched off (showHealth) reads as "Aus"; any other choice switches it on.
     s.row("Lebenstext", UI.Choice(f, { { "all", "Wie alle" }, { "percent", "Prozent" }, { "value", "Zahl" },
         { "both", "Beides" }, { "none", "Aus" } },
-        function() return o().showHealth == false and "none" or o().text or "all" end,
+        function() return not OF.Slant.StackShown(o(), "showHealth", "health") and "none" or o().text or "all" end,
         function(v)
             o().text = v ~= "all" and v or nil
             if v ~= "none" then o().showHealth = true end
@@ -141,10 +142,10 @@ local function texts(s, f, apply)
     s.note("Steht auf dem Kraftbalken, wenn er mindestens 8 px hoch ist")
     s.row("Schriftgröße", UI.Stepper(f, function() return o().textSize or 0 end, fset("textSize"), 0, 30, 1,
         function(v) return v == 0 and L("Automatisch") or ("%d pt"):format(v) end, apply))
-    s.needs(poster, "Design „Plakat“")
+    s.needs(poster, "Design „Plakat 1“ oder „Plakat 2“")
     s.row("Größe der Zahl", UI.Stepper(f, function() return o().numberSize or 0 end, fset("numberSize"), 0, 120, 1,
         function(v) return v == 0 and L("Automatisch") or ("%d pt"):format(v) end, apply))
-    s.note("Automatisch: so hoch wie das Fenster")
+    s.note("Automatisch: passend zur Größe des Fensters")
     s.needs(nil)
     s.peers(nil)
     s.only(ALL)

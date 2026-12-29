@@ -28,6 +28,7 @@ ns.Config:Register("meter", ns.MeterDetailsLook.Defaults({
     edge = true,           -- left edge in the full row color
     sheen = true,          -- metal sheen on the fill (light top line, dark bottom line)
     self = "edge",         -- own row: off | edge (gold edge, lite name) | wash (gold wash) | both
+    selfGold = false,      -- cut rows (design "Plakat"): the own bar in gold
     numberFont = "display", -- display (Anton) | body
     nameSize = 12.5, valueSize = 14, outline = true,
     -- Row designer: off = Blizzard's layout; points are anchor points of the row, offsets in px.
@@ -138,12 +139,22 @@ local function line(bar, layer)
     return t
 end
 
+local plain = ns.IsPlain
+local function isSelf(entry)
+    local v = entry.isLocalPlayer
+    return plain(v) and v == true
+end
+-- The own row as a golden bar with a dark name: only on a cut row.
+local function isGold(entry) return cfg().selfGold == true and isSelf(entry) and DMS.IsCut(entry) end
+
 -- Paints the lane under the fill. A cut row shows a lane of our own: Blizzard gives its track a new
 -- picture all the time, and a mask (it cuts a texture into a shape) must not be in the way of that.
 local function tintLane(entry, c)
     local track, a = entry.StatusBar.Background, cfg().laneAlpha or 1
     if DMS.IsCut(entry) then
         local d = deco[entry]
+        -- A short golden bar leaves the dark name on its lane: dark gold keeps it readable.
+        if isGold(entry) then c, a = DMS.Mix(C.gold, 0.66), 1 end
         if not d.lane then
             d.lane = line(entry.StatusBar, "BACKGROUND")
             d.lane:SetAllPoints(entry.StatusBar)
@@ -158,12 +169,13 @@ local function tintLane(entry, c)
     end
 end
 
+-- Colour of the lane, without the row's own.
+local function laneInk() return cfg().laneColor == "pitch" and C.pitch or C.comb end
+
 -- Post-hook of UpdateStyle: Blizzard re-sets the track there, so it is redone each time.
 local function restyle(entry)
     local bar = entry.StatusBar
     local track = bar.Background
-    -- The lane under the fill.
-    local p = cfg().laneColor == "pitch" and C.pitch or C.comb
     local round = cfg().barRound and not DMS.IsCut(entry) and Theme.shape[5]
     if round then
         -- Rounded lane.
@@ -174,7 +186,7 @@ local function restyle(entry)
         track:SetTextureSliceMargins(0, 0, 0, 0)
         track:SetVertexColor(1, 1, 1, 1)
     end
-    tintLane(entry, p)
+    tintLane(entry, laneInk())
     track:ClearAllPoints()
     track:SetPoint("TOPLEFT", bar, "TOPLEFT", -1, 1)
     track:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 1, -1)
@@ -185,13 +197,6 @@ end
 
 -- Post-hook of SetStatusBarColor; `color` comes from non-secret fields. Rows without a colour are
 -- amber, enemies stay red.
-local plain = ns.IsPlain
-
-local function isSelf(entry)
-    local v = entry.isLocalPlayer
-    return plain(v) and v == true
-end
-
 local function pick(entry, color)
     if color == DAMAGE_METER_STATUS_BAR_ENEMY_COLOR then return C.neg end
     local mode = settingsOf(entry).colorMode
@@ -284,14 +289,24 @@ local function paint(entry, color)
         fill:SetVertexColor(0, 0, 0, 0)
         fill = d.fill
     end
+    local gold = isGold(entry)
+    if gold ~= (d.gold or false) then
+        d.gold = gold
+        tintLane(entry, laneInk())
+    end
     d.sheenTop:SetShown(o.sheen and not round)
     d.sheenBottom:SetShown(o.sheen and not round)
-    if o.barTexture == "fade" or o.barTexture == "gradient" then
+    if gold or o.barTexture == "fade" or o.barTexture == "gradient" then
         -- Colour objects kept per row.
         d.c1 = d.c1 or CreateColor(0, 0, 0, 1)
         d.c2 = d.c2 or CreateColor(0, 0, 0, 1)
     end
-    if o.barTexture == "fade" then
+    if gold then
+        fill:SetVertexColor(1, 1, 1, 1)
+        d.c1:SetRGBA(C.gold[1], C.gold[2], C.gold[3], 1)
+        d.c2:SetRGBA(C.lite[1], C.lite[2], C.lite[3], 1)
+        fill:SetGradient("HORIZONTAL", d.c1, d.c2)
+    elseif o.barTexture == "fade" then
         -- Fades out to the right.
         fill:SetVertexColor(1, 1, 1, 1)
         d.c1:SetRGBA(m[1], m[2], m[3], 1)
@@ -337,6 +352,7 @@ local function paint(entry, color)
     lifted[1], lifted[2], lifted[3] = c[1] + (1 - c[1]) * 0.35, c[2] + (1 - c[2]) * 0.35, c[3] + (1 - c[3]) * 0.35
     -- Names in the row colour keep it on the own row too.
     local nameInk = (o.nameColor == "row" and lifted) or (goldEdge and C.lite) or C.text
+    if gold then nameInk = C.pitch end
     -- Font and outline per text from the row designer; never touches text or values.
     local lay = DMS.LayoutOf and DMS.LayoutOf(entry)
     local ne, ve = lay and lay.name, lay and lay.value
@@ -347,7 +363,7 @@ local function paint(entry, color)
     local nameFile = face((ne and ne.font) or o.nameFont, Theme.bodyBold)
     local valueInk = (o.valueColor == "gold" and C.gold) or (o.valueColor == "row" and lifted) or C.inkHi
     Theme:SetRole(bar.Value, "value", valueInk, valueSize)
-    rowFont(bar.Name, nameFile, nameSize, ne, edgeMode, flags)
+    rowFont(bar.Name, nameFile, nameSize, not gold and ne or nil, gold and "none" or edgeMode, gold and "" or flags)
     rowFont(bar.Value, DMS.ValueFile(o, ve), valueSize, ve, edgeMode, flags)
 end
 
