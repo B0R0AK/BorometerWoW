@@ -41218,4 +41218,231 @@ do
     end)
 end
 
+-- Slanted buff and debuff symbols, the experience bar as a line ------------------------------------------
+do
+    local SI, AS, Theme = ns.SlantIcon, ns.ActionButtonSkin, ns.Theme
+    local C = Theme.color
+    local function masks(t) local n = 0 for _ in pairs(t.masks or {}) do n = n + 1 end return n end
+    local function up(t) return t.shown ~= false end
+    -- The last point a region got under this name: { point, to, point there, x, y }.
+    local function at(t, name) local r for _, p in ipairs(t.points) do if p[1] == name then r = p end end return r end
+    -- The game crops no masked texture, and the size of a real aura button can be secret.
+    local function strict(b, icon)
+        icon.SetTexCoord = function(t, ...)
+            assert(masks(t) == 0, "cropped with a mask on")
+            t.texCoord = { ... }
+        end
+        b.GetWidth = function() return S.secret("width") end
+    end
+    local function wide(b, t, size)  -- width of the shape at every height
+        return (size + at(t, "BOTTOMRIGHT")[4] - at(t, "TOPLEFT")[4]) / (1 + AS.LEAN)
+    end
+
+    test("slanted auras: square by default; chosen: cut symbol as wide as the square one, colours, texts; not in combat; back without a trace", function()
+        local PA, o, look = ns.PlayerAurasModule, ns.Config:Get("playerauras"), ns.Config:Get("auralook")
+        local dl, border, style = ns.Config:Get("dispellook"), look.border, ns.Config:Get("dispellook").style
+        assert(ns.Config:Defaults("playerauras").shape == "square" and o.shape == "square", "square unless chosen")
+        PA._reset()
+        local first = #S.frames + 1
+        PA:OnEnable()
+        local made = {}
+        for i = first, #S.frames do
+            local c = S.frames[i]
+            if c.kind == "AuraContainer" and c.groups.all then
+                made[c.groups.all.filter == "HELPFUL" and "buffs" or "debuffs"] = c.groups.all.buttons[1]
+            end
+        end
+        local buff, debuff = made.buffs, made.debuffs
+        assert(buff and debuff, "own windows built")
+        for _, b in pairs(made) do strict(b, b.bm.icon) end
+        local function state(b)
+            local p = b.bm
+            local tl, br, t, c = at(p.icon, "TOPLEFT"), at(p.icon, "BOTTOMRIGHT"), at(p.timer, "TOP"), p.count.points[#p.count.points]
+            return table.concat({ p.icon.texCoord and table.concat(p.icon.texCoord, " ") or "", tl[2], tl[3], br[2], br[3], t[4], c[4],
+                p.timer.font[1], masks(p.icon), tostring(up(p.plate.fill)), p.glow.texture, b.w }, "|")
+        end
+        PA:Apply()
+        local before = { state(buff), state(debuff) }
+        assert(not buff.bm.slab and buff.bm.cooldown.swipeTexture == nil, "nothing made before the choice")
+
+        S.inCombat = true
+        S.fire("PLAYER_REGEN_DISABLED")
+        o.shape = "slant"
+        PA:Apply()
+        assert(state(buff) == before[1] and not buff.bm.slab, "nothing changes in combat")
+        S.inCombat = false
+        S.fire("PLAYER_REGEN_ENABLED")
+        for _ = 1, 2 do
+            for kind, b in pairs(made) do
+                local p, size = b.bm, PA.KindConfig(kind).size
+                S.assignSecretAura(b)
+                assert(masks(p.icon) == 1 and up(p.slab) and not up(p.plate.fill), kind .. ": cut, on a slanted edge")
+                assert(math.abs(wide(b, p.slab, size) - size) < 0.01, kind .. ": as wide as the square one")
+                local tc = p.icon.texCoord
+                assert(math.abs((tc[2] - tc[1]) / (tc[4] - tc[3]) - (1 + AS.LEAN)) < 0.001, "not stretched")
+                assert(p.slab.texture:find("slot%-slant") and p.glow.texture:find("slot%-slant") and p.cooldown.swipeTexture:find("slot%-swipe"), "one shape")
+                assert(p.timer.font[1] == Theme.display and math.abs(at(p.timer, "TOP")[4] + SI.Out(size)) < 0.01, "time under the foot of the shape")
+                assert(math.abs(p.count.points[#p.count.points][4] + 1 + SI.Out(size)) < 0.01, "stacks off the missing corner")
+                assert(b.w == size, "the button keeps its size")
+            end
+            local rim = debuff.display.dispel
+            assert(rim.texture:find("slot%-slant") and rim.layer ~= "OVERLAY", "the type's colour on a slanted edge")
+            local size = PA.KindConfig("debuffs").size
+            assert(math.abs(wide(debuff, rim, size) - size - 4) < 0.01, "2 px around it")
+            for _, t in ipairs(debuff.bm.edges) do assert(not up(t), "no square edge") end
+            PA:Apply()
+        end
+        -- Every choice for the debuff type, and the ring colour.
+        for _, st in ipairs({ "border", "bordericon", "icon", "edges" }) do
+            dl.style, debuff.display.dispel = st, nil
+            ns.DispelLook.RefreshAll()
+            local last = debuff.display.dispel
+            assert((last.texture ~= nil) == (st == "border" or st == "edges"), st)
+        end
+        look.border = "accent"
+        PA:Apply()
+        assert(buff.bm.slab.vcolor[1] == C.gold[1], "ring in the accent colour")
+        look.border, dl.style = border, style
+
+        o.shape = "square"
+        PA:Apply()
+        assert(state(buff) == before[1] and state(debuff) == before[2], "as before: " .. state(buff) .. " / " .. before[1])
+        assert(not up(buff.bm.slab) and buff.bm.cooldown.swipe[4] == 0.6 and debuff.display.dispel.texture == Theme.bar, "square sweep and edges")
+    end)
+
+    test("slanted auras: the blocks of the unit frames follow their own choice, in the designer too", function()
+        local OF = ns.OwnFramesModule
+        local all, o = ns.Config:Get("ownframes"), OF.FrameConfig("target")
+        assert(ns.Config:Defaults("ownframes").auraShape == "square" and all.auraShape == "square", "square unless chosen")
+        local old = o.elements
+        o.elements = { debuffs = { show = true, x = 10, y = -50, size = 20 } }
+        OF:ApplyChanged()
+        local h = BorometerUnit_target.auraEls.debuffs
+        local b = h.buttons[1]
+        strict(b, b.bmIcon)
+        assert(masks(b.bmIcon) == 0 and not b.bmParts.slab)
+        S.inCombat = true
+        all.auraShape = "slant"
+        OF:ApplyChanged()
+        assert(not b.bmParts.slab, "nothing in combat")
+        S.inCombat = false
+        S.fire("PLAYER_REGEN_ENABLED")
+        S.assignSecretAura(b)
+        assert(masks(b.bmIcon) == 1 and math.abs(wide(b, b.bmParts.slab, 20) - 20) < 0.01, "slanted, as wide as before")
+        assert(b.display.dispel.texture:find("slot%-slant") and b.bmTime.font[1] == Theme.display, "edge and time")
+        assert(math.abs(at(b.bmCount, "BOTTOMRIGHT")[4] + 1 + SI.Out(20)) < 0.01, "stacks")
+        local D = OF.Designer
+        D.Open("target")
+        D.FlushApply()
+        local function cut()
+            local n = 0
+            for _, t in ipairs(S.frames) do
+                if rawget(t, "slab") and rawget(t, "count") and rawget(t, "time") and up(t) and up(t.slab) then n = n + 1 end
+            end
+            return n
+        end
+        assert(cut() > 0, "the designer draws them slanted")
+        all.auraShape = "square"
+        OF:ApplyChanged()
+        assert(masks(b.bmIcon) == 0 and not up(b.bmParts.slab) and up(b.bmParts.plate.fill) and at(b.bmCount, "BOTTOMRIGHT")[4] == -1, "square again")
+        assert(b.display.dispel.texture == Theme.bar and b.bmTime.font[1] == Theme.body)
+        D._state():Hide()
+        D.Open("target")
+        assert(cut() == 0, "the designer too")
+        D._state():Hide()
+        o.elements = old
+        OF:ApplyChanged()
+    end)
+
+    test("slanted auras: page, preview and tile show them", function()
+        local St, o = ns.Settings, ns.Config:Get("playerauras")
+        local found = {}
+        for _, e in ipairs(St.BuildIndex()) do found[e.key .. e.text] = true end
+        assert(found["auras" .. ns.L("Form")] and found["groupframes" .. ns.L("Form der Aura-Symbole")], "both choices on their pages")
+        local tile = ns.TilePictures.DRAW.PlayerAuras
+        assert(tile()[1][8] == nil, "tile square")
+        local function preview(shape)
+            o.shape = shape
+            St:Open("auras", "general")
+            local v = St.Page("auras").head.preview
+            v.wide = v.wide or 700
+            v.DrawNow()
+            return v.icons[1], v.icons[2]
+        end
+        local a = preview("slant")
+        assert(masks(a.icon) == 1 and masks(a.swipe) == 1 and up(a.rim) and not up(a.edges[1]) and not up(a.plate.fill), "preview slanted")
+        assert(a.timer.font[1] == Theme.display and tile()[1][8]:find("slot%-slant"), "time and tile")
+        a = preview("square")
+        assert(masks(a.icon) == 0 and masks(a.swipe) == 0 and not up(a.rim) and up(a.edges[1]) and up(a.plate.fill), "preview square again")
+        BorometerSettings:Hide()
+    end)
+
+    test("xp line: a bar by default; chosen: thin, slanted, number at the end, the rest on hover; and back", function()
+        local X, o = ns.XPBar, ns.Config:Get("xpbar")
+        local W, saved = X.w, ns.Copy(o)
+        local d = ns.Config:Defaults("xpbar")
+        assert(d.design == "bar" and d.lineHeight == 4 and o.design == "bar", "the bar unless chosen")
+        local xp = ns.Copy(S.xp)
+        -- More ticks than ever before: the new ones are caught as they are made.
+        local made, create = {}, W.marks.CreateTexture
+        W.marks.CreateTexture = function(...) made[#made + 1] = create(...) return made[#made] end
+        o.ticks = 40
+        X:Apply()
+        W.marks.CreateTexture = nil
+        assert(not W.pct and not W.lane, "nothing made before the choice")
+        local fills = { W.bar, W.rested, W.quest, W.questAll }
+        local function ticks()
+            local n = 0
+            for _, t in ipairs(made) do if up(t) then n = n + 1 end end
+            return n
+        end
+        local h, shownTicks = W.holder.h, ticks()
+        o.design = "line"
+        X:Apply()
+        assert(W.holder.h == 4 and W.holder.w == o.width and not up(X.plate.fill) and not up(W.lip), "a thin line without a box")
+        assert(shownTicks > 0 and ticks() == 0, "no ticks")
+        for _, t in ipairs({ W.sheen, W.glow, W.spark }) do assert(not up(t)) end
+        for _, b in ipairs(fills) do
+            assert(masks(b:GetStatusBarTexture()) == 2 and at(b, "TOPLEFT")[2] == 0, "cut at both ends of the line")
+            for m in pairs(b:GetStatusBarTexture().masks) do assert(at(m, "TOPLEFT") == nil or at(m, "TOPLEFT")[2] == W.holder) end
+        end
+        assert(masks(W.lane) == 2 and up(W.lane))
+        assert(W.pct.text == "45\194\160%" and W.pct.font[1] == Theme.display and up(W.pct), "whole per cent: " .. tostring(W.pct.text))
+        assert(W.rested.value == 650 and W.rested:GetStatusBarTexture().vcolor[4] > 0.5, "rested is easy to see")
+        assert(not up(W.line) and not up(W.left) and not up(W.right), "the other text waits for the mouse")
+        W.holder.scripts.OnEnter(W.holder)
+        assert(up(W.line) and W.line.points[1][2] == W.pct, "and stands beside the number")
+        W.holder.scripts.OnLeave(W.holder)
+        assert(not up(W.line) and up(W.pct))
+        o.text = "off"
+        X:Apply()
+        assert(not up(W.pct), "text off: no number either")
+        o.text = "always"
+        S.xp.cur = S.secret("xp")
+        X:Apply()
+        assert(W.pct.text == "" and masks(W.lane) == 2, "a secret value: no number, no error")
+        S.xp.cur = xp.cur
+        o.orientation = "vertical"
+        X:Apply()
+        assert(W.holder.w == 4 and masks(W.lane) == 0 and masks(W.bar:GetStatusBarTexture()) == 0, "vertical: straight")
+        o.orientation = saved.orientation
+        local tile = ns.TilePictures.DRAW.XPBar
+        local line = #tile()
+        ns.Settings:Open("xpbar")
+        BorometerSettings:Hide()
+        wipe(o)
+        for k, v in pairs(saved) do o[k] = v end
+        X:Apply()
+        assert(W.holder.h == h and up(X.plate.fill) and up(W.lip) and up(W.sheen) and up(W.glow), "the box again")
+        o.ticks = 40
+        X:Apply()
+        assert(ticks() == shownTicks, "the ticks again")
+        o.ticks = saved.ticks
+        X:Apply()
+        for _, b in ipairs(fills) do assert(masks(b:GetStatusBarTexture()) == 0 and at(b, "TOPLEFT")[2] == 2, "uncut, inside its box") end
+        assert(not up(W.lane) and not up(W.pct) and masks(W.restMark) == 0 and W.rested:GetStatusBarTexture().vcolor[4] == 0.3, "no trace")
+        assert(#tile() ~= line, "the tile shows the look")
+    end)
+end
+
 print(("OK %d tests"):format(passed))

@@ -25,7 +25,8 @@ local KIND_DEFAULTS = {
         expiry = true, enchants = false },
 }
 for _, d in pairs(KIND_DEFAULTS) do for k, v in pairs(EXTRA) do if d[k] == nil then d[k] = v end end end
-ns.Config:Register("playerauras", { enabled = true, highlightOn = false, buffs = {}, debuffs = {}, highlight = {} })
+-- shape: square | slant (cut like the slanted action buttons, SlantIcon.lua), for all three windows.
+ns.Config:Register("playerauras", { enabled = true, shape = "square", highlightOn = false, buffs = {}, debuffs = {}, highlight = {} })
 
 local function cfg() return ns.Config:Get("playerauras") end
 local function kcfg(kind)
@@ -80,6 +81,12 @@ local function ringColor()
     return C.hairStrong
 end
 
+-- The same choice for the edge of a slanted symbol, which is one block of colour.
+function M.SlantRing()
+    local b = ns.Config:Get("auralook").border
+    return b == "accent" and C.gold or b == "none" and C.pitch or C.ridge
+end
+
 local function timerInk()
     local d = ns.Config:Get("auralook").durationColor
     return (d == "accent" and C.lite) or (d == "white" and C.inkHi) or C.inkSoft
@@ -91,6 +98,11 @@ local function face(key, fallback)
     if key == "body" then return Theme.body end
     if key == nil or key == "all" then return fallback end
     return ns.Look and ns.Look:FontPath(key) or fallback
+end
+
+-- Font of the time: under a slanted symbol the numbers have the display face, unless another font was chosen.
+function M.TimerFace(o)
+    return cfg().shape == "slant" and o.timerFont == "body" and Theme.display or face(o.timerFont, Theme.body)
 end
 
 -- Font, size and outline of the time or the stack count.
@@ -119,20 +131,20 @@ end
 
 -- The look of one button, from the settings; also used to restyle existing buttons (out of combat).
 local function style(b, kind)
-    local o, p = kcfg(kind), b.bm
+    local o, p, look = kcfg(kind), b.bm, ns.Config:Get("auralook")
+    local slant, SI = cfg().shape == "slant", ns.SlantIcon
     b:SetSize(o.size, o.size)
-    local crop = ns.Config:Get("auralook").crop
-    if crop then p.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) else p.icon:SetTexCoord(0, 1, 0, 1) end
+    SI.Apply(b, p, o.size, slant, M.SlantRing(), look.crop)
     p.plate:SetRing(ringColor())
 
     p.timer:ClearAllPoints()
     if o.timerPos == "on" then
         p.timer:SetPoint("CENTER", b, "CENTER", 0, 0)
     else
-        p.timer:SetPoint("TOP", b, "BOTTOM", 0, -2)
+        p.timer:SetPoint("TOP", b, "BOTTOM", slant and -SI.Out(o.size) or 0, -2)
     end
     local ink = timerInk()
-    setFont(p.timer, face(o.timerFont, Theme.body), o.timerSize, o.timerEdge)
+    setFont(p.timer, M.TimerFace(o), o.timerSize, o.timerEdge)
     p.timer:SetTextColor(ink[1], ink[2], ink[3])
     if o.timer then
         -- Long format: Blizzard's seconds formatter handed to the button's text binding.
@@ -146,6 +158,8 @@ local function style(b, kind)
     if type(b.SetDurationBar) == "function" then
         if o.bar then
             p.durBar:SetHeight(o.barHeight or 3)
+            -- The slanted shape ends one lean earlier at its foot.
+            p.durBar:SetPoint("BOTTOMRIGHT", p.icon, "BOTTOMRIGHT", slant and -2 * SI.Out(o.size) or 0, 0)
             b:SetDurationBar(p.durBar)
             p.durBar:Show()
         else
@@ -158,6 +172,7 @@ local function style(b, kind)
     local cp = o.countPos
     local dx = cp:find("RIGHT") and -1 or (cp:find("LEFT") and 2 or 0)
     local dy = cp:find("BOTTOM") and 2 or (cp:find("TOP") and -1 or 0)
+    if slant then dx = dx + SI.Shift(cp, o.size) end
     p.count:SetPoint(cp, b, cp, dx, dy)
     setFont(p.count, face(o.countFont, Theme.display), o.countSize, o.countEdge)
     p.count:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3])
@@ -165,7 +180,7 @@ local function style(b, kind)
     if o.swipe then b:SetDurationCooldown(p.cooldown) p.cooldown:Show() else b:ClearDurationCooldown() p.cooldown:Hide() end
 
     -- Dispel type: BoroUI's edges or Blizzard's borders and icons (Modules/Auras/DispelLook.lua).
-    ns.DispelLook.Apply(b, p.top, p.edges, o.dispel)
+    ns.DispelLook.Apply(b, p.top, p.edges, o.dispel, slant and o.size or nil)
 
     b:ClearPandemicRegions()
     b:ClearPandemicActiveAnimations()

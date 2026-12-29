@@ -17,6 +17,7 @@ local OFFSET = { TOPRIGHT = { -2, -3 }, TOPLEFT = { 2, -3 }, TOP = { 0, -3 }, CE
     BOTTOMRIGHT = { -2, 2 }, BOTTOMLEFT = { 2, 2 }, BOTTOM = { 0, 2 } }
 -- A slanted button lacks its corners at the top left and bottom right: texts there move in, in half leans.
 local SLANT = { TOPLEFT = 1, TOP = 1, BOTTOM = -1, BOTTOMRIGHT = -1 }
+AT.LEANS = SLANT
 local JUSTIFY = { TOPRIGHT = "RIGHT", BOTTOMRIGHT = "RIGHT", TOPLEFT = "LEFT", BOTTOMLEFT = "LEFT" }
 
 -- Short names of keys (raw binding keys of GetBindingKey).

@@ -44,9 +44,21 @@ local function apply(b, rec)
     if type(b.ClearDispelTypeTextures) == "function" then pcall(b.ClearDispelTypeTextures, b) end
     for _, t in ipairs(rec.edges) do t:Hide() end
     if rec.border then rec.border:Hide() end
+    if rec.rim then rec.rim:Hide() end
     if rec.icon then rec.icon:Hide() end
     if not rec.on then return end
-    local style = ns.Config:Get("dispellook").style
+    local style, slant = ns.Config:Get("dispellook").style, rec.slant
+    -- BoroUI's type colours (Theme.dispel); a debuff without a type gets no edge.
+    local edge = { style = S.PreserveAsset, customDispelColorMap = ns.Theme:DispelColorMap(1) }
+    if slant and style ~= "icon" then
+        -- One slanted block behind the symbol, 2 px larger. Blizzard's own border is square: BoroUI's stands for it.
+        rec.rim = rec.rim or b:CreateTexture(nil, "BACKGROUND", nil, -5)
+        rec.rim:SetTexture(ns.ActionButtonSkin.Picture(b, "slant", slant))
+        ns.SlantIcon.Cover(rec.rim, b, slant, 2)
+        pcall(b.AddDispelTypeTexture, b, rec.rim, edge)
+        if style ~= "bordericon" then return end
+        style = "icon"
+    end
     if style == "border" or style == "bordericon" then
         if not rec.border then
             rec.border = rec.top:CreateTexture(nil, "OVERLAY", nil, 1)
@@ -60,28 +72,25 @@ local function apply(b, rec)
     elseif style == "icon" then
         if not rec.icon then
             rec.icon = rec.top:CreateTexture(nil, "OVERLAY", nil, 2)
-            rec.icon:SetPoint("TOPRIGHT", b, "TOPRIGHT", 3, 3)
         end
-        local w = widthOf(b, rec, 20)
+        rec.icon:SetPoint("TOPRIGHT", b, "TOPRIGHT", 3 + (slant and ns.SlantIcon.Out(slant) or 0), 3)
+        local w = slant or widthOf(b, rec, 20)
         rec.icon:SetSize(math.max(9, w * 0.45), math.max(9, w * 0.45))
         pcall(b.AddDispelTypeTexture, b, rec.icon, { style = S.Icon })
     else
-        local map = ns.Theme:DispelColorMap(1)
-        for _, t in ipairs(rec.edges) do
-            -- BoroUI's type colours (Theme.dispel); a debuff without a type gets no edge.
-            pcall(b.AddDispelTypeTexture, b, t, { style = S.PreserveAsset, customDispelColorMap = map })
-        end
+        for _, t in ipairs(rec.edges) do pcall(b.AddDispelTypeTexture, b, t, edge) end
     end
 end
 
 -- A debuff button: its top layer, its 2 px edges, and whether it shows the type at all.
-function DL.Apply(b, top, edges, on)
+-- slant: the size of a slanted symbol, nil for a square one.
+function DL.Apply(b, top, edges, on, slant)
     local rec = buttons[b]
     if not rec then
         rec = { top = top, edges = edges }
         buttons[b] = rec
     end
-    rec.on = on and true or false
+    rec.on, rec.slant = on and true or false, slant
     apply(b, rec)
 end
 

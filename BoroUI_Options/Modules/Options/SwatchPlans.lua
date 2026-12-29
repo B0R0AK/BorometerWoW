@@ -100,6 +100,19 @@ local function blades()
     return out
 end
 
+-- The experience bar: a box with ticks, or a thin slanted line with the number at its end.
+local function xp(line)
+    if line then
+        local out = { { 0, 11, 6, 6, C.gold }, { 8, 11, 6, 6, C.gold } }
+        slab(out, 0, 20, 76, 4, GROUND)
+        slab(out, 0, 20, 50, 4, C.amber)
+        return out
+    end
+    local out = { { 0, 12, 76, 12, GROUND }, { 1, 13, 48, 10, C.amber } }
+    for i = 1, 5 do out[#out + 1] = { i * 12.7, 13, 0.8, 10, C.pitch } end
+    return out
+end
+
 local function fields(alpha)
     local out = {}
     for i = 0, 1 do
@@ -131,5 +144,6 @@ ns.UI.PLANS = {
     },
     rows = { own = meter({ { 4, 4, 20, 3, WORD } }), poster = blades() },
     slots = { square = slots(), slant = slots(true) },
+    xp = { bar = xp(), line = xp(true) },
     info = { off = fields(), light = fields(0.45), strong = fields(1) },
 }

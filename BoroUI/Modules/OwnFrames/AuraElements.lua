@@ -37,11 +37,10 @@ local OWN = "debuffsOwn"
 local function styleIcon(h, b)
     if b.bmIcon then return end
     b:EnableMouse(true)
-    b.bmPlate = Theme:Plate(b, { fill = C.pitch, ring = C.hairStrong, inset = -1 })
+    local plate = Theme:Plate(b, { fill = C.pitch, ring = C.hairStrong, inset = -1 })
     local icon = b:CreateTexture(nil, "ARTWORK")
     icon:SetPoint("TOPLEFT", 1, -1)
     icon:SetPoint("BOTTOMRIGHT", -1, 1)
-    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     b:SetIcon(icon)
     if ns.SpellIDs then ns.SpellIDs.WatchAuraButton(b) end  -- aura ID on hover (SpellIDs.lua)
     local cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
@@ -66,10 +65,12 @@ local function styleIcon(h, b)
     b:SetDurationText(time)
     if h.key == "debuffs" then
         -- BoroUI's edges or Blizzard's borders and icons (Modules/Auras/DispelLook.lua).
-        ns.DispelLook.Apply(b, top, ns.DispelLook.Edges(top, b), true)
+        b.bmTop, b.bmEdges = top, ns.DispelLook.Edges(top, b)
+        ns.DispelLook.Apply(b, top, b.bmEdges, true)
     end
     if type(b.SetTooltipAnchorPoint) == "function" then b:SetTooltipAnchorPoint("ANCHOR_BOTTOMRIGHT") end
     b.bmIcon, b.bmCount, b.bmTime, b.bmSwipe = icon, count, time, cd
+    b.bmParts = { icon = icon, plate = plate, cooldown = cd }  -- SlantIcon.lua
     h.buttons[#h.buttons + 1] = b
     h.restyle(b)
 end
@@ -89,6 +90,12 @@ local function holderOf(f, key, e)
         local en = h.entry
         local sz = b.bmOwn and tonumber(en.ownSize) or value(en, key, "size")
         b:SetSize(sz, sz)
+        local SI, slant, parts = ns.SlantIcon, ns.Config:Get("ownframes").auraShape == "slant", b.bmParts
+        SI.Apply(b, parts, sz, slant, C.ridge, true)
+        if parts.slab then  -- is or was slanted
+            b.bmCount:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", (slant and SI.Shift("BOTTOMRIGHT", sz) or 0) - 1, 1)
+            if key == "debuffs" then ns.DispelLook.Apply(b, b.bmTop, b.bmEdges, true, slant and sz or nil) end
+        end
         -- Switches of the entry: stack count, sweep over the icon, tooltip in combat.
         b.bmCount:SetAlpha(en.count == false and 0 or 1)
         b.bmSwipe:SetDrawSwipe(en.swipe ~= false)
@@ -103,7 +110,7 @@ local function holderOf(f, key, e)
             pcall(b.SetMouseClickEnabled, b, en.mouse ~= "tip")
         end
         b.bmCount:SetFont(Theme.display, math.max(8, math.floor(sz * 0.5)), Theme:Flags("OUTLINE"))
-        b.bmTime:SetFont(Theme.body, math.max(7, math.floor(sz * 0.42)), Theme:Flags("OUTLINE"))
+        b.bmTime:SetFont(slant and Theme.display or Theme.body, math.max(7, math.floor(sz * 0.42)), Theme:Flags("OUTLINE"))
         b.bmTime:SetAlpha(value(en, key, "time") and 1 or 0)
     end
     c:SetUnit(f.unit)

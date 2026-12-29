@@ -42,6 +42,8 @@ end
 
 local function icon(v, i)
     local b = CreateFrame("Frame", nil, v.stage)
+    -- The coloured edge of a slanted debuff: a block behind the symbol.
+    b.rim = b:CreateTexture(nil, "BACKGROUND", nil, -5)
     b.plate = Theme:Plate(b, { fill = C.pitch, ring = C.hairStrong, keepRing = true, inset = -1 })
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetPoint("TOPLEFT", 1, -1)
@@ -69,8 +71,12 @@ end
 
 local function dress(b, o, kind, spec)
     local look, d = ns.Config:Get("auralook"), ns.Config:Get("dispellook").style
+    local SI, PA = ns.SlantIcon, ns.PlayerAurasModule
+    local slant = ns.Config:Get("playerauras").shape == "slant"
     b:SetSize(o.size, o.size)
-    if look.crop then ns.TexCoord(b.icon, 0.08, 0.92, 0.08, 0.92) else ns.TexCoord(b.icon, 0, 1, 0, 1) end
+    if b.mask then b.swipe:RemoveMaskTexture(b.mask) end
+    SI.Apply(b, b, o.size, slant, PA.SlantRing(), look.crop)
+    if slant then b.swipe:AddMaskTexture(b.mask) end
     b.plate:SetRing(look.border == "accent" and C.gold or C.hairStrong, look.border == "none" and 0 or nil)
     b.swipe:SetShown(o.swipe and true or false)
     b.glow:SetShown(o.expiry and spec[1] < 10)  -- the one that is about to end
@@ -78,21 +84,29 @@ local function dress(b, o, kind, spec)
     local on = o.dispel and kind == "debuffs"
     local c = Theme.dispel[spec[3]]
     for _, t in ipairs(b.edges) do
-        t:SetShown(on and d ~= "icon")
+        t:SetShown(on and d ~= "icon" and not slant)
         t:SetVertexColor(c[1], c[2], c[3], 1)
+    end
+    b.rim:SetShown(on and d ~= "icon" and slant)
+    if slant then
+        SI.Cover(b.rim, b, o.size, 2)
+        b.rim:SetTexture(ns.ActionButtonSkin.Picture(b, "slant", o.size))
+        b.rim:SetVertexColor(c[1], c[2], c[3], 1)
     end
     b.mark:SetShown(on and (d == "icon" or d == "bordericon"))
     b.mark:SetSize(math.max(9, o.size * 0.45), math.max(9, o.size * 0.45))
+    b.mark:SetPoint("TOPRIGHT", 3 + (slant and SI.Out(o.size) or 0), 3)
     b.mark:SetVertexColor(c[1], c[2], c[3], 1)
     -- Time and stacks.
     b.timer:ClearAllPoints()
-    if o.timerPos == "on" then b.timer:SetPoint("CENTER") else b.timer:SetPoint("TOP", b, "BOTTOM", 0, -2) end
-    font(b.timer, face(o.timerFont, Theme.body), o.timerSize, o.timerEdge)
+    if o.timerPos == "on" then b.timer:SetPoint("CENTER") else b.timer:SetPoint("TOP", b, "BOTTOM", slant and -SI.Out(o.size) or 0, -2) end
+    font(b.timer, PA.TimerFace(o), o.timerSize, o.timerEdge)
     local ink = look.durationColor == "accent" and C.lite or look.durationColor == "white" and C.inkHi or C.inkSoft
     b.timer:SetTextColor(ink[1], ink[2], ink[3])
     b.timer:SetText(o.timer and timeText(spec[1], o.timerFormat == "long") or "")
     b.count:ClearAllPoints()
-    b.count:SetPoint(o.countPos, b, o.countPos, o.countPos:find("RIGHT") and -1 or 0, o.countPos:find("BOTTOM") and 2 or -1)
+    b.count:SetPoint(o.countPos, b, o.countPos, (o.countPos:find("RIGHT") and -1 or 0) + (slant and SI.Shift(o.countPos, o.size) or 0),
+        o.countPos:find("BOTTOM") and 2 or -1)
     font(b.count, face(o.countFont, Theme.display), o.countSize, o.countEdge)
     b.count:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3])
     b.count:SetText(spec[2] and tostring(spec[2]) or "")
@@ -142,7 +156,7 @@ function V.Build(head, page)
     v.ground = Theme:Plate(v.stage, { radius = Theme.radius.popover, fill = C.pitch, alpha = 0.6, ring = C.hair, inset = -PAD })
     v.Part("window", "Größe und Platz"):SetAllPoints(v.stage)
     v.Part("icon", "Darstellung", nil, { "Ablauf-Spirale", "Pulsieren vor Ablauf" })
-    v.Part("edge", "Rand und Farben", nil, { "Rand", "Debuff-Typ als", "Rand in Typfarbe" })
+    v.Part("edge", "Rand und Farben", nil, { "Form", "Rand", "Debuff-Typ als", "Rand in Typfarbe" })
     v.Part("timer", "Restzeit")
     v.Part("stacks", "Texte", "Stapelzahl", { "Größe der Stapelzahl" })
     return v

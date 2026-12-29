@@ -204,6 +204,7 @@ Modules\QuestTracker\Rewards.lua
 Modules\QuestTracker\Card.lua
 Modules\QuestTracker\Scroll.lua
 Modules\QuestTracker\QuestTracker.lua
+Modules\Auras\SlantIcon.lua
 Modules\Auras\DispelLook.lua
 Modules\OwnFrames\Elements.lua
 Modules\OwnFrames\OwnFrames.lua
@@ -273,6 +274,7 @@ Modules\XPBar\Data.lua
 Modules\XPBar\Text.lua
 Modules\XPBar\XPBar.lua
 Modules\XPBar\Bar.lua
+Modules\XPBar\Line.lua
 Modules\XPBar\Modes.lua
 Modules\XPBar\Tooltip.lua
 Modules\XPBar\Gain.lua

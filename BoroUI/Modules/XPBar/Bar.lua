@@ -81,6 +81,7 @@ end
 local function placeLine()
     local line = W.line
     if not line then return end
+    if M.IsLine() then return W.pct and M.PlaceLineText() end
     local side, holder = M.LineSide(), W.holder
     line:ClearAllPoints()
     if side == "above" then line:SetPoint("BOTTOM", holder, "TOP", 0, 4)
@@ -92,6 +93,7 @@ end
 
 -- Which text shows now: `hover` is true while the pointer is on the bar.
 local function showText(hover)
+    if M.IsLine() then return M.ShowLineText(hover) end
     local o = cfg()
     local on = o.text == "always" or (o.text == "hover" and hover)
     local inBar = inside()
@@ -104,7 +106,7 @@ end
 
 local function layoutTicks()
     local o = cfg()
-    local n = o.ticks or 0
+    local n = M.IsLine() and 0 or o.ticks or 0
     for i = 1, math.max(#ticks, n) do
         local t = ticks[i]
         if i < n then
@@ -139,7 +141,7 @@ function M.Build()
     -- DESIGN.md: the lane shows where 100 % lies.
     M.plate = Theme:Plate(holder, { radius = Theme.radius.control, grad = Theme.grad.bar, ring = C.hairStrong,
         keepRing = true })
-    holder:SetSize(cfg().width, cfg().height)
+    holder:SetSize(cfg().width, M.Thick())
     local lip = holder:CreateTexture(nil, "BORDER")
     W.lip = lip
     lip:SetTexture(Theme.bar)
@@ -256,7 +258,8 @@ function M:Apply()
     if not holder then return end
     local o = cfg()
     local vert = vertical()
-    if vert then holder:SetSize(o.height, o.width) else holder:SetSize(o.width, o.height) end
+    local thick = M.Thick()
+    if vert then holder:SetSize(thick, o.width) else holder:SetSize(o.width, thick) end
     local orient = vert and "VERTICAL" or "HORIZONTAL"
     for _, b in ipairs({ W.bar, W.rested, W.quest, W.questAll }) do b:SetOrientation(orient) end
     layoutSecond(o, vert)
@@ -295,6 +298,7 @@ function M:Apply()
         W.glow:Hide()
         W.spark:Hide()
     end
+    M.StyleLine(numFace, pctInk, edge)
     layoutTicks()
     showText(holder:IsMouseOver() and true or false)
     M.Update()

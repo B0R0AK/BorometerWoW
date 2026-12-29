@@ -9,6 +9,8 @@ local D, XT = ns.XPData, ns.XPText
 
 ns.Config:Register("xpbar", {
     width = 520, height = 16, hideBlizzard = true,
+    design = "bar",       -- bar | line (a thin slanted line without a box, Line.lua)
+    lineHeight = 4,       -- thickness of the line; `height` stays the bar's
     text = "always",      -- always | hover | off
     textPos = "inside",   -- inside | outside | above | below | left | right
     show = { level = true, numbers = true, percent = true, rested = true, quest = true },
@@ -53,6 +55,8 @@ M.AtMax = atMax
 
 local function vertical() return cfg().orientation == "vertical" end
 M.Vertical = vertical
+function M.IsLine() return cfg().design == "line" end
+function M.Thick() return M.IsLine() and cfg().lineHeight or cfg().height end
 
 function M.Fmt()
     return cfg().numberFormat == "short" and Theme.Short or BreakUpLargeNumbers
@@ -62,16 +66,17 @@ M._session = D.session
 
 -- A 1 px mark across the lane at `value` of `max` (plain numbers only).
 local function mark(t, value, max)
-    local w, h = cfg().width - 4, W.holder
-    local at = 2 + w * value / max
+    local gap = M.IsLine() and 0 or 2  -- the box is 2 px thick
+    local w, h = cfg().width - gap * 2, W.holder
+    local at = gap + w * value / max
     t:ClearAllPoints()
     if vertical() then
-        t:SetPoint("LEFT", h, "BOTTOMLEFT", 2, at)
-        t:SetPoint("RIGHT", h, "BOTTOMRIGHT", -2, at)
+        t:SetPoint("LEFT", h, "BOTTOMLEFT", gap, at)
+        t:SetPoint("RIGHT", h, "BOTTOMRIGHT", -gap, at)
         t:SetHeight(1)
     else
-        t:SetPoint("TOP", h, "TOPLEFT", at, -2)
-        t:SetPoint("BOTTOM", h, "BOTTOMLEFT", at, 2)
+        t:SetPoint("TOP", h, "TOPLEFT", at, -gap)
+        t:SetPoint("BOTTOM", h, "BOTTOMLEFT", at, gap)
         t:SetWidth(1)
     end
 end
@@ -142,12 +147,14 @@ local function update()
     -- XP is not on the secret list.
     if ns.IsSecret(cur) or ns.IsSecret(max) or ns.IsSecret(exhaust) then
         M.ClearExtras()
+        M.Percent()
         W.line:SetFormattedText("%s / %s", cur, max)
         W.left:SetText("")
         W.mid:SetFormattedText("%s / %s", cur, max)
         W.right:SetText("")
         return
     end
+    M.Percent(cur, max)
     exhaust = D.Num(exhaust) or 0
     local level = D.Num(UnitLevel("player")) or 0
     local q = D.quest

@@ -125,14 +125,19 @@ end
 -- A row of buffs and below it a shorter one of debuffs, from the side they grow from.
 function DRAW.PlayerAuras()
     local o, out = get("playerauras"), {}
+    local slant = o.shape == "slant" and "Interface\\AddOns\\BoroUI\\Media\\slot-slant-32.tga" or nil
+    local lean = slant and ns.ActionButtonSkin.LEAN or 0
+    local function box(x, y, size, ink)  -- the slanted picture reaches half a lean past each side
+        out[#out + 1] = { x - size * lean / 2, y, size * (1 + lean), size, ink, 1, nil, slant }
+    end
     local function row(kind, y, size, count, inks, rim)
         local k = o[kind] or {}
         size = size * math.max(0.7, math.min(1.3, (k.size or (kind == "buffs" and 32 or 40)) / (kind == "buffs" and 32 or 40)))
         for i = 0, math.min(count, k.perRow or count) - 1 do
             local x = i * (size + 2)
             if k.growX ~= "right" then x = 76 - x - size end
-            if rim then out[#out + 1] = { x - 0.8, y - 0.8, size + 1.6, size + 1.6, rim } end
-            out[#out + 1] = { x, y, size, size, inks[i % #inks + 1] }
+            if rim then box(x - 0.8, y - 0.8, size + 1.6, rim) end
+            box(x, y, size, inks[i % #inks + 1])
             if k.timer ~= false and k.timerPos ~= "on" then out[#out + 1] = { x + 1, y + size + 1.6, size - 2, 1.4, DIM } end
         end
     end
@@ -235,6 +240,16 @@ function DRAW.XPBar()
     local ink = o.color == "class" and classInk() or o.color == "classic" and C.power or C.amber
     local file = bar(o.texture ~= "metal" and o.texture or "flat", 8)
     local ticks, out = math.min(10, o.ticks or 0)
+    if o.design == "line" then
+        if o.orientation == "vertical" then
+            return { { 37, 0, 2.5, 36, GROUND }, { 37, 8, 2.5, 28, C.info, o.restedBar == false and 0 or 0.65 }, { 37, 15, 2.5, 21, ink } }
+        end
+        out = o.text ~= "off" and { { 0, 11, 9, 5, C.gold } } or {}
+        ns.UI.Slab(out, 0, 19, 76, 3, GROUND)
+        if o.restedBar ~= false then out[#out + 1] = { 46, 19, 14, 3, C.info, 0.65 } end
+        ns.UI.Slab(out, 0, 19, 46, 3, ink)
+        return out
+    end
     if o.orientation == "vertical" then
         out = { { 34, 0, 8, 36, GROUND }, { 34, 8, 8, 28, C.info, o.restedBar == false and 0 or 0.5 }, { 34, 15, 8, 21, ink, 1, nil, file } }
         for i = 1, ticks - 1 do out[#out + 1] = { 34, i * 36 / ticks, 8, 0.6, C.pitch } end

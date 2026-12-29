@@ -227,6 +227,8 @@ function R.XPBar()
         { kind = "choice", label = "Ausrichtung", choices = { { "horizontal", "Waagerecht" }, { "vertical", "Senkrecht" } },
             get = function() return o().orientation end, set = function(v) o().orientation = v end, apply = apply },
     }
+    -- The look "Linie" has a thickness of its own on the page (XPBar/Options.lua).
+    rows[2].when, rows[2].needs = function() return o().design ~= "line" end, "Design: Balken"
     rows.steps = Steps.Of({ values = function() return V.xpbar end, apply = apply, parts = { { "width", rows[1] }, { "height", rows[2] } } })
     return rows
 end

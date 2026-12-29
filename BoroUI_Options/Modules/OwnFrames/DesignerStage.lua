@@ -242,17 +242,24 @@ local function tile(f, i)
     if t then return t end
     t = CreateFrame("Frame", nil, f)
     t:SetFrameLevel(f:GetFrameLevel() + 26)
-    Theme:Plate(t, { fill = C.pitch, ring = C.hairStrong, inset = -1 })
+    t.plate = Theme:Plate(t, { fill = C.pitch, ring = C.hairStrong, inset = -1 })
     t.icon = t:CreateTexture(nil, "ARTWORK")
     t.icon:SetPoint("TOPLEFT", 1, -1)
     t.icon:SetPoint("BOTTOMRIGHT", -1, 1)
-    t.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     t.count, t.time = fontString(t, Theme.display, 10), fontString(t, Theme.body, 9)
     t.count:SetPoint("BOTTOMRIGHT", -1, 1)
     t.time:SetPoint("CENTER")
     t.count:SetText("3")
     f.tiles[i] = t
     return t
+end
+-- Size and shape of an icon; Blizzard's own rows and private auras stay square.
+local function shape(t, size, own)
+    local SI, slant = ns.SlantIcon, own and cfg().auraShape == "slant" or false
+    t:SetSize(size, size)
+    SI.Apply(t, t, size, slant, C.ridge, true)
+    t.count:SetPoint("BOTTOMRIGHT", -1 + (slant and SI.Shift("BOTTOMRIGHT", size) or 0), 1)
+    return slant and Theme.display or Theme.body  -- the face of the time
 end
 
 -- The row of Blizzard's auras under target and focus: x, y, width, icon size. Nil when it is off or
@@ -278,7 +285,7 @@ local function paintBlizzardAuras(f, g, n)
         local t, art = tile(f, n), i < 3 and ICONS.buffs or ICONS.debuffs
         t:ClearAllPoints()
         t:SetPoint("TOPLEFT", f, "TOPLEFT", x + i * (size + ROW_GAP), y)
-        t:SetSize(size, size)
+        shape(t, size)
         t.icon:SetTexture("Interface\\Icons\\" .. art[i % 3 + 1])
         t.count:Hide()
         t.time:Hide()
@@ -304,11 +311,11 @@ local function paintAuras(f, key, n)
         t:ClearAllPoints()
         t:SetPoint("TOPLEFT", f, "TOPLEFT", x + (left and wide - size - col * step or col * step),
             y + (up and size - high + row * step or -row * step))
-        t:SetSize(size, size)
+        local face = shape(t, size, key ~= "private")
         t.icon:SetTexture("Interface\\Icons\\" .. art[i % #art + 1])
         t.count:SetFont(Theme.display, math.max(8, math.floor(size * 0.5)), Theme:Flags("OUTLINE"))
         t.count:SetShown(i == 0 and key ~= "private" and not (e and e.count == false))
-        t.time:SetFont(Theme.body, math.max(7, math.floor(size * 0.42)), Theme:Flags("OUTLINE"))
+        t.time:SetFont(face, math.max(7, math.floor(size * 0.42)), Theme:Flags("OUTLINE"))
         t.time:SetText(tostring(6 + i * 3))
         t.time:SetShown(key ~= "private" and OF.AuraValue(e, key, "time") and true or false)
         t:SetAlpha(key == "buffs" and 1 or combatAlpha())

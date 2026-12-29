@@ -118,6 +118,11 @@ local function sharedRows(s, f, apply)
     local UI = ns.UI
     s.only(ALL)
     s.section("Rand und Farben")
+    s.needs(own, OWN)
+    s.row("Form", UI.SwatchPick(f, "plan", ns.ActionButtonSkin.SHAPES, cfgGet("playerauras", "shape"),
+        cfgSet("playerauras", "shape"), apply, UI.PLANS.slots))
+    s.note("„Schräg“ passt zum Design „Plakat“; die Restzeit steht dann in der Zahlenschrift. Blizzards eigene Ränder für den Debuff-Typ gibt es nur eckig, BoroUI-Rand ersetzt sie.")
+    s.needs(nil)
     -- These style Blizzard's icons too, so they work without the own windows.
     local both = "Gilt ohne eigene Fenster auch für Blizzards Symbole"
     s.row("Rand", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "none", "Ohne" } },

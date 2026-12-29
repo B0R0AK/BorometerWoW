@@ -1673,3 +1673,16 @@ Annahmen: (1) `OnShow` und `OnSizeChanged` eines eigenen Kind-Rahmens laufen, be
 7. Knöpfe mit einem Wort (Minimap, Mikromenü): schlichte Karte; Titel mit Text: Fahne. Blinkt sie beim ersten Zeigen oder beim Nachfüllen (Latenz am Spielmenü)?
 8. Umlaute, ß und kyrillische Namen; Zahl auf hellem Boden lesbar; Schriftgröße 10 und 18, Skalierung 60 und 160 %, Zeilenabstand 4 und 8; andere Texte mit `GameTooltipHeaderText` (Auktionshaus, Anzeigen oben am Schirm) in Großbuchstaben erträglich?
 9. „Wie bisher“ und „Plakat“ mehrfach wechseln: Ring, gerade Linie und Schrift danach wie vorher.
+## Schräge Aura-Symbole und Erfahrungsbalken als Linie (29.12.2026): belegt und im Spiel prüfen
+Belegt im Forever-Quelltext: `Blizzard_CustomAuraButton.lua` (`AddDispelTypeTexture` nimmt jede Textur, die vom Knopf abstammt; `PreserveAsset` setzt nur Farbe und Sichtbarkeit), `Blizzard_AuraContainerUtil.lua` (`SetIconTextureForAura` ruft am Symbol nur `SetTexture`; verboten sind danach nur Elternwechsel und das Entfernen geheimer Aspekte), `FrameAPICooldownDocumentation.lua` (`SetSwipeTexture`).
+
+### Offen / im Spiel prüfen
+Annahmen: (1) Ein Aura-Knopf lässt `CreateMaskTexture` zu wie `CreateTexture`, und die Maske hält, wenn Blizzard dem Symbol im Kampf ein geheimes Bild gibt. (2) Masken an BoroUIs eigenem Erfahrungsbalken verhalten sich wie an den Einheitenfenstern.
+1. Eigene Buffs und Debuffs schräg, auch mit `/console addonCombatRestrictionsForced 1` und in einer Instanz: Symbole geschnitten, neue Auren im Kampf auch, kein Lua-Fehler, kein „Aktion blockiert“; Rechtsklick bricht einen Buff weiter ab, Tooltip erscheint.
+2. Debuff mit Typ (Magie, Fluch, Gift, Krankheit): farbiger Rand in der Schräge, ohne Typ kein Rand; alle vier Werte von „Debuff-Typ als“. Waffenverzauberungen sehen gleich aus.
+3. Restzeit in der Zahlenschrift steht mittig unter dem Fuß der Form, Stapelzahl ganz auf dem Symbol, Pulsieren und Spirale in der Form.
+4. Aura-Blöcke an Gruppe, Raid, Ziel und Boss schräg, 16 px und kleiner: Kante sauber, Klick auf das Fenster darunter wie vorher.
+5. Form im Kampf umstellen: wirkt erst danach; mehrmals hin und zurück: alles wie vorher, Spirale so dunkel wie vorher.
+6. Linie: Füllung über die volle Länge sichtbar (nicht nur ein Stück am Anfang), Enden schräg bei 2, 4 und 10 px, Erholt und Quest-Erfahrung auf hellem und dunklem Boden zu erkennen.
+7. Linie am unteren und oberen Bildschirmrand: Zahl ganz im Bild; Maus darüber zeigt Text und Tooltip; sehr breite und schmale Linie; senkrecht; Ruf und Ehre.
+8. „Balken“ und „Linie“ mehrfach wechseln, danach `/reload`: Kasten, Striche, Glut und Text wie vorher.

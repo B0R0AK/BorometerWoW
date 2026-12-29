@@ -22,6 +22,12 @@ local function build()
     s.rows(size)
 
     s.section("Aussehen")
+    s.row("Design", UI.SwatchPick(f, "plan", { { "bar", "Balken" }, { "line", "Linie" } }, getter("design"), setter("design"),
+        function() apply() s.refresh() end, UI.PLANS.xp))
+    s.note("„Linie“: ohne Kasten und Teilstriche, die Enden schräg. Die Prozentzahl steht am linken Ende, der übrige Text kommt, wenn die Maus darüber ist.")
+    s.needs(function() return cfg().design == "line" end, "Design: Linie")
+    s.row("Dicke der Linie", UI.Stepper(f, getter("lineHeight"), setter("lineHeight"), 2, 10, 1, ns.Theme.Px, apply))
+    s.needs(nil)
     s.row("Farbe", UI.Choice(f, { { "glut", "Glut" }, { "class", "Klasse" }, { "classic", "Klassisch" } },
         getter("color"), setter("color"), apply))
     s.row("Textur", UI.SwatchPick(f, "bar", function()
@@ -30,8 +36,10 @@ local function build()
         return out
     end, getter("texture"), setter("texture"), apply))
     s.wide()
+    s.needs(function() return cfg().design ~= "line" end, "Design: Balken")
     s.row("Hintergrund und Rand", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" },
         { "none", "Ohne" } }, getter("borderColor"), setter("borderColor"), apply))
+    s.needs(nil)
 
     s.section("Inhalt")
     s.row("Balken zeigt", UI.Choice(f, { { "auto", "Automatisch" }, { "xp", "Erfahrung" }, { "rep", "Ruf" },

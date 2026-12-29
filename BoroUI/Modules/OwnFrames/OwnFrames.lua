@@ -86,6 +86,8 @@ local defaults = { enabled = true, text = "percent", classColor = true, style = 
         } },
     -- Auras under target and focus (Blizzard's adopted container).
     auras = { target = true, focus = true, size = 22 },
+    -- Symbols of BoroUI's own aura blocks: square | slant (SlantIcon.lua).
+    auraShape = "square",
     -- Raid frames (Raid.lua): tiers, a place per tier or one for all.
     raid = { enabled = true, inParty = false, samePlace = false, previewCount = 0,
         groups = { true, true, true, true, true, true, true, true } } }

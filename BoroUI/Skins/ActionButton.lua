@@ -40,10 +40,11 @@ local function get(b, getter)
 end
 
 function AS.Slanted() return cfg().shape == "slant" end
--- One of the slanted pictures, in the size nearest to the button on the screen.
-local function picture(b, name)
-    return ns.OwnFramesModule.RingArt.CapFile(b, SLOT .. name .. ".tga", b:GetWidth())
+-- One of the slanted pictures, in the size nearest to the button on the screen. size: nil = the button's width.
+function AS.Picture(b, name, size)
+    return ns.OwnFramesModule.RingArt.CapFile(b, SLOT .. name .. ".tga", size or b:GetWidth())
 end
+local picture = AS.Picture
 -- How far the slanted picture reaches past each side of a button. So the shape is as wide as the button at
 -- every height, and the gap between two buttons is the one of square buttons.
 function AS.Out(b) return AS.Slanted() and b:GetWidth() * AS.LEAN / 2 or 0 end
