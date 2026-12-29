@@ -449,6 +449,30 @@ end
 -- Parts without a picture show a large sign: their own here, else the one of their page (Signs.lua).
 local SIGNS = { RaidControl = "tiles", RestMode = "clock", UIScale = "size", Holders = "strip", WindowMover = "window" }
 
+-- The whole screen of the base profile "Plakat" (StartPoster.lua), for its tile on the profile page.
+function DRAW.Poster()
+    local slab, out = ns.UI.Slab, { { 0, 0, 76, 36, C.wellDeep } }
+    local function box(x, y, w, h, ink) out[#out + 1] = { x, y, w, h, ink } end
+    for i = 0, 3 do  -- the group: number and bar
+        box(2, 7 + i * 3.6, 2, 2, WORD)
+        slab(out, 5, 7 + i * 3.6, 8, 2, C.pos)
+    end
+    box(15, 21, 4.5, 5, WORD)
+    slab(out, 20.5, 22, 12, 2.6, C.pos)
+    slab(out, 20, 25, 12, 1, C.power)
+    slab(out, 43.5, 22, 12, 2.6, C.neg)
+    box(56.5, 21, 4.5, 5, WORD)
+    slab(out, 32, 27.4, 12, 1.2, C.gold)
+    for i = 0, 5 do slab(out, 29 + i * 3, 30, 2.6, 2.4, EDGE) end
+    for i = 0, 2 do slab(out, 2, 24 + i * 2.6, 11 - i * 3, 1.8, i == 0 and C.gold or DIM) end
+    for i = 0, 4 do slab(out, 61 + i * 2.8, 1.5, 2.2, 2, C.info) end
+    slab(out, 66, 5, 8.5, 8, C.pos)
+    for i = 0, 2 do box(68, 16.5 + i * 3, 6, 1, i == 0 and C.gold or DIM) end
+    box(1, 34.6, 74, 0.6, GROUND)
+    box(1, 34.6, 31, 0.6, C.info)
+    return out
+end
+
 -- key: the part, page: its page. Draw() paints it after the settings of now.
 function P.New(parent, key, page)
     local f = CreateFrame("Frame", nil, parent)

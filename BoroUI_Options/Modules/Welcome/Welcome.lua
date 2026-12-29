@@ -206,7 +206,10 @@ end
 W.ROLE_PLACES = { healer = W.HEALER_PLACES, dps = W.PLACES, tank = W.PLACES }
 
 -- The movers of a role for a UIParent of w x h units; nil for a role without places.
-function W.Places(role, w, h)
+-- size: how large the parts of "Plakat" are in this profile; nil: as large as this screen allows.
+function W.Places(role, w, h, size)
+    local own = W.PRESETS[role] and W.PRESETS[role].place
+    if own then return own(w, h, size) end
     local list = W.ROLE_PLACES[role]
     if not list then return nil end
     local out = {}
@@ -254,6 +257,9 @@ if HEAL then
     W.ROLE_PLACES.healer = places
 end
 
+-- The base profile "Plakat" (StartPoster.lua) belongs to no role: not in W.ORDER, not in the welcome window.
+W.PRESETS.poster = START and START.poster
+
 -- Preset values over a profile, table by table; a place is replaced whole.
 local function merge(into, from)
     for k, v in pairs(from) do
@@ -289,7 +295,7 @@ end
 -- only runs after the reload.
 function W.ProfileRole()
     local movers = ns.Config:Get("movers")
-    for _, role in ipairs(W.ORDER) do
+    for role in pairs(W.PRESETS) do
         local p = BorometerDB.profiles[W.ProfileName(role)]
         if type(p) == "table" and p.movers == movers then return role end
     end
@@ -301,9 +307,10 @@ end
 function W.Arrange(only)
     local role = W.ProfileRole()
     if only and only ~= role then return end
-    local places = role and W.Places(role, UIParent:GetWidth() or 1920, UIParent:GetHeight() or 1080)
+    local size = ns.Config:Get("ownframes").allScale
+    local places = role and W.Places(role, UIParent:GetWidth() or 1920, UIParent:GetHeight() or 1080, size)
     if not places then return ns.MoverFit.Arrange() end
-    ns.MoverFit.Arrange(places, { places = W.Places(role, W.SCREEN.w, W.SCREEN.h), w = W.SCREEN.w, h = W.SCREEN.h })
+    ns.MoverFit.Arrange(places, { places = W.Places(role, W.SCREEN.w, W.SCREEN.h, size), w = W.SCREEN.w, h = W.SCREEN.h })
 end
 
 -- The role's group auras as aura elements of the party setting and of every raid tier.
@@ -338,6 +345,7 @@ function W.UseRole(role, keep)
     -- Places from the size of UIParent now (resolution and UI scale).
     local places = W.Places(role, UIParent:GetWidth() or 1920, UIParent:GetHeight() or 1080)
     if places then data.movers = places end
+    if p.fit then p.fit(data, UIParent:GetWidth() or 1920, UIParent:GetHeight() or 1080) end
     if not db.profiles[name] then
         db.profiles[name] = data
     else
@@ -524,10 +532,13 @@ function W.Choose(role, again)
     if not W.UseRole(role, not again) then return end
     seen()[ns.charKey] = true
     -- Other addons now, in this session: they save their settings at the reload that follows.
-    BorometerDB.placeAddons = BorometerDB.placeAddons or {}
-    BorometerDB.placeAddons[ns.charKey] = role
-    W.PlaceAddons()
-    W.MeterOn()
+    -- "Plakat" leaves them and Blizzard's switches alone.
+    if W.PRESETS[role].role then
+        BorometerDB.placeAddons = BorometerDB.placeAddons or {}
+        BorometerDB.placeAddons[ns.charKey] = role
+        W.PlaceAddons()
+        W.MeterOn()
+    end
     if win then win:Hide() end
     ns.UI.AskReload(L("Das Profil „%s“ ist gewählt. Damit es wirkt, muss die Oberfläche neu geladen werden."):format(W.ProfileName(role)))
 end

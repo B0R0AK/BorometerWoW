@@ -98,4 +98,5 @@ Modules\Options\EditBar.lua
 Modules\Options\EditBarMore.lua
 Modules\Welcome\StartProfile.lua
 Modules\Welcome\StartHealer.lua
+Modules\Welcome\StartPoster.lua
 Modules\Welcome\Welcome.lua
