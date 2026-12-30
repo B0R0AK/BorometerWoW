@@ -237,7 +237,7 @@ function DMS.ApplyRowDesign(entry)
     local mode = r.bar.mode or "full"
     if mode == "bottom" then
         bar:SetPoint("BOTTOM", entry, "BOTTOM", 0, 1)
-        bar:SetHeight(math.max(1, r.bar.h or 4))
+        bar:SetHeight(DMS.BarHeight(r, h))
     elseif mode == "top" then
         bar:SetPoint("TOP", entry, "TOP", 0, -1)
         bar:SetHeight(math.max(1, r.bar.h or 4))
@@ -249,6 +249,11 @@ function DMS.ApplyRowDesign(entry)
     if resized then DMS.PaintRow(entry) end
     -- Texts: the name runs from its point to the value's edge or the row's edge; never a fixed width.
     local n, v = r.name, r.value
+    -- Fine line: both texts stand right above the line, however thin it is in this row.
+    if r.line and mode == "bottom" then
+        local y = DMS.BarHeight(r, h) + 1
+        n, v = n and setmetatable({ y = y }, { __index = n }), v and setmetatable({ y = y }, { __index = v })
+    end
     -- Name and value can be hidden.
     if bar.Value then bar.Value:SetAlpha(v and v.show == false and 0 or 1) end
     if bar.Name then bar.Name:SetAlpha(n and n.show == false and 0 or 1) end

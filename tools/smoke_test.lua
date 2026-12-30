@@ -43393,25 +43393,29 @@ do
         assert(one.valueSize == 22 and two.beforeLine.valueSize == 22, "the blade's number is kept for the way back")
     end)
 
-    test("meter fine line: rows of 24, 40 and 44, texts above the line, a slanted line, the own one in gold with a light name", function()
+    test("meter fine line: rows of 15, 25, 40 and 44, texts above the line, a slanted line, the own one in gold with a light name", function()
         meter(function(m)
             local row = dmWin.rows[1]
             local d, bar = DMS._deco[row], row.StatusBar
             local was, w, h = row.isLocalPlayer, row:GetSize()
             m.selfGold = true
             DMS.RowDesigner.Preset("line")
-            for _, high in ipairs({ 24, 40, 44 }) do
+            -- 15 is the lowest and 25 the usual row of Blizzard's Edit Mode: the line gets thinner there.
+            for high, line in pairs({ [15] = 2, [25] = 4, [40] = 7, [44] = 7 }) do
                 row:SetSize(300, high)
                 DMS.ApplyRowDesign(row)
-                assert(bar.h == 7 and point(bar, "BOTTOM")[5] == 1 and point(bar, "TOP") == nil, "a line at the lower edge")
+                assert(bar.h == line and point(bar, "BOTTOM")[5] == 1 and point(bar, "TOP") == nil, high .. ": a line at the lower edge: " .. tostring(bar.h))
                 assert(masks(d.fill) == 2 and masks(d.lane) == 2, "cut at both ends")
-                for m1 in pairs(d.fill.masks) do assert(m1.h == 7, "masks as high as the line") end
+                for m1 in pairs(d.fill.masks) do assert(m1.h == line, "masks as high as the line") end
                 for _, fs in ipairs({ bar.Name, bar.Value }) do
                     local p = fs.points[1]
-                    assert(p[5] >= 8 and p[5] + fs.font[2] + 2 <= high, high .. ": text between the line and the top: " .. fs.font[2])
+                    assert(p[5] == line + 1 and p[5] + fs.font[2] + 2 <= high, high .. ": text between the line and the top: " .. fs.font[2])
                 end
+                assert(high < 25 or bar.Value.font[2] >= 15, high .. ": a readable number: " .. bar.Value.font[2])
                 assert(d.small.font[2] < bar.Value.font[2], "the second number is smaller")
             end
+            row:SetSize(300, 44)
+            DMS.ApplyRowDesign(row)
             assert(bar.Name.font[2] == 21 and bar.Value.font[2] == 28, "the chosen sizes in a high row")
             assert(point(bar, "RIGHT")[4] == -1, "over the whole width")
             row.isLocalPlayer = true
@@ -43534,7 +43538,8 @@ do
                     S.inCombat = false
                     assert(h.name.text.__label == "name" and h.sum.text.__label == "short total", "shown unread")
                     -- The row.
-                    assert(m.spellRow.line and spell.StatusBar.h == 7 and masks(d.fill) == 2, "a fine line")
+                    local lineH = math.min(7, math.max(2, math.floor((tonumber(spell:GetHeight()) or 20) / 5.5)))  -- thinner in a low row
+                    assert(m.spellRow.line and spell.StatusBar.h == lineH and masks(d.fill) == 2, "a fine line: " .. tostring(spell.StatusBar.h))
                     assert(d.icon.masks and masks(d.icon) == 1 and d.slant and d.iconPlate.fill.shown == false, "slanted symbol")
                     assert(math.abs(d.fill.vcolor[1] - C.deep[1]) < 0.01, "bronze")
                 end

@@ -83,7 +83,11 @@ function DMS.IsCut(entry)
 end
 -- Height of the bar in a row `h` high, and how far its ends lean.
 function DMS.BarHeight(r, h)
-    if r.bar.mode == "bottom" or r.bar.mode == "top" then return math.max(1, r.bar.h or 4) end
+    if r.bar.mode == "bottom" or r.bar.mode == "top" then
+        local own = math.max(1, r.bar.h or 4)
+        -- A fine line gets thinner in a low row, so the texts above it stay readable.
+        return r.line and math.min(own, math.max(2, math.floor(h / 5.5))) or own
+    end
     return h - 2
 end
 function DMS.RowLean(r, h) return ns.OwnFramesModule.Slant.Lean(DMS.BarHeight(r, h)) end

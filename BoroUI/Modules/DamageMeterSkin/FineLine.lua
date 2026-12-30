@@ -67,7 +67,7 @@ function DMS.SmallText(entry, r, scale)
     d.small:SetShown(r.value.show ~= false)
     return d.small
 end
-function DMS.SmallSize(size) return math.max(10, math.floor(size * SMALL)) end
+function DMS.SmallSize(size) return math.min(size - 1, math.max(10, math.floor(size * SMALL))) end
 
 -- How far a slanted symbol of this layout reaches past its own frame, on each side.
 function DMS.IconOut(r, size) return r.icon.slant and ns.SlantIcon.Out(size) or 0 end
