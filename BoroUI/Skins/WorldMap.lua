@@ -61,13 +61,15 @@ local function card(map)
         edge:SetPoint("TOPLEFT", sc, "TOPLEFT", -1, 1)
         edge:SetPoint("BOTTOMRIGHT", sc, "BOTTOMRIGHT", 1, -1)
         Theme:Plate(edge, { fill = C.pitch, ring = C.wellDeep, keepRing = true })
-        local lit = edge:CreateTexture(nil, "BORDER")
-        lit:SetTexture(Theme.bar)
-        local c = C.litEdge
-        lit:SetVertexColor(c[1], c[2], c[3], c[4])
-        lit:SetPoint("BOTTOMLEFT", edge, "TOPLEFT", 1, 0)
-        lit:SetPoint("BOTTOMRIGHT", edge, "TOPRIGHT", -1, 0)
-        Theme:PixelLine(lit, true)
+        if not Theme:Poster() then
+            local lit = edge:CreateTexture(nil, "BORDER")
+            lit:SetTexture(Theme.bar)
+            local c = C.litEdge
+            lit:SetVertexColor(c[1], c[2], c[3], c[4])
+            lit:SetPoint("BOTTOMLEFT", edge, "TOPLEFT", 1, 0)
+            lit:SetPoint("BOTTOMRIGHT", edge, "TOPRIGHT", -1, 0)
+            Theme:PixelLine(lit, true)
+        end
         o.edge = edge
         o.parts[#o.parts + 1] = edge
     end
@@ -144,7 +146,6 @@ local function border(map, o)
             title:ClearAllPoints()
             title:SetPoint("LEFT", b, "TOPLEFT", 14, -BAND / 2 - 1)
             if type(title.SetJustifyH) == "function" then title:SetJustifyH("LEFT") end
-            o.head:Follow(title)
         end
         o.title = title
         -- Anton for the window's name; coordinates written into the title stay in the text face.

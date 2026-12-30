@@ -98,7 +98,8 @@ local function well(panel, deep)
     local p = wells[panel]
     if not p then
         if not state.on then return end
-        p = Theme:Plate(panel, { radius = R.nest, fill = deep and C.wellDeep or C.well, ring = C.hair, keepRing = true })
+        p = Theme:Plate(panel, { radius = R.nest, fill = deep and C.wellDeep or C.well, ring = C.hair, keepRing = true,
+            quiet = true })
         wells[panel] = p
     end
     p:SetShown(state.on)
@@ -125,7 +126,7 @@ local function pages(win)
                 local chosen = state.on and b.atSelected == 1
                 if m.chosen ~= chosen then
                     m.chosen = chosen
-                    m.tint:SetShown(chosen)
+                    m.tint:SetShown(chosen and not Theme:Poster())
                     m.mark:SetShown(chosen)
                 end
                 alpha(b.AtMarker, state.on and 0 or 1)
@@ -143,12 +144,13 @@ local function fonts()
             specOf[obj] = spec
             local _, size = obj:GetFont()
             if role == "Title" then
-                local look = Skin.LookValue(BT.KEY, "titleSize")
+                local look = Skin.TitleSize(BT.KEY)
                 size = plain(look) and look >= Theme.fs.micro and look or spec[2]
             else
                 size = spec[2] or (plain(size) and size > 0 and math.max(size, Theme.fs.micro)) or Theme.fs.sm
             end
-            obj:SetFont(Theme[spec[1]], size, Theme:Flags(""))
+            local face = Theme:Poster() and spec[1] == "display" and "caps" or spec[1]
+            obj:SetFont(Theme[face], size, Theme:Flags(""))
             local ink = spec[3] and C[spec[3]]
             if ink and type(obj.SetTextColor) == "function" then obj:SetTextColor(ink[1], ink[2], ink[3], 1) end
         end

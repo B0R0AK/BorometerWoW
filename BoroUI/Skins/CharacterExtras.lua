@@ -74,6 +74,30 @@ function X.LevelTip(self)
     GameTooltip:Show()
 end
 
+-- "Plakat": the average item level large in the window's head. Its tooltip hangs on a frame of BoroUI's over
+-- the number, above Blizzard's title strip (that one takes the mouse for dragging).
+local hit
+function X.HeadLevel(win, h)
+    if not h or not h.Number then return end
+    local _, _, exact = X.AverageItemLevel()
+    if not SL.Config().average then exact = nil end
+    -- One decimal, cut off like Blizzard's whole number.
+    h:Number(exact and ("%.1f"):format(math.floor(exact * 10) / 10), L("Gegenstandsstufe"))
+    if not h.number then return end
+    if not hit then
+        hit = CreateFrame("Frame", nil, win)
+        hit:EnableMouse(true)
+        hit:SetScript("OnEnter", X.LevelTip)
+        hit:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        X.headHit = hit  -- tests
+    end
+    hit:SetAllPoints(h.number)
+    local strip = win.TitleContainer
+    local level = (isWidget(strip) and type(strip.GetFrameLevel) == "function" and strip or win):GetFrameLevel()
+    hit:SetFrameLevel((IsPlain(level) and type(level) == "number" and level or 1) + 10)
+    hit:SetShown(exact ~= nil)
+end
+
 local function buildHead(parent, strip)
     local h = CreateFrame("Frame", nil, parent)
     local drop = (ns.CharacterSkin and ns.CharacterSkin.HEAD_DROP) or -7
@@ -123,7 +147,7 @@ local function paintHead(doll)
         head = buildHead(isWidget(info) and info or doll, strip)
         X.head = head
     end
-    local worn = o.average and X.AverageItemLevel()
+    local worn = o.average and not Theme:Poster() and X.AverageItemLevel()  -- "Plakat": it stands in the window's head
     head.level:SetText(worn and tostring(worn) or "")
     local total, low = nil, nil
     if o.average and o.durability ~= "off" then total, low = SL.Durability() end

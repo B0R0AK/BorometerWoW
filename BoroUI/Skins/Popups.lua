@@ -80,7 +80,7 @@ function PP.Paint(p)
         Skin.Hide(bg.Top)
         Skin.Hide(bg.Bottom)
         plates[p] = Theme:Plate(bg, { radius = R.popover, grad = Theme.grad.surfTip, alpha = 1, ring = C.hairStrong,
-            lit = true, keepRing = true, inset = INSET })
+            lit = true, keepRing = true, inset = INSET, window = true })
         Skin.Tint(p.Separator, C.hairStrong)
     end
     face(p.Text, Theme.body, C.text, "UserScaledFontGameHighlight")

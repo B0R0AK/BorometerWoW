@@ -127,7 +127,7 @@ end
 
 local function paintAverage(o)
     local _, _, exact = X.AverageItemLevel()
-    local on = o.average and exact ~= nil
+    local on = o.average and exact ~= nil and not Theme:Poster()  -- "Plakat": it stands in the window's head
     average:SetShown(on and true or false)
     if not on then return end
     -- One decimal, cut off like Blizzard's whole number.

@@ -121,8 +121,9 @@ end
 local function button(rec, b)
     if not usable(b) then return end
     for _, key in ipairs({ "Left", "Middle", "Right" }) do alpha(rec, piece(b, key), 0) end
-    plate(rec, b, "rest", { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true })
-    fonts(rec, b, Theme:FontObject("label", "text"), Theme:FontObject("label", "lite"), Theme:FontObject("label", "dim"))
+    plate(rec, b, "rest", { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true, control = true })
+    local role = Theme:WordRole()
+    fonts(rec, b, Theme:FontObject(role, "text"), Theme:FontObject(role, "lite"), Theme:FontObject(role, "dim"))
 end
 
 -- UIPanelScrollBarTemplate: knob and arrows in smoke.
@@ -181,8 +182,8 @@ function types.Frame(w, rec, win)
     end
     local o = card(rec, f, win.key)
     -- The title stays where AceGUI put it: the window is moved by dragging it.
-    local size = o.entry and Skin.LookValue and Skin.LookValue(win.key, "titleSize")
-    text(rec, w.titletext, "display", plain(size) and size or Theme.roles.section[2], C.text)
+    local size = o.entry and Skin.TitleSize and Skin.TitleSize(win.key)
+    text(rec, w.titletext, Theme:Poster() and "caps" or "display", plain(size) and size or Theme.roles.section[2], C.text)
     local status = usable(w.statustext) and call(w.statustext, "GetParent")
     backdrop(rec, status)
     text(rec, w.statustext, "body", nil, C.dim)
@@ -230,7 +231,8 @@ function types.EditBox(w, rec)
     local e = w.editbox
     if usable(e) then
         for _, key in ipairs({ "Left", "Middle", "Right" }) do alpha(rec, piece(e, key), 0) end
-        plate(rec, e, "field", { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, inset = -2, keepRing = true })
+        plate(rec, e, "field", { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, inset = -2, keepRing = true,
+            control = true })
     end
     text(rec, w.label, "body", nil, C.inkSoft)
     button(rec, w.button)
@@ -263,7 +265,7 @@ function types.Slider(w, rec)
     local e = w.editbox
     if usable(e) then
         backdrop(rec, e)
-        plate(rec, e, "field", { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, keepRing = true })
+        plate(rec, e, "field", { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, keepRing = true, control = true })
     end
     local sl = w.slider
     if usable(sl) then
@@ -292,6 +294,14 @@ function updates.CheckBox(w)
 end
 
 -- Tabs: AceGUI disables the chosen tab and sets its font object again on every choice.
+-- "Plakat": words, the chosen one over a gold stroke (Skin.Pill).
+local function pill(rec, tab)
+    local list = plates[tab] or {}
+    plates[tab] = list
+    list.on = list.on or Skin.Pill(tab)
+    push(rec, function(p) p:SetShown(false) p.mark:Hide() end, list.on)
+    return list.on
+end
 local TAB_ART = { "Left", "Middle", "Right", "LeftDisabled", "MiddleDisabled", "RightDisabled" }
 function updates.TabGroup(w, rec)
     if type(w.tabs) ~= "table" or not rec.tabs then return end
@@ -300,15 +310,16 @@ function updates.TabGroup(w, rec)
             local on = rec.tabs[tab]
             if not on then
                 for _, key in ipairs(TAB_ART) do alpha(rec, piece(tab, key), 0) end
-                on = plate(rec, tab, "on", { radius = R.nest, grad = Theme.grad.surfOn, ring = C.ctlEdge, inset = 2 })
+                on = Theme:Poster() and pill(rec, tab) or plate(rec, tab, "on", { radius = R.nest, grad = Theme.grad.surfOn, ring = C.ctlEdge, inset = 2 })
                 fonts(rec, tab, nil, nil, nil)
                 rec.tabs[tab] = on
             end
             local chosen = tab.selected == true
-            on:SetShown(chosen)
+            if on.mark then on.mark:SetShown(chosen) else on:SetShown(chosen) end
             if type(tab.SetNormalFontObject) == "function" then
-                setFonts(tab, Theme:FontObject("label", "dim"), Theme:FontObject("label", "text"),
-                    Theme:FontObject(chosen and "labelBold" or "label", chosen and "lite" or "dimmer"))
+                local role = Theme:WordRole()
+                setFonts(tab, Theme:FontObject(role, "dim"), Theme:FontObject(role, "text"),
+                    Theme:FontObject(chosen and Theme:WordRole("labelBold") or role, chosen and "lite" or "dimmer"))
             end
         end
     end

@@ -14,7 +14,7 @@ ns.Config:Register("look", {
     alpha = 1,              -- opacity of surfaces (0.4 .. 1)
     corners = "round",      -- round | soft | square
     rings = true,           -- hairline rings around surfaces
-    windows = "plain",      -- windows: plain | poster (title on a slanted banner, hairlines instead of boxes)
+    windows = "plain",      -- windows: plain | poster (large title over a slanted line, words instead of boxes)
     grain = false,          -- fine metal grain on the large surfaces
     sharp = false,          -- test: corners from pictures four times as large, drawn scaled down
     outline = "role",       -- text outline: role (Borometer's design) | a key of Look.OUTLINE_LIST
@@ -357,6 +357,7 @@ function Look:Apply()
     -- Heads of the window style "Plakat": in capitals.
     local poster = o.windows == "poster"
     Theme.roles.section[1] = poster and Theme.caps or Theme.display
+    if poster then Theme.roles.word[1] = Theme.caps end
 
     -- Outline: every role takes the chosen flags; direct SetFont calls ask Theme:Flags.
     Look.MigrateOutline(o)

@@ -97,7 +97,7 @@ function ML.Field(box, keep)
         anchor:SetPoint("TOPLEFT", box, "TOPLEFT", -6, -1)
         anchor:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 2, 1)
         fields[box] = Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, keepRing = true,
-            anchor = anchor })
+            anchor = anchor, control = true })
     end
     Parts.Ink(box, "label", C.text)
     if type(box.GetRegions) ~= "function" then return end

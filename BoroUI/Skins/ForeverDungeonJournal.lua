@@ -151,7 +151,8 @@ end
 local function backdropButton(f, win)
     local s = state[f]
     if not s then
-        s = { plate = own(Theme:Plate(f, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true })) }
+        s = { plate = own(Theme:Plate(f, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true,
+            control = true })) }
         state[f] = s
         wash(f, nil, 1)
     end
@@ -203,9 +204,9 @@ local function templateButton(f, tab)
     local s = state[f]
     if not s then
         s = { tab = true, plate = own(Theme:Plate(f, { radius = R.control, grad = Theme.grad.surfOn, ring = C.gold,
-            keepRing = true, base = 1 })) }
+            keepRing = true, base = 1, control = true })) }
         state[f] = s
-        if type(f.SetDisabledFontObject) == "function" then f:SetDisabledFontObject(Theme:FontObject("labelBold", "lite")) end
+        if type(f.SetDisabledFontObject) == "function" then f:SetDisabledFontObject(Theme:FontObject(Theme:WordRole("labelBold"), "lite")) end
     end
     s.on = type(f.IsEnabled) == "function" and f:IsEnabled() == false
     s.plate:SetShown(s.on)

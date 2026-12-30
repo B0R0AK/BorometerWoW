@@ -72,6 +72,7 @@ function BG.Probe(view) return probes[view] end  -- tests
 -- "Anna Bell's Bags" becomes the name and a small label ("BAGS"). A title without a name: nil.
 ns.Config:Register("baganator", { firstName = false })
 local NAME_MAX, NAME_MIN, GAP, HEAD = 13, 9, 8, 25
+local NAME_LARGE = 17  -- the largest name in the window style "Plakat"
 function BG.Split(text)
     if type(text) ~= "string" or not ns.IsPlain(text) then return end
     local name, label = text:match("^(.-)'s%s+(.+)$")
@@ -137,24 +138,13 @@ local function build(frame)
     local face = poster and Theme.caps or Theme.display
     local holder = CreateFrame("Frame", nil, frame)
     holder:SetHeight(24)  -- two lines inside the head
-    local label, name = text(holder, Theme.bodyBold, 8, "dim"), text(holder, face, NAME_MAX, "inkHi")
+    local label, name = text(holder, Theme.bodyBold, 8, "dim"), text(holder, face, poster and NAME_LARGE or NAME_MAX, "inkHi")
     label:SetPoint(poster and "TOPLEFT" or "TOP", holder, poster and "TOPLEFT" or "TOP", 0, 0)
     name:SetJustifyH(poster and "LEFT" or "CENTER")
     local p = { holder = holder, name = name, label = label }
     plates[frame] = p
     local measure = name.GetUnboundedStringWidth or name.GetStringWidth
-    -- Style "Plakat": the banner of the window ends right of the longer of the two lines.
-    if poster then
-        p.tail = CreateFrame("Frame", nil, holder)
-        p.tail:SetPoint("LEFT", holder, "LEFT", 0, 0)
-        p.tail:SetHeight(1)
-    end
-    local function banner(wide)
-        local card = ns.CharacterSkin.Card(frame)
-        if not card then return end
-        if wide then p.tail:SetWidth(wide) end
-        if wide or card.head.flag then card.head:Follow(wide and p.tail or nil) end
-    end
+    local most = poster and NAME_LARGE or NAME_MAX
     function p.Update()
         BG.Level(frame)
         local raw = title:GetText()
@@ -163,10 +153,7 @@ local function build(frame)
         if not who and type(raw) == "string" and ns.IsPlain(raw) and raw ~= "" then who, what = raw, "" end
         holder:SetShown(who ~= nil)
         title:SetAlpha(who and 0 or 1)
-        if not who then
-            if poster then banner(nil) end
-            return
-        end
+        if not who then return end
         local last, edge = widestGap(frame, head)
         local pad = GAP
         if not last then
@@ -190,19 +177,13 @@ local function build(frame)
         name:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, what == "" and 5 or 0)
         local from, to = number(last and last:GetRight() or frame:GetLeft()), number(edge:GetLeft())
         local room = from and to and to - pad - from - GAP
-        -- The slanted end of the banner needs room too.
-        if room and poster then room = math.max(1, room + GAP - Theme:BannerRoom(HEAD)) end
-        local size, wide = NAME_MAX, nil
+        local size, wide = most, nil
         name:SetFont(face, size, "")
         wide = number(measure(name))
         while room and wide and wide > room and size > NAME_MIN do
             size = size - 1
             name:SetFont(face, size, "")
             wide = number(measure(name))
-        end
-        if poster then
-            wide = wide and math.max(wide, number(measure(label)) or 0)
-            banner(wide and room and math.min(wide, room) or wide or room)
         end
     end
     -- Baganator writes its title again whenever it shows a character: a frame of our own on the title

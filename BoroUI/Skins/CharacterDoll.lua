@@ -197,7 +197,8 @@ local function sideTab(tab)
             tab:SetHighlightTexture(Theme.bar)
             Parts.Wash(tab:GetHighlightTexture(), 3)
         end
-        t = { plate = Theme:Plate(tab, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, inset = 2, keepRing = true }) }
+        t = { plate = Theme:Plate(tab, { radius = R.control, grad = Theme.grad.lift2, inset = 2,
+            ring = not Theme:Poster() and C.ctlEdge, keepRing = true, control = true }) }
         t.mark = tab:CreateTexture(nil, "OVERLAY")
         t.mark:SetTexture(Theme.bar)
         t.mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)

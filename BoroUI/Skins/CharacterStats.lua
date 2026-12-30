@@ -242,7 +242,7 @@ local function build(holder)
     -- Blizzard's list under the column is made invisible by its alpha; the column does not follow it.
     frame:SetIgnoreParentAlpha(true)
     frame:EnableMouse(true)  -- keeps the pointer off Blizzard's rows below
-    Theme:Plate(frame, { radius = R.popover, fill = C.pitch, alpha = 0.55, ring = C.hair })
+    Theme:Plate(frame, { radius = R.popover, fill = C.pitch, alpha = 0.55, ring = C.hair, quiet = true })
     scroll = CreateFrame("ScrollFrame", nil, frame)
     scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -6)
     scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 8)

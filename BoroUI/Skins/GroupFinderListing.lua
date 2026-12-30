@@ -70,7 +70,7 @@ local function category(b, width)
         r.ruler:SetPoint("BOTTOM", b, "BOTTOM", 0, 0)
         r.ruler:SetWidth(width)
         r.plate = Theme:Plate(b, { anchor = r.ruler, radius = R.control, fill = C.comb, alpha = 0.9, ring = C.hair,
-            inset = 1, keepRing = true })
+            inset = 1, keepRing = true, quiet = true })
         -- The game shows this layer only under the pointer: a hover without a script.
         r.hover = b:CreateTexture(nil, "HIGHLIGHT")
         Skin.Veil(r.hover, 0)
@@ -104,7 +104,8 @@ local function activities(view)
         local note = view.Comment
         if isWidget(note) then
             CS.Strip(note)
-            Theme:Plate(note, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, inset = -2, keepRing = true })
+            Theme:Plate(note, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, inset = -2, keepRing = true,
+                control = true })
         end
     end
     Parts.Dropdown(view.PlayStyleDropdown)

@@ -32,7 +32,8 @@ local function buildMenu()
     f:EnableMouse(true)
     f:SetClampedToScreen(true)
     f:Hide()
-    Theme:Plate(f, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
+    Theme:Plate(f, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true,
+        window = true })
     local UI = ns.UI
     f.way = UI.Button(f, "Wegpunkt hierher", W - 12, function()
         local mapID, note = f.mapID, f.note
@@ -82,7 +83,8 @@ local function buildPrompt()
     f:EnableMouse(true)
     f:SetClampedToScreen(true)
     f:Hide()
-    Theme:Plate(f, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
+    Theme:Plate(f, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true,
+        window = true })
     local hint = Theme:Text(f, nil, C.dim, "hint")
     hint:SetPoint("TOPLEFT", 10, -8)
     hint:SetText(L("Text der Notiz; Enter übernimmt, Esc lässt ihn"))

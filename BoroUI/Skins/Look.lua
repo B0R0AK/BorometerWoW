@@ -42,6 +42,14 @@ local function ringColor(mode)
     return C.hairStrong
 end
 
+local LARGE = 21 / 17  -- a title in the window style "Plakat", against the size the player set
+
+-- The size of a window's title: its own setting, larger in "Plakat".
+function Skin.TitleSize(name)
+    local size = name and Skin.LookValue(name, "titleSize") or 17
+    return Theme:Poster() and size * LARGE or size
+end
+
 -- A title that must fit a narrow place: its largest size, kept through every repaint.
 Skin.titleCap = setmetatable({}, { __mode = "k" })
 function Skin.TitleFont(title, entry)
@@ -51,7 +59,7 @@ function Skin.TitleFont(title, entry)
         Theme:SetRole(title, entry.titleRole, C.inkSoft)
         return
     end
-    local size = entry and Skin.LookValue(entry.name, "titleSize") or 17
+    local size = Skin.TitleSize(entry and entry.name)
     size = math.min(size, Skin.titleCap[title] or size)
     Skin.Font(title, "section", C.text)
     if type(title.SetFont) == "function" then title:SetFont(Theme.roles.section[1], size, Theme:Flags("")) end

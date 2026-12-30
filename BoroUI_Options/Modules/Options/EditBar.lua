@@ -72,7 +72,7 @@ local function buildAsk()
     local head = Theme:Display(ask, "section", C.text)
     head:SetPoint("TOPLEFT", 16, -14)
     head:SetText(Theme.Upper(L("Offene Änderungen")))
-    Theme:Banner(ask, ask, 36, head, 16)
+    Theme:OwnHead(ask, ask, 36, head, 16)
     ask.text = Theme:Text(ask, nil, C.inkSoft, "label")
     ask.text:SetPoint("TOPLEFT", 16, -44)
     ask.save = UI.Button(ask, "Speichern", 110, function() ask:Hide() leave(false) end)
@@ -118,19 +118,19 @@ end
 Session.ask = function() B.Ask() end
 
 -- A quiet pill. active true: filled, bright (switched on); false: only an edge, dim (off);
--- nil: a plain button. Hot: the one golden button. No other gold.
+-- nil: a plain button. Hot: the one golden button. No other gold ("Plakat": a gold line under what is on).
 local function paintPill(b)
     local on, hover = b.active, b.hover
     if b.hot then
         b.plate:SetFill(Theme.grad.hot)
         b.plate:SetRing(C.ctlEdge, hover and 0.7 or 0)
-        Theme:SetRole(b.label, "labelBold", C.inkOnGold, TYPE)
+        Theme:SetRole(b.label, Theme:WordRole("labelBold"), C.inkOnGold, TYPE)
         return
     end
     b.plate:SetFill(C.ridge, on and 1 or (hover and 0.5 or 0))
-    b.plate:SetRing(hover and C.ctlEdgeHi or (on ~= false and C.ctlEdge or C.hairStrong))
+    b.plate:SetRing(on and Theme:Poster() and C.gold or hover and C.ctlEdgeHi or (on ~= false and C.ctlEdge or C.hairStrong))
     local ink = on == false and (hover and C.inkSoft or C.dimmer) or (hover and C.inkHi or C.text)
-    Theme:SetRole(b.label, on and "labelBold" or "label", ink, TYPE)
+    Theme:SetRole(b.label, Theme:WordRole(on and "labelBold" or "label"), ink, TYPE)
 end
 local function setActive(b, on)
     b.active = on and true or false
@@ -138,7 +138,7 @@ local function setActive(b, on)
 end
 -- The label is measured in bold: the row stands still when a pill turns on.
 local function setText(b, text)
-    Theme:SetRole(b.label, "labelBold", C.text, TYPE)
+    Theme:SetRole(b.label, Theme:WordRole("labelBold"), C.text, TYPE)
     b.label:SetText(text)
     b:SetWidth(math.floor((b.label:GetStringWidth() or #text * 7) + 0.5) + 16)
     paintPill(b)
@@ -147,8 +147,8 @@ local function newPill(text, onClick)
     local b = CreateFrame("Button", nil, bar)
     b:SetHeight(PILL)
     b.plate = Theme:Plate(b, { radius = Theme.radius.pill, fill = C.ridge, ring = C.ctlEdge, keepRing = true,
-        grain = false })
-    b.label = Theme:Text(b, TYPE, C.text, "label")
+        grain = false, control = true })
+    b.label = Theme:Text(b, TYPE, C.text, Theme:WordRole())
     b.label:SetPoint("CENTER")
     b.hot, b.SetActive, b.SetLabel = false, setActive, setText
     b:SetScript("OnEnter", function(self) self.hover = true paintPill(self) end)

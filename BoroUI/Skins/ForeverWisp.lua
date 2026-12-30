@@ -68,7 +68,7 @@ local function title(p)
     quiet(t)
     if size ~= p.size then
         p.size = size
-        Theme:ApplyOutline(n, Theme.display, size + TITLE_UP, nil, "")
+        Theme:ApplyOutline(n, Theme.roles.section[1], size + TITLE_UP + (Theme:Poster() and 3 or 0), nil, "")
     end
     if value ~= p.value then
         p.value = value

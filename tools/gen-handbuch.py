@@ -569,6 +569,50 @@ def tooltips():
     s.save("tooltip.png")
 
 
+def window_style():
+    s = Sheet(900, 372, WORLD)
+    s.rect(0, 0, 900, 56, fill=PITCH)
+    s.head("Stil der Fenster: wie bisher oder Plakat")
+    stats = (("Stärke", "412"), ("Ausdauer", "538"), ("Rüstung", "6 120"))
+    x = 30
+    s.rect(x, 76, 400, 222, fill=COMB, outline=HAIR, r=9)
+    s.rect(x + 1, 77, 398, 28, fill=PITCH, r=8)
+    s.line([(x, 105), (x + 400, 105)], HAIR)
+    s.text(x + 14, 91, "Borok", "anton", 17, TEXT)
+    s.text(x + 384, 91, "×", "bold", 18, DIM, "mm")
+    s.text(x + 14, 124, "Gegenstandsstufe", "body", 13, DIM)
+    s.text(x + 130, 124, "242", "anton", 16, GOLD)
+    for i, (k, v) in enumerate(stats):
+        s.text(x + 14, 154 + i * 24, k, "body", 14, SOFT)
+        s.text(x + 200, 154 + i * 24, v, "anton", 15, TEXT, "rm")
+    s.rect(x + 280, 262, 106, 26, fill=RAISE, outline=RIDGE, r=5)
+    s.text(x + 333, 275, "Ausrüsten", "body", 13, TEXT, "mm")
+    for i, t in enumerate(("Charakter", "Ruf", "Währung")):
+        s.rect(x + 8 + i * 98, 302, 92, 26, fill=COMB, outline=GOLD if i == 0 else HAIR, r=9)
+        s.text(x + 54 + i * 98, 315, t, "bold" if i == 0 else "body", 13, GOLD if i == 0 else DIM, "mm")
+    x = 470
+    s.rect(x, 76, 400, 222, fill=PITCH, r=9)
+    s.text(x + 14, 94, "BOROK", "caps", 25, TEXT)
+    s.text(x + 356, 94, "242.6", "caps", 27, GOLD, "rm")
+    s.text(x + 288, 95, "GEGENSTANDSSTUFE", "caps", 11, DIM, "rm")
+    s.text(x + 384, 91, "×", "bold", 18, DIM, "mm")
+    s.poly([(x + 14, 112), (x + 392, 112), (x + 386, 115), (x + 8, 115)], fill=(79, 58, 28))
+    for i, (k, v) in enumerate(stats):
+        s.text(x + 14, 142 + i * 26, k, "body", 14, SOFT)
+        s.text(x + 200, 142 + i * 26, v, "anton", 17, TEXT, "rm")
+    s.text(x + 333, 275, "AUSRÜSTEN", "caps", 15, TEXT, "mm")
+    s.line([(x + 280, 288), (x + 386, 288)], RIDGE)
+    at = x + 8
+    for i, (t, w) in enumerate((("CHARAKTER", 104), ("RUF", 60), ("WÄHRUNG", 92))):
+        s.rect(at, 298, w, 28, fill=PITCH)
+        s.text(at + w / 2, 310, t, "caps", 15, TEXT if i == 0 else DIM, "mm")
+        if i == 0:
+            s.poly([(at + 14, 320), (at + w - 6, 320), (at + w - 12, 323), (at + 8, 323)], fill=GOLD)
+        at += w + 2
+    s.text(30, 350, "Derselbe Inhalt am selben Platz, nur das Aussehen ist anders.", "body", 14, TEXT, edge=1)
+    s.save("fensterstil.png")
+
+
 # The nine base profiles, drawn from the same boxes as their tiles in the game (ProfileTiles.lua): the
 # smoke test's pretend client loads both addons and lists them for a screen of 2560 x 1440 units.
 LIST = """
@@ -670,7 +714,7 @@ def menu():
 
 
 if __name__ == "__main__":
-    for draw in (overview, unit_designs, group, cast_auras, meter_rows, fight_report, buttons, minimaps, tooltips, base_profiles,
-                 menu):
+    for draw in (overview, unit_designs, group, cast_auras, meter_rows, fight_report, buttons, minimaps, tooltips, window_style,
+                 base_profiles, menu):
         draw()
     print("ok:", ", ".join(sorted(p.name for p in OUT.glob("*.png"))))

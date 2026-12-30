@@ -71,7 +71,6 @@ local function chrome(win, o)
             title:ClearAllPoints()
             title:SetPoint("LEFT", win, "TOPLEFT", 14, -BAND / 2 - 1)
             if type(title.SetJustifyH) == "function" then title:SetJustifyH("LEFT") end
-            o.head:Follow(title)
         end
         if o.entry then
             o.entry.title = title
@@ -119,9 +118,7 @@ local function tab(t)
         tabs[t] = o
     end
     local chosen = isWidget(t.SelectedTexture) and t.SelectedTexture:IsShown() and true or false
-    o.chosen = chosen
-    o.on:SetShown(chosen)
-    o.mark:SetShown(chosen)
+    Skin.RailPaint(o, chosen)
 end
 
 -- A category head: Blizzard's bar and name go; BoroUI's label in ash with a hairline and fold sign.

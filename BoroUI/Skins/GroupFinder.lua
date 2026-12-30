@@ -206,6 +206,7 @@ function GF.Page(page, look)
         title:SetPoint("LEFT", page, "TOPLEFT", 14, -BAND / 2 - 1)
         if type(title.SetJustifyH) == "function" then title:SetJustifyH("LEFT") end
     end
+    if Theme:Poster() then Skin.titleCap[title] = Theme.fs.lg end  -- the tabs stand in the same head
     Skin.TitleFont(title, look)
 end
 
@@ -266,7 +267,7 @@ local function tabs(win)
             -- Blizzard shows the tab's own selection texture (invisible now) on the open page.
             local role, tone = Skin.PillPaint(p.pill, shown(t.SelectedTexture))
             Theme:SetRole(p.word, role, C[tone])
-            p.chosen = role == "labelBold"
+            p.chosen = shown(t.SelectedTexture)
             right = t
         end
     end
@@ -288,8 +289,6 @@ function GF.Paint()
         if isWidget(page) and (not painted[page] or shown(page)) then
             painted[page] = true
             e[2](page, o.entry)
-            local title = shown(page) and isWidget(page.TitleContainer) and page.TitleContainer.TitleText
-            if isWidget(title) then o.head:Follow(title) end
         end
     end
     Parts.PaintInks()

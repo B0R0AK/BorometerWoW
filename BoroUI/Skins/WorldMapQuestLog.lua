@@ -160,7 +160,7 @@ local function count()
     local box, fs = rawget(_G, "QuestLogCount"), rawget(_G, "QuestLogQuestCount")
     if free(box) and Skin.Once(box) then
         for _, k in ipairs({ "Left", "Middle", "Right" }) do Skin.Hide(box[k]) end
-        Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, keepRing = true })
+        Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, keepRing = true, control = true })
     end
     if isWidget(fs) then face(fs, "label") end
 end
@@ -173,7 +173,7 @@ local function ground(q)
     if not f then
         f = CreateFrame("Frame", nil, q)
         f:SetAllPoints(q)
-        Theme:Plate(f, { radius = R.nest, grad = Theme.grad.lift1, ring = C.hairStrong })
+        Theme:Plate(f, { radius = R.nest, grad = Theme.grad.lift1, ring = C.hairStrong, window = true })
         plates[q] = f
     end
     local l = type(q.GetFrameLevel) == "function" and q:GetFrameLevel()

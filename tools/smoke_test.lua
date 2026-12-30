@@ -40675,7 +40675,7 @@ do
     S.posterKit = { design = design, groups = groups, state = state, masks = masks, fill = fill, up = up }
 end
 
--- Window style "Plakat" (look.windows = "poster", Media/Banner.lua) -----------------------------------
+-- Window style "Plakat" (look.windows = "poster", Media/PosterHead.lua) -----------------------------------
 do
     local Theme, Look, Skin, C = ns.Theme, ns.Look, ns.Skin, ns.Theme.color
     -- Runs fn as after a /reload with this window style, then goes back to the old one.
@@ -40712,48 +40712,105 @@ do
         end
         return table.concat(out, "|")
     end
-    local function follows(head, title, name)
-        assert(head and head.flag and head.title == title, name .. ": a banner")
-        local p = head.flag.points
-        assert(#p == 2 and p[1][2] == head.anchor and p[2][1] == "RIGHT" and p[2][2] == title and p[2][3] == "RIGHT", name .. ": ends at its title")
-        assert(math.abs(p[2][4] - (Theme.banner.pad + head.height * Theme.banner.lean)) < 1e-6, name .. ": with room for the slant")
-        assert(head.edge.shown and head.edge.vcolor[1] == C.gold[1] and count(head.edge.masks) == 2, name .. ": gold edge, cut on both sides")
-        assert(count(head.parts[1].masks) == 1 and head.parts[1].vcolor[1] == C.pitch[1], name .. ": dark and cut")
-        assert(title.font[1] == Theme.caps, name .. ": capitals by the font")
+    -- The head of the new look: no flag, a line with two slanted ends across `anchor`, a large title in capitals.
+    local function headed(head, title, name)
+        assert(head and #head.parts == 0, name .. ": no band, no flag")
+        local l = head.line
+        assert(l.shown ~= false and count(l.masks) == 2 and l.vcolor[1] == C.thumb[1], name .. ": a line, slanted at both ends")
+        assert(#l.points == 2 and l.points[1][2] == head.anchor and l.points[2][2] == head.anchor
+            and l.points[1][5] == 2 - head.height, name .. ": across the window")
+        assert(title.font[1] == Theme.caps and title.font[2] > 17, name .. ": a large title, got " .. tostring(title.font[2]))
     end
 
-    test("window style: plain is the default and draws no banner; poster gives skinned windows one, and plain again leaves nothing", function()
-        assert(ns.Config:Defaults("look").windows == "plain" and not Theme:Poster() and Theme:BannerRoom(40) == 0, "only by choice")
-        local _, before = skinned("BorometerBannerPlain")
-        assert(not before.head.flag and before.title.font[1] == Theme.display and before.plate.ringOn, "as before")
+    test("window style: plain is the default; poster gives skinned windows no frame, a line and a large title, and plain again leaves nothing", function()
+        assert(ns.Config:Defaults("look").windows == "plain" and not Theme:Poster(), "only by choice")
+        local _, before = skinned("BorometerHeadPlain")
+        assert(#before.head.parts == 4 and before.title.font[1] == Theme.display and before.plate.ringOn and before.plate.lit
+            and before.plate.gradLo, "as before")
         style("poster", function()
-            local f, e = skinned("BorometerBannerPoster")
-            follows(e.head, f.TitleText, "window")
+            local f, e = skinned("BorometerHeadPoster")
+            headed(e.head, f.TitleText, "window")
             assert(f.TitleText.text == nil, "the title's text is not touched")
-            assert(e.head.parts[3].shown == false and e.head.line.points[1][2] == f, "no band on the right, the hairline runs across")
-            assert(not e.plate.ringOn, "no frame around the window")
+            assert(not e.plate.ringOn and not e.plate.lit and e.plate.flat.r == C.pitch[1], "one dark surface, no frame around the window")
             e.plate:SetRing(C.gold)
             assert(e.plate.ringOn, "but a colour the player picked for it")
             Skin.ApplyWindowLook(e)
             assert(f.TitleText.font[1] == Theme.caps, "kept by a repaint")
             local win = CreateFrame("Frame")
             win.TitleText = win:CreateFontString()
-            local card = ns.CharacterSkin.Window(win, "BorometerBannerCard")
-            follows(card.head, win.TitleText, "card")
-            local at = card.head.flag.points
-            ns.CharacterSkin.Window(win, "BorometerBannerCard")
-            assert(card.head.flag.points == at, "a repaint moves nothing")
-            card.head:Follow(nil)
-            assert(not card.head.edge.shown and not card.head.parts[1].shown and card.head.line.shown ~= false, "without a title only the hairline stays")
+            headed(ns.CharacterSkin.Window(win, "BorometerHeadCard").head, win.TitleText, "card")
+            local dialog = Theme:Plate(CreateFrame("Frame"), { radius = Theme.radius.popover, grad = Theme.grad.surfTip,
+                ring = C.hairStrong, keepRing = true, lit = true, window = true })
+            assert(not dialog.ringOn and not dialog.lit and dialog.flat.r == C.pitch[1], "a dialog looks the same")
             -- A box inside a window: a hairline above it, no fill.
             local field = Skin.Field(CreateFrame("Frame"))
             assert(#field.ring == 1 and field.gradLo == nil and field.flat.a == 0, "a line instead of a box")
-            assert(Theme:Band(CreateFrame("Frame"), CreateFrame("Frame"), 25).flag == nil, "a head whose title stays elsewhere keeps the band")
         end)
-        local f, after = skinned("BorometerBannerAfter")
-        assert(look(after.head) == look(before.head) and not after.head.flag and after.plate.ringOn, "the old head again")
-        assert(f.TitleText.font[1] == Theme.display and Theme.roles.section[1] == Theme.display, "the old font")
+        local f, after = skinned("BorometerHeadAfter")
+        assert(look(after.head) == look(before.head) and after.plate.ringOn and after.plate.lit, "the old head again")
+        assert(f.TitleText.font[1] == Theme.display and f.TitleText.font[2] == before.title.font[2]
+            and Theme.roles.section[1] == Theme.display and Theme.roles.word[1] == Theme.body, "the old font")
         assert(Skin.Field(CreateFrame("Frame")).ring == nil, "the old field")
+    end)
+
+    test("window style: tabs are words over a gold stroke, buttons words over a fine line, only the hot one is filled", function()
+        local function tab(chosen)
+            local owner = CreateFrame("Button")
+            local pill = Skin.Pill(owner)
+            return pill, Skin.PillPaint(pill, chosen)
+        end
+        local function button(hot) return Skin.ButtonPlate(CreateFrame("Button"), hot) end
+        style("poster", function()
+            local on, role, ink = tab(true)
+            assert(on.ring == nil and on.mark.shown ~= false and on.mark.vcolor[1] == C.gold[1] and count(on.mark.masks) == 2, "chosen: the stroke")
+            assert(Theme.roles[role][1] == Theme.caps and ink == "inkHi", "chosen: capitals, bright")
+            local off, role2, ink2 = tab(false)
+            assert(not off.mark.shown and role2 == role and ink2 == "dim", "not chosen: a quiet word")
+            local quiet, hot = button(false), button(true)
+            assert(quiet.gradLo.a == 0 and not quiet.lit and #quiet.ring == 1, "a button: no plate, a fine line")
+            quiet:SetFill(Theme.grad.lift3)
+            assert(quiet.gradLo.a == 0, "also under the mouse")
+            assert(hot.gradLo.a == 1, "the hot button stays filled")
+            local own = ns.UI.Button(CreateFrame("Frame"), "Weiter", 100)
+            assert(own.plate.gradLo.a == 0 and own.label.font[1] == Theme.caps, "BoroUI's own button")
+            own:SetHot(true)
+            assert(own.plate.gradLo.a == 1 and own.label.tc[1] == C.inkOnGold[1], "and its hot one")
+            local field = ns.UI.Input(CreateFrame("Frame"), 100, "Name")
+            assert(field.font[1] == Theme.body, "typed text keeps its letters")
+            local list = ns.UI.Dropdown(CreateFrame("Frame"), 100, { { "a", "Eins" } }, function() return "a" end, function() end)
+            assert(list.label.font[1] ~= Theme.caps, "a value keeps its letters too")
+        end)
+        local on, role, ink = tab(true)
+        assert(on.mark == nil and on.ring and role == "labelBold" and ink == "gold", "plain: the pill")
+        local rest = button(false)
+        assert(rest.gradLo.a == 1 and rest.lit, "plain: the plate")
+    end)
+
+    test("window style: the item level stands large in the character window's head; a secret one draws nothing", function()
+        local X = ns.CharacterExtras
+        local avg = S.gear.avg
+        local plain = CreateFrame("Frame")
+        X.HeadLevel(plain, Theme:Band(plain, plain, 25))
+        assert(X.headHit == nil or not X.headHit.shown, "plain: no number in the head")
+        style("poster", function()
+            local win = CreateFrame("Frame")
+            local head = Theme:Band(win, win, 25)
+            S.gear.avg = { 243, 242.68 }
+            X.HeadLevel(win, head)
+            assert(head.number.text == "242.6" and head.number.tc[1] == C.gold[1] and head.number.font[1] == Theme.caps, "large, gold, one decimal")
+            assert(head.word.text == Theme.Upper(ns.L("Gegenstandsstufe")) and X.headHit.shown ~= false, "with its word and tooltip")
+            S.gear.avg = { S.secret("ilvl", "number"), S.secret("ilvl", "number") }
+            X.HeadLevel(win, head)
+            assert(not head.number.shown and not head.word.shown and not X.headHit.shown, "secret: no number, no error")
+            S.gear.avg = { 243, 242.68 }
+            X.HeadLevel(win, head)
+            assert(head.number.shown and X.headHit.shown, "and back")
+            ns.CharacterSlots.Config().average = false
+            X.HeadLevel(win, head)
+            assert(not head.number.shown, "switched off by the player")
+            ns.CharacterSlots.Config().average = true
+        end)
+        S.gear.avg = avg
     end)
 
     test("window style: BoroUI's dialogs and large slider numbers", function()
@@ -40763,10 +40820,11 @@ do
             return st
         end
         local small, plain = slider().value.font[2], UI.Dialog("Fenster", "Text", 400, 200, true)
-        assert(plain.banner == nil and plain.titleText.font[1] == Theme.display, "plain")
+        assert(plain.posterHead == nil and plain.titleText.font[1] == Theme.display, "plain")
         style("poster", function()
             local d = UI.Dialog("Fenster", "Text", 400, 200, true)
-            follows(d.banner, d.titleText, "dialog")
+            headed(d.posterHead, d.titleText, "dialog")
+            assert(not d.plate.ringOn and d.plate.flat.r == C.pitch[1], "no frame")
             local s = slider()
             assert(s.value.font[2] > small and s.value.font[1] == Theme.caps, "large number")
             s:SetEnabled(false)
@@ -40777,7 +40835,7 @@ do
         assert(slider().value.font[2] == small, "small again")
     end)
 
-    test("window style: the settings window and every page are built with banner, and plain again without", function()
+    test("window style: the settings window and every page are built in it, and plain again without", function()
         local St = ns.Settings
         local old = {}  -- a few pages (meter) keep their own frame; they are not built again
         -- Forgets the built window, as a /reload does.
@@ -40811,29 +40869,31 @@ do
         end
         fresh()
         style("poster", function()
-            all(function(f, key) follows(f.head.banner, f.head.title, key) end)
+            all(function(f, key) headed(f.head.poster, f.head.title, key) end)
+            St:Open("look")
+            assert(St.navs.look.mark.shown and not St.navs.look.on.fill.shown, "the open page: a gold stroke, no field")
             local f = St.Page("look")
             assert(f.sections[1].card and f.head.preview, "the look page")
         end)
         fresh()
-        all(function(f, key) assert(f.head.banner == nil and f.head.title.font[1] == Theme.display, key .. ": as before") end)
+        all(function(f, key) assert(f.head.poster == nil and f.head.title.font[1] == Theme.display, key .. ": as before") end)
         BorometerSettings:Hide()
     end)
 
-    test("window style: the row on the look page waits for a reload, the sample shows the banner at once", function()
+    test("window style: the row on the look page waits for a reload, the sample shows it at once", function()
         local o = ns.Config:Get("look")
         local pv = ns.LookPreview.Build(CreateFrame("Frame"), 300, 140)
         pv:Refresh(o)
-        assert(not pv.variants.round.banner.shown and pv.title.text == "BoroUI", "plain")
+        assert(not pv.variants.round.poster.shown and pv.title.text == "BoroUI", "plain")
         o.windows = "poster"
         assert(ns.LookPage.Pending(), "waits for /reload")
         pv:Refresh(o)
         local v = pv.variants.round
-        assert(v.banner.shown and v.head.title == pv.title and v.head.edge.shown and pv.title.text == "BOROUI", "the banner")
+        assert(v.poster.shown and pv.title.text == "BOROUI" and not v.wellPlate.fill.shown and not v.on.fill.shown, "line and stroke, no boxes")
         assert(v.card.ring[1].shown == false, "no frame")
         o.windows = "plain"
         pv:Refresh(o)
-        assert(not v.banner.shown and v.card.ring[1].shown and pv.title.points[1][1] == "TOPLEFT", "and gone")
+        assert(not v.poster.shown and v.on.fill.shown and v.card.ring[1].shown and pv.title.points[1][1] == "TOPLEFT", "and gone")
         ns.Settings:Open("look")
         local row
         for _, c in ipairs(ns.Settings.Page("look").cells) do if c.name == ns.L("Stil der Fenster") then row = c.control end end
@@ -42992,7 +43052,7 @@ do
         end)
     end)
 
-    test("baganator poster: banner behind the name, no boxes, gold line under the chosen tab, capitals by the font", function()
+    test("baganator poster: large name over the line, no boxes, gold line under the chosen tab, capitals by the font", function()
         bagsPoster(true, function(fx, BG, T)
             local PS, CS, C = ns.PanelSkin, ns.CharacterSkin, ns.Theme.color
             bzW(fx.views[3]).left, bzW(fx.views[3]).w = 70, 30
@@ -43005,19 +43065,16 @@ do
             S.runTimers(true)
             local np, head = BG.NamePlate(fx.bags), CS.Card(fx.bags).head
             assert(np.name.font[1] == T.caps and np.name.text == "Anna Bell" and np.name.justify ~= "CENTER", "capitals by the font, text as it is")
-            assert(head.title == np.tail and head.edge.shown and head.edge.vcolor[1] == C.gold[1], "banner with the gold edge ends at the name")
-            assert(np.tail.w == 9 * 13, "as wide as the longer line, got " .. tostring(np.tail.w))
+            assert(#head.parts == 0 and head.line.shown ~= false and np.name.font[2] == 17, "large over the line, no flag")
             title.text = ("Annabell"):rep(6) .. "'s Bags"
             np.Update()
-            local room = 400 - 100 - 8 - 70 + 8 - T:BannerRoom(25)
-            assert(np.name.font[2] == 9 and np.tail.w == room, "a long name: smallest size, banner ends before the buttons")
+            assert(np.name.font[2] == 9, "a long name: smallest size")
             title.text = ""
             np.Update()
-            assert(not head.edge.shown and not np.holder.shown, "no title, no banner")
+            assert(not np.holder.shown, "no title, no name")
             S.stringWidth = nil
-            -- Other windows get BoroUI's usual banner.
             fx.report("ButtonFrame", fx.win, { "customise" })
-            assert(CS.Card(fx.win).head.title == fx.title, "settings window")
+            assert(#CS.Card(fx.win).head.parts == 0 and bzW(fx.title).points[1][1] == "LEFT", "settings window: BoroUI's usual head")
             -- No boxes.
             fx.report("IconButton", fx.iconButton, { "sort" })
             assert(BG.Extras[fx.iconButton] == nil and bzW(fx.iconButton.Left).alpha == 0 and bzW(fx.iconArt).vcolor[1] == C.inkSoft[1], "symbol alone")
@@ -43029,16 +43086,16 @@ do
             fx.report("TabButton", fx.tab1)
             fx.report("TabButton", fx.tab2)
             fx.report("SideTabButton", fx.side)
-            assert(not PS.TabState(fx.tab1).pill.fill.shown and BG.Extras[fx.tab1].shown and not BG.Extras[fx.tab2].shown, "a line, no plate")
-            assert(bzW(fx.tab1).normalFont == ns.Skin.CapsFont(12, "text") and bzW(fx.tab2).normalFont == ns.Skin.CapsFont(12, "dim"), "tab names")
+            assert(PS.TabState(fx.tab1).pill.mark.shown and not PS.TabState(fx.tab2).pill.mark.shown and not PS.TabState(fx.tab1).pill.ring, "a stroke, no box")
+            assert(bzW(fx.tab1).normalFont == T:FontObject("word", "inkHi") and bzW(fx.tab2).normalFont == T:FontObject("word", "dim"), "tab names")
             fx.kit.select(fx.tab1, false)
             fx.kit.select(fx.tab2, true)
             BG.Paint()
-            assert(not BG.Extras[fx.tab1].shown and BG.Extras[fx.tab2].shown and not PS.TabState(fx.tab2).pill.fill.shown, "the line follows the choice")
+            assert(not PS.TabState(fx.tab1).pill.mark.shown and PS.TabState(fx.tab2).pill.mark.shown, "the stroke follows the choice")
             bzW(fx.side.SelectedTexture).shown = true
             BG.Paint()
             local side = CS.TabState(fx.side)
-            assert(side.mark.shown and not side.base.fill.shown and not side.on.fill.shown, "side tab: only its gold mark")
+            assert(side.mark.shown and not side.base.ring and not side.on.fill.shown, "side tab: only its gold mark")
             -- Heads of the category view.
             fx.report("CategoryLabel", fx.label)
             fx.report("CategorySectionHeader", fx.head)
@@ -43052,8 +43109,8 @@ do
             fx.report("TabButton", fx.tab1)
             fx.report("ItemButton", fx.item)
             fx.report("CategoryLabel", fx.label)
-            assert(not ns.CharacterSkin.Card(fx.bags).head.flag and BG.NamePlate(fx.bags).tail == nil, "no banner")
-            assert(ns.PanelSkin.TabState(fx.tab1).pill.fill.shown ~= false and BG.Extras[fx.tab1] == nil, "the pill, no line")
+            assert(#ns.CharacterSkin.Card(fx.bags).head.parts > 0 and BG.NamePlate(fx.bags).name.font[2] <= 13, "the band, the name in its old size")
+            assert(ns.PanelSkin.TabState(fx.tab1).pill.ring and ns.PanelSkin.TabState(fx.tab1).pill.mark == nil, "the pill, no stroke")
             assert(ns.Skin.slotPlates[fx.item] and BG.Extras[fx.item] == nil, "the box")
             assert(bzW(fx.label).normalFont == T:FontObject("hint", "dim"), "the old face")
         end)

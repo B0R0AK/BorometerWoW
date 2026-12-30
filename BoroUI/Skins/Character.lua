@@ -121,7 +121,6 @@ function CS.Window(win, name)
             title:ClearAllPoints()
             title:SetPoint("LEFT", win, "TOPLEFT", 14, -BAND / 2 - 1)
             if type(title.SetJustifyH) == "function" then title:SetJustifyH("LEFT") end
-            o.head:Follow(title)
         end
         -- Blizzard colours the title again on every tab change; every paint sets the ink.
         if o.entry then
@@ -217,6 +216,7 @@ function CS.Paint()
     hosts(win, o)
     CS.Glyph(win.RightPaneToggleButton or rawget(_G, "CharacterFrameRightPaneToggleButton"))
     CS.Rail(win.ModeTabs, win)
+    ns.CharacterExtras.HeadLevel(win, o.head)
     for _, paint in ipairs(CS.painters) do paint(win, o) end
     Parts.PaintInks()
 end
@@ -281,6 +281,13 @@ end
 -- Retail's character window: the generic window skin with its hooks.
 local function retail(win)
     Skin.Panel(win)
+    if Theme:Poster() then  -- the item level large in the head
+        local entry = Skin.WindowEntry("CharacterFrame")
+        local function level() ns.CharacterExtras.HeadLevel(win, entry and entry.head) end
+        CS.Probe(win, level)
+        ns.Events:Register("PLAYER_AVG_ITEM_LEVEL_UPDATE", CS, level)
+        level()
+    end
     local SL = ns.CharacterSlots
     for _, slot in ipairs(SL.NAMES) do SL.Adopt(rawget(_G, "Character" .. slot .. "Slot"), "player") end
     SL.Hook("PaperDollItemSlotButton_Update")
