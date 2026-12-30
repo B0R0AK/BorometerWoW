@@ -56,7 +56,8 @@ function Head:Number(text, label, right)
     if not text and not self.number then return end
     if not self.number then
         self.number = Theme:Display(self.owner, "headline", C.gold)
-        self.number:SetFont(Theme.caps, math.min(Theme.fs.x2, self.height), Theme:Flags(""))
+        -- Three quarters of the head: capitals fill their whole size and stood out over the top edge.
+        self.number:SetFont(Theme.caps, math.min(Theme.fs.x2, math.floor(self.height * 0.75)), Theme:Flags(""))
         self.number:SetPoint("RIGHT", self.anchor, "TOPRIGHT", -(right or 40), -self.height / 2 + 1)
         self.word = Theme:Text(self.owner, Theme.fs.micro, C.dim, "word")
         self.word:SetPoint("RIGHT", self.number, "LEFT", -8, 0)
