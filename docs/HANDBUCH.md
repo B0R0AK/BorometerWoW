@@ -293,9 +293,9 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 **Die wichtigsten Einstellungen:** Design „Wie bisher“ oder „Plakat“; Platz wie Blizzard, an der Maus oder an fester Stelle; Schriftgröße; Lebensbalken; Spielernamen in Klassenfarbe; im Kampf ausblenden.
 
 ![Tooltip in zwei Designs](handbuch/bilder/tooltip.png)
-*Wie bisher und Plakat.*
+*Wie bisher und Plakat: dunkle Fläche, links eine schräge Kante in der Farbe der Einheit oder des Gegenstands.*
 
-**Gut zu wissen:** Im Plakat-Design bekommen einzeilige Tooltips nur die Karte, keine Fahne.
+**Gut zu wissen:** Im Plakat-Design steht die Stufe oder Gegenstandsstufe groß in der Ecke, das Leben ist ein dünner Strich unter dem Namen. Der Tooltip wird dadurch nicht höher. Mit „Leben in Prozent“ steht der Wert klein neben der Stufe. Einzeilige Tooltips haben nur die Fläche, keine Kante.
 
 <sub>**Für Claude:** `BoroUI/Skins/Tooltips.lua`, `TooltipPoster.lua`, `TooltipPlace.lua`, `TooltipHead.lua`; Zusatzangaben `BoroUI/Modules/Tooltips/`. Seite `TooltipsPage.lua`. Config `tooltips` (`design`, `anchor`, `band`, `bar`), `tipinfo`.</sub>
 
@@ -488,7 +488,7 @@ Größe der ganzen Oberfläche (UI-Skalierung, UI scale: Blizzards Regler, pixel
 3. dem einen „heißen“ Knopf, der dich weiterbringt.
 
 Zwei bestellte Ausnahmen:
-- Die schräge Fahne im Plakat-Stil (am Fenstertitel und am Tooltip) hat eine schmale goldene Kante. Beim Tooltip wird sie ab ungewöhnlichen (grünen) Gegenständen zur Qualitätsfarbe.
+- Die schräge Fahne im Plakat-Stil am Fenstertitel hat eine schmale goldene Kante. Am Tooltip ist die Kante nie golden: Sie trägt die Farbe der Einheit oder des Gegenstands, sonst ist sie grau.
 - „Eigene Zeile in Gold“ im Damage Meter füllt deinen Balken golden (nur im Zeilen-Design Plakat).
 
 **Plakat + Klinge:** Keine Kästen, große Zahlen, schräge Schnitte wie eine Klinge. Es gibt zwei Spielarten:

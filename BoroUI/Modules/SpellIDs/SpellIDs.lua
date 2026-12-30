@@ -25,6 +25,7 @@ local function addID(tooltip, id, kind)
     local d, v = ns.Theme.color.dimmer, ns.Theme.color.dim
     -- A quiet foot line. Blizzard shows the tooltip after the post calls, which sizes it to the line.
     tooltip:AddDoubleLine(L(LABELS[kind]), tostring(id), d[1], d[2], d[3], v[1], v[2], v[3])
+    ns.Tips.Safe(ns.Tips.Value, tooltip)
     M.last = { kind = kind, id = id }
 end
 

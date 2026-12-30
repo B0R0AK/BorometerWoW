@@ -38,7 +38,8 @@ end
 local function npcLines(o, ids)
     local out = { { "name", "Borok", C.pos }, { "guild", "<" .. L("Rüstmeister") .. ">", C.text } }
     local level, kind = L("Stufe %d"):format(72), L("Humanoid")
-    if o.kindLine then out[3] = { "kind", level .. DOT .. kind, C.dim }
+    -- "Plakat" has the level as its number: the line keeps the kind alone.
+    if o.kindLine then out[3] = { "kind", ns.TooltipSkin.Poster() and kind or level .. DOT .. kind, C.dim }
     else out[3], out[4] = { "kind", level, C.text }, { "kind", kind, C.text } end
     local first = #out + 1
     if o.target then out[#out + 1] = { "target", L("Ziel"), C.dim, L("DICH"), C.neg } end
@@ -58,7 +59,7 @@ local function itemLines(o, ids)
     return out, first, epic
 end
 
--- The parts of the design "Plakat", made when it is chosen first: the real flag and card (TooltipPoster.lua).
+-- The parts of the design "Plakat", made when it is chosen first: the real surface and edge (TooltipPoster.lua).
 local function posterParts(t)
     if not t.poster then
         t.poster = ns.TooltipSkin.PosterParts(t)
@@ -73,6 +74,8 @@ local function card(v)
     t.plate = Theme:Plate(t, { radius = Theme.radius.nest, grad = Theme.grad.surfTip, ring = C.hairStrong, lit = true, keepRing = true })
     t.lines = {}
     t.num = Theme:Text(t, 14, C.gold, "headline")
+    t.percent = Theme:Text(t, 11, C.inkSoft, "headline")
+    t.percent:SetPoint("RIGHT", t.num, "LEFT", -6, 0)
     local function strip()
         local s = t:CreateTexture(nil, "ARTWORK")
         s:SetTexture(Theme.bar)
@@ -82,6 +85,7 @@ local function card(v)
     return t
 end
 
+local PERCENT = "64\194\160%"
 -- Paints one tooltip; number: the gold one; health: it has a health bar. Returns its size.
 local function paint(t, lines, first, ink, number, health)
     local o, info = ns.Config:Get("tooltips"), ns.Config:Get("tipinfo")
@@ -90,8 +94,11 @@ local function paint(t, lines, first, ink, number, health)
     local edge = o.outline ~= "all" and o.outline or nil
     local poster, tall = o.design == "poster", 0
     local band, more = o.band or poster, poster and ns.TooltipSkin.POSTER_MORE or 2
-    local function text(fs, head, c, s)
-        Theme:ApplyOutline(fs, head and (poster and Theme.caps or Theme.bodyBold) or Theme.body, size + (head and more or 0), edge, "", 1)
+    -- small: capitals, this much smaller than the text (a kind or a value in "Plakat").
+    local function text(fs, head, c, s, small)
+        small = poster and o.font and small
+        local face = head and (poster and Theme.caps or Theme.bodyBold) or small and Theme.caps or Theme.body
+        Theme:ApplyOutline(fs, face, math.max(9, size + (head and more or -(small or 0))), edge, "", 1)
         fs:SetTextColor(c[1], c[2], c[3])
         fs:SetText(s)
     end
@@ -110,14 +117,17 @@ local function paint(t, lines, first, ink, number, health)
         local h = math.floor((size + (i == 1 and more or 0)) * 1.2 + 0.5)
         r:SetPoint("TOPLEFT", PAD, -y)
         r:SetSize(w - PAD * 2, h)
-        text(r.left, i == 1, line[3], line[2])
-        text(r.right, false, line[5] or C.text, line[4] or "")
+        local kind = line[1] == "kind" and #lines[i] == 3 and info[health == "npc" and "kindLine" or "playerLine"]
+        kind = kind or line[1] == "quiet" and info.quietLines
+        text(r.left, i == 1, line[3], line[2], kind and 2)
+        text(r.right, false, line[5] or C.text, line[4] or "", kind and 2 or i >= first and 1)
         r:Show()
         t.at[line[1]] = t.at[line[1]] or r
         if i == first and info.foot then
             t.foot:ClearAllPoints()
-            t.foot:SetPoint("TOPLEFT", 1, -y + 1)
-            t.foot:SetSize(w - 2, 1)
+            local x = poster and PAD or 1
+            t.foot:SetPoint("TOPLEFT", x, -y + 1)
+            t.foot:SetSize(w - x * 2, 1)
             t.foot:SetVertexColor(C.hairStrong[1], C.hairStrong[2], C.hairStrong[3], C.hairStrong[4])
             t.foot:Show()
         end
@@ -140,18 +150,16 @@ local function paint(t, lines, first, ink, number, health)
     Theme:SetRole(t.num, "headline", C.gold, poster and math.floor(tall * 0.8) or 14)
     if poster then Theme:ApplyOutline(t.num, Theme.display, math.floor(tall * 0.8), "outlineshadow") end
     t.num:SetPoint("RIGHT", t, "TOPRIGHT", -PAD, poster and -tall / 2 or -PAD - math.floor((size + 2) * 0.6))
-    t.num:SetText(band and number or "")
+    local percent = health and info.healthText
+    t.num:SetText(band and (percent and not poster and PERCENT or number) or "")
+    t.percent:SetText(percent and poster and PERCENT or "")
     t.plate:SetShown(not poster)
     if poster or t.poster then
-        local s, line = posterParts(t), health and C.gold or ink
-        s.card:SetShown(poster)
-        s.flag:SetShown(poster)
+        local s, TS = posterParts(t), ns.TooltipSkin
+        s.back:SetShown(poster)
         s.edge:SetShown(poster)
-        ns.TooltipSkin.PosterHeight(s, tall)
-        s.card:Box(t, 0, -tall, 0, 0)
-        ns.TooltipSkin.PosterFill(s, o.alpha)
-        s.flag:SetPoint("RIGHT", t.lines[1].left, "RIGHT", PAD + tall * Theme.banner.lean, 0)
-        s.edge:SetVertexColor(line[1], line[2], line[3], 1)
+        TS.PosterFill(s, o.alpha)
+        if coloured then TS.PosterEdge(s, ink[1], ink[2], ink[3]) else TS.PosterEdge(s) end
     end
     -- The health: on the head line, at the foot or under the tooltip.
     local on = health and o.bar ~= "off"
@@ -159,11 +167,11 @@ local function paint(t, lines, first, ink, number, health)
     t.health:SetShown(on)
     if on then
         local below = o.bar == "below"
-        local x = below and 4 or poster and 0 or o.band and 1 or 9
-        local high = below and 4 or poster and math.min(6, gap) or 2
+        local x = below and 4 or poster and PAD or o.band and 1 or 9
+        local high = below and 4 or poster and ns.TooltipSkin.STRIP or 2
         t.track:ClearAllPoints()
         if below then t.track:SetPoint("TOPLEFT", t, "BOTTOMLEFT", x, -3)
-        elseif poster then t.track:SetPoint("TOPLEFT", 0, -tall)
+        elseif poster then t.track:SetPoint("TOPLEFT", PAD, ns.TooltipSkin.StripUp(gap) - tall)
         elseif o.band then t.track:SetPoint("TOPLEFT", t.rule, "TOPLEFT")
         else t.track:SetPoint("BOTTOMLEFT", x, 4) end
         t.track:SetSize(w - x * 2, high)
@@ -172,7 +180,7 @@ local function paint(t, lines, first, ink, number, health)
         t.health:SetPoint("TOPLEFT", t.track, "TOPLEFT")
         t.health:SetPoint("BOTTOMLEFT", t.track, "BOTTOMLEFT")
         t.health:SetWidth((w - x * 2) * 0.64)
-        local life = poster and ink or C.pos
+        local life = poster and coloured and ink or C.pos
         t.health:SetVertexColor(life[1], life[2], life[3], 1)
         if t.kit then
             local Slant, plan = ns.OwnFramesModule.Slant, {}
@@ -198,7 +206,7 @@ function V.Build(head, page)
         if unitOn then
             local lines, first, ink
             if scene == "npc" then lines, first, ink = npcLines(info, ids) else lines, first, ink = unitLines(info) end
-            w, h = paint(v.unit, lines, first, ink, info.healthText and "64\194\160%" or "80", true)
+            w, h = paint(v.unit, lines, first, ink, scene == "npc" and "72" or "80", scene == "npc" and "npc" or "player")
             v.unit:SetPoint("TOPLEFT")
             x = itemOn and w + GAP or 0
         end

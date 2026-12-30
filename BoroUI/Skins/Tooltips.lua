@@ -15,14 +15,14 @@ ns.TooltipSkin = T
 -- band: the head line. The first line carries a gold number at its right and a fine line under it
 --       in the item's or unit's colour.
 -- lineGap: pixels between two lines while the head line is on (Blizzard: 2)
--- design: plain | poster (the name on a slanted flag above a card without a ring, TooltipPoster.lua)
+-- design: plain | poster (a dark surface without a ring, a slanted edge at its left, TooltipPoster.lua)
 ns.Config:Register("tooltips", { edge = "quiet", alpha = 0.97, scale = 1, font = true, size = 11, outline = "all",
     bar = "track", anchor = "blizzard", mouseGap = 12, combatHide = false, combatHideObjects = false, band = true, lineGap = 2,
     design = "plain" })
 local function cfg() return ns.Config:Get("tooltips") end
 T.Config = cfg
 function T.Poster() return cfg().design == "poster" end
--- Is there a head: the head line, or the flag of the design "Plakat".
+-- Is there a head: the head line, or the design "Plakat", which always has one.
 function T.HasHead() return cfg().band or T.Poster() end
 
 local plates = setmetatable({}, { __mode = "k" })    -- tooltip -> plate
@@ -93,11 +93,11 @@ local function styleBar(tooltip)
         bar:SetPoint("TOPLEFT", tooltip, "BOTTOMLEFT", 4, -3)
         bar:SetPoint("TOPRIGHT", tooltip, "BOTTOMRIGHT", -4, -3)
     elseif T.Poster() and T.PosterStrip(tooltip) then
-        -- Under the flag, in the room between the first and the second line.
-        local strip = T.PosterStrip(tooltip)
-        thick = math.min(6, T.Gap())
-        bar:SetPoint("TOPLEFT", strip, "BOTTOMLEFT", -1, 0)
-        bar:SetPoint("TOPRIGHT", strip, "BOTTOMRIGHT", 1, 0)
+        -- Between the first and the second line, as wide as the text.
+        local strip, up = T.PosterStrip(tooltip), T.StripUp(T.Gap())
+        thick = T.STRIP
+        bar:SetPoint("TOPLEFT", strip, "BOTTOMLEFT", 9, up)
+        bar:SetPoint("TOPRIGHT", strip, "BOTTOMRIGHT", -9, up)
     elseif cfg().band and T.Rule(tooltip) then
         -- The health is the line under the head: the bar lies on BoroUI's own line, 2 px high.
         local rule = T.Rule(tooltip)
@@ -115,11 +115,10 @@ end
 T.BLIZZARD_FILL = BLIZZARD_FILL
 T.StyleBar = styleBar
 
--- Pixels between two lines: the setting with a head, else Blizzard's 2. "Plakat" needs 4: the health
--- has its place there.
+-- Pixels between two lines: the setting with a head, else Blizzard's 2.
 local function gap()
     if not T.HasHead() then return 2 end
-    return math.max(T.Poster() and 4 or 2, math.min(8, tonumber(cfg().lineGap) or 2))
+    return math.max(2, math.min(8, tonumber(cfg().lineGap) or 2))
 end
 
 T.Gap = gap
@@ -188,7 +187,7 @@ function T.Style(tooltip, blizzardStyle, embedded) return safe(style, tooltip, b
 Skin.StyleTooltip = T.Style  -- other tooltips with a NineSlice (SettingsTooltip, Skins/Settings.lua)
 
 -- Fonts: Blizzard's three tooltip font objects carry every line. Never Anton here; only "Plakat" sets
--- the first line larger and in capitals: that font draws small letters as capitals.
+-- the first line in capitals: that font draws small letters as capitals.
 local FONTS = { { "GameTooltipHeaderText", "bodyBold", 2 }, { "GameTooltipText", "body", 0 },
     { "GameTooltipTextSmall", "body", -2 } }
 local function fonts()

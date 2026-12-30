@@ -45,9 +45,10 @@ local function look(tooltip)
         rule:SetVertexColor(c[1], c[2], c[3], c[4])
         rules[tooltip] = rule
     end
+    local x = ns.TooltipSkin.Poster() and 10 or 1  -- "Plakat" has a coloured edge at the left
     rule:ClearAllPoints()
-    rule:SetPoint("TOPLEFT", tooltip, "TOPLEFT", 1, lineTop - top + 1)
-    rule:SetPoint("TOPRIGHT", tooltip, "TOPRIGHT", -1, lineTop - top + 1)
+    rule:SetPoint("TOPLEFT", tooltip, "TOPLEFT", x, lineTop - top + 1)
+    rule:SetPoint("TOPRIGHT", tooltip, "TOPRIGHT", -x, lineTop - top + 1)
     rule:Show()
 end
 

@@ -557,15 +557,16 @@ def tooltips():
     s.rect(52, 142, 190, 4, fill=RED)
     for i, t in enumerate(("Riese · Elite", "Ziel: Borok", "Quest: Der alte Turm 2/5")):
         s.text(56, 170 + i * 24, t, "body", 14, SOFT)
-    s.text(500, 82, "Plakat (Fahne mit Karte)", "body", 14, TEXT, edge=1)
-    s.rect(500, 130, 330, 120, fill=COMB)
-    s.poly([(512, 96), (790, 96), (774, 134), (500, 134)], fill=PITCH)
-    s.line([(500, 134), (774, 134)], GOLD, 2)
-    s.text(518, 115, "HÖHLENOGER", "caps", 23, TEXT)
-    s.text(830, 115, "25", "anton", 32, GOLD, "rm", edge=1)
-    s.slant(506, 140, 318, 8, RED, 0.62, lean=0.8, edge=False)
-    for i, t in enumerate(("Riese · Elite", "Ziel: Borok", "Quest: Der alte Turm 2/5")):
-        s.text(516, 172 + i * 24, t, "body", 14, SOFT)
+    s.text(500, 82, "Plakat (schräge Kante, große Zahl)", "body", 14, TEXT, edge=1)
+    s.rect(500, 100, 330, 130, fill=PITCH)
+    s.poly([(500, 100), (508, 100), (503, 230), (500, 230)], fill=RED)
+    s.text(516, 121, "HÖHLENOGER", "caps", 19, TEXT)
+    s.text(816, 120, "25", "anton", 27, GOLD, "rm")
+    s.slant(516, 136, 300, 4, RED, 0.62, lean=1.4, edge=False)
+    s.text(516, 156, "ELITE · RIESE", "caps", 12, DIM)
+    s.text(516, 180, "Ziel", "body", 14, DIM)
+    s.text(816, 180, "BOROK", "caps", 13, TEXT, "rm")
+    s.text(516, 204, "Quest: Der alte Turm 2/5", "body", 14, SOFT)
     s.save("tooltip.png")
 
 

@@ -66,8 +66,10 @@ Tips.Handle("Item", function(tooltip, data)
             for _, name in ipairs(QUIET) do
                 if kind == types[name] then
                     local left, right = Tips.Font(tooltip, index), Tips.Font(tooltip, index, true)
-                    if left then left:SetTextColor(c[1], c[2], c[3]) end
-                    if right then right:SetTextColor(c[1], c[2], c[3]) end
+                    for _, fs in ipairs({ left, right }) do
+                        if name == "EquipSlot" then Tips.Caps(tooltip, fs, 2) end
+                        fs:SetTextColor(c[1], c[2], c[3])
+                    end
                 end
             end
         end

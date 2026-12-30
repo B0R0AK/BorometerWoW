@@ -106,6 +106,10 @@ end
 -- is the one whose whole text is the class; the level's line stands right above it and names the
 -- race. Returns the class's line, the level's line, its text, "Undead Priest" and the class's place.
 local DOT = " \194\183 "
+local function levelShown(tooltip)
+    local skin = ns.TooltipSkin
+    return skin and skin.LevelShown and skin.LevelShown(tooltip)
+end
 local function playerLines(data, unit)
     local lines, none = data.lines, lineTypes().None
     if type(lines) ~= "table" or type(UnitClass) ~= "function" or type(UnitRace) ~= "function" then return end
@@ -123,14 +127,14 @@ end
 function UL.Player(tooltip, data, unit)
     local line, above, long, short, at = playerLines(data, unit)
     if not line or not hidden[line] then return end
-    local skin = ns.TooltipSkin
-    local label = (skin and skin.Number and skin.Number(tooltip) and not cfg().healthText) and short or long
+    local label = levelShown(tooltip) and short or long
     local faction, _, name = UL.FactionLine(data, unit, at + 1)
     if faction and hidden[faction] and cfg().faction ~= "hide" then label = label .. DOT .. name end
     local index = above.lineIndex
     local fs = plain(index) and type(index) == "number" and Tips.Font(tooltip, index)
     if not fs then return end
     fs:SetText(label)
+    Tips.Caps(tooltip, fs, 2)
     local c = C.dim
     fs:SetTextColor(c[1], c[2], c[3])
 end
@@ -147,7 +151,7 @@ local function kindLines(data, unit)
         local line, above = lines[i], lines[i - 1]
         local left, level = line.leftText, above.leftText
         if text(left) and left == kind and text(level) then
-            return line, above, level .. DOT .. kind
+            return line, above, level, kind
         end
     end
 end
@@ -155,16 +159,31 @@ end
 local function quiet(tooltip, index, label)
     local fs = plain(index) and type(index) == "number" and Tips.Font(tooltip, index)
     if not fs then return end
-    if label then fs:SetText(label) end
+    if label then
+        fs:SetText(label)
+        Tips.Caps(tooltip, fs, 2)
+    end
     local c = C.dim
     fs:SetTextColor(c[1], c[2], c[3])
+end
+-- "Level 62 Elite" without the level where "Plakat" shows it as the number: "Elite". Else as it is.
+local function withoutLevel(tooltip, unit, level)
+    local word = rawget(_G, "LEVEL")
+    if not (ns.TooltipSkin and ns.TooltipSkin.Poster() and levelShown(tooltip) and text(word)) then return level end
+    local n = UnitLevel(unit)
+    if not plain(n) or type(n) ~= "number" then return level end
+    local head = word .. " " .. (n > 0 and n or "??")
+    if level:sub(1, #head) ~= head or level:sub(#head + 1):find("^%d") then return level end
+    return (level:sub(#head + 1):gsub("^%s+", ""))
 end
 Tips.Handle("Unit", function(tooltip, data)
     if not Tips.Game(tooltip) then return end
     local unit = Tips.Unit(data)
     if not unit then return end
-    local line, above, joined = kindLines(data, unit)
+    local line, above, level, kind = kindLines(data, unit)
     if not line then return end
+    level = withoutLevel(tooltip, unit, level)
+    local joined = level == "" and kind or level .. DOT .. kind
     -- Left out by the pre call: its text joins the level's line. Else both stay, quiet.
     quiet(tooltip, above.lineIndex, hidden[line] and joined)
     if not hidden[line] then quiet(tooltip, line.lineIndex) end

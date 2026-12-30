@@ -1,55 +1,57 @@
 local _, ns = ...
 
--- Tooltip design "Plakat": the first line stands on a dark flag cut at a slant, a large number beside it,
--- the health as a slanted strip under it, the other lines on a card without a ring. The tooltip keeps its
--- size. Nothing hangs on Blizzard's lines: that made a recipe's tooltip flicker (24.12.2026).
+-- Tooltip design "Plakat": a dark surface without a ring, at its left a narrow slanted edge in the colour
+-- of the unit or item, the number large beside the first line, the health as a thin slanted strip under it.
+-- Everything lies in room the tooltip has anyway. Nothing hangs on Blizzard's lines: that made a recipe's
+-- tooltip flicker (24.12.2026).
 local Theme = ns.Theme
 local C, B = Theme.color, Theme.banner
 local T = ns.TooltipSkin
 local plain, usable, heads = ns.IsPlain, T.Usable, T._heads
 
-T.POSTER_MORE = 5  -- how much larger the first line is than the text
-T.STRIP_SLOPE = 4  -- the health is 4 px high: its ends must lean more than a bar's to be seen
-local PAD = 10     -- left of the name (Blizzard's place) and right of it
-local BESIDE = 56  -- room for the number beside the flag
+T.POSTER_MORE = 2  -- how much larger the first line is than the text: capitals look larger by themselves
+T.STRIP = 3        -- height of the health strip
+T.STRIP_SLOPE = 4  -- so low a strip must lean more than a bar's ends to be seen
+local PAD, BESIDE = 10, 8       -- Blizzard's room at the sides; between the name and the number
+local EDGE, EDGE_MASK = 6, 11   -- the edge ends before the text; its mask is wider, so 2 px stay at the foot
+local PERCENT = 28              -- room for "100 %" beside the number
 
-local parts = setmetatable({}, { __mode = "k" })  -- tooltip -> its card and flag
-local bars = setmetatable({}, { __mode = "k" })   -- health bar -> its masks and coloured cover
-T._posters, T._posterBars = parts, bars  -- tests
+local parts = setmetatable({}, { __mode = "k" })    -- tooltip -> its surface and edge
+local bars = setmetatable({}, { __mode = "k" })     -- health bar -> its masks and coloured cover
+local changed = setmetatable({}, { __mode = "k" })  -- tooltip -> lines whose font BoroUI has set
+T._posters, T._posterBars, T._posterLines = parts, bars, changed  -- tests
 
--- A mask is a picture whose clear parts cut another texture; CLAMP lets its solid edge run on.
-local function mask(owner, corner, on, point)
-    local m = owner:CreateMaskTexture()
-    m:SetTexture(B.cut:format(corner), "CLAMP", "CLAMP")
-    m:SetPoint(point, on, point, 0, 0)
-    on:AddMaskTexture(m)
-    return m
-end
-
--- Card and flag; the preview of the settings page draws with them too.
+-- Surface and edge; the preview of the settings page draws with them too.
 function T.PosterParts(tooltip)
-    local s = { card = Theme:Plate(tooltip, { radius = 0, grad = Theme.grad.surfTip, ring = false }) }
-    s.flag = tooltip:CreateTexture(nil, "BACKGROUND", nil, -4)
-    s.flag:SetTexture(Theme.bar)
-    s.flag:SetPoint("TOPLEFT", tooltip, "TOPLEFT", 0, 0)
-    -- The thin edge: a block just wider than the slant, cut on both sides.
-    s.edge = tooltip:CreateTexture(nil, "BACKGROUND", nil, -3)
+    local s = { back = tooltip:CreateTexture(nil, "BACKGROUND", nil, -5), edge = tooltip:CreateTexture(nil, "BACKGROUND", nil, -4) }
+    s.back:SetTexture(Theme.bar)
+    s.back:SetAllPoints(tooltip)
     s.edge:SetTexture(Theme.bar)
-    s.edge:SetPoint("TOPRIGHT", s.flag, "TOPRIGHT", B.edge, 0)
-    s.masks = { mask(tooltip, "br", s.flag, "TOPRIGHT"), mask(tooltip, "tl", s.edge, "TOPLEFT"),
-        mask(tooltip, "br", s.edge, "TOPRIGHT") }
+    s.edge:SetPoint("TOPLEFT", tooltip, "TOPLEFT", 0, 0)
+    s.edge:SetPoint("BOTTOMLEFT", tooltip, "BOTTOMLEFT", 0, 0)
+    s.edge:SetWidth(EDGE)
+    -- A mask is a picture whose clear parts cut another texture. Stretched over the height, it needs no measuring.
+    s.mask = tooltip:CreateMaskTexture()
+    s.mask:SetTexture(B.cut:format("br"), "CLAMP", "CLAMP")
+    s.mask:SetPoint("TOPRIGHT", s.edge, "TOPRIGHT", 0, 0)
+    s.mask:SetPoint("BOTTOMRIGHT", s.edge, "BOTTOMRIGHT", 0, 0)
+    s.mask:SetWidth(EDGE_MASK)
+    s.edge:AddMaskTexture(s.mask)
     return s
-end
-function T.PosterHeight(s, tall)
-    s.flag:SetHeight(tall)
-    s.edge:SetSize(tall * B.lean + B.edge, tall)
-    for _, m in ipairs(s.masks) do m:SetSize(tall, tall) end
 end
 
 function T.PosterFill(s, alpha)
-    s.card:SetFill(Theme.grad.surfTip, alpha)
-    s.flag:SetVertexColor(C.pitch[1], C.pitch[2], C.pitch[3], alpha * (Theme.look and Theme.look.alpha or 1))
+    s.back:SetVertexColor(C.pitch[1], C.pitch[2], C.pitch[3], alpha * (Theme.look and Theme.look.alpha or 1))
 end
+
+-- The edge in this colour (plain numbers), quiet without one.
+function T.PosterEdge(s, r, g, b)
+    local c = C.dimmer
+    s.edge:SetVertexColor(r or c[1], g or c[2], b or c[3], 1)
+end
+
+-- How far the strip reaches up into the empty foot of the first line (capitals hang nowhere below).
+function T.StripUp(gap) return math.floor((T.STRIP - gap) / 2 + 0.5) end
 
 local function make(tooltip)
     local s = T.PosterParts(tooltip)
@@ -63,56 +65,38 @@ local function make(tooltip)
     return s
 end
 
--- What the flag needs besides the name; number: and the number beside it.
-function T.PosterRoom(h, number)
-    return PAD * 2 + math.ceil(h.tall * B.lean) + B.edge + (number and BESIDE or 0)
+-- Size of the number, its place from the right (left of a clicked link's "×"), and the room the first line
+-- needs besides the name for this text. A digit is less than half as wide as the font's size.
+function T.PosterNumber(tooltip, h)
+    return math.floor(h.tall * 0.8), usable(tooltip.CloseButton) and PAD + 18 or PAD
+end
+function T.PosterRoom(tooltip, h, text)
+    local size, right = T.PosterNumber(tooltip, h)
+    return PAD + BESIDE + math.ceil(#text * size / 2) + right + (h.strong and T.WantsPercent() and PERCENT or 0)
 end
 
--- Something else stands at the right of the first line (a spell's rank, the "×" of a clicked link).
-local function crowded(tooltip)
-    if usable(tooltip.CloseButton) then return true end
-    local right = tooltip.TextRight1
-    if not usable(right) then return false end
-    local on = right:IsShown()
-    return not plain(on) or on == true
-end
-
--- The flag ends right of the name. Where the name's width is secret (hidden from addons in combat), the
--- name is long or the line is crowded, it spans the tooltip.
-local function place(tooltip, h)
-    local s, tall = parts[tooltip], h.tall
-    s.card:Box(tooltip, 0, h.shown and -tall or 0, 0, 0)
-    if not h.shown then return end
-    local text = T.Reserve(tooltip, T.PosterRoom(h))
-    s.flag:ClearAllPoints()
-    s.flag:SetPoint("TOPLEFT", tooltip, "TOPLEFT", 0, 0)
-    T.PosterHeight(s, tall)
-    if text and tall < PAD + h.line * 1.5 and not crowded(tooltip) then
-        s.flag:SetWidth(text + T.PosterRoom(h) - B.edge)
-    else
-        s.flag:SetPoint("TOPRIGHT", tooltip, "TOPRIGHT", -B.edge, 0)
+-- The health in per cent: small, left of the number.
+function T.PosterPercent(h, tooltip)
+    if not h.percent then
+        h.percent = Theme:Text(tooltip, 11, C.inkSoft, "headline")
+        h.percent:SetPoint("RIGHT", h.num, "LEFT", -6, 0)
     end
+    h.percent:Show()
+    return h.percent
 end
 
-local function ink(tooltip, r, g, b, unit)
+-- After the head's state changed (TooltipHead.lua): the edge, and the health in the unit's colour.
+function T.PosterInk(tooltip, h)
     local s, kit = parts[tooltip], bars[tooltip.StatusBar or 0]
-    local c, life = C.gold, C.pos
-    if r and not unit then s.edge:SetVertexColor(r, g, b, 1) else s.edge:SetVertexColor(c[1], c[2], c[3], 1) end
-    if not kit then return end
-    if r and unit then kit.cover:SetVertexColor(r, g, b, 1) else kit.cover:SetVertexColor(life[1], life[2], life[3], 1) end
-end
-
--- After the head's state changed (TooltipHead.lua): flag and card, or the card alone.
-function T.PosterFlag(tooltip, h)
-    local s = parts[tooltip]
     if not s then return end
-    s.flag:SetShown(h.shown)
-    s.edge:SetShown(h.shown)
-    ink(tooltip, h.r, h.g, h.b, h.strong)
-    place(tooltip, h)
+    s.edge:SetShown(h.shown == true)
+    T.PosterEdge(s, h.r, h.g, h.b)
+    if not kit then return end
+    local life = C.pos
+    if h.r and h.strong then kit.cover:SetVertexColor(h.r, h.g, h.b, 1) else kit.cover:SetVertexColor(life[1], life[2], life[3], 1) end
 end
 
--- The lines are there: one alone stays a plain card, more get the flag. Only their number is asked.
+-- The lines are there: one alone stays a plain surface, more get the edge. Only their number is asked.
 function T.PosterLook(tooltip)
     local h = heads[tooltip]
     if not h or not parts[tooltip] or not usable(tooltip) then return end
@@ -120,14 +104,31 @@ function T.PosterLook(tooltip)
     local shown = not plain(n) or n > 1
     if shown ~= (h.shown == true) then T.SetHead(tooltip, shown, h.r, h.g, h.b, h.strong) end
     T.Fit(tooltip)
-    place(tooltip, h)
 end
 
--- Blizzard empties a tooltip: the colour and the number go, the flag waits for the new lines.
+-- Blizzard empties a tooltip: the colour and the number go, the edge waits for the new lines.
 function T.PosterClear(tooltip, h)
     h.r, h.g, h.b, h.strong = nil, nil, nil, nil
-    h.num:Hide()
-    if parts[tooltip] then ink(tooltip) end
+    T.HideNumber(h)
+    T.PosterInk(tooltip, h)
+end
+
+-- One line's text in capitals, `less` smaller than the text: only for lines BoroUI knows (the kind of a unit
+-- or item, values it adds itself). Never higher than the line was.
+function T.PosterLine(tooltip, fs, less)
+    local o = T.Config()
+    if not (fs and parts[tooltip] and o.font and T.Poster()) then return end
+    changed[tooltip] = changed[tooltip] or {}
+    changed[tooltip][fs] = true
+    Theme:ApplyOutline(fs, Theme.caps, math.max(9, (tonumber(o.size) or 12) - less), o.outline ~= "all" and o.outline or nil, "", 1)
+end
+-- The tooltip is emptied: those lines get Blizzard's font object back before new ones are written.
+function T.PosterUnline(tooltip)
+    local font = rawget(_G, "GameTooltipText")
+    for fs in pairs(changed[tooltip] or {}) do
+        if font then fs:SetFontObject(font) end
+    end
+    changed[tooltip] = nil
 end
 
 -- What the health strip hangs on: the invisible strip over the first line.
@@ -169,9 +170,8 @@ local function apply(tooltip)
         s = make(tooltip)
     end
     T._plates[tooltip]:SetShown(not on)
-    s.card:SetShown(on)
+    s.back:SetShown(on)
     T.SetHead(tooltip, false)
-    s.flag:Hide()
     s.edge:Hide()
     if not on then return end
     T.MakeHead(tooltip)

@@ -124,6 +124,18 @@ end
 function Tips.Pair(tooltip, label, value, r, g, b)
     local d, v = C.dimmer, C.dim
     tooltip:AddDoubleLine(ns.L(label), value, d[1], d[2], d[3], r or v[1], g or v[2], b or v[3])
+    Tips.Value(tooltip)
+end
+-- The value of the line BoroUI just added, in the number font of the design "Plakat".
+function Tips.Value(tooltip)
+    local skin = ns.TooltipSkin
+    local index = skin and skin.Poster and skin.Poster() and Tips.NumLines(tooltip)
+    if index then Tips.Caps(tooltip, Tips.Font(tooltip, index, true), 1) end
+end
+-- A line's text as small capitals in the design "Plakat" (TooltipPoster.lua), else as it is.
+function Tips.Caps(tooltip, fs, less)
+    local skin = ns.TooltipSkin
+    if skin and skin.PosterLine then skin.PosterLine(tooltip, fs, less) end
 end
 
 -- Handlers per data type ("ALL": every type; Blizzard calls those first), in the order of the TOC.

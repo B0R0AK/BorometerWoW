@@ -44,11 +44,13 @@ local function layout(h, tooltip, thick)
     h.rule:SetPoint("TOPRIGHT", h.box, "BOTTOMRIGHT", 0, drop)
     h.rule:SetHeight(thick)
     h.num:ClearAllPoints()
-    h.num:SetPoint("RIGHT", tooltip, "TOPRIGHT", -10, poster and -h.tall / 2 or -(TEXT_TOP + math.floor(line / 2)))
     if poster then
-        Theme:ApplyOutline(h.num, Theme.display, math.floor(h.tall * 0.8), "outlineshadow")
-    elseif h.poster then
-        Theme:SetRole(h.num, "headline", C.gold, 14)
+        local size, right = T.PosterNumber(tooltip, h)
+        h.num:SetPoint("RIGHT", tooltip, "TOPRIGHT", -right, -h.tall / 2)
+        Theme:ApplyOutline(h.num, Theme.display, size, "outlineshadow")
+    else
+        h.num:SetPoint("RIGHT", tooltip, "TOPRIGHT", -10, -(TEXT_TOP + math.floor(line / 2)))
+        if h.poster then Theme:SetRole(h.num, "headline", C.gold, 14) end
     end
     h.poster = poster
 end
@@ -74,6 +76,11 @@ local function head(tooltip)
 end
 T.MakeHead = head
 
+function T.HideNumber(h)
+    h.num:Hide()
+    if h.percent then h.percent:Hide() end
+end
+
 local RULE_ALPHA, UNIT_ALPHA = 0.7, 0.85  -- the coloured line is quiet, not a bar
 -- Shows or hides the head line. r, g, b: the colour of the line (plain numbers), nil for the quiet
 -- hairline. strong: a unit's line, 2 px; an item's quality and the quiet line are 1 px.
@@ -89,14 +96,11 @@ local function setHead(tooltip, shown, r, g, b, strong)
     h.rule:SetShown(shown and not poster)
     if poster then
         layout(h, tooltip, 2)
-        T.PosterFlag(tooltip, h)
-        if not shown then h.num:Hide() end
+        T.PosterInk(tooltip, h)
+        if not shown then T.HideNumber(h) end
         return
     end
-    if not shown then
-        h.num:Hide()
-        return
-    end
+    if not shown then return T.HideNumber(h) end
     layout(h, tooltip, strong and 2 or 1)
     if r then
         h.rule:SetVertexColor(r, g, b, strong and UNIT_ALPHA or RULE_ALPHA)
@@ -148,14 +152,13 @@ local function reserve(tooltip, room)
     if least < text + room then tooltip:SetMinimumWidth(text + room) end
     return text
 end
-T.Reserve = reserve
 -- The gold number at the right of the head line; nil or no room hides it.
 local function setNumber(tooltip, text)
     local h = heads[tooltip]
-    local num = h.num
-    if not text or not reserve(tooltip, T.Poster() and T.PosterRoom(h, true) or ROOM) then return num:Hide() end
-    num:SetText(text)
-    num:Show()
+    T.HideNumber(h)
+    if not text or not reserve(tooltip, T.Poster() and T.PosterRoom(tooltip, h, text) or ROOM) then return end
+    h.num:SetText(text)
+    h.num:Show()
 end
 T.SetHead = setHead
 -- BoroUI's line under the head once a head was built (the health bar lies on it), else nil.
@@ -168,11 +171,22 @@ function T.Head(tooltip)
     local h = heads[tooltip]
     return h and h.shown and h.box or nil
 end
--- The number's text while it shows, else nil (the health in per cent is written into it).
+-- The number's text while it shows, else nil.
 function T.Number(tooltip)
     local h = heads[tooltip]
     return h and h.shown and h.num:IsShown() and h.num or nil
 end
+-- The text the health in per cent is written into: the number, in "Plakat" a small one beside it.
+function T.Percent(tooltip)
+    local num = T.Number(tooltip)
+    return num and T.Poster() and T.PosterPercent(heads[tooltip], tooltip) or num
+end
+function T.WantsPercent()
+    local info = ns.Config:Get("tipinfo")
+    return info and info.healthText == true
+end
+-- Does the number tell the level? Then no line needs to repeat it.
+function T.LevelShown(tooltip) return T.Number(tooltip) ~= nil and (T.Poster() or not T.WantsPercent()) end
 
 -- Colour and number from Blizzard's tooltip data where they are plain; secret or missing: none.
 local function itemInfo(data)
@@ -216,10 +230,9 @@ local function unitColor(unit)
     local r, g, b = UnitSelectionColor(unit)
     if plain(r) and plain(g) and plain(b) then return r, g, b end
 end
--- The unit's level as text ("??" for a skull); empty while the health in per cent stands there.
+-- The unit's level as text ("??" for a skull); empty where the health in per cent takes its place.
 local function unitNumber(unit)
-    local info = ns.Config:Get("tipinfo")
-    if info and info.healthText then return "" end
+    if T.WantsPercent() and not T.Poster() then return "" end
     if type(UnitLevel) ~= "function" then return end
     local level = UnitLevel(unit)
     if not plain(level) or type(level) ~= "number" then return end
@@ -283,9 +296,10 @@ end
 -- Blizzard empties a tooltip: the head line goes, the next data bring it back.
 local function clear(tooltip)
     if not usable(tooltip) then return end
+    T.PosterUnline(tooltip)
     local h = heads[tooltip]
     if h and h.shown and T.Poster() then
-        -- The flag waits for the new lines, else it would blink at every refill.
+        -- The edge waits for the new lines, else it would blink at every refill.
         T.PosterClear(tooltip, h)
         fitLater(tooltip)
     elseif h then

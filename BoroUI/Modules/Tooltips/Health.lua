@@ -1,6 +1,6 @@
 local _, ns = ...
 
--- Health in per cent at a unit tooltip: as the gold number of the skin's head line, else under
+-- Health in per cent at a unit tooltip: at the skin's head line (as or beside its number), else under
 -- the tooltip. UnitHealth is secret (hidden from addons in combat): nothing is computed.
 local Tips = ns.Tips
 local plain = ns.IsPlain
@@ -23,7 +23,7 @@ end
 local function place(tooltip)
     -- The head line's number (the skin kept room for it beside the name).
     local skin = ns.TooltipSkin
-    local num = skin and skin.Number and skin.Number(tooltip)
+    local num = skin and skin.Percent and skin.Percent(tooltip)
     if num then
         if holder then holder:Hide() end
         label = num
