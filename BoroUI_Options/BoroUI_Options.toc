@@ -68,6 +68,7 @@ Modules\Options\GeneralPage.lua
 Modules\Options\LookPreview.lua
 Modules\Options\LookPage.lua
 Modules\Options\ProfileBackups.lua
+Modules\Options\ProfileTiles.lua
 Modules\Options\ProfilesPage.lua
 Modules\Options\ToolsPage.lua
 Modules\Options\AurasPage.lua
@@ -99,6 +100,7 @@ Modules\Options\EditBar.lua
 Modules\Options\EditBarMore.lua
 Modules\Welcome\StartProfile.lua
 Modules\Welcome\StartHealer.lua
+Modules\Welcome\StartRoles.lua
 Modules\Welcome\StartPoster.lua
 Modules\Welcome\StartPoster2.lua
 Modules\Welcome\Welcome.lua

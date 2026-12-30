@@ -87,6 +87,7 @@ ns.StartProfile.healer.data = {
                 target = { side = "above" },
             },
         },
+        allScale = 1,  -- the places below were made for this size
         classPowerPos = "above",
         colorMode = "class",
         fixedColor = "dark",
@@ -566,20 +567,23 @@ ns.StartProfile.healer.data = {
 
 -- Where the owner moved things: { point, relPoint, x, y, fy }, the element's point at UIParent's
 -- relPoint; fy adds that share of the screen height to y. Measured on a screen of 2842 x 1184 units.
+-- narrow = { x, y }: the same on a 16:9 screen, where another part would be in the way.
 local ROW = 0.117
 ns.StartProfile.healer.places = {
     Unit_player = { "CENTER", "CENTER", -596, 100, fy = ROW },
     Unit_target = { "CENTER", "CENTER", -364, 100, fy = ROW },
     Unit_tot = { "CENTER", "CENTER", -212, 100, fy = ROW },
-    Unit_focus = { "CENTER", "CENTER", -364, 162, fy = ROW },
-    Unit_party = { "CENTER", "CENTER", -364, 64, fy = ROW },
+    Unit_focus = { "CENTER", "CENTER", -364, 166, fy = ROW },
+    Unit_party = { "CENTER", "CENTER", -364, 60, fy = ROW },
     Unit_raid20 = { "CENTER", "CENTER", -480, -195, fy = ROW },
     Unit_raid30 = { "CENTER", "CENTER", -480, -155, fy = ROW },
     Unit_boss = { "CENTER", "RIGHT", -679, 101 },
     RaidControl = { "CENTER", "TOP", -754, -13 },
-    XPBar = { "CENTER", "TOP", -83, -12 },
+    XPBar = { "CENTER", "TOP", -83, -12, narrow = { 0, -12 } },
+    Unit_pet = { "CENTER", "CENTER", -804, 100, fy = ROW },
+    Holder_micromenu = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 434 },  -- above the minimap
     PlayerAuras_buffs = { "CENTER", "TOPLEFT", 225, -60 },
-    PlayerAuras_debuffs = { "CENTER", "TOPLEFT", 185, -172 },
+    PlayerAuras_debuffs = { "CENTER", "TOPLEFT", 185, -179 },
     QuestTracker = { "TOP", "TOPRIGHT", -163, -5 },
     -- The minimap is drawn at 1.1 times its size; its place counts in its own units.
     Minimap = { "CENTER", "BOTTOMRIGHT", -171, 203 },

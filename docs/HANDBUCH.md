@@ -60,9 +60,9 @@ Es gibt weitere Befehle zur Fehlersuche (`/boro tray`, `/boro auras`, `/boro per
 
 ## Erste Schritte
 
-Beim ersten Einloggen mit einem Charakter erscheint nach kurzer Zeit das **Willkommensfenster** (außer du bist im Kampf). Dort wählst du ein **Basisprofil**: Heiler, Schaden oder Tank. Ein Profil ist ein gespeicherter Satz aller Einstellungen und Plätze. Du kannst auch „Aktuelles Profil behalten“ oder „Später“ wählen. Nach der Wahl lädt die Oberfläche neu.
+Beim ersten Einloggen mit einem Charakter erscheint nach kurzer Zeit das **Willkommensfenster** (außer du bist im Kampf). Dort wählst du eines von neun **Basisprofilen**: Tank, Schaden oder Heiler, jeweils in drei Designs. Deine Rolle ist schon markiert, ein Bild zeigt, was wo steht. Ein Profil ist ein gespeicherter Satz aller Einstellungen und Plätze. Du kannst auch „Aktuelles Profil behalten“ oder „Später“ wählen. Nach der Wahl lädt die Oberfläche neu.
 
-Unter **Profile** findest du außerdem **Plakat 1** und **Plakat 2**, siehe [Profile](#profile-und-basisprofile).
+Dieselben neun Kacheln findest du später unter **Profile**, siehe [Profile](#profile-und-basisprofile).
 
 ## Das Einstellungsfenster
 
@@ -202,7 +202,7 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 - Balkenfarbe, Symbole, eigene Zeile hervorheben, Farbe der Namen und Zahlen.
 - **Zeilen-Designer …** (Row designer): Name, Wert, Symbol und Balken mit der Maus anordnen, getrennt für Meter und Aufschlüsselung (die Zauber eines Spielers). „Nur Vorname“ (First name only) kürzt die Namen.
 - Vorlagen „Streifen“, „Schmal“ und „Details“.
-- Im Zeilen-Designer: „Neben dem Balken“ (Beside the bar) stellt die Zahl neben den Balken; ohne Haken steht sie im Balken. Die Vorlage „Plakat 1“ nimmt die Klinge, „Plakat 2“ die Feine Linie.
+- Im Zeilen-Designer: „Neben dem Balken“ (Beside the bar) stellt die Zahl neben den Balken; ohne Haken steht sie im Balken. Die Basisprofile „BoroLite“ nehmen die Klinge, „BoroStyle“ die Feine Linie.
 - Fenster 2 und 3 an das Fenster davor koppeln.
 - Zeigen: immer, im Kampf, in Gruppe, oder abdunkeln.
 - Dazu Einstellungen für die Addons **Details!** (gleicher Stil, zwei gekoppelte Fenster).
@@ -267,7 +267,7 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 ![Drei Looks der Minimap](handbuch/bilder/minimap.png)
 *Eckig mit Kopfleiste, Rund: Schlicht, Schräg: Plakat.*
 
-**Gut zu wissen:** Das Spiel zeichnet Questgebiete über das ganze Kartenviereck. Auf der schrägen Karte schaltet BoroUI die Flächen ab, und die Plakat-Vorlagen nehmen darum eine rechteckige Karte. Mit anderen Minimap-Addons (z. B. SexyMap) hält sich BoroUI zurück.
+**Gut zu wissen:** Das Spiel zeichnet Questgebiete über das ganze Kartenviereck. Auf der schrägen Karte schaltet BoroUI die Flächen ab, und die Basisprofile BoroLite und BoroStyle nehmen darum eine rechteckige Karte. Mit anderen Minimap-Addons (z. B. SexyMap) hält sich BoroUI zurück.
 
 <sub>**Für Claude:** `BoroUI/Modules/Minimap/` (`Minimap.lua`, `Look.lua` mit `PRESETS`, `Slant.lua`, `Fields.lua`, `FieldData.lua`, `FieldMore.lua`, `Tray.lua`, `Takeover.lua`), Seite `BoroUI_Options/Modules/Minimap/`. Config `minimap` (`shape`, `takeover`, `mapSize`, `head`, `slantWide`, `tray`).</sub>
 
@@ -439,30 +439,37 @@ Dazu der **Ruhemodus** (Rest mode): Außerhalb des Kampfes werden BoroUIs Teile 
 - **Wechseln und kopieren** (Switch and copy).
 - **Profil je Spezialisierung:** Beim Wechsel bietet BoroUI das passende Profil an.
 - **Import und Export** (Import and export): ein Profil als Text (beginnt mit `BORO1:`) weitergeben oder einfügen.
-- **Basisprofile** (Base profiles): **Tank**, **Schaden**, **Heiler**, **Plakat 1**, **Plakat 2**.
+- **Basisprofile** (Base profiles): drei Reihen (Standard, BoroLite, BoroStyle) mit je drei Kacheln (Tank, Schaden, Heiler). „In Gebrauch“ steht auf deinem jetzigen, „Deine Rolle“ in der Spalte deiner Rolle.
 
-| Basisprofil | Für wen |
+Es gibt neun: drei Rollen mal drei Designs. Die **Rolle** bestimmt Aufbau und Inhalt, das **Design** das Aussehen.
+
+| Design | Tank | Schaden | Heiler |
+|---|---|---|---|
+| **Standard:** schlichte, schlanke Fenster | „Tank“ | „Schaden“ | „Heiler“ |
+| **BoroLite:** große Zahlen neben kräftigen schrägen Balken (hieß früher Plakat 1) | „BoroLite Tank“ | „BoroLite Schaden“ | „BoroLite Heiler“ |
+| **BoroStyle:** sehr große Zahlen über feinen Strichen, große Aktionsknöpfe, dein Meter-Balken in Gold (hieß früher Plakat 2) | „BoroStyle Tank“ | „BoroStyle Schaden“ | „BoroStyle Heiler“ |
+
+| Rolle | Was sie mitbringt |
 |---|---|
-| Tank | Bedrohung an allen Fenstern, alle Debuffs am Ziel, Bossfenster |
-| Schaden | Schlanke Fenster, deine Debuffs am Ziel, Zauberleisten für Ziel und Fokus |
-| Heiler | Spieler und Ziel über der Gruppe, Raid als Raster, entfernbare Debuffs markiert |
-| Plakat 1 | Große Zahlen neben kräftigen schrägen Balken, für breite Bildschirme (Profil heißt „Plakat“) |
-| Plakat 2 | Sehr große Zahlen über feinen Strichen, große Aktionsknöpfe, dein Meter-Balken in Gold |
+| Tank | Bedrohung an allen Fenstern (auch an Ziel und Fokus), alle Debuffs am Ziel, eingehende Heilung, Bossfenster |
+| Schaden | Deine Debuffs am Ziel, Zauberleisten für Ziel und Fokus, Gruppe am Rand |
+| Heiler | Spieler und Ziel links neben der Figur, darunter Gruppe oder Raid als Raster, entfernbare Debuffs markiert, deine HoTs auf der Gruppe |
 
-![Vorlage Plakat 1](handbuch/bilder/vorlage-plakat1.png)
-*Plakat 1 auf einem Bildschirm mit 2560 × 1440. Die Minimap ist rechteckig.*
+![Die neun Basisprofile](handbuch/bilder/basisprofile.png)
+*So sieht jedes Basisprofil auf 2560 × 1440 aus. Dieselben Bilder stehen im Spiel auf den Kacheln, dort gerechnet für deinen Bildschirm.*
 
-![Vorlage Plakat 2](handbuch/bilder/vorlage-plakat2.png)
-*Plakat 2 auf demselben Bildschirm. Der Spielerbalken ist etwa 14 % der Breite.*
+**Bildschirme:** Alle neun rechnen Plätze und Größen beim Wählen aus deinem Bildschirm. Geprüft sind 1920 × 1080, 2560 × 1440, 3840 × 1600 und 3840 × 2160 mit den üblichen UI-Skalierungen (automatisch, 0,64 bis 0,67 und 1,0). Änderst du später Auflösung oder Skalierung, wähle das Basisprofil noch einmal.
 
 **Gut zu wissen:**
-- Die Plakat-Vorlagen legen ein **neues** Profil an. Dein jetziges bleibt.
-- Sie setzen nicht: Platz und Größe von Blizzards Meter, das Einschalten weiterer Leisten in den Spieloptionen, fremde Addons und Spieleinstellungen.
-- Wählst du Tank, Schaden oder Heiler, stellt BoroUI auch Blizzards Damage Meter an (wenn Details! nicht da ist) und gibt Details! und Questie passende Plätze.
-- Auf einem schmaleren Bildschirm schiebt BoroUI Teile der Profile Tank, Schaden und Heiler auseinander. „Für diesen Bildschirm anordnen“ wiederholt das. Die Plakat-Vorlagen rechnen ihre Plätze gleich für deinen Bildschirm; dort setzt der Knopf die Plätze der Vorlage zurück.
-- Beide Plakat-Vorlagen geben auch dem Beutefenster (links neben deinem Fenster) und der Haltbarkeitsfigur (rechts neben den Aktionsleisten) einen festen Platz.
+- BoroLite und BoroStyle legen ein **neues** Profil an. Dein jetziges bleibt. Gibt es das Profil schon, sichert BoroUI es vorher.
+- Ein älteres Profil mit dem Namen „Plakat“ oder „Plakat 2“ bleibt unverändert und gilt als „BoroLite Schaden“ oder „BoroStyle Schaden“.
+- BoroLite und BoroStyle setzen nicht: Platz und Größe von Blizzards Meter, das Einschalten weiterer Leisten in den Spieloptionen, fremde Addons und Spieleinstellungen.
+- Wählst du Tank, Schaden oder Heiler aus der Reihe Standard, stellt BoroUI auch Blizzards Damage Meter an (wenn Details! nicht da ist) und gibt Details! und Questie passende Plätze.
+- Nur auf Bildschirmen, die schmaler sind als 16:9 (z. B. 4:3), schiebt BoroUI Teile der Reihe Standard auseinander. „Für diesen Bildschirm anordnen“ setzt sonst die Plätze des Basisprofils zurück.
+- BoroLite und BoroStyle geben auch dem Beutefenster und der Haltbarkeitsfigur einen festen Platz.
+- Chat und Damage Meter gehören Blizzard: ihre Größe rechnet BoroUI nicht um.
 
-<sub>**Für Claude:** `BoroUI_Options/Modules/Welcome/` (`Welcome.lua` mit `W.PRESETS`, `StartProfile.lua`, `StartHealer.lua`, `StartPoster.lua`, `StartPoster2.lua`), `BoroUI/Core/Profiles.lua`, `Backups.lua`, `MoverFit.lua`; Seiten `ProfilesPage.lua`, `ProfileBackups.lua`. Gespeichert in `BorometerDB`.</sub>
+<sub>**Für Claude:** `BoroUI_Options/Modules/Welcome/` (`Welcome.lua` mit `W.PRESETS`, `StartProfile.lua`, `StartHealer.lua`, `StartPoster.lua` = BoroLite, `StartPoster2.lua` = BoroStyle, `StartRoles.lua` = Rollen und Bildschirmgröße), Kacheln `Modules/Options/ProfileTiles.lua`, `BoroUI/Core/Profiles.lua`, `Backups.lua`, `MoverFit.lua`; Seiten `ProfilesPage.lua`, `ProfileBackups.lua`. Gespeichert in `BorometerDB`.</sub>
 
 ### Allgemein
 
@@ -519,10 +526,10 @@ Dazu passend: Zauberleiste, Gruppe, Raid (eigene Kacheln), Meter-Zeilen, schräg
 
 ## Stand und offene Punkte
 
-**Stand: 29.12.2026.** Version 0.1.0 (in Arbeit).
+**Stand: 30.12.2026.** Version 0.1.0 (in Arbeit).
 
 **Noch nicht im Spiel geprüft** (Auswahl, Einzelheiten in `docs/RECHERCHE.md` und `CHANGELOG.md`):
-- Die Plakat-Teile der Stufe 2 und die zuletzt geänderten Plakat-Vorlagen (kleinere Maße, rechteckige Minimap, neue Plätze). Plakat 2 in Gruppe und Einheitenfenstern.
+- Die Plakat-Teile der Stufe 2 und die neun Basisprofile auf den vier Auflösungen. Plakat 2 in Gruppe und Einheitenfenstern.
 - Fensterstil Plakat, Plakat-Tooltip, schräge Aura-Symbole, XP als Linie, schräger Quest-Tracker und Minimap.
 - Die neuen Designer (Einheitenfenster, Zauberleisten, Zeilen), das eigene Beutefenster und das eigene Mikromenü, der neue Talent-Reiter, der Bearbeitungsmodus.
 - Der Kampfbericht: wann Blizzard die Zahlen nach dem Kampf freigibt, Platz in der Gruppe, Namen der Gegner in Instanzen.
