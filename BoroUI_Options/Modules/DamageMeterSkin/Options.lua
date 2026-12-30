@@ -66,9 +66,9 @@ local EDGE = { narrow = 3, wide = 6 }
 local function buildRows(s, f, onChange)
     local UI = ns.UI
     s.section("Zeilen")
-    s.row("Design der Zeilen", UI.SwatchPick(f, "plan", { { "own", "Eigenes" }, { "blade", "Klinge" }, { "line", "Feine Linie" } },
+    s.row("Design der Zeilen", UI.SwatchPick(f, "plan", { { "own", "BoroUI" }, { "blade", "Klinge" }, { "line", "Feine Linie" } },
         function() return DMS.IsPoster() and DMS.PosterForm() or "own" end, DMS.RowDesigner.Preset, function() Options:Refresh() end, UI.PLANS.rows))
-    s.note("Klinge und Feine Linie sind das Design „Plakat“, ohne Kasten. „Klinge“: breite schräge Balken, die Zahl daneben. „Feine Linie“: Name und Zahl groß über einem dünnen Strich, am besten mit der größten Zeilenhöhe in Blizzards Edit Mode (40). „Eigenes“ bringt die Einstellungen von vorher zurück.")
+    s.note("Klinge und Feine Linie sind das Design „Plakat“, ohne Kasten. „Klinge“: breite schräge Balken, die Zahl daneben. „Feine Linie“: Name und Zahl groß über einem dünnen Strich, am besten mit der größten Zeilenhöhe in Blizzards Edit Mode (40). „BoroUI“ bringt die Einstellungen von vorher zurück.")
     s.row("Farbe", UI.Choice(f, { { "class", "Klasse" }, { "amber", "Akzent" }, { "series", "Reihenfarben" } },
         getter("colorMode"), setter("colorMode"), onChange))
     local function barChoices()
@@ -199,19 +199,6 @@ end
 
 local function buildTemplates(s)
     s.section("Vorlage")
-    for _, t in ipairs({
-        { "strip", "Vorlage „Streifen“ anwenden",
-            "Runde Symbole, Name und Zahl über einem schmalen Balken, das Fenster ohne Karte; der Kopf behält seine Einstellungen" },
-        { "lean", "Vorlage „Schmal“ anwenden",
-            "Kein Kopfblock, gedämpfte Balken mit Farbkante, goldene Zahlen, durchsichtig" },
-        { "details", "Vorlage „Details“ anwenden",
-            "Wie BoroUIs Vorgabe für Details: ohne Symbole, flache Balken, durchsichtig, Kopf und Schriften wie in Details" },
-    }) do
-        s.action(t[2], 240, t[3], function()
-            DMS.RowDesigner.Preset(t[1])
-            Options:Refresh()
-        end)
-    end
     s.fine()
     local reset
     reset = s.action("Alle Meter-Einstellungen zurücksetzen", 280, "Noch einmal klicken; Farben, Zeilen, Kopf und Fenster auf BoroUIs Vorgabe",
@@ -296,7 +283,7 @@ local function buildWindow(s, f, onChange)
 
     s.only(ALL)
     s.section("Aufschlüsselung")
-    s.needs(function() return cfg().bdBg ~= "clear" end, "Design der Zeilen: Eigenes")
+    s.needs(function() return cfg().bdBg ~= "clear" end, "Design der Zeilen: BoroUI")
     s.row("Deckkraft", UI.Stepper(f, getter("breakdownAlpha"), setter("breakdownAlpha"), 0.3, 1, 0.05, pct, onChange))
     s.note("Die Zauber eines Spielers neben dem Meter")
     s.needs(nil)

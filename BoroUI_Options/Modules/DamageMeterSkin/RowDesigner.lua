@@ -152,40 +152,16 @@ local function dropText(key, b)
     return true
 end
 
--- Templates: "Streifen", "Details" and "Schmal"; the design "Plakat", its forms ("blade", "line") and
--- the way back from it ("own").
+-- The design "Plakat", its forms ("blade", "line") and the way back from it ("own").
 function D.Preset(which)
-    if not ({ details = 1, lean = 1, strip = 1, poster = 1, blade = 1, line = 1, own = 1 })[which] then return end
+    if not ({ poster = 1, blade = 1, line = 1, own = 1 })[which] then return end
     view = "row"
-    local form = which == "poster" and DMS.PosterForm() or (which == "blade" or which == "line") and which
+    local form = which == "poster" and DMS.PosterForm() or which ~= "own" and which
     DMS.SetPoster(form and true or false)
     if form then DMS.SetPosterForm(form) end
-    if form or which == "own" then
-        resetHistory()
-        DMS.ApplyAll()
-        if open() then draw() end
-        return
-    end
-    if which == "details" then
-        ns.MeterDetailsLook.Apply()
-        return apply()
-    end
-    local o = cfg()
-    if which == "lean" then
-        DMS.ApplyLean()
-    else
-        o.row = o.row or {}
-        local r = o.row
-        r.on = true
-        r.icon = { show = true, side = "left", size = 0 }
-        r.bar = { mode = "bottom", h = 10, gap = 6 }
-        r.name = { point = "TOPLEFT", x = 1, y = -1, fromBar = true }
-        r.value = { point = "TOPRIGHT", x = -1, y = -1, fromBar = true }
-        o.iconStyle, o.chrome, o.edge, o.sheen = "round", "bare", false, true
-        o.laneColor, o.laneAlpha, o.textEdge, o.barRound = "pitch", 0.85, "shadow", true
-    end
-    apply()
+    resetHistory()
     DMS.ApplyAll()
+    if open() then draw() end
 end
 
 -- Drawing ------------------------------------------------------------------------------------------
@@ -346,12 +322,8 @@ local function build()
             yMin = -40, yMax = 40, onChange = function() change() end } })
     win = bench.win
     D.win, D.canvas, D.bench = win, bench.canvas, bench
-    local strip = UI.Button(win, "Vorlage „Streifen“", 130, function() D.Preset("strip") end)
-    strip:SetPoint("RIGHT", bench.undo, "LEFT", -10, 0)
-    local details = UI.Button(win, "Vorlage „Details“", 130, function() D.Preset("details") end)
-    details:SetPoint("RIGHT", strip, "LEFT", -6, 0)
     local poster = UI.Button(win, "Design „Plakat“", 120, function() D.Preset("poster") end)
-    poster:SetPoint("RIGHT", details, "LEFT", -6, 0)
+    poster:SetPoint("RIGHT", bench.undo, "LEFT", -10, 0)
 
     for v, stage in pairs(S.Build(bench.canvas, bench.mid)) do
         for i, key in ipairs({ "bar", "icon", "value", "name" }) do

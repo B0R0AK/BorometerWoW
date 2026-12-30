@@ -401,8 +401,8 @@ test("meter: a profile takes the look 'Schmal' once; the template sets it again 
     m.fill, m.valueColor = 0.8, "white"
     ns:GetModule("DamageMeterSkin"):OnEnable()
     assert(m.fill == 0.8 and m.valueColor == "white", "not applied twice")
-    DMS.RowDesigner.Preset("lean")
-    assert(m.fill == 0.45 and m.valueColor == "gold" and m.showArrow == false, "the template brings it back")
+    DMS.ApplyLean()
+    assert(m.fill == 0.45 and m.valueColor == "gold" and m.showArrow == false, "the look can be laid again")
 end)
 
 meterBefore()
@@ -4477,18 +4477,11 @@ end)
 test("Damage Meter: templates stand once, Blizzard's values only in their own area, idle rows are dimmed", function()
     local St, P = ns.Settings, ns.MeterOptions
     local f = pageCheck("meter", P, "1", { "Blizzard's layout" })
-    -- Each template has one button, all in the first area.
-    local count = {}
+    -- The three old templates are gone (owner, 30.12.2026): no button names them.
     for _, it in ipairs(f.items) do
         local text = it.obj.label and it.obj.label.GetText and it.obj.label:GetText()
-        for _, name in ipairs({ "Streifen", "Schmal", "Details" }) do
-            if text == ns.L("Vorlage „" .. name .. "“ anwenden") then
-                count[name] = (count[name] or 0) + 1
-                assert(it.sec.key == "Vorlage", name .. " in its section")
-            end
-        end
+        assert(not (type(text) == "string" and text:find("Vorlage „")), "no template button")
     end
-    assert(count.Streifen == 1 and count.Schmal == 1 and count.Details == 1, "every template once")
     -- All of Blizzard's controls and the switch lie in the area "blizzard".
     local areaOf = {}
     for _, it in ipairs(f.items) do areaOf[it.obj] = it.sec and it.sec.key end
@@ -11664,7 +11657,13 @@ test("meter template Streifen: round icons, texts over a slim bar, window withou
     entry:SetSize(220, 30)
     DMS._hooked[entry] = nil
     DMS.SkinEntry(entry)
-    DMS.RowDesigner.Preset("strip")
+    -- The strip look of the standard base profiles, set by hand: its template button is gone.
+    m.row.on, m.row.icon = true, { show = true, side = "left", size = 0 }
+    m.row.bar, m.row.name = { mode = "bottom", h = 10, gap = 6 }, { point = "TOPLEFT", x = 1, y = -1, fromBar = true }
+    m.row.value = { point = "TOPRIGHT", x = -1, y = -1, fromBar = true }
+    m.iconStyle, m.chrome, m.edge, m.sheen = "round", "bare", false, true
+    m.laneColor, m.laneAlpha, m.textEdge, m.barRound = "pitch", 0.85, "shadow", true
+    DMS.ApplyAll()
     assert(m.row.on and m.row.bar.mode == "bottom" and m.iconStyle == "round" and m.chrome == "bare", "template set")
     local d = DMS._deco[entry]
     assert(d.round and d.round.on and entry.Icon.Icon.masks[d.round.mask], "icon cut round")
@@ -11707,7 +11706,7 @@ test("meter template Details: the look of BoroUI's Details standard on click, st
     local print0, set0, locked0 = ns.Debug.Print, BL.Set, BL.Locked
     ns.Debug.Print = function(...) lines[#lines + 1] = table.concat({ ... }, " ") end
     BL.Set = function(key, v) sets[key] = v return true end
-    DMS.RowDesigner.Preset("details")
+    ns.MeterDetailsLook.Apply() DMS.ApplyAll()
     assert(next(sets) == nil and lines[#lines]:find("Edit Mode") and lines[#lines]:find("30"), "locked: says what to set")
     local v = ns.MeterDetailsLook.Values().meter
     for k, val in pairs(v) do
@@ -11729,20 +11728,14 @@ test("meter template Details: the look of BoroUI's Details standard on click, st
     assert(math.abs(mixed[1] - (0.58 + C.comb[1] * 0.42)) < 1e-6, "Details' overlay share")
     -- Unlocked: Blizzard's row height and spacing go into its layout.
     BL.Locked = function() return nil end
-    DMS.RowDesigner.Preset("details")
+    ns.MeterDetailsLook.Apply()
     assert(sets.barHeight == 30 and sets.padding == 4, "row height 30 and spacing 4 into Blizzard's layout")
     ns.Debug.Print, BL.Set, BL.Locked = print0, set0, locked0
-    -- The page's button does the same.
-    local f = ns.MeterOptions:Frame()
-    local button
-    for _, it in ipairs(f.items) do
-        if it.obj.label and it.obj.label.GetText and it.obj.label:GetText() == ns.L("Vorlage „Details“ anwenden") then button = it.obj end
+    -- The page offers no template buttons any more: only the designs "BoroUI" and "Klinge" (with its forms).
+    for _, it in ipairs(ns.MeterOptions:Frame().items) do
+        local t = it.obj.label and it.obj.label.GetText and it.obj.label:GetText()
+        assert(not (type(t) == "string" and t:find("Vorlage „")), "no template button")
     end
-    assert(button, "button on the page")
-    wipe(m)
-    for k, val in pairs(saved) do m[k] = val end
-    button.scripts.OnClick(button)
-    assert(m.row.on and m.cardAlpha == 0 and m.fill == 0.58, "the button applies the template")
     wipe(m)
     for k, val in pairs(saved) do m[k] = val end
     entry.Icon = nil
@@ -40880,10 +40873,8 @@ do
             DMS.RowDesigner.Preset("poster")
             DMS.RowDesigner.Preset("own")
             same(before, m, "meter")
-            -- Another template leaves the design first.
-            DMS.RowDesigner.Preset("poster")
             DMS.RowDesigner.Preset("lean")
-            assert(not DMS.IsPoster() and not m.barCut and not m.row.value.beside and m.nameSize == 11.5, "a template on the own settings")
+            same(before, m, "meter")  -- the old templates are gone: nothing happens
         end)
     end)
 

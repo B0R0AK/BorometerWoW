@@ -195,20 +195,19 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 **Wo du es einstellst:** Damage Meter.
 
 **Die wichtigsten Einstellungen:**
-- **Design der Zeilen** (Row design): „Eigenes“ (Your own), „Klinge“ (Blade) oder „Feine Linie“ (Fine line). Die letzten zwei sind das Design „Plakat“; bei ihnen gibt es „Eigene Zeile in Gold“.
+- **Design der Zeilen** (Row design): „BoroUI“, „Klinge“ (Blade) oder „Feine Linie“ (Fine line). Die letzten zwei sind das Design „Plakat“; bei ihnen gibt es „Eigene Zeile in Gold“.
   - **Klinge:** breite schräge Balken, der Name darauf, die Zahl daneben.
   - **Feine Linie:** Name und Zahl groß, darunter ein dünner schräger Strich. Vor der großen Zahl steht klein die zweite, zum Beispiel der Schaden pro Sekunde. Stell dafür die Zeilenhöhe in Blizzards Edit Mode auf 40, das ist die größte. In niedrigen Zeilen wird die Schrift kleiner.
 - **Aufschlüsselung** (die Zauber eines Spielers, Klick auf eine Zeile): Bei Klinge und Feine Linie hat sie keinen Kasten. Oben stehen Name, Art, Kampfdauer und Summe, darunter je Zauber ein schräges Symbol, Name, Anteil und Zahl.
 - Balkenfarbe, Symbole, eigene Zeile hervorheben, Farbe der Namen und Zahlen.
 - **Zeilen-Designer …** (Row designer): Name, Wert, Symbol und Balken mit der Maus anordnen, getrennt für Meter und Aufschlüsselung (die Zauber eines Spielers). „Nur Vorname“ (First name only) kürzt die Namen.
-- Vorlagen „Streifen“, „Schmal“ und „Details“.
 - Im Zeilen-Designer: „Neben dem Balken“ (Beside the bar) stellt die Zahl neben den Balken; ohne Haken steht sie im Balken. Die Vorlage „Plakat 1“ nimmt die Klinge, „Plakat 2“ die Feine Linie.
 - Fenster 2 und 3 an das Fenster davor koppeln.
 - Zeigen: immer, im Kampf, in Gruppe, oder abdunkeln.
 - Dazu Einstellungen für die Addons **Details!** (gleicher Stil, zwei gekoppelte Fenster).
 
 ![Meter-Zeilen in drei Designs und die Aufschlüsselung](handbuch/bilder/meter-zeilen.png)
-*Oben „Eigenes“ und „Klinge“, unten „Feine Linie“ und die Aufschlüsselung.*
+*Oben „BoroUI“ und „Klinge“, unten „Feine Linie“ und die Aufschlüsselung.*
 
 **Gut zu wissen:**
 - Zeilenhöhe, Zeilenzahl, Fenstergröße und Zahlenformat stellst du in Blizzards Edit Mode ein.
