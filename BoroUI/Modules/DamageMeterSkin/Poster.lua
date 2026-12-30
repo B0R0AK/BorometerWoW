@@ -6,6 +6,12 @@ local _, ns = ...
 local DMS, Theme = ns.DamageMeterSkin, ns.Theme
 local function cfg() return ns.Config:Get("meter") end
 
+-- A fine-line row: name and number large, under them a slanted line over the whole width.
+local function fineLine(icon)
+    return { on = true, line = true, icon = icon, bar = { mode = "bottom", h = 7, gap = 9 },
+        name = { point = "BOTTOMLEFT", x = 1, y = 8, fromBar = true }, value = { point = "BOTTOMRIGHT", x = -3, y = 8, fromBar = true } }
+end
+
 DMS.POSTER = {
     barCut = true, barTexture = "flat", barRound = false, sheen = false, edge = false, edgeWidth = 3, self = "edge",
     fill = 0.62, lightCap = 0.42, laneColor = "pitch", laneAlpha = 0.6,
@@ -18,24 +24,56 @@ DMS.POSTER = {
     row = { on = true, icon = { show = false, side = "left", size = 0 }, bar = { mode = "full", h = 10, gap = 4 },
         name = { point = "LEFT", x = 3, y = 0, fromBar = true }, value = { point = "RIGHT", x = -2, y = 0, fromBar = true, beside = true },
         iconSet = "spec", nameMode = "full" },
-    spellRow = { on = true, icon = { show = true, side = "left", size = 0 }, bar = { mode = "full", h = 10, gap = 4 },
-        name = { point = "LEFT", x = 3, y = 0, fromBar = true }, value = { point = "RIGHT", x = -2, y = 0, fromBar = true, beside = true } },
-    bdBg = "pitch", breakdownAlpha = 0.8, bdBorder = "hair", bdShadow = false,
 }
+-- The breakdown is the same in both forms: a head, no box, fine lines.
+DMS.POSTER_SPELLS = {
+    spellRow = fineLine({ show = true, side = "left", size = 0, slant = true }),
+    -- breakdownAlpha does nothing without a box; older profiles have theirs in `before`.
+    bdHead = true, bdBg = "clear", breakdownAlpha = 0.8, bdBorder = "none", bdShadow = false,
+    bdColorMode = "bronze", bdNameSize = 20, bdValueSize = 26,
+}
+for k, v in pairs(DMS.POSTER_SPELLS) do DMS.POSTER[k] = v end
+-- What the form "Feine Linie" has different from the blade.
+DMS.POSTER_LINE = {
+    nameSize = 21, valueSize = 28, fill = 0.9, lightCap = 0.6, laneAlpha = 0.85,
+    row = fineLine({ show = false, side = "left", size = 0 }),
+}
+
+-- Lays `values` over the settings o and keeps what they replace in o[store], or puts it back.
+local function lay(o, store, values, on)
+    local kept = o[store] or {}
+    for k, v in pairs(values) do
+        if on then kept[k], o[k] = ns.Copy(o[k]), ns.Copy(v) else o[k] = kept[k] end
+    end
+    o[store] = on and kept or nil
+    -- What the texts and symbols say stays the player's choice.
+    if on and kept.row then o.row.iconSet, o.row.nameMode = kept.row.iconSet, kept.row.nameMode end
+end
 
 -- Choosing the design keeps the settings it replaces (`before`); leaving it puts them back.
 function DMS.IsPoster() return cfg().before ~= nil end
+-- The form of its rows: "blade" (also without the setting) or "line".
+function DMS.PosterForm() return cfg().posterForm or "blade" end
 -- o: other meter settings than those in use (base profile "Plakat").
 function DMS.SetPoster(on, o)
     o = o or cfg()
     if on == (o.before ~= nil) then return end
-    local before = o.before or {}
-    for k, v in pairs(DMS.POSTER) do
-        if on then before[k], o[k] = ns.Copy(o[k]), ns.Copy(v) else o[k] = before[k] end
+    if not on then DMS.SetPosterForm("blade", o) end
+    lay(o, "before", DMS.POSTER, on)
+    o.posterForm = on and "blade" or nil
+end
+function DMS.SetPosterForm(form, o)
+    o = o or cfg()
+    if not o.before then return end
+    -- Chosen before the breakdown had its own look: it comes with this click.
+    if not o.posterForm then
+        for k, v in pairs(DMS.POSTER_SPELLS) do
+            if o.before[k] == nil then o.before[k] = ns.Copy(o[k]) end
+            o[k] = ns.Copy(v)
+        end
     end
-    o.before = on and before or nil
-    -- What the texts and symbols say stays the player's choice.
-    if on and before.row then o.row.iconSet, o.row.nameMode = before.row.iconSet, before.row.nameMode end
+    if (form == "line") ~= (o.posterForm == "line") then lay(o, "beforeLine", DMS.POSTER_LINE, form == "line") end
+    o.posterForm = form
 end
 
 -- Whether a row is cut: only in BoroUI's own row layout, which knows the bar's height.
@@ -52,6 +90,10 @@ function DMS.RowLean(r, h) return ns.OwnFramesModule.Slant.Lean(DMS.BarHeight(r,
 
 -- The largest font size a cut row `h` high can show; a row clips what is taller. With its brackets a
 -- line of the title font is as high as its size; 3 is for the outline. The game multiplies by `scale`.
+-- In a fine-line row the texts have the room above the line.
+function DMS.TextRoom(r, h)
+    return r.line and r.bar.mode ~= "full" and h - DMS.BarHeight(r, h) - 1 or h
+end
 function DMS.FitSize(h, scale) return math.max(6, math.floor((h - 3) / 1.03 / scale)) end
 
 -- Room for the number beside the bar. The real one may be secret, so a made-up one is measured, in

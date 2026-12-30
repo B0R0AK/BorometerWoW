@@ -1746,3 +1746,21 @@ Gelesen in der Fassung 879, die der Eigentümer geschickt hat; nichts davon lieg
 4. Taschenplätze ein- und ausschalten: Die Ablage kommt und geht mit ihnen, auch im Kampf umgeschaltet.
 5. Plakat (nach dem Neuladen): Fahne endet hinter dem Namen und vor den Knöpfen rechts; Kategorienamen in Großbuchstaben werden nicht abgeschnitten; Linie folgt dem gewählten Reiter; leere Plätze sind zu erkennen; Qualitätsstrich sichtbar.
 6. Im Kampf Taschen öffnen, Gegenstände benutzen und ziehen: kein „Aktion blockiert“.
+
+## Damage Meter: „Feine Linie“ und Aufschlüsselung „Plakat“ (30.12.2026): belegt und im Spiel prüfen
+Belegt im Forever-Quelltext:
+- `DamageMeterEntry.lua`: Blizzard setzt die Zahl zu einem Text zusammen (`GetEntryValueText`), die Zeile behält aber `value`, `valuePerSecond` und `sessionTotalValue` einzeln. Den Anteil rechnet Blizzard selbst; einen gelieferten gibt es nicht. `DamageMeterSessionWindow.lua` ruft beim Einrichten einer Zeile erst `Init`, dann `SetNumberDisplayType`, beide schreiben den Text.
+- `DamageMeterDocumentation.lua`: Zauber eines Kampfs haben kein Feld für die Schule. `GetSessionDurationSeconds` und die Dauer in `GetAvailableCombatSessions` sind nicht geheim, Name und Beträge im Kampf schon.
+- `DamageMeterSourceWindow.lua`: `sourceName` und `totalAmount` setzt der Klick auf eine Zeile, `Refresh` füllt die Liste. Das Fenster hängt mit zwei Ankern am Meter, seine Liste oben an `Background`.
+- `EditModeSettingDisplayInfo.lua`: Balkenhöhe 15 bis 40.
+
+### Offen / im Spiel prüfen
+Annahmen: (1) Das Verschieben von `Background` aus Addon-Code taintet Blizzards Liste nicht, wenn danach nichts gemessen wird. (2) `AbbreviateLargeNumbers` nimmt aus Addon-Code geheime Zahlen.
+1. Taint: `/console taintLog 1`, „Feine Linie“, mehrere Kämpfe, Aufschlüsselung im Kampf öffnen, anheften, scrollen, Fenstergröße ziehen, Edit Mode auf und zu: kein „tainted by 'BoroUI'“ aus `Blizzard_DamageMeter` oder `ScrollBox`.
+2. Feine Linie bei Zeilenhöhe 24, 32 und 40 und Textgröße 80 bis 150 %: Strich sauber schräg, kein Text angeschnitten, kleine Zahl links neben der großen, langer Name endet davor.
+3. Zahlen im Kampf und danach, Formate Minimal, Kompakt, Vollständig; Listen Schaden, DPS, Unterbrechungen, Tode; kein Flackern zwischen Blizzards Text und den zwei Zahlen.
+4. Eigene Zeile in Gold: Name hell, auch die angeheftete Zeile unten.
+5. Aufschlüsselung: Name, Art, Dauer und Summe im Kampf und danach, laufender, letzter und gesamter Kampf; Summe frei vom Schließen-Knopf; ohne Kasten auf hellem Boden lesbar; erste Zauberzeile nicht unter dem Kopf, letzte erreichbar.
+6. Anteil: im Kampf in Blizzards Text, nach dem Kampf klein vor der Zahl, sobald Blizzard die Liste auffrischt.
+7. Schräge Symbole der Zauber: nicht verzerrt, links nicht abgeschnitten.
+8. Zwischen „Eigenes“, „Klinge“ und „Feine Linie“ wechseln, auch bei offener Aufschlüsselung und im Kampf: keine Reste; altes Plakat-Profil erst nach einem Klick verändert.

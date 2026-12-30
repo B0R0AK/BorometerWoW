@@ -242,7 +242,7 @@ function S.Paint(win, view, ghost, dragging, count)
     win:Show()
     local h, w, scale = dims(view)
     local gap = layoutValue("padding") or 4
-    local x, y = bd and BD or LEFT, bd and -BD or -HEAD - 2
+    local x, y = bd and BD or LEFT, bd and -BD - (DMS.Config().bdHead and DMS.BD_HEAD or 0) or -HEAD - 2
     local W, H = w + x + (bd and BD or RIGHT), -y + count * h + (count - 1) * gap + (bd and BD or 6)
     win:SetSize(W, H)
     if not bd then win.MinimizeContainer.Background:SetAlpha((layoutValue("background") or 80) / 100) end
@@ -259,12 +259,14 @@ function S.Paint(win, view, ghost, dragging, count)
         e:SetClipsChildren(not dragging)
         e.index = i
         e.numberDisplayType = layoutValue("numbers") or 1
+        e.value, e.valuePerSecond, e.sessionTotalValue = amounts[i], amounts[i] / SECONDS, total
         e.Icon:SetShown(bd or layoutValue("specIcon") ~= false)
         identity(e, i, view, class)
         local bar = e.StatusBar
         bar:SetMinMaxValues(0, amounts[1])
         bar:SetValue(amounts[i])
         bar.Value:SetText(valueText(amounts[i], S.state == "one" and 1 or amounts[i] / total))
+        DMS.SplitValue(e)
         for _, fs in ipairs({ bar.Name, bar.Value }) do
             if fs.SetTextScale then fs:SetTextScale(scale) end
         end
@@ -276,6 +278,11 @@ function S.Paint(win, view, ghost, dragging, count)
         DMS.PaintRow(e)
         local part = ghost == "icon" and e.Icon or ghost == "name" and bar.Name or ghost == "value" and bar.Value
         if part then part:SetAlpha(0.4) end
+    end
+    if bd then
+        win.sourceName, win.totalAmount = NAMES[OWN]:match("^[^-]+"), total
+        win.damageMeterType = Enum.DamageMeterType and Enum.DamageMeterType.DamageDone
+        DMS.FillHead(win)
     end
     return win, W, H
 end

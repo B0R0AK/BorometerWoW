@@ -444,12 +444,12 @@ end)
 test("dmskin: pooled rows are hooked once, secrets pass untouched", function()
     local row = dmWin.rows[1]
     for _ = 1, 3 do dmWin:InitEntry(row, secretSource()) end
-    -- UpdateStyle, SetBarHeight, SetStatusBarColor, Init: four hooks, once, however often the row is reused.
-    assert(hookCount[row] == 4, "hooks " .. tostring(hookCount[row]))
+    -- UpdateStyle, SetBarHeight, SetStatusBarColor, Init, SetNumberDisplayType: five hooks, once, however often the row is reused.
+    assert(hookCount[row] == 5, "hooks " .. tostring(hookCount[row]))
     local pooled = newEntry()  -- acquired later from the pool
     dmWin:InitEntry(pooled, secretSource())
     dmWin:InitEntry(pooled, secretSource())
-    assert(hookCount[pooled] == 4)
+    assert(hookCount[pooled] == 5)
     assert(issecretvalue(pooled.StatusBar.value) and issecretvalue(pooled.StatusBar.max))
     assert(issecretvalue(pooled.StatusBar.Name.text))
 end)
@@ -488,7 +488,7 @@ test("dmskin: secondary windows and spell rows created later", function()
     assert(hookCount[win2] == 2)  -- skin + link, once each
     local spell = newEntry(DamageMeterSpellEntryMixin)
     spell:Init(secretSource())
-    assert(DMS._hooked[spell] and hookCount[spell] == 4)
+    assert(DMS._hooked[spell] and hookCount[spell] == 5)
 end)
 
 test("dmskin: a new window whose button sizes are secret is skinned without comparing them", function()
@@ -28382,7 +28382,7 @@ end)
 -- (the test, G.blizzard) runs; widget methods (the stub's metatable) run on the real table.
 do
     local G = { mode = "addon", hooking = false, writes = {}, calls = {} }
-    local READ_ONLY = { UpdateStyle = true, GetNameText = true, EnumerateEntryFrames = true }
+    local READ_ONLY = { UpdateStyle = true, GetNameText = true, GetValueText = true, EnumerateEntryFrames = true }
     local function guarded(real, label)
         local p, cache = {}, {}
         setmetatable(p, {
@@ -42948,6 +42948,281 @@ do
             assert(ns.PanelSkin.TabState(fx.tab1).pill.fill.shown ~= false and BG.Extras[fx.tab1] == nil, "the pill, no line")
             assert(ns.Skin.slotPlates[fx.item] and BG.Extras[fx.item] == nil, "the box")
             assert(bzW(fx.label).normalFont == T:FontObject("hint", "dim"), "the old face")
+        end)
+    end)
+end
+
+-- Meter rows "Feine Linie" and the breakdown of "Plakat" ---------------------------------------------------
+do
+    local DMS, C, T = ns.DamageMeterSkin, ns.Theme.color, ns.Theme
+    local NB = "\194\160"
+    local function masks(t)
+        local n = 0
+        for _ in pairs(t.masks or {}) do n = n + 1 end
+        return n
+    end
+    local function same(a, b, path)
+        if type(a) ~= "table" or type(b) ~= "table" then assert(a == b, path .. ": " .. tostring(a) .. " | " .. tostring(b)) return end
+        for k, v in pairs(a) do same(v, b[k], path .. "." .. tostring(k)) end
+        for k in pairs(b) do assert(a[k] ~= nil, path .. "." .. tostring(k) .. " is new") end
+    end
+    -- Runs with the meter's settings, which come back afterwards.
+    local function meter(fn)
+        local m = ns.Config:Get("meter")
+        local saved = ns.Copy(m)
+        local ok, err = pcall(fn, m)
+        S.inCombat = false
+        wipe(m)
+        for k, v in pairs(saved) do m[k] = v end
+        DMS.ApplyAll()
+        assert(ok, err)
+    end
+    local function point(r, name)
+        for _, p in ipairs(r.points) do if p[1] == name then return p end end
+    end
+    -- What Blizzard's Init stores and writes; secret: as in combat.
+    local function fill(row, s)
+        local v = s.secret and S.secret or function(_, _, n) return n end
+        row.value, row.valuePerSecond = v("amount", "number", s.value), v("perSecond", "number", s.perSecond)
+        row.sessionTotalValue, row.maxValue = v("total", "number", s.total), v("max", "number", s.value)
+        row.numberDisplayType, row.index = s.kind, 1
+        row.showsValuePerSecondAsPrimary, row.suppressValuePerSecond = s.first, s.off
+        row.deathRecapID = s.recap
+        row.StatusBar.Value:SetText("BLIZZARD")
+    end
+
+    test("meter fine line: choosing a form and going back leaves every setting as it was", function()
+        meter(function(m)
+            m.nameSize, m.bdNameSize, m.row.iconSet = 11.5, 13, "class"
+            local before = ns.Copy(m)
+            DMS.RowDesigner.Preset("poster")
+            assert(DMS.PosterForm() == "blade" and m.row.bar.mode == "full" and m.row.value.beside, "the blade first")
+            m.valueSize = 22
+            local blade = ns.Copy(m)
+            DMS.RowDesigner.Preset("line")
+            assert(DMS.PosterForm() == "line" and m.row.bar.mode == "bottom" and m.row.bar.h == 7 and m.row.line and not m.row.value.beside, "fine line")
+            assert(m.row.iconSet == "class" and m.row ~= DMS.POSTER_LINE.row, "its own copy, the symbols stay")
+            DMS.RowDesigner.Preset("line")
+            DMS.RowDesigner.Preset("blade")
+            same(blade, m, "blade")
+            DMS.RowDesigner.Preset("line")
+            DMS.RowDesigner.Preset("own")
+            same(before, m, "own")
+            DMS.SetPosterForm("line")
+            same(before, m, "no form without the design")
+        end)
+    end)
+
+    test("meter fine line: a profile with the older Plakat changes with a click only, and still finds its way back", function()
+        meter(function(m)
+            m.bdNameSize, m.breakdownAlpha = 13, 0.55
+            local own = ns.Copy(m)
+            DMS.SetPoster(true)
+            -- As the older version left it: no form, no head, spell rows with a wide bar.
+            m.posterForm, m.bdHead, m.bdColorMode, m.bdNameSize, m.bdValueSize, m.bdBg = nil, false, nil, 13, nil, "pitch"
+            for _, k in ipairs({ "bdHead", "bdColorMode", "bdNameSize", "bdValueSize" }) do m.before[k] = nil end
+            m.spellRow = ns.Copy(m.row)
+            local old = ns.Copy(m)
+            DMS.ApplyAll()
+            same(old, m, "untouched without a click")
+            local m2 = ns.Copy(m)
+            DMS.SetPosterForm("blade")
+            assert(m.bdHead and m.bdBg == "clear" and m.spellRow.line and m.row.bar.mode == "full", "the breakdown comes with the click")
+            DMS.SetPoster(false)
+            same(own, m, "own")
+            DMS.SetPoster(true, m2)
+            DMS.SetPoster(false, m2)
+            same(own, m2, "straight back")
+        end)
+    end)
+
+    test("base profiles: Plakat 2 has the fine line, Plakat 1 the blade", function()
+        local P = ns.Welcome and ns.Welcome.PRESETS or ns.StartProfile
+        local one, two = P.poster.data.meter, P.poster2.data.meter
+        assert(two.posterForm == "line" and two.row.line and two.selfGold and two.before and two.bdHead, "Plakat 2")
+        assert(one.posterForm == "blade" and one.row.value.beside and not one.row.line and one.bdHead, "Plakat 1")
+        assert(one.valueSize == 22 and two.beforeLine.valueSize == 22, "the blade's number is kept for the way back")
+    end)
+
+    test("meter fine line: rows of 24, 40 and 44, texts above the line, a slanted line, the own one in gold with a light name", function()
+        meter(function(m)
+            local row = dmWin.rows[1]
+            local d, bar = DMS._deco[row], row.StatusBar
+            local was, w, h = row.isLocalPlayer, row:GetSize()
+            m.selfGold = true
+            DMS.RowDesigner.Preset("line")
+            for _, high in ipairs({ 24, 40, 44 }) do
+                row:SetSize(300, high)
+                DMS.ApplyRowDesign(row)
+                assert(bar.h == 7 and point(bar, "BOTTOM")[5] == 1 and point(bar, "TOP") == nil, "a line at the lower edge")
+                assert(masks(d.fill) == 2 and masks(d.lane) == 2, "cut at both ends")
+                for m1 in pairs(d.fill.masks) do assert(m1.h == 7, "masks as high as the line") end
+                for _, fs in ipairs({ bar.Name, bar.Value }) do
+                    local p = fs.points[1]
+                    assert(p[5] >= 8 and p[5] + fs.font[2] + 2 <= high, high .. ": text between the line and the top: " .. fs.font[2])
+                end
+                assert(d.small.font[2] < bar.Value.font[2], "the second number is smaller")
+            end
+            assert(bar.Name.font[2] == 21 and bar.Value.font[2] == 28, "the chosen sizes in a high row")
+            assert(point(bar, "RIGHT")[4] == -1, "over the whole width")
+            row.isLocalPlayer = true
+            DMS.ApplyRows()
+            assert(d.gold and d.c1 and d.fill.shown ~= false, "own line in gold")
+            assert(bar.Name.tc[1] ~= C.pitch[1] and bar.Name.font[1] == T.caps and bar.Value.tc[1] == C.gold[1], "light name, golden number")
+            assert(d.lane.vcolor[1] == C.pitch[1], "the lane stays dark")
+            DMS.RowDesigner.Preset("blade")
+            assert(bar.Name.tc[1] == C.pitch[1], "on the blade the name is dark")
+            assert(d.small.shown == false and masks(d.fill) == 2, "no small number")
+            row.isLocalPlayer = was
+            row:SetSize(w or 220, h or 24)
+        end)
+    end)
+
+    test("meter fine line: two numbers, unread; Blizzard's text where they cannot be told apart, and back again", function()
+        local K, short = S.meterKit, AbbreviateLargeNumbers
+        local w0, c0 = #K.G.writes, #K.G.calls
+        AbbreviateLargeNumbers = function(v) return issecretvalue(v) and S.secret("short " .. v.__label, "string") or "<" .. v .. ">" end
+        local ok, err = pcall(meter, function()
+            local win, real = K.window("line")
+            K.hooks(function()
+                DMS.RowDesigner.Preset("line")
+                DMS.StageWindow(win)
+                local row, spell = real.rows[1], win.MinimizeContainer.SourceWindow.rows[1]
+                local function show(r, s)
+                    -- Fails on secret amounts, as Blizzard's own does when addon code calls it.
+                    K.asBlizzard(function() r.GetValueText = function(e) return e.value > 0 and "BLIZZARD" end end)
+                    K.asBlizzard(fill, r, s)
+                    DMS.SplitValue(r)
+                    return r.StatusBar.Value.text, DMS._deco[r].small.text
+                end
+                local s = { value = 12175, perSecond = 270.6, total = 48700 }
+                s.kind = 1
+                local a, b = show(row, s)
+                assert(a == "<12175>" and b == "<270.6>", "amount large, per second small")
+                K.asBlizzard(function() row.StatusBar.Value:SetText("BLIZZARD") row:SetNumberDisplayType(1) end)
+                assert(row.StatusBar.Value.text == "<12175>", "Blizzard writes its text again after Init: split again")
+                s.first = true
+                a, b = show(row, s)
+                assert(a == "<270.6>" and b == "<12175>", "a list by damage per second: the other way round")
+                s.first, s.off = nil, true
+                a, b = show(row, s)
+                assert(a == "<12175>" and b == " ", "counts have no second number")
+                s.off, s.kind = nil, 0
+                a, b = show(row, s)
+                assert(a == "<12175>" and b == " ", "minimal")
+                s.kind = 2
+                a, b = show(row, s)
+                assert(a == "BLIZZARD" and b == " ", "complete: Blizzard's text")
+                s.kind, s.recap = 1, 7
+                a, b = show(row, s)
+                assert(a == "BLIZZARD" and b == " ", "a death shows its time")
+                s.recap, s.secret = 0, true
+                a, b = show(row, s)
+                assert(a.__label == "short amount" and b.__label == "short perSecond", "in combat the secret numbers go through")
+                a, b = show(spell, s)
+                assert(a == "BLIZZARD" and b == " ", "a share of secret amounts cannot be worked out")
+                s.secret = nil
+                a, b = show(spell, s)
+                assert(a == "<12175>" and b == "25" .. NB .. "%", "spell row: amount and share")
+                -- Away from the form: Blizzard writes its text from its own function.
+                s.kind = 1
+                show(row, s)
+                K.asBlizzard(function() row.GetValueText = function() return "WHOLE" end end)
+                DMS.RowDesigner.Preset("own")
+                assert(row.StatusBar.Value.text == "WHOLE" and DMS._deco[row].small.shown == false, "one text again")
+            end)
+        end)
+        AbbreviateLargeNumbers = short
+        assert(ok, err)
+        assert(#K.G.writes == w0, "written: " .. tostring(K.G.writes[w0 + 1]))
+        assert(#K.G.calls == c0, "called: " .. tostring(K.G.calls[c0 + 1]))
+    end)
+
+    test("meter breakdown Plakat: no box, a head with name, kind, time and sum, slanted symbols, bronze lines; secret values, and all of it off again", function()
+        local K, short, meterApi = S.meterKit, AbbreviateLargeNumbers, C_DamageMeter
+        local w0, c0 = #K.G.writes, #K.G.calls
+        AbbreviateLargeNumbers = function(v) return issecretvalue(v) and S.secret("short " .. v.__label, "string") or "<" .. v .. ">" end
+        local kinds, words = Enum.DamageMeterType, rawget(_G, "DAMAGE_METER_TYPE_DAMAGE_DONE")
+        Enum.DamageMeterType, DAMAGE_METER_TYPE_DAMAGE_DONE = { DamageDone = 0, Dps = 1 }, "Damage Done"
+        C_DamageMeter = { GetSessionDurationSeconds = function(kind) assert(kind == 1) return 134.4 end,
+            GetAvailableCombatSessions = function() return { { sessionID = 4, durationSeconds = 59 }, { sessionID = 5, durationSeconds = 61 } } end }
+        local ok, err = pcall(meter, function(m)
+            local win, real = K.window("breakdown")
+            K.hooks(function()
+                m.spellRow.on = false
+                local sw = win.MinimizeContainer.SourceWindow
+                K.asBlizzard(function()
+                    sw.Refresh = function() end
+                    if not sw.Background then sw.Background = S.newWidget() end
+                end)
+                DMS.StageWindow(win)
+                assert(DMS._heads[sw] == nil, "no head without the design")
+                local spell = sw.rows[1]
+                for _, form in ipairs({ "blade", "line" }) do
+                    DMS.RowDesigner.Preset(form)
+                    local h, d = DMS._heads[sw], DMS._deco[spell]
+                    assert(h and h.shown ~= false and point(sw.Background, "TOPLEFT")[5] == -DMS.BD_HEAD, "head, and room for it")
+                    K.asBlizzard(function()
+                        sw.sourceName, sw.totalAmount, sw.sessionType, sw.sessionID = "Borok", 100, 1, nil
+                        sw.damageMeterType = Enum.DamageMeterType.DamageDone
+                        fill(spell, { value = 25, perSecond = 1, total = 200 })
+                        sw:Refresh()
+                    end)
+                    assert(h.name.text == "Borok" and h.kind.text == "Damage Done · 2:14" and h.sum.text == "<200>", "the rows' sum: " .. h.kind.text)
+                    assert(h.name.font[1] == T.caps and h.sum.tc[1] == C.gold[1], "faces")
+                    K.asBlizzard(function()
+                        sw.sessionType, sw.sessionID, sw.showsValuePerSecondAsPrimary = nil, 5, true
+                        sw:Refresh()
+                    end)
+                    assert(h.kind.text == "Damage Done · 1:01" and h.sum.text == "", "an older fight; no sum for damage per second")
+                    -- In combat: secret name and sum are handed on.
+                    S.inCombat = true
+                    K.asBlizzard(function()
+                        sw.showsValuePerSecondAsPrimary, sw.sourceName, sw.totalAmount = nil, S.secret("name", "string"), S.secret("sum", "number")
+                        fill(spell, { value = 25, perSecond = 1, total = 200, secret = true })
+                        sw:Refresh()
+                    end)
+                    S.inCombat = false
+                    assert(h.name.text.__label == "name" and h.sum.text.__label == "short total", "shown unread")
+                    -- The row.
+                    assert(m.spellRow.line and spell.StatusBar.h == 7 and masks(d.fill) == 2, "a fine line")
+                    assert(d.icon.masks and masks(d.icon) == 1 and d.slant and d.iconPlate.fill.shown == false, "slanted symbol")
+                    assert(math.abs(d.fill.vcolor[1] - C.deep[1]) < 0.01, "bronze")
+                end
+                DMS.RowDesigner.Preset("own")
+                local h, d = DMS._heads[sw], DMS._deco[spell]
+                assert(h.shown == false and point(sw.Background, "TOPLEFT")[5] == 0, "no head, the rows are back")
+                assert(masks(d.icon) == 0 and d.slant == nil and d.iconPlate.fill.shown ~= false, "square symbol")
+                K.asBlizzard(function() sw:Refresh() end)
+            end)
+        end)
+        AbbreviateLargeNumbers, C_DamageMeter = short, meterApi
+        Enum.DamageMeterType, DAMAGE_METER_TYPE_DAMAGE_DONE = kinds, words
+        assert(ok, err)
+        assert(#K.G.writes == w0, "written: " .. tostring(K.G.writes[w0 + 1]))
+        assert(#K.G.calls == c0, "called: " .. tostring(K.G.calls[c0 + 1]))
+    end)
+
+    test("meter fine line: the page offers the form, the designer and the tile show it", function()
+        meter(function(m)
+            local f = ns.MeterOptions:Frame()
+            DMS.RowDesigner.Preset("line")
+            f.Refresh()
+            local D = DMS.RowDesigner
+            for _, v in ipairs({ "row", "spellRow" }) do
+                D.Open()
+                select(5, D._state())(v)
+                D.Refresh()
+                local d = DMS._deco[DMS.RowStage.Row(v)]
+                assert(d.small.shown ~= false and d.small.text ~= " " and d.split, v .. ": two numbers")
+            end
+            local h = DMS._heads[DMS.RowStage.windows.spellRow]
+            assert(h and h.shown ~= false and h.name.text == "Boro", "the sample has its head")
+            D.bench.win:Hide()
+            for _, b in ipairs(ns.TilePictures.DRAW.DamageMeterSkin()) do
+                assert(b[1] >= 0 and b[2] >= 0 and b[1] + b[3] <= 76 and b[2] + b[4] <= 36, "inside the field")
+            end
+            assert(m.posterForm == "line")
         end)
     end)
 end

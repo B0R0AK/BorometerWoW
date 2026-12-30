@@ -32,9 +32,8 @@ small.height, small.name.size, small.time.size = 10, 12, 14
 for _, key in ipairs({ "target", "focus", "boss" }) do cast.layouts[key] = ns.Copy(small) end
 cast.layouts.player.height, cast.layouts.player.name.size, cast.layouts.player.time.size = 18, 24, 24
 
-data.meter.selfGold, data.meter.nameSize = true, 15
--- The number stands in the bar, not beside it: a narrow window keeps the whole bar.
-data.meter.row.value.beside, data.meter.row.value.x = false, -10
+data.meter.selfGold = true
+ns.DamageMeterSkin.SetPosterForm("line", data.meter)
 for k, v in pairs({ headSize = 14, titleSize = 16, lineSize = 14 }) do data.questtracker[k] = v end
 for k, v in pairs({ zoneSize = 26, clockSize = 22 }) do data.minimap[k] = v end
 data.xpbar.lineHeight = 8

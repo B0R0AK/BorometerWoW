@@ -75,10 +75,11 @@ ns.Config:Register("meter", ns.MeterDetailsLook.Defaults({
     iconStyle = "frame",   -- frame (slot with hairline) | round (circle with a metal ring) | plain | hide
     headLine = "hair",     -- line under the head: hair | accent | none
     -- Breakdown; nil = like the meter.
-    bdBg = "card",         -- card (metal lift) | comb | pitch
+    bdHead = false,        -- head with name, kind and sum (Breakdown.lua)
+    bdBg = "card",         -- card (metal lift) | comb | pitch | clear (no box)
     bdBorder = "hair",     -- hair | accent | none
     bdShadow = true,
-    bdColorMode = nil,     -- nil (like the meter) | class | amber | series
+    bdColorMode = nil,     -- nil (like the meter) | class | amber | series | bronze
     bdNameSize = nil, bdValueSize = nil,
     bdIconStyle = nil,     -- nil | frame | plain | hide
     bdBarTexture = nil,    -- nil | flat | gradient | fade | LibSharedMedia
@@ -144,8 +145,10 @@ local function isSelf(entry)
     local v = entry.isLocalPlayer
     return plain(v) and v == true
 end
--- The own row as a golden bar with a dark name: only on a cut row.
+-- The own row as a golden bar: only on a cut row.
 local function isGold(entry) return cfg().selfGold == true and isSelf(entry) and DMS.IsCut(entry) end
+-- Do the texts stand on the bar? On a golden one the name is dark then.
+local function onBar(entry) return DMS.LayoutOf(entry).bar.mode == "full" end
 
 -- Paints the lane under the fill. A cut row shows a lane of our own: Blizzard gives its track a new
 -- picture all the time, and a mask (it cuts a texture into a shape) must not be in the way of that.
@@ -154,7 +157,7 @@ local function tintLane(entry, c)
     if DMS.IsCut(entry) then
         local d = deco[entry]
         -- A short golden bar leaves the dark name on its lane: dark gold keeps it readable.
-        if isGold(entry) then c, a = DMS.Mix(C.gold, 0.66), 1 end
+        if isGold(entry) and onBar(entry) then c, a = DMS.Mix(C.gold, 0.66), 1 end
         if not d.lane then
             d.lane = line(entry.StatusBar, "BACKGROUND")
             d.lane:SetAllPoints(entry.StatusBar)
@@ -208,6 +211,8 @@ local function pick(entry, color)
         return Theme.seriesRest
     end
     if mode == "amber" then return C.amber end
+    -- The game does not name a spell's school, so all spells share one quiet colour.
+    if mode == "bronze" then return C.deep end
     -- The own row is never grey.
     if color == DAMAGE_METER_STATUS_BAR_CREATURE_COLOR then return isSelf(entry) and C.amber or Theme.seriesRest end
     if not entry.isClassColorDesired or color == DAMAGE_METER_STATUS_BAR_DEFAULT_COLOR or not color then
@@ -259,7 +264,7 @@ local function paint(entry, color)
     if not d then return end
     local o = settingsOf(entry)
     local c = pick(entry, color)
-    local m = DMS.Mix(c)
+    local m = DMS.Mix(c, c == C.deep and 1 or nil)
     -- Keep the fill dark enough for light text.
     local lum = 0.299 * m[1] + 0.587 * m[2] + 0.114 * m[3]
     local cap = o.lightCap or 0.55
@@ -328,8 +333,8 @@ local function paint(entry, color)
         local r = DMS.LayoutOf and DMS.LayoutOf(entry)
         local off = r and r.on and type(r.icon) == "table" and r.icon.show == false
         d.iconFrame:SetAlpha((style == "hide" or off) and 0 or 1)
-        if d.iconPlate then d.iconPlate:SetShown(style == "frame") end
-        DMS.RoundIcon(d, style == "round")
+        if d.iconPlate then d.iconPlate:SetShown(style == "frame" and not d.slant) end
+        DMS.RoundIcon(d, style == "round" and not d.slant)
     end
 
     local me = isSelf(entry) and o.self ~= "off"
@@ -352,7 +357,8 @@ local function paint(entry, color)
     lifted[1], lifted[2], lifted[3] = c[1] + (1 - c[1]) * 0.35, c[2] + (1 - c[2]) * 0.35, c[3] + (1 - c[3]) * 0.35
     -- Names in the row colour keep it on the own row too.
     local nameInk = (o.nameColor == "row" and lifted) or (goldEdge and C.lite) or C.text
-    if gold then nameInk = C.pitch end
+    local dark = gold and onBar(entry)
+    if dark then nameInk = C.pitch end
     -- Font and outline per text from the row designer; never touches text or values.
     local lay = DMS.LayoutOf and DMS.LayoutOf(entry)
     local ne, ve = lay and lay.name, lay and lay.value
@@ -363,10 +369,11 @@ local function paint(entry, color)
     local nameFile = face((ne and ne.font) or o.nameFont, Theme.bodyBold)
     local valueInk = (o.valueColor == "gold" and C.gold) or (o.valueColor == "row" and lifted) or C.inkHi
     -- A number on the golden bar itself is light, gold on gold could not be read.
-    if gold and not (ve and ve.beside) then valueInk = C.text end
+    if dark and not (ve and ve.beside) then valueInk = C.text end
     Theme:SetRole(bar.Value, "value", valueInk, valueSize)
-    rowFont(bar.Name, nameFile, nameSize, not gold and ne or nil, gold and "none" or edgeMode, gold and "" or flags)
+    rowFont(bar.Name, nameFile, nameSize, not dark and ne or nil, dark and "none" or edgeMode, dark and "" or flags)
     rowFont(bar.Value, DMS.ValueFile(o, ve), valueSize, ve, edgeMode, flags)
+    if d.small then rowFont(d.small, Theme.body, DMS.SmallSize(valueSize), nil, edgeMode, flags) end
 end
 
 local function recolor(entry, color)
@@ -391,6 +398,7 @@ function DMS.SettingsChanged() DMS.generation = DMS.generation + 1 end
 local function reinit(entry)
     -- Init re-sets icon and name on every call.
     if DMS.ApplyIdentity and not spellRows[entry] then DMS.ApplyIdentity(entry) end
+    DMS.SplitValue(entry)
     local col = entry.statusBarColor
     local idx = entry.index
     if (col ~= nil and ns.IsSecret(col)) or (idx ~= nil and ns.IsSecret(idx)) then paint(entry, col) return end
@@ -471,6 +479,8 @@ function DMS.SkinEntry(entry)
     if type(entry.SetBarHeight) == "function" then hooksecurefunc(entry, "SetBarHeight", restyle) end
     hooksecurefunc(entry, "SetStatusBarColor", recolor)
     if type(entry.Init) == "function" then hooksecurefunc(entry, "Init", reinit) end
+    -- Blizzard calls it right after Init, and it writes the whole text again.
+    if type(entry.SetNumberDisplayType) == "function" then hooksecurefunc(entry, "SetNumberDisplayType", DMS.SplitValue) end
 
     restyle(entry)
     -- Recolour: Blizzard only recolours on a change.
@@ -518,6 +528,7 @@ function DMS.ApplyRows()
     for entry in pairs(hooked) do
         restyle(entry)
         if DMS.ApplyIdentity and not spellRows[entry] then DMS.ApplyIdentity(entry, true) end
+        DMS.SplitValue(entry)
         paint(entry, entry.statusBarColor)
     end
 end

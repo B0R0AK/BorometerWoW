@@ -29,9 +29,8 @@ local function skinSourceWindow(sw)
     done[sw] = true
     Skin.StripTextures(sw)  -- the only region is the shadowed dropdown background
     local card = CreateFrame("Frame", nil, sw)
-    local anchor = Skin.IsWidget(sw.Background) and sw.Background or sw
-    card:SetPoint("TOPLEFT", anchor, "TOPLEFT", 12, -8)
-    card:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -12, 10)
+    card:SetPoint("TOPLEFT", sw, "TOPLEFT", 12, -8)
+    card:SetPoint("BOTTOMRIGHT", sw, "BOTTOMRIGHT", -12, 10)
     card:SetFrameLevel(math.max(0, sw:GetFrameLevel() - 1))
     local plate = Theme:Plate(card, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong,
         lit = true, shadow = "soft", alpha = DMS.Config().breakdownAlpha or 0.95 })
@@ -44,6 +43,7 @@ local function skinSourceWindow(sw)
     end
     -- Rows that are already there are spell rows.
     for _, frame in sw:EnumerateEntryFrames() do DMS.SkinSpellEntry(frame) end
+    DMS.PlaceHead(sw)
 end
 
 -- Applies the breakdown card's settings.
@@ -52,6 +52,7 @@ function DMS.ApplyBreakdown(plate)
     local a = o.breakdownAlpha or 0.95
     local bg = o.bdBg or "card"
     if bg == "card" then plate:SetFill(Theme.grad.lift1, a)
+    elseif bg == "clear" then plate:SetFill(C.pitch, 0)
     else plate:SetFill(bg == "pitch" and C.pitch or C.comb, a) end
     if plate.lit then plate.lit:SetShown(bg == "card") end
     local border = o.bdBorder or "hair"
@@ -227,6 +228,7 @@ function DMS.ApplyAll()
     for win in pairs(windows) do applyWindow(win) end
     for _, plate in pairs(breakdowns) do DMS.ApplyBreakdown(plate) end
     DMS.ApplyRows()
+    for sw in pairs(breakdowns) do DMS.PlaceHead(sw) end
 end
 
 local function skinTitleBar(win)

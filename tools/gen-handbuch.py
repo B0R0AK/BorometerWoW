@@ -193,14 +193,22 @@ def quest_list(s, x, y, w, poster=False, size=13):
             y += size + 8
 
 
-def meter(s, x, y, w, poster=False, row=22, gold=False):
+def meter(s, x, y, w, poster=False, row=22, gold=False, line=False):
     names = [("Borok", 100, "12.4k", BROWN), ("Mira", 78, "9.7k", VIOLET), ("Du", 61, "7.5k", GREEN),
              ("Finn", 40, "4.9k", TEAL)]
     s.text(x + 2, y + 8, "SCHADEN" if poster else "Schaden", "anton", 14, TEXT)
     y += 22
     for name, part, value, color in names:
         own = name == "Du"
-        if poster:
+        if line:
+            bar = max(4, row * 0.17)
+            s.slant(x, y + row - bar - 3, w, bar, GOLD if own and gold else color, part / 100, lean=0.36, edge=False)
+            mid = y + (row - bar - 3) / 2
+            s.text(x + 4, mid, name.upper(), "caps", row * 0.5, TEXT, "lm", edge=1)
+            s.text(x + w - 4, mid, value, "anton", row * 0.58, GOLD, "rm", edge=1)
+            if row > 30:
+                s.text(x + w - 70, mid + 3, f"{part * 2.7:.0f}", "body", row * 0.3, DIM, "rm", edge=1)
+        elif poster:
             bw = w - 54
             s.slant(x, y, bw, row - 2, GOLD if own and gold else color, part / 100, lean=0.36, edge=False)
             s.text(x + 12, y + row / 2 - 1, name.upper(), "caps", row * 0.6, PITCH if own and gold else TEXT,
@@ -406,13 +414,28 @@ def cast_auras():
 
 
 def meter_rows():
-    s = Sheet(900, 250, WORLD)
+    s = Sheet(900, 560, WORLD)
     s.rect(0, 0, 900, 56, fill=PITCH)
-    s.head("Damage Meter: zwei Zeilen-Designs")
+    s.head("Damage Meter: Zeilen und Aufschlüsselung")
     s.text(40, 82, "Eigenes (eigene Zeile mit Goldkante)", "body", 14, TEXT, edge=1)
     meter(s, 40, 100, 360, row=24)
-    s.text(500, 82, "Plakat (eigene Zeile in Gold)", "body", 14, TEXT, edge=1)
+    s.text(500, 82, "Klinge (eigene Zeile in Gold)", "body", 14, TEXT, edge=1)
     meter(s, 500, 100, 360, poster=True, row=26, gold=True)
+    s.text(40, 276, "Feine Linie (eigene Zeile in Gold)", "body", 14, TEXT, edge=1)
+    meter(s, 40, 294, 360, poster=True, line=True, row=46, gold=True)
+    s.text(500, 276, "Aufschlüsselung (Klinge und Feine Linie)", "body", 14, TEXT, edge=1)
+    s.text(500, 312, "BOROK", "caps", 25, TEXT, edge=1)
+    s.text(578, 315, "SCHADEN · 2:14", "caps", 13, DIM, edge=1)
+    s.text(860, 311, "13.6K", "anton", 27, GOLD, "rm", edge=1)
+    s.line([(500, 330), (860, 330)], HAIR)
+    for i, (n, v, share, part) in enumerate((("Feuerstoß", "4.9K", "36 %", 1), ("Glutregen", "3.5K", "26 %", 0.71),
+                                             ("Funken", "3.0K", "22 %", 0.61), ("Brand", "2.2K", "16 %", 0.45))):
+        y = 340 + i * 46
+        s.slant(500, y, 40, 40, ICONS[i], lean=0.15, edge=False)
+        s.slant(552, y + 33, 308, 7, DEEP, part, lean=0.36, edge=False)
+        s.text(556, y + 15, n.upper(), "caps", 22, TEXT, edge=1)
+        s.text(856, y + 15, v, "anton", 26, GOLD, "rm", edge=1)
+        s.text(800, y + 18, share, "body", 13, DIM, "rm", edge=1)
     s.save("meter-zeilen.png")
 
 
@@ -666,7 +689,7 @@ def plakat2():
         s.text(lx + 52, y + 11, n.upper(), "caps", 14, TEXT, edge=1)
         s.text(lx + 52, y + 25, ("TANK", "HEILER", "SCHADEN", "SCHADEN")[i], "caps", 10, SOFT, edge=1)
         s.slant(lx, y + 35, 0.1175 * w * Z, 5, c, p / 100, lean=0.8)
-    meter(s, 20, 402, 180, poster=True, row=20, gold=True)
+    meter(s, 20, 402, 180, poster=True, line=True, row=24, gold=True)
     lx, ly = pos("TOPRIGHT", "TOPRIGHT", -edge, -top, mapsize, mapsize)
     square_map(s, lx, ly + 22, mapsize * Z - 22, head=False)
     s.text(lx + mapsize * Z - 22, ly + 9, "NEBELTAL  20:15", "caps", 16, TEXT, "rm", edge=1)

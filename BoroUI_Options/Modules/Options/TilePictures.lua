@@ -230,7 +230,7 @@ function DRAW.DamageMeterSkin()
     if o.barCut then
         -- The slanted ends keep their pictures: only the inks change.
         local out, n = {}, 0
-        for i, b in ipairs(ns.UI.PLANS.rows.poster) do
+        for i, b in ipairs(ns.UI.PLANS.rows[o.posterForm or "blade"]) do
             local ink = b[5]
             if ink == C.amber then
                 if b[1] == 0 then n = n + 1 end  -- each bar begins at the left edge

@@ -103,7 +103,7 @@ end
 function D.Step(dir, merge)
     if not picked then return end
     if isText(picked) then
-        local v = math.max(8, math.min(24, sizeOf(picked) + dir))
+        local v = math.max(8, math.min(32, sizeOf(picked) + dir))
         if v == sizeOf(picked) then return end
         cfg()[sizeKey(picked)] = v
         return apply(false, merge)
@@ -152,12 +152,15 @@ local function dropText(key, b)
     return true
 end
 
--- Templates: "Streifen", "Details" and "Schmal"; the design "Plakat" and the way back from it ("own").
+-- Templates: "Streifen", "Details" and "Schmal"; the design "Plakat", its forms ("blade", "line") and
+-- the way back from it ("own").
 function D.Preset(which)
-    if not ({ details = 1, lean = 1, strip = 1, poster = 1, own = 1 })[which] then return end
+    if not ({ details = 1, lean = 1, strip = 1, poster = 1, blade = 1, line = 1, own = 1 })[which] then return end
     view = "row"
-    DMS.SetPoster(which == "poster")
-    if which == "poster" or which == "own" then
+    local form = which == "poster" and DMS.PosterForm() or (which == "blade" or which == "line") and which
+    DMS.SetPoster(form and true or false)
+    if form then DMS.SetPosterForm(form) end
+    if form or which == "own" then
         resetHistory()
         DMS.ApplyAll()
         if open() then draw() end
@@ -280,7 +283,7 @@ function fields.Build()
     local function textGet(key) return isText(picked) and row()[picked][key] or nil end
     local function textSet(key, v) if isText(picked) then row()[picked][key] = v end end
     field("text", "Schriftgröße", UI.Stepper(card, function() return sizeOf(picked) end,
-        function(v) cfg()[sizeKey(picked)] = v end, 8, 24, 0.5, function(v) return ("%s\194\160pt"):format(v) end, plain))
+        function(v) cfg()[sizeKey(picked)] = v end, 8, 32, 0.5, function(v) return ("%s\194\160pt"):format(v) end, plain))
     local font = field("text", "Schrift", K.FontPicker(card, K.FIELD_W, textGet, textSet, plain))
     local outline = field("text", "Kontur", K.OutlinePicker(card, K.FIELD_W, textGet, textSet, plain))
     D._textStyle = { font = font, outline = outline }  -- tests
@@ -295,6 +298,7 @@ function fields.Build()
     text("value", C.dimmer, "hint", "Der Balken endet vor der Zahl.")
     local reset = UI.Button(card, "Zeile zurücksetzen", 170, function()
         local r = row()
+        wipe(r)
         for k, v in pairs(ns.Config:Defaults("meter")[view]) do r[k] = copy(v) end
         apply()
     end)

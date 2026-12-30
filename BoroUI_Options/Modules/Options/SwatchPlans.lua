@@ -114,6 +114,19 @@ local function blades()
     return out
 end
 
+-- The same as fine lines: name and number above them.
+local function fineLines()
+    local out = {}
+    for i = 0, 2 do
+        local y = i * 12
+        slab(out, 0, y + 8, 76, 3, GROUND)
+        slab(out, 0, y + 8, 76 - i * 18, 3, C.amber)
+        out[#out + 1] = { 3, y + 3, 18, 4, WORD }
+        out[#out + 1] = { 60 + i * 2, y + 1, 14 - i * 2, 6, C.gold }
+    end
+    return out
+end
+
 -- The experience bar: a box with ticks, or a thin slanted line with the number at its end.
 local function xp(line)
     if line then
@@ -157,7 +170,7 @@ ns.UI.PLANS = {
         bare = meter({ { 0, 0, 76, 10, GROUND }, { 4, 4, 20, 3, WORD } }),
         flat = meter({ { 4, 4, 20, 3, WORD } }),
     },
-    rows = { own = meter({ { 4, 4, 20, 3, WORD } }), poster = blades() },
+    rows = { own = meter({ { 4, 4, 20, 3, WORD } }), blade = blades(), line = fineLines() },
     slots = { square = slots(), slant = slots(true) },
     xp = { bar = xp(), line = xp(true) },
     info = { off = fields(), light = fields(0.45), strong = fields(1) },

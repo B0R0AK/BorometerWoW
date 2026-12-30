@@ -66,9 +66,9 @@ local EDGE = { narrow = 3, wide = 6 }
 local function buildRows(s, f, onChange)
     local UI = ns.UI
     s.section("Zeilen")
-    s.row("Design der Zeilen", UI.SwatchPick(f, "plan", { { "own", "Eigenes" }, { "poster", "Plakat" } },
-        function() return DMS.IsPoster() and "poster" or "own" end, DMS.RowDesigner.Preset, function() Options:Refresh() end, UI.PLANS.rows))
-    s.note("„Plakat“: schräge Balken ohne Kasten, die Zahl groß daneben. „Eigenes“ bringt die Einstellungen von vorher zurück.")
+    s.row("Design der Zeilen", UI.SwatchPick(f, "plan", { { "own", "Eigenes" }, { "blade", "Klinge" }, { "line", "Feine Linie" } },
+        function() return DMS.IsPoster() and DMS.PosterForm() or "own" end, DMS.RowDesigner.Preset, function() Options:Refresh() end, UI.PLANS.rows))
+    s.note("Klinge und Feine Linie sind das Design „Plakat“, ohne Kasten. „Klinge“: breite schräge Balken, die Zahl daneben. „Feine Linie“: Name und Zahl groß über einem dünnen Strich, am besten mit der größten Zeilenhöhe in Blizzards Edit Mode (40). „Eigenes“ bringt die Einstellungen von vorher zurück.")
     s.row("Farbe", UI.Choice(f, { { "class", "Klasse" }, { "amber", "Akzent" }, { "series", "Reihenfarben" } },
         getter("colorMode"), setter("colorMode"), onChange))
     local function barChoices()
@@ -85,7 +85,7 @@ local function buildRows(s, f, onChange)
     s.fine()
     s.needs(function() return cfg().barCut == true end, "Design der Zeilen: Plakat")
     s.check("Eigene Zeile in Gold", getter("selfGold"), setter("selfGold"), onChange)
-    s.note("Dein Balken ist golden, dein Name darauf dunkel.")
+    s.note("Dein Balken ist golden. Steht dein Name darauf, ist er dunkel.")
     s.needs(nil)
     s.row("Füllung", UI.Stepper(f, getter("fill"), setter("fill"), 0.3, 1, 0.05, pct, onChange))
     s.row("Farbkante", UI.Choice(f, { { "off", "Aus" }, { "narrow", "Schmal" }, { "wide", "Breit" } },
@@ -296,8 +296,10 @@ local function buildWindow(s, f, onChange)
 
     s.only(ALL)
     s.section("Aufschlüsselung")
+    s.needs(function() return cfg().bdBg ~= "clear" end, "Design der Zeilen: Eigenes")
     s.row("Deckkraft", UI.Stepper(f, getter("breakdownAlpha"), setter("breakdownAlpha"), 0.3, 1, 0.05, pct, onChange))
     s.note("Die Zauber eines Spielers neben dem Meter")
+    s.needs(nil)
     s.fine()
     s.action("Zeilen wie das Meter", 200, "Farbe, Textur, Symbole und Schriftgrößen wieder vom Meter", function()
         local o = cfg()

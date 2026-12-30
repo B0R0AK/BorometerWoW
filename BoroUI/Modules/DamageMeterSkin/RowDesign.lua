@@ -161,7 +161,7 @@ function DMS.BarInsetX(r, e, h, iconShown)
     local left, right = 0, 0
     if r.icon.show ~= false and iconShown ~= false then
         local s = (r.icon.size or 0) > 0 and r.icon.size or h
-        local inset = s + (r.bar.gap or 2)
+        local inset = s + DMS.IconOut(r, s) + (r.bar.gap or 2)
         if r.icon.side == "right" then right = inset else left = inset end
     end
     if cfg().barCut then left = left + DMS.RowLean(r, h) end
@@ -178,6 +178,8 @@ function DMS.ApplyRowDesign(entry)
         if designed[entry] then
             designed[entry] = nil
             DMS.CutRow(entry, nil)
+            DMS.SmallText(entry, r or {})
+            DMS.SlantIcon(DMS._deco[entry], nil)
             if ns.Skin.IsWidget(entry.Icon) then entry.Icon:SetAlpha(1) end
             local sb = entry.StatusBar
             if sb and sb.Name then sb.Name:SetAlpha(1) end
@@ -209,11 +211,13 @@ function DMS.ApplyRowDesign(entry)
         iconFrame:SetSize(s, s)
         local side = r.icon.side == "right" and "RIGHT" or "LEFT"
         iconFrame:ClearAllPoints()
-        iconFrame:SetPoint(side, entry, side, 0, 0)
+        local out = DMS.IconOut(r, s)
+        iconFrame:SetPoint(side, entry, side, side == "RIGHT" and -out or out, 0)
+        DMS.SlantIcon(DMS._deco[entry], r.icon.slant and iconOn and s or nil)
     end
     -- Texts of a cut row are never taller than the row.
     local cut, d = DMS.IsCut(entry), DMS._deco[entry]
-    local fit = cut and DMS.FitSize(h, okScale and ns.IsPlain(ts) and ts and ts > 0 and ts or 1) or nil
+    local fit = cut and DMS.FitSize(DMS.TextRoom(r, h), okScale and ns.IsPlain(ts) and ts and ts > 0 and ts or 1) or nil
     local resized = d.fit ~= fit
     d.fit = fit
     -- Bar.
@@ -254,6 +258,7 @@ function DMS.ApplyRowDesign(entry)
         bar.Value:SetPoint(v.point, entry, v.point, (v.x or 0) + DMS.BarInsetX(r, v, h, iconShown), v.y or 0)
         bar.Value:SetJustifyH(justifyOf(v.point))
     end
+    local small = DMS.SmallText(entry, r, okScale and ns.IsPlain(ts) and ts or nil)
     local fs = bar.Name
     if fs and n then
         fs:ClearAllPoints()
@@ -267,7 +272,8 @@ function DMS.ApplyRowDesign(entry)
         if nh == "LEFT" then
             -- Also beside the bar the name runs on to the real number, which the game measures.
             if sameLine and justifyOf(v.point) == "RIGHT" then
-                fs:SetPoint(vert .. "RIGHT", bar.Value, vert .. "LEFT", -4, dy)
+                -- A small number stands 2 higher than the large one.
+                fs:SetPoint(vert .. "RIGHT", small or bar.Value, vert .. "LEFT", -4, small and dy - 2 or dy)
             else
                 fs:SetPoint(vert .. "RIGHT", entry, vert .. "RIGHT", -4, n.y or 0)
             end
