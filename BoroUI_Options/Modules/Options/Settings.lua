@@ -247,7 +247,8 @@ local function showGate(p, reason, addon, free)
     if not gate then
         gate = CreateFrame("Frame", nil, body)
         gate:SetSize(PAGE, 200)
-        Theme:Plate(gate, { radius = R.popover, grad = Theme.grad.lift2, ring = C.hair, keepRing = true, lit = true })
+        Theme:Plate(gate, { radius = R.popover, grad = Theme.grad.lift2, ring = C.hair, keepRing = true, lit = true,
+            section = true })
         gate.head = Theme:Text(gate, Theme.fs.md, C.text, "labelBold")
         gate.head:SetPoint("TOPLEFT", 16, -14)
         gate.text = Theme:Text(gate, nil, C.inkSoft, "body")
@@ -636,7 +637,7 @@ local function navButton(parent, p)
     b.changed = 0
     function b:Paint()
         local ink = self.active and C.lite or (self.hover and C.inkHi or (self.muted and C.dimmer or C.inkSoft))
-        self.on:SetShown(self.active and true or false)
+        self.on:SetShown(self.active and not Theme:Poster() or false)
         self.mark:SetShown(self.active and true or false)
         self.wash:SetShown(self.hover and not self.active or false)
         Theme:SetRole(self.fs, self.active and "labelBold" or "label", ink)
@@ -682,7 +683,8 @@ local function build()
     end)
     if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "BorometerSettings") end
     -- Ground: pitch.
-    Theme:Plate(frame, { radius = R.surface, fill = C.pitch, ring = not Theme:Poster() and C.hairStrong, keepRing = true, lit = true })
+    Theme:Plate(frame, { radius = R.surface, fill = C.pitch, ring = C.hairStrong, keepRing = true, lit = true,
+        window = true })
 
     -- Size, place and dragging.
     ns.SettingsWindow.Setup(frame)
@@ -710,8 +712,8 @@ local function build()
     Theme:SetRole(title, "section", C.text, Theme.fs.xl)
     title:SetPoint("TOPLEFT", surface, "TOPLEFT", PAD, -11)
     hint = Theme:Text(over, nil, C.dim, "hint")
-    local banner = Theme:Banner(titleBox, surface, 42, title, PAD)
-    hint:SetPoint("TOPLEFT", surface, "TOPLEFT", PAD, banner and -50 or -41)
+    local poster = Theme:OwnHead(titleBox, surface, 42, title, PAD)
+    hint:SetPoint("TOPLEFT", surface, "TOPLEFT", PAD, poster and -50 or -41)
     hint:SetPoint("RIGHT", surface, "RIGHT", -PAD, 0)
     hint:SetJustifyH("LEFT")
 
@@ -720,7 +722,7 @@ local function build()
     bar:SetPoint("TOPLEFT", frame, "TOPLEFT", GAP, -TITLE)
     bar:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", RAIL - GAP, STATUS)
     bar:SetFrameLevel(frame:GetFrameLevel() + 3)
-    Theme:Plate(bar, { radius = R.surface, fill = C.comb, ring = false })
+    Theme:Plate(bar, { radius = R.surface, fill = Theme:Poster() and C.pitch or C.comb, ring = false })
     Settings.bar = bar
     local heads, lines = {}, #GROUPS
     for _, g in ipairs(GROUPS) do

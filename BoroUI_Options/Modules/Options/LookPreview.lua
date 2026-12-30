@@ -14,7 +14,8 @@ LP.CORNERS = { "round", "soft", "square" }
 
 -- Bronze for the card and the active chip: Theme's own, copied before the look changes them.
 local function copy(g) return { { g[1][1], g[1][2], g[1][3] }, { g[2][1], g[2][2], g[2][3] } } end
-LP.BASE = { lift2 = copy(Theme.grad.lift2), surfOn = copy(Theme.grad.surfOn) }
+LP.BASE = { lift2 = copy(Theme.grad.lift2), surfOn = copy(Theme.grad.surfOn),
+    pitch = { unpack(C.pitch, 1, 3) }, thumb = { unpack(C.thumb, 1, 3) } }
 
 -- A variant, plated as if the look had these corners.
 local function variant(holder, corners)
@@ -36,7 +37,7 @@ local function variant(holder, corners)
     v.well = CreateFrame("Frame", nil, v)
     v.well:SetSize(CHIP_W * 2 + 6, 26)
     v.well:SetPoint("LEFT", v.btn, "RIGHT", 12, 0)
-    plate(v.well, { radius = R.nest, fill = C.well, ring = C.hair, keepRing = true })
+    v.wellPlate = plate(v.well, { radius = R.nest, fill = C.well, ring = C.hair, keepRing = true })
     v.chip = CreateFrame("Frame", nil, v.well)
     v.chip:SetSize(CHIP_W, 22)
     v.chip:SetPoint("LEFT", 2, 0)
@@ -67,15 +68,14 @@ function LP.Build(parent, width, height)
     pv.title = top:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     pv.title:SetPoint("TOPLEFT", 16, -14)
     pv.title:SetText("BoroUI")
-    -- The banner of the window style "Plakat", one per corner style.
-    for k, v in pairs(pv.variants) do
-        local saved = Theme.look
-        Theme.look = { alpha = 1, corners = k, rings = true, poster = true }
-        v.banner = CreateFrame("Frame", nil, v)
-        v.banner:SetAllPoints(v)
-        v.head = Theme:Band(v.banner, v, 40)
-        v.head:Follow(pv.title)
-        Theme.look = saved
+    -- The window style "Plakat": the slanted line under the title and the gold stroke of the chosen word.
+    for _, v in pairs(pv.variants) do
+        v.poster = CreateFrame("Frame", nil, v)
+        v.poster:SetAllPoints(v)
+        v.poster.line = Theme:PosterHead(v.poster, v, 40).line
+        v.poster.mark = Theme:SlantLine(v.poster, 3, C.gold)
+        v.poster.mark:SetPoint("BOTTOMLEFT", v.chip, "BOTTOMLEFT", 8, 0)
+        v.poster.mark:SetPoint("BOTTOMRIGHT", v.chip, "BOTTOMRIGHT", -8, 0)
     end
     pv.text = top:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     pv.text:SetPoint("TOPLEFT", 16, -46)
@@ -113,8 +113,11 @@ function LP.Build(parent, width, height)
         self.shown = corners
         for k, v in pairs(self.variants) do
             v:SetShown(k == corners)
-            v.banner:SetShown(poster)
-            v.head.edge:SetVertexColor(rp[2][1], rp[2][2], rp[2][3], 1)
+            v.poster:SetShown(poster)
+            v.poster.mark:SetVertexColor(rp[2][1], rp[2][2], rp[2][3], 1)
+            v.wellPlate:SetShown(not poster)
+            v.on:SetShown(not poster)
+            v.card.lit:SetShown(not poster)
             for _, p in ipairs(v.plates) do p.fill:SetAlpha(alpha) end
             for _, t in ipairs(v.card.ring or {}) do t:SetShown(rings) end
             fill(v.hot, { rp[1], rp[5] })
@@ -123,7 +126,9 @@ function LP.Build(parent, width, height)
         -- The colour of the surfaces, before the reload.
         local sf = Look.Surface(o.surface)
         for _, v in pairs(self.variants) do
-            fill(v.card, sf and sf.grad.lift2 or LP.BASE.lift2)
+            fill(v.card, poster and (sf and sf.color.pitch or LP.BASE.pitch) or sf and sf.grad.lift2 or LP.BASE.lift2)
+            local line = sf and sf.color.thumb or LP.BASE.thumb
+            v.poster.line:SetVertexColor(line[1], line[2], line[3], 1)
             fill(v.on, sf and sf.grad.surfOn or LP.BASE.surfOn)
         end
         self.surface = sf and o.surface or "bronze"
@@ -143,7 +148,7 @@ function LP.Build(parent, width, height)
             f:SetTextColor(ink[1], ink[2], ink[3], 1)
             f.flags = flags  -- tests
         end
-        face(self.title, display, fs.lg, "section", C.text)
+        face(self.title, display, poster and fs.xl or fs.lg, "section", C.text)
         face(self.text, body, fs.sm, "label", C.inkSoft)
         face(self.number, display, fs.x2, "number", rp[2])
         face(self.on, bold, fs.sm, "labelBold", rp[1])

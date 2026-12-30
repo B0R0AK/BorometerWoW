@@ -1672,17 +1672,26 @@ Belegt in den API-Dokus beider Clients: `UnitHealthPercent(unit, usePredicted, c
 4. Heilung, Schild, Heilabsorption, Aggro, Mauszeiger, Ziel und entfernbarer Debuff an Gruppe und Raid.
 5. Raid-Stufe auf „Plakat“ mit 20 und 40 Spielern (auch Vorschau): Namen lesbar, Ecken glatt, Block am selben Platz; `/boro perf` gegen „Flach“ vergleichen.
 6. Gruppe Liste und Kacheln, Raid-Design „Standard“, „Flach“, „Plakat“ mehrfach wechseln: nichts vom alten bleibt. Spieler kommt im Kampf in den Raid: seine Kachel ist schräg.
-## Fensterstil „Plakat“ (`Media/Banner.lua`, 29.12.2026): im Spiel prüfen
+## Fensterstil „Plakat“ (`Media/PosterHead.lua`, neue Form vom 30.12.2026): im Spiel prüfen
 
 ### Offen / im Spiel prüfen
-Annahmen, nur im Testgerüst geprüft: (1) Eine Textur mit den Ankern TOPLEFT (Fenster) und RIGHT (Titel) und fester Höhe behält ihre Oberkante. (2) Eine Textur ohne Bild taugt als Anker. (3) `CLAMP` setzt die volle Seite der Maske über die ganze Fahne fort.
-1. „Aussehen → Stil der Fenster → Plakat“, neu laden: Fahne endet kurz nach dem Titel, Schräge glatt, Goldkante gleichmäßig dünn, bei Skalierung 0,65 und 1,0.
-2. Blizzards Fenster (Charakter, Händler, Post, Bank, Berufe, Gruppensuche, Weltkarte, Abklingzeiten): Fahne so lang wie der Titel. Setzt Blizzard dem Titel eine feste Breite, wird sie zu lang.
-3. Reiter im Kopf (Charakterfenster, Gruppensuche): Pillen stehen neben der Fahne, nicht darauf. Titel wechselt mit dem Reiter, die Fahne folgt.
-4. Schmale Fenster mit langem Titel (Taschen): Fahne läuft nicht unter den Schließen-Knopf.
-5. Einstellungen: Titel, Untertitel, Zurücksetzen und Suche überlappen nicht, auch im schmalen Fenster; große Zahlen der Regler passen in ihre Spalte.
-6. Abschnitte ohne Kästen: Text auf der Fensterfläche bleibt lesbar (Questtext, Post, Listen), auch bei verringerter Deckkraft.
-7. Zurück auf „Wie bisher“, neu laden: alles wie vorher. `/console taintLog 1`, Fenster auch im Kampf öffnen, danach nach „BoroUI“ suchen.
+Annahmen, nur im Testgerüst geprüft: (1) Eine Maske, deren Bild auf eine kleine Höhe gestaucht ist, schneidet ein sauberes Ende (3 px hoch, 6 px schräg). (2) `CLAMP` setzt die volle Seite der Maske über die ganze Linie fort. (3) Die Schrift `BoroCaps` hat jedes Zeichen, das Blizzards Knöpfe brauchen (de und en ja; kyrillisch und asiatisch über die Ersatzschrift des Spiels).
+
+Riskanteste zuerst:
+1. **Charakterfenster (Forever, umgebaut):** Name links, Gegenstandsstufe groß rechts vor dem Schließen-Knopf, Mauszeiger darauf zeigt den Tooltip, das Fenster lässt sich am Kopf weiter ziehen. Reiter unter dem Fenster: alle passen, sind anklickbar, auch im Kampf und im zugeklappten Fenster; nichts verdeckt sie, wenn das Fenster unten am Bildschirm steht. Danach Retail: dieselbe Zahl, Reiter unten.
+2. **Kampf:** `/console taintLog 1`, Charakter, Talente, Taschen, Bank, Karte und Zauberbuch im Kampf öffnen, Gegenstände und Zauber anklicken: kein „Aktion blockiert“, kein „tainted by 'BoroUI'“. Mit `/console addonCombatRestrictionsForced 1` fehlt höchstens die Zahl.
+3. **Talente:** freie Punkte im Kopf, weg beim Wechsel auf Zauberbuch oder fremde Talente; Fuß: nur der Übernehmen-Knopf ist gefüllt.
+4. **Taschen und Bank (Blizzard, Baganator):** Name läuft nicht unter Suche und Knöpfe; Symbolknöpfe ohne Kasten sind zu erkennen; Bankreiter und Seitenreiter mit Goldmarke.
+5. **Weltkarte und Questlog:** Titel, Navigationsleiste, Suchfeld und Filter überlappen nicht; Karte ohne goldene Oberkante; Questtext auf dem dunklen Grund lesbar.
+6. **Gruppensuche, Gilde, Freunde, Berufe, Auktionshaus, Händler, Post, Lehrer, Handel:** gewählter Reiter hell mit Strich, die anderen blass; Reiter unter dem Fenster schließen an die Fläche an; gesperrte Knöpfe wirken gesperrt; Knopftext in Großbuchstaben passt in schmale Knöpfe (lange deutsche Wörter).
+7. **Betrachten:** Zahl der anderen Figur, leer, solange das Spiel sie nicht kennt.
+8. **Dialoge, Gruppeneinladung, Spielmenü, Edit Mode, Einstellungen von Blizzard:** Knöpfe bleiben als Knöpfe erkennbar (feine Linie, unter der Maus heller); ein Dialog über einem offenen Fenster hebt sich durch den Schatten ab.
+9. **Addon-Fenster:** Questie, Ace3-Optionen, BugSack, BetterTimeline, ForeverWisp, Dungeonjournal (gewählter Reiter mit goldener Linie), RestedXP, Platynator.
+10. **BoroUIs Einstellungen:** Titel, Untertitel, Zurücksetzen und Suche überlappen nicht, auch im schmalen Fenster; Auswahlreihen zeigen das Gewählte (hell mit Strich); Kästchen und Felder sind auf dem dunklen Grund zu sehen; Designer, Schnelleinstellungen, Bearbeitungsleiste, Kampfbericht, Raidsteuerung.
+11. Skalierung 0,65 und 1,0, 1080p und 2160p: Linie und Striche gleichmäßig, Enden glatt. Deckkraft unter 100 %: Text bleibt lesbar.
+12. Fensterrand auf „Akzent“ oder „Klasse“ für ein Fenster: Der Rand ist da, die anderen bleiben ohne.
+13. Zurück auf „Wie bisher“, neu laden: alles wie vorher.
+
 ## Design „Plakat“, Stufe 2: Meter und Aktionsknöpfe (29.12.2026): belegt und im Spiel prüfen
 Belegt im Forever-Quelltext:
 - `DamageMeterEntry.lua`: an der Füllung ruft Blizzard nur `SetVertexColor`; `Background` bekommt in `SetupSharedStyleBackground` bei jedem `UpdateStyle` `SetAtlas`. `DamageMeterSessionWindow:SetupEntry` läuft bei jeder wiederverwendeten Zeile (`SetBarHeight`, `SetShowBarIcons`, `SetStyle`, `SetNumberDisplayType`). Die Zeile schneidet ihre Kinder ab (`clipChildren`).
@@ -1756,7 +1765,7 @@ Gelesen in der Fassung 879, die der Eigentümer geschickt hat; nichts davon lieg
 2. Fenster Anpassen, Währungen, Charaktere, Protokolle, Hilfe: Titel links im Band, nichts überdeckt ihn.
 3. Geldbeträge golden, auch nach dem Wechsel des Charakters und der Bankansicht; Kästchen in der Kriegsmeutenbank anklickbar.
 4. Taschenplätze ein- und ausschalten: Die Ablage kommt und geht mit ihnen, auch im Kampf umgeschaltet.
-5. Plakat (nach dem Neuladen): Fahne endet hinter dem Namen und vor den Knöpfen rechts; Kategorienamen in Großbuchstaben werden nicht abgeschnitten; Linie folgt dem gewählten Reiter; leere Plätze sind zu erkennen; Qualitätsstrich sichtbar.
+5. Plakat (nach dem Neuladen): Der große Name endet vor den Knöpfen rechts, lange Namen werden kleiner; Kategorienamen in Großbuchstaben werden nicht abgeschnitten; der Goldstrich folgt dem gewählten Reiter; leere Plätze sind zu erkennen; Qualitätsstrich sichtbar.
 6. Im Kampf Taschen öffnen, Gegenstände benutzen und ziehen: kein „Aktion blockiert“.
 
 ## Damage Meter: „Feine Linie“ und Aufschlüsselung „Plakat“ (30.12.2026): belegt und im Spiel prüfen

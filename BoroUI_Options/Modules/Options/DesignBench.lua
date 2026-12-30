@@ -13,7 +13,7 @@ function K.Pills(parent, list, choose, x, y, after)
     local pills, at = {}, 0
     for i, e in ipairs(list) do
         local b = K.Pill(parent, e[2], function() choose(e[1]) end)
-        if after then b:SetPoint("LEFT", after, "RIGHT", 18 + Theme:BannerRoom(46) + at, 3) else b:SetPoint("TOPLEFT", x + at, y) end
+        if after then b:SetPoint("LEFT", after, "RIGHT", 18 + at, 3) else b:SetPoint("TOPLEFT", x + at, y) end
         b.key = e[1]
         at = at + b.natural + 6
         pills[i] = b

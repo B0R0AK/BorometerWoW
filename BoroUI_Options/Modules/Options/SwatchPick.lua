@@ -50,7 +50,7 @@ end
 local function newTile(parent, kind, click)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(W, HEIGHT[kind])
-    b.plate = Theme:Plate(b, { radius = R.control, fill = C.wellDeep, ring = C.ctlEdge, keepRing = true })
+    b.plate = Theme:Plate(b, { radius = R.control, fill = C.wellDeep, ring = C.ctlEdge, keepRing = true, quiet = true })
     b.parts = {}
     if kind == "bar" then
         b.bar = b:CreateTexture(nil, "ARTWORK")

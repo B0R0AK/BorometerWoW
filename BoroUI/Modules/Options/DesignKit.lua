@@ -272,8 +272,8 @@ function K.Pill(parent, text, onClick, height)
     local Theme, C = ns.Theme, ns.Theme.color
     local b = CreateFrame("Button", nil, parent)
     b.plate = Theme:Plate(b, { radius = height and Theme.radius.control or Theme.radius.pill, fill = C.ridge,
-        ring = C.hairStrong, keepRing = true, grain = false })
-    b.fs = Theme:Text(b, nil, C.dim, "labelBold")  -- measured bold: lit it is not wider
+        ring = C.hairStrong, keepRing = true, grain = false, control = true })
+    b.fs = Theme:Text(b, nil, C.dim, Theme:WordRole("labelBold"))  -- measured bold: lit it is not wider
     b.fs:SetPoint("CENTER")
     b.fs:SetText(L(text))
     local w = b.fs:GetStringWidth() or 0
@@ -284,7 +284,7 @@ function K.Pill(parent, text, onClick, height)
         local lit = b.active or b.hover
         b.plate:SetFill(b.active and C.pickWash or C.ridge, not b.active and (b.hover and 0.6 or 0.25) or nil)
         b.plate:SetRing(b.active and C.gold or (b.hover and C.ctlEdgeHi or C.hairStrong))
-        Theme:SetRole(b.fs, b.active and "labelBold" or "label", b.active and C.lite or (lit and C.inkHi or C.dim))
+        Theme:SetRole(b.fs, Theme:WordRole(b.active and "labelBold" or "label"), b.active and C.lite or (lit and C.inkHi or C.dim))
     end
     function b:SetActive(on)
         b.active = on and true or false

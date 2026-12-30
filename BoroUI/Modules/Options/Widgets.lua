@@ -78,21 +78,23 @@ end
 
 -- Rest, hover and disabled of a plain button; the hot button keeps its own look. Hover: the
 -- surface one step up, a tint wash, bright ink; no gold.
+-- "Plakat": words over a fine line; only the hot button is filled. b.isValue: the text is a value, no command.
 local function paintButton(b)
     local plate, wash, fs = b.plate, b.wash, b.label
+    local function role(name) return b.isValue and name or Theme:WordRole(name) end
     local off = b.disabled
     if b.hot and not off then
         plate:SetFill(Theme.grad.hot)
         plate:SetRing(C.ctlEdge, 0)
         wash:SetShown(false)
-        Theme:SetRole(fs, "labelBold", C.inkOnGold)
+        Theme:SetRole(fs, role("labelBold"), C.inkOnGold)
         return
     end
     local hover = b.hover and not off
     plate:SetFill(hover and Theme.grad.lift3 or Theme.grad.lift2)
     plate:SetRing(hover and C.ctlEdgeHi or C.ctlEdge)
-    wash:SetShown(hover and true or false)
-    Theme:SetRole(fs, b.hot and "labelBold" or "label", off and C.dimmer or (hover and C.inkHi or C.text))
+    wash:SetShown(hover and not Theme:Poster())
+    Theme:SetRole(fs, role(b.hot and "labelBold" or "label"), off and C.dimmer or (hover and C.inkHi or C.text))
 end
 
 -- Button; SetHot(true) makes it the hot button, SetEnabled(false) greys it out.
@@ -100,10 +102,10 @@ function UI.Button(parent, text, width, onClick)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(width, 24)
     local plate = Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, keepRing = true,
-        lit = true })
+        lit = true, control = true })
     local wash = Theme:Plate(b, { radius = R.control, fill = C.tint, ring = false, base = 1 })
     wash:SetShown(false)
-    local fs = Theme:Text(face(b), nil, C.text, "label")
+    local fs = Theme:Text(face(b), nil, C.text, Theme:WordRole())
     fs:SetPoint("CENTER", 0, 0)
     fs:SetText(L(text))
     b.label, b.plate, b.wash = fs, plate, wash
@@ -238,25 +240,29 @@ end
 
 -- One segment of a segmented control (UI.Choice, UI.Chips, the page switch): 26 px; active a
 -- raised plate with a ring and the ink of the selection, hover a tint wash and bright ink.
+-- "Plakat": words, the active one bright over a gold stroke.
 local SEG_H, SEG_PAD = 26, 24
 UI.SEG_H = SEG_H
 local function paintSegment(b)
     local active, off = b.active, b.disabled
     local hover = b.hover and not active and not off
     b.on:SetShown(active and true or false)
-    b.wash:SetShown(hover and true or false)
-    local ink = off and C.dimmer or (active and C.lite or (hover and C.inkHi or (b.muted and C.dimmer or C.dim)))
-    Theme:SetRole(b.fs, active and "labelBold" or "label", ink)
+    b.wash:SetShown(hover and not Theme:Poster())
+    local ink = off and C.dimmer or (active and (Theme:Poster() and C.inkHi or C.lite) or (hover and C.inkHi or (b.muted and C.dimmer or C.dim)))
+    Theme:SetRole(b.fs, Theme:WordRole(active and "labelBold" or "label"), ink)
 end
 function UI.Segment(parent, text, minW)
     local b = CreateFrame("Button", nil, parent)
-    b.on = Theme:Plate(b, { radius = R.control, grad = Theme.grad.surfOn, ring = C.ctlEdge, keepRing = true, lit = true })
+    if not Theme:Poster() then
+        b.on = Theme:Plate(b, { radius = R.control, grad = Theme.grad.surfOn, ring = C.ctlEdge, keepRing = true, lit = true })
+    end
     b.wash = Theme:Plate(b, { radius = R.control, fill = C.tint, ring = false, base = 1 })
     local fs = Theme:Text(b, nil, C.dim, "label")
     fs:SetPoint("CENTER")
     fs:SetText(L(text))
+    b.on = b.on or Theme:SlantMark(b, fs)
     -- Measured bold, so the row stands still when the active one turns bold.
-    Theme:SetRole(fs, "labelBold", C.dim)
+    Theme:SetRole(fs, Theme:WordRole("labelBold"), C.dim)
     local tw = fs.GetStringWidth and fs:GetStringWidth() or 0
     if not tw or tw < 8 then tw = #L(text) * 7 end
     b.natural = math.max(minW or 0, math.floor(tw + 0.5) + SEG_PAD)
@@ -293,7 +299,8 @@ end
 -- than its room into a dropdown.
 function UI.Choice(parent, choices, get, set, onChange)
     local row = CreateFrame("Frame", nil, parent)
-    row.well = Theme:Plate(row, { radius = R.nest, fill = C.well, ring = C.hair, keepRing = true })
+    row.well = Theme:Plate(row, { radius = R.nest, fill = C.well, ring = not Theme:Poster() and C.hair, keepRing = true,
+        control = true })
     row.isChoice = true
     row.choices = choices  -- the settings search reads the values
     row.get, row.set, row.onChange = get, set, onChange  -- ApplyAll.lua
@@ -480,10 +487,11 @@ function UI.Dialog(title, hint, width, height, root)
     t:SetPoint("TOPLEFT", word, "BOTTOMLEFT", 0, -1)
     t:SetText(Theme.Upper(L(title)))
     f.titleText = t  -- tests
-    f.banner = Theme:Banner(head, f, 46, t)
+    f.posterHead = Theme:OwnHead(head, f, 46, t, 16)
+    word:SetShown(not f.posterHead)  -- the large title takes its room
     if hint then
         local h = Theme:Text(head, nil, C.dim, "hint")
-        h:SetPoint("BOTTOMLEFT", t, "BOTTOMRIGHT", 8 + Theme:BannerRoom(46), 2)
+        h:SetPoint("BOTTOMLEFT", t, "BOTTOMRIGHT", f.posterHead and 12 or 8, 2)
         h:SetText(L(hint))
     end
     local close = UI.Glyph(head, "×", function() f:Hide() end)
@@ -623,6 +631,8 @@ end
 
 function UI.Dropdown(parent, width, choices, get, set, onChange, font)
     local b = UI.Button(parent, "", width, nil)
+    b.isValue = true
+    paintButton(b)
     local fs = b.label
     fs:ClearAllPoints()
     fs:SetPoint("LEFT", 10, 0)
@@ -742,10 +752,10 @@ function UI.EditModeButton(parent, width, onClick)
     end
     -- Painted like UI.Button; hooks, not scripts: the template keeps its click.
     b.plate = Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, keepRing = true,
-        lit = true })
+        lit = true, control = true })
     b.wash = Theme:Plate(b, { radius = R.control, fill = C.tint, ring = false, base = 1 })
     b.wash:SetShown(false)
-    local fs = Theme:Text(face(b), nil, C.text, "label")
+    local fs = Theme:Text(face(b), nil, C.text, Theme:WordRole())
     fs:SetPoint("CENTER")
     fs:SetText(L("Edit Mode"))
     b.label = fs
@@ -775,7 +785,8 @@ function UI.Input(parent, width, placeholder)
     box:SetTextInsets(8, 8, 0, 0)
     box:SetFont(Theme.body, Theme.fs.sm, "")
     box:SetTextColor(C.text[1], C.text[2], C.text[3])
-    local plate = Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, keepRing = true })
+    local plate = Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, keepRing = true,
+        control = true })
     local hint = Theme:Text(box, nil, C.dimmer, "hint")
     hint:SetPoint("LEFT", 8, 0)
     hint:SetText(L(placeholder or ""))
@@ -798,7 +809,7 @@ end
 function UI.TextArea(parent, width, height)
     local holder = CreateFrame("Frame", nil, parent)
     holder:SetSize(width, height)
-    Theme:Plate(holder, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, keepRing = true })
+    Theme:Plate(holder, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, keepRing = true, control = true })
     local scroll = CreateFrame("ScrollFrame", nil, holder)
     scroll:SetPoint("TOPLEFT", 8, -6)
     scroll:SetPoint("BOTTOMRIGHT", -8, 6)

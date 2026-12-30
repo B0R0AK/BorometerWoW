@@ -25,7 +25,7 @@ local function card(f, hide)
     Skin.Hide(f.Bg)
     for _, key in ipairs(hide or {}) do Skin.Hide(f[key]) end
     plates[f] = Theme:Plate(f, { radius = R.popover, grad = Theme.grad.surfTip, alpha = 1, ring = C.hairStrong,
-        lit = true, keepRing = true })
+        lit = true, keepRing = true, window = true })
     return plates[f]
 end
 

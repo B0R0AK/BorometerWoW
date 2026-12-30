@@ -42,8 +42,9 @@ local function row(button)
         if type(button[method]) == "function" then hooksecurefunc(button, method, wash) end
     end
     wash(button)
-    Skin.ButtonFonts(button, "label", "text", "lite", "dim")
-    Skin.Font(button:GetFontString(), "label", C.text)
+    local role = Theme:WordRole()
+    Skin.ButtonFonts(button, role, "text", "lite", "dim")
+    Skin.Font(button:GetFontString(), role, C.text)
 end
 
 -- Groups: one well per section, hairlines between its rows. Frames and lines are kept and reused.

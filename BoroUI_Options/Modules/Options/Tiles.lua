@@ -21,7 +21,8 @@ function UI.ActionTile(parent, width, height, title, text, onClick, opts)
         b:RegisterForClicks("AnyUp", "AnyDown")
         UI.SecureGuard(b)
     end
-    local plate = Theme:Plate(b, { radius = R.popover, grad = Theme.grad.lift2, ring = C.ctlEdge, keepRing = true, lit = true })
+    local plate = Theme:Plate(b, { radius = R.popover, grad = Theme.grad.lift2, ring = C.ctlEdge, keepRing = true,
+        lit = true, control = true })
     local t = Theme:Text(b, Theme.fs.md, C.text, "labelBold")
     t:SetPoint("TOPLEFT", 14, -11)
     t:SetText(L(title))
@@ -69,7 +70,7 @@ end
 -- items = { { key, "Label" }, ... }; get() the picked one, set(key).
 function UI.Chips(parent, width, items, get, set)
     local row = CreateFrame("Frame", nil, parent)
-    Theme:Plate(row, { radius = R.nest, fill = C.well, ring = false })
+    Theme:Plate(row, { radius = R.nest, fill = C.well, ring = false, control = true })
     local H, PADX = UI.SEG_H, 3
     local chips = {}
     local x, line = PADX, 0

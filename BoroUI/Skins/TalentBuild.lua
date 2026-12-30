@@ -109,8 +109,8 @@ local function build(t)
     local toggle = CreateFrame("Button", nil, foot)
     toggle:SetSize(96, 22)
     toggle:SetPoint("RIGHT", foot, "RIGHT", -8, 0)
-    toggle.plate = Theme:Plate(toggle, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, keepRing = true })
-    toggle.label = Theme:Text(toggle, nil, C.text, "label")
+    toggle.plate = Theme:Plate(toggle, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, keepRing = true, control = true })
+    toggle.label = Theme:Text(toggle, nil, C.text, Theme:WordRole())
     toggle.label:SetPoint("CENTER", toggle, "CENTER", 0, 0)
     toggle.label:SetText(L("Übersicht"))
     toggle:SetScript("OnClick", TB.Toggle)
@@ -205,8 +205,12 @@ function TB.Paint(win, t)
     -- Free points: not for another player's talents (Blizzard puts its search box in that corner then).
     local own = type(t.IsInspecting) ~= "function" or not t:IsInspecting()
     local free = m and own and m.free or nil
-    b.foot.label:SetShown(free ~= nil)
-    b.foot.number:SetShown(free ~= nil)
+    -- "Plakat": the number stands in the window's head, as long as the talents are the open page.
+    local card = ns.CharacterSkin.Card(win)
+    local head = card and card.head.Number and card.head
+    if head then head:Number(free and t:IsVisible() and tostring(free) or nil, L("Freie Punkte")) end
+    b.foot.label:SetShown(free ~= nil and not head)
+    b.foot.number:SetShown(free ~= nil and not head)
     if free then b.foot.number:SetText(tostring(free)) end
     -- Blizzard's own points display goes only while the foot shows the number.
     fade(t.ClassCurrencyDisplay, free ~= nil)

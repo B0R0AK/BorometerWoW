@@ -255,7 +255,7 @@ local function skinTitleBar(win)
 
     -- The dropdown re-sets its atlas on every state; alpha survives that.
     sessionDropdown.Background:SetAlpha(0)
-    windows[win].pill = Theme:Plate(sessionDropdown, { radius = Theme.radius.popover, fill = C.well, ring = C.hair })
+    windows[win].pill = Theme:Plate(sessionDropdown, { radius = Theme.radius.popover, fill = C.well, ring = C.hair, quiet = false })
     DMS.Tint(sessionDropdown.Arrow, C.dim)  -- Blizzard toggles its desaturation itself
 
     -- These buttons swap atlases on state changes; tint survives that.

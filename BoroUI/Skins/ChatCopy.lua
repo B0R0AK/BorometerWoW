@@ -106,7 +106,8 @@ local function build()
     win:SetMovable(true)
     win:EnableMouse(true)
     win:Hide()
-    Theme:Plate(win, { radius = Theme.radius.surface, grad = Theme.grad.lift1, ring = C.hairStrong, keepRing = true, lit = true })
+    Theme:Plate(win, { radius = Theme.radius.surface, grad = Theme.grad.lift1, ring = C.hairStrong, keepRing = true,
+        lit = true, window = true })
     local band = CreateFrame("Frame", nil, win)
     band:SetPoint("TOPLEFT", 1, -1)
     band:SetPoint("TOPRIGHT", -1, -1)
@@ -118,7 +119,7 @@ local function build()
     win.title = Theme:Display(band, "headline", C.text)
     win.title:SetPoint("LEFT", PAD, 0)
     win.title:SetText(L("Chat kopieren"))
-    if not Theme:Banner(win, win, HEAD + 1, win.title, PAD) then
+    if not Theme:OwnHead(win, win, HEAD + 1, win.title, PAD) then
         Theme:Plate(win, { anchor = band, fill = C.pitch, alpha = 0.45, ring = false, base = 3 })
         Theme:Hairline(win, band, "bottom", C.hair)
     end

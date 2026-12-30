@@ -1,7 +1,7 @@
 local _, ns = ...
 
 -- The mode tabs of Forever's character window: pills in the title band beside the name, a row of words under
--- the window, or Blizzard's picture buttons at the side. They stay Blizzard's buttons: a click runs Blizzard's code.
+-- the window (always in the window style "Plakat"), or Blizzard's picture buttons at the side. They stay Blizzard's buttons: a click runs Blizzard's code.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -13,6 +13,7 @@ local free = CS.Free
 local PILL_H, ROW_H = 20, 26
 local CLOSE = 38      -- room of the close button right of the pills
 local TITLE_X, TITLE_GAP = 14, 16  -- left edge of the title, gap to the first pill
+local NUMBER = 190    -- room of the item level in the head of the style "Plakat"
 local NAME_MIN = 40   -- with less room than this for the name the tabs go under the window
 
 local rails = setmetatable({}, { __mode = "k" })  -- holder -> "head" | "top" | "bottom" while its tabs are words
@@ -42,11 +43,7 @@ local function ownTitle(holder, win, room, bare)
     -- bare: the pills fill the whole head, no title at all.
     if isWidget(theirs) then theirs:SetAlpha((room or bare) and 0 or 1) end
     if own then own.frame:SetShown(room ~= nil) end
-    local head = CS.Card(win) and CS.Card(win).head
-    if not room then
-        if head then head:Follow(not bare and isWidget(theirs) and theirs or nil) end
-        return
-    end
+    if not room then return end
     if not own then
         own = { frame = CreateFrame("Frame", nil, win) }
         own.frame:SetSize(1, 1)
@@ -60,7 +57,6 @@ local function ownTitle(holder, win, room, bare)
     local entry = CS.Card(win) and CS.Card(win).entry
     if entry then entry.title = own.text end  -- the title size of the page "Fenster" goes to this one
     Skin.TitleFont(own.text, entry)
-    if head then head:Follow(own.text) end
     -- With rank or title if that fits, else the bare name, cut off at the first pill.
     own.text:SetWidth(0)
     own.text:SetText(UnitPVPName("player"))
@@ -75,13 +71,14 @@ end
 -- tight: the folded window. The pills take the whole head: less padding, "PvP" for the long word, no title.
 local function words(holder, win, mode, tight)
     local pill = mode == "head"
+    local role = Theme:WordRole()
     local height, pad = pill and PILL_H or ROW_H, tight and 6 or pill and 16 or 20
     local total, shown = 0, {}
     for _, tab in ipairs(holder.Tabs) do
         local t = CS.TabState(tab)
         if t and free(tab) then
             if not t.label then
-                t.label = Theme:Text(tab, nil, C.dim, "label")
+                t.label = Theme:Text(tab, nil, C.dim, role)
                 t.label:SetPoint("CENTER", tab, "CENTER", 0, 0)
                 t.width, t.height = tab:GetSize()
             end
@@ -96,39 +93,43 @@ local function words(holder, win, mode, tight)
         end
     end
     -- Measured with the window, never with Blizzard's title: that one changes from page to page.
-    local gap = math.max(TITLE_GAP, Theme:BannerRoom(ROW_H) + 4)
-    local room = pill and plain(win:GetWidth(), 631) - CLOSE - total - TITLE_X - gap or nil
-    if tight then
-        if room + gap + 8 < 0 then return false end  -- they may start 6 from the left edge
+    local width = plain(win:GetWidth(), 631)
+    local room = pill and width - CLOSE - total - TITLE_X - TITLE_GAP or nil
+    local poster = Theme:Poster()
+    if poster and not pill then
+        if total > width and not tight then return words(holder, win, mode, true) end
+        room = ns.CharacterSlots.Rebuilt() and math.max(NAME_MIN, width - TITLE_X - NUMBER) or nil
+    elseif tight then
+        if room + TITLE_GAP + 8 < 0 then return false end  -- they may start 6 from the left edge
         room = nil
     elseif room and room < NAME_MIN then
         return false
     end
     rails[holder] = mode
     lift(holder, win, pill)
-    if win == rawget(_G, "CharacterFrame") then ownTitle(holder, win, room, tight) end
+    if win == rawget(_G, "CharacterFrame") then ownTitle(holder, win, room, tight and pill) end
     holder:ClearAllPoints()
     if pill then
         holder:SetPoint("TOPLEFT", win, "TOPRIGHT", -(total + CLOSE), -3)
     elseif mode == "top" then
         holder:SetPoint("TOPLEFT", win, "TOPLEFT", 6, ROW_H + 1)
     else
-        holder:SetPoint("TOPLEFT", win, "BOTTOMLEFT", 6, -3)
+        holder:SetPoint("TOPLEFT", win, "BOTTOMLEFT", 6, poster and 0 or -3)
     end
     local prev
     for _, tab in ipairs(shown) do
         local t = CS.TabState(tab)
         t.label:Show()
         -- Gold marks the choice: the pill's ring and word, or the line under the word.
-        local _, pillInk = Skin.PillPaint(t.base, pill and t.chosen)
-        local ink = pill and C[pillInk] or (t.chosen and C.text or C.dim)
+        local _, pillInk = Skin.PillPaint(t.base, (pill or poster) and t.chosen)
+        local ink = (pill or poster) and C[pillInk] or (t.chosen and C.text or C.dim)
         t.label:SetTextColor(ink[1], ink[2], ink[3], 1)
         Skin.Hide(tab.Icon)
         tab:SetSize(t.wide, height)
         t.mark:ClearAllPoints()
         t.mark:SetSize(16, 2)
         t.mark:SetPoint("BOTTOM", tab, "BOTTOM", 0, 3)
-        if pill then t.mark:Hide() end
+        if pill or poster then t.mark:Hide() end
         tab:ClearAllPoints()
         if prev then tab:SetPoint("LEFT", prev, "RIGHT", pill and 3 or 2, 0) else tab:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0) end
         prev = tab
@@ -169,6 +170,7 @@ function CS.Rail(holder, win)
     if not (isWidget(win) and free(holder)) then return end
     -- The rebuilt character window carries its tabs as pills in the head, as long as they fit there.
     local pills = ns.CharacterSlots.Rebuilt() and win == rawget(_G, "CharacterFrame")
+    if pills and Theme:Poster() then return words(holder, win, "bottom") end
     if pills and (words(holder, win, "head") or words(holder, win, "head", true)) then return end
     if pills then
         -- Even the tight pills do not fit (a long language): the tabs stand right above the window.

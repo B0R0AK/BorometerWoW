@@ -9,13 +9,26 @@ local R = Theme.radius
 local isWidget = Skin.IsWidget
 
 -- The pill: a round plate in the tab's own place. `anchor`: the region it covers instead of the tab.
+-- "Plakat": a dark square without a ring, unseen on a window and a piece of it below one, and a gold stroke.
 function Skin.Pill(owner, anchor, inset)
+    if Theme:Poster() then
+        local plate = Theme:Plate(owner, { fill = C.pitch, ring = false, inset = inset or 2, anchor = anchor })
+        plate.mark = Theme:SlantLine(owner, 3, C.gold, "OVERLAY")
+        plate.mark:SetPoint("BOTTOMLEFT", plate.fill, "BOTTOMLEFT", 6, 1)
+        plate.mark:SetPoint("BOTTOMRIGHT", plate.fill, "BOTTOMRIGHT", -6, 1)
+        return plate
+    end
     return Theme:Plate(owner, { radius = R.popover, fill = C.comb, alpha = 0.9, ring = C.hair, inset = inset or 2,
         anchor = anchor })
 end
 
--- Gold marks the chosen pill: its ring and its word. Returns the word's font role and ink name.
+-- Gold marks the chosen pill: its ring and its word ("Plakat": the stroke, the word is bright). Returns the
+-- word's font role and ink name.
 function Skin.PillPaint(plate, chosen)
+    if plate.mark then
+        plate.mark:SetShown(chosen and true or false)
+        return "word", chosen and "inkHi" or "dim"
+    end
     plate:SetRing(chosen and C.gold or C.hair)
     if chosen then return "labelBold", "gold" end
     return "label", "dim"
@@ -86,6 +99,7 @@ function Skin.RailTab(tab, opts)
     local anchor, inset = opts.anchor or tab, opts.inset or 0
     local t = { base = Skin.Pill(tab, opts.anchor, inset),
         on = Theme:Plate(tab, { radius = R.popover, fill = C.tint, ring = false, base = 1, inset = inset, anchor = opts.anchor }) }
+    if t.base.mark then t.base.mark:Hide() end  -- the rail has its own mark at the side
     t.mark = tab:CreateTexture(nil, "OVERLAY")
     t.mark:SetTexture(Theme.bar)
     t.mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
@@ -101,7 +115,7 @@ end
 
 function Skin.RailPaint(t, chosen)
     chosen = chosen and true or false
-    t.on:SetShown(chosen)
+    t.on:SetShown(chosen and not Theme:Poster())
     t.mark:SetShown(chosen)
     t.chosen = chosen
 end

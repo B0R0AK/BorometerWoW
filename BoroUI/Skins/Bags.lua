@@ -130,7 +130,8 @@ local function styleMenu(bag, width)
     Skin.Hide(menu.Highlight)
     Skin.SignStates(menu, "down", 14)
     Skin.Veil(menu:CreateTexture(nil, "HIGHLIGHT"), 1)
-    menus[bag] = Theme:Plate(menu, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, keepRing = true })
+    menus[bag] = Theme:Plate(menu, { radius = R.control, grad = Theme.grad.lift2, control = true,
+        ring = not Theme:Poster() and C.ctlEdge, keepRing = true })
 end
 
 -- Money line: Blizzard's gold-edged box goes, the amount is gold, the free places stand left in it.

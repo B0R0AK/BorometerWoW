@@ -192,7 +192,8 @@ local function signPlate(button, box)
     frame:SetSize(box, box)
     frame:SetPoint("CENTER", button, "CENTER", 0, 0)
     frame:SetFrameLevel(math.max(0, (button:GetFrameLevel() or 1) - 1))
-    signPlates[button] = Theme:Plate(frame, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, keepRing = true })
+    signPlates[button] = Theme:Plate(frame, { radius = R.control, grad = Theme.grad.lift2, control = true,
+        ring = not Theme:Poster() and C.ctlEdge, keepRing = true })
 end
 
 -- A light veil the game shows by itself while the mouse is on the button.
@@ -266,12 +267,12 @@ function Skin.SizeButton(button, kind)
     button:HookScript("OnLeave", function() ink(C.dim) end)
 end
 
--- The plate every push button stands on; `hot` = the gold one.
+-- The plate every push button stands on; `hot` = the gold one. In "Plakat" only the hot one is filled.
 local BUTTON_ART = { "Left", "Middle", "Right", "Center" }
 function Skin.ButtonPlate(button, hot)
     for _, key in ipairs(BUTTON_ART) do Skin.Hide(button[key]) end
     if hot then return Theme:Plate(button, { radius = R.control, grad = Theme.grad.hot, ring = false, lit = true }) end
-    return Theme:Plate(button, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true })
+    return Theme:Plate(button, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true, control = true })
 end
 
 -- Button: a forged plate, quiet at rest; `hot` = the one hot button of a bar (gold).
@@ -305,8 +306,9 @@ function Skin.Button(button, hot)
         return
     end
     Skin.Hover(button, plate, fs)
-    Skin.ButtonFonts(button, "label", "text", "lite", "dim")
-    if isWidget(fs) then Skin.Font(fs, "label", C.text) end
+    local role = Theme:WordRole()
+    Skin.ButtonFonts(button, role, "text", "lite", "dim")
+    if isWidget(fs) then Skin.Font(fs, role, C.text) end
 end
 
 -- The button's own font objects: the client switches between them, so the hover ink lives there.
@@ -369,7 +371,7 @@ function Skin.Inset(inset)
     Skin.insetPlates[inset] = Skin.Field(inset)
 end
 
--- Edit boxes as a well with a hairline; the focus ring is gold.
+-- Edit boxes as a well with a hairline ("Plakat": only a line under them); with the focus it is gold.
 -- `bare`: no script hook; the ring then follows the focus on every call (the skin's own paint).
 -- `radius`: rounder corners than a control's.
 local editPlates = setmetatable({}, { __mode = "k" })
@@ -381,7 +383,8 @@ function Skin.EditBox(box, bare, radius)
         if not Skin.Once(box) then return end
         for _, key in ipairs(EDIT_ART) do Skin.Hide(box[key]) end
         -- keepRing: the gold focus ring shows also with "rings off".
-        plate = Theme:Plate(box, { radius = radius or R.control, fill = C.wellDeep, ring = C.hairStrong, inset = -2, keepRing = true })
+        plate = Theme:Plate(box, { radius = radius or R.control, fill = C.wellDeep, ring = C.hairStrong, inset = -2, keepRing = true,
+            control = true })
         editPlates[box] = plate
         if not bare then
             box:HookScript("OnEditFocusGained", function() plate:SetRing(C.gold) end)
@@ -484,7 +487,7 @@ end
 function Skin.Dropdown(dd, bare)
     if not Skin.Once(dd) then return end
     if isWidget(dd.Background) then dd.Background:SetAlpha(0) end
-    Theme:Plate(dd, { radius = Theme.radius.control, fill = C.well, ring = C.hairStrong, keepRing = true })
+    Theme:Plate(dd, { radius = Theme.radius.control, fill = C.well, ring = C.hairStrong, keepRing = true, control = true })
     -- Blizzard's common dropdown knows its arrow by this method; other addons' arrows keep their picture.
     if isWidget(dd.Arrow) and type(dd.GetArrowAtlas) == "function" and Skin.Arrow(dd, "down", 12, -13) then
         Skin.Hide(dd.Arrow)
@@ -516,7 +519,8 @@ function Skin.CheckButton(cb)
     box:SetPoint("TOPLEFT", 5, -5)
     box:SetPoint("BOTTOMRIGHT", -5, 5)
     box:SetFrameLevel(math.max(0, cb:GetFrameLevel() - 1))
-    Theme:Plate(box, { radius = Theme.radius.control, fill = C.wellDeep, ring = C.hairStrong })
+    Theme:Plate(box, { radius = Theme.radius.control, fill = C.wellDeep, ring = C.hairStrong,
+        keepRing = Theme:Poster() })  -- on the darker window of "Plakat" the box needs its edge
     local checked = cb:GetCheckedTexture()
     if isWidget(checked) then Skin.Tint(checked, C.gold, true) end
     local hl = cb:GetHighlightTexture()

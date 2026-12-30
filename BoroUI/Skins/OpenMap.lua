@@ -87,7 +87,8 @@ local function search()
             for _, box in ipairs(list(holder:GetChildren())) do
                 if isWidget(box) and box:IsObjectType("EditBox") and isWidget(box.searchIcon) and Skin.Once(box) then
                     for _, key in ipairs({ "Left", "Middle", "Right" }) do Skin.Hide(box[key]) end
-                    Theme:Plate(box, { radius = Theme.radius.control, fill = C.wellDeep, ring = C.hairStrong, inset = -2 })
+                    Theme:Plate(box, { radius = Theme.radius.control, fill = C.wellDeep, ring = C.hairStrong, inset = -2,
+                        control = true })
                     searchDone = true
                 end
             end

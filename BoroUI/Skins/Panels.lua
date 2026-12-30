@@ -128,8 +128,8 @@ function PS.Tab(tab, metrics, shape)
         tab:SetDisabledFontObject(f)
     else
         tab:SetNormalFontObject(font(role, ink))
-        tab:SetHighlightFontObject(font("label", "text"))
-        tab:SetDisabledFontObject(font("label", "dimmer"))
+        tab:SetHighlightFontObject(font(Theme:WordRole(), "text"))
+        tab:SetDisabledFontObject(font(Theme:WordRole(), "dimmer"))
     end
 end
 function PS.TabState(tab) return tabs[tab] end  -- tests

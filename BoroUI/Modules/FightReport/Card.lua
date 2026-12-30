@@ -64,13 +64,14 @@ local function build()
     card = CreateFrame("Button", "BoroUIFightCard", UIParent)
     card:Hide()
     card:SetClampedToScreen(true)
-    Theme:Plate(card, { radius = R.surface, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true, keepRing = true })
+    Theme:Plate(card, { radius = R.surface, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true, keepRing = true,
+        window = true })
     if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "BoroUIFightCard") end
 
     card.title = M.Caps(card, Theme.fs.lg, C.text)
     card.title:SetPoint("LEFT", card, "TOPLEFT", PAD, -HEAD / 2)
     card.title:SetJustifyH("LEFT")
-    if not Theme:Banner(card, card, HEAD, card.title, PAD) then M.Line(card, HEAD) end
+    if not Theme:OwnHead(card, card, HEAD, card.title, PAD) then M.Line(card, HEAD) end
     card.close = ns.UI.Glyph(card, "×", function() card:Hide() end)
     card.close:SetPoint("RIGHT", card, "TOPRIGHT", -5, -HEAD / 2)
     card.meta = Theme:Text(card, nil, C.dim, "label")

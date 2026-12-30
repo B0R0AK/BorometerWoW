@@ -145,7 +145,7 @@ function rows.dropdown(_, w)
     if not w then return end
     if once(w) then
         local h = host(w)
-        h.plate = Theme:Plate(h.frame, { radius = R.control, fill = C.well, ring = C.hairStrong, keepRing = true })
+        h.plate = Theme:Plate(h.frame, { radius = R.control, fill = C.well, ring = C.hairStrong, keepRing = true, control = true })
         Skin.Hide(w.Background)
         -- Questie sets the arrow's colour again on every refresh; BoroUI draws its own.
         Skin.Hide(w.Arrow)
@@ -192,8 +192,9 @@ function rows.button(_, w)
                 if usable(r) then r:SetAlpha(0) end
             end
         end
-        h.plate = Theme:Plate(h.frame, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true })
-        h.label = Theme:Text(h.frame, nil, C.text, "label")
+        h.plate = Theme:Plate(h.frame, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true,
+            control = true })
+        h.label = Theme:Text(h.frame, nil, C.text, Theme:WordRole())
         h.label:SetPoint("CENTER", h.frame, "CENTER", 0, 0)
         h.label:SetWordWrap(true)
         local hl = get(w, "GetHighlightTexture")
@@ -221,7 +222,7 @@ function rows.textbox(c, w)
     if w and once(w) then
         local h = host(w)
         h.plate = Theme:Plate(h.frame, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, inset = -2,
-            keepRing = true })
+            keepRing = true, control = true })
         hide(w, { "Left", "Middle", "Mid", "Right" })
     end
     if usable(c.okBtn) then CS.Button(c.okBtn) end
@@ -293,7 +294,8 @@ local function search(box)
     if not usable(box) then return end
     if once(box) then
         hide(box, { "Left", "Middle", "Mid", "Right" })
-        Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, inset = -2, keepRing = true })
+        Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, inset = -2, keepRing = true,
+            control = true })
         Skin.Tint(box.searchIcon, C.dim, true)
     end
     Skin.Font(box, "label", C.text)

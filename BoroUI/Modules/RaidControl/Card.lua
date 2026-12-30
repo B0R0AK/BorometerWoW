@@ -121,7 +121,7 @@ function Card.Build(button, onToggle)
     card:SetClampedToScreen(true)
     card:EnableMouse(true)
     card:Hide()
-    Theme:Plate(card, { radius = R.popover, grad = Theme.grad.surfTip, ring = C.hairStrong, lit = true })
+    Theme:Plate(card, { radius = R.popover, grad = Theme.grad.surfTip, ring = C.hairStrong, lit = true, window = true })
     -- Escape closes the card, also in combat: while it shows, the key clicks the pill (secure code).
     card:SetAttribute("_onshow", ('self:SetBindingClick(true, "ESCAPE", %q)'):format(button:GetName()))
     card:SetAttribute("_onhide", "self:ClearBindings()")
@@ -137,9 +137,14 @@ function Card.Build(button, onToggle)
     local y = PAD
     card.title = Theme:Text(card, nil, C.dim, "labelBold")
     card.title:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -y - 2)
-    Theme:Banner(card, card, PAD + 20, card.title, PAD)
+    local large = Theme:OwnHead(card, card, PAD + 20, card.title, PAD)
     card.count = Theme:Display(card, "headline", C.gold)   -- a number: gold
     card.count:SetPoint("TOPRIGHT", card, "TOPRIGHT", -PAD, -y)
+    if large then
+        card.count:SetFont(Theme.caps, Theme.fs.xl, Theme:Flags(""))
+        card.count:ClearAllPoints()
+        card.count:SetPoint("RIGHT", card, "TOPRIGHT", -PAD, -(PAD + 20) / 2 + 1)
+    end
     y = y + 16 + 10
 
     -- Two by two. Called from a real click; only the ready check is the hot (gold) button.

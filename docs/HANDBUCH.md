@@ -369,15 +369,27 @@ Skin heißt: nur ein anderes Aussehen, die Funktion bleibt gleich.
 - Aussehen für alles (Look of everything): Schriften, Kontur, Akzentfarbe, Deckkraft, Ecken, „Stil der Fenster“ (Wie bisher oder Plakat), dunkle Questtexte.
 - `/boro skin add`: Das Fenster unter der Maus bekommt den Skin, auch aus fremden Addons.
 
+**Stil der Fenster „Plakat“** (Poster): Er gilt für alle Fenster, die BoroUI gestaltet, und für BoroUIs eigene (Einstellungen, Designer, Dialoge, Kampfbericht). Du wählst ihn unter **Aussehen für alles**, danach neu laden.
+
+![Dasselbe Fenster wie bisher und im Stil Plakat](handbuch/bilder/fensterstil.png)
+*Links „Wie bisher“, rechts „Plakat“.*
+
+- **Fläche:** dunkel und ohne Rahmen. Hast du für ein Fenster einen farbigen Rand gewählt (Akzent, Klasse), bleibt der.
+- **Titel:** groß in Großbuchstaben, darunter eine Linie mit schrägen Enden.
+- **Wichtige Zahl:** groß und golden rechts im Kopf. Im Charakterfenster und beim Betrachten ist es die Gegenstandsstufe, im Talentfenster die freien Punkte. Gibt das Spiel die Zahl gerade nicht frei, fehlt sie.
+- **Reiter:** Wörter ohne Kasten. Unter dem gewählten liegt ein schräger goldener Strich. Im umgebauten Charakterfenster stehen die Reiter dafür unter dem Fenster.
+- **Knöpfe und Eingabefelder:** Wörter über einer feinen Linie, die unter der Maus heller wird. Gefüllt ist nur der eine wichtige Knopf.
+- **Listen und Menüs**, die aufklappen, behalten ihren Rand, damit sie sich vom Fenster abheben.
+
 **Außerdem:** Blizzards Fenster lassen sich mit der Maus verschieben und merken sich ihren Platz (`/boro windows reset`, `/boro windows mod shift`). Das eigene **Beutefenster** stellst du unter **Komfort** ein.
 
 **Gut zu wissen:** An- und Ausschalten wirkt meist nach dem Neuladen. Geschützte Fenster ändert BoroUI nur außerhalb des Kampfes. Unter Blizzards Fenstern gibt es auch „Baganator: im Titel nur den Vornamen zeigen“.
 
 **Baganator:** In Baganator muss das Theme „Blizzard“ gewählt sein, dann legt BoroUI sein Aussehen darüber. Wie es aussieht, folgt „Stil der Fenster“:
 - *Wie bisher:* ruhige Karte, der Name steht zwischen den Knöpfen, jeder Platz hat einen dunklen Kasten, Geld ist golden.
-- *Plakat:* Fahne mit schräger Goldkante hinter dem Namen, Knöpfe und Reiter ohne Kasten, eine goldene Linie unter dem gewählten Reiter, Kategorienamen in Großbuchstaben, flache Plätze.
+- *Plakat:* der Name groß über der schrägen Linie, Knöpfe und Reiter ohne Kasten, ein goldener Strich unter dem gewählten Reiter, Kategorienamen in Großbuchstaben, flache Plätze.
 
-<sub>**Für Claude:** `BoroUI/Skins/` (je Datei ein Fenster oder eine Gruppe, Helfer `Common.lua`, `Window.lua`), Liste und Namen `Modules/Skins/Labels.lua`, `Modules/WindowMover/`, `Media/Banner.lua` (Plakat-Fahne), Baganator in `Skins/Baganator.lua` und `BaganatorHead.lua`. Config `baganator`, `skins`, `skinLook`, `look`, `windows`, `character`.</sub>
+<sub>**Für Claude:** `BoroUI/Skins/` (je Datei ein Fenster oder eine Gruppe, Helfer `Common.lua`, `Window.lua`), Liste und Namen `Modules/Skins/Labels.lua`, `Modules/WindowMover/`, `Media/PosterHead.lua` (Kopf, Linie, Strich und Zahl im Stil Plakat; Knöpfe, Karten und Felder über `Theme:Plate` in `Media/Plate.lua`), Gegenstandsstufe im Kopf `Skins/CharacterExtras.lua` (`X.HeadLevel`), Baganator in `Skins/Baganator.lua` und `BaganatorHead.lua`. Config `baganator`, `skins`, `skinLook`, `look`, `windows`, `character`.</sub>
 
 ### Weltkarte
 
@@ -488,7 +500,7 @@ Größe der ganzen Oberfläche (UI-Skalierung, UI scale: Blizzards Regler, pixel
 3. dem einen „heißen“ Knopf, der dich weiterbringt.
 
 Zwei bestellte Ausnahmen:
-- Die schräge Fahne im Plakat-Stil am Fenstertitel hat eine schmale goldene Kante. Am Tooltip ist die Kante nie golden: Sie trägt die Farbe der Einheit oder des Gegenstands, sonst ist sie grau.
+- Die schräge Fahne der Chat-Reiter im Plakat-Stil (Chattynator) hat eine schmale goldene Kante. Fenster und Tooltip haben keine Fahne mehr; die Kante des Tooltips trägt die Farbe der Einheit oder des Gegenstands, nie Gold.
 - „Eigene Zeile in Gold“ im Damage Meter füllt deinen Balken golden (nur im Zeilen-Design Plakat).
 
 **Plakat + Klinge:** Keine Kästen, große Zahlen, schräge Schnitte wie eine Klinge. Es gibt zwei Spielarten:
@@ -529,7 +541,7 @@ Dazu passend: Zauberleiste, Gruppe, Raid (eigene Kacheln), Meter-Zeilen, schräg
 
 **Noch nicht im Spiel geprüft** (Auswahl, Einzelheiten in `docs/RECHERCHE.md` und `CHANGELOG.md`):
 - Die Plakat-Teile der Stufe 2 und die neun Basisprofile auf den vier Auflösungen. Plakat 2 in Gruppe und Einheitenfenstern.
-- Fensterstil Plakat, Plakat-Tooltip, schräge Aura-Symbole, XP als Linie, schräger Quest-Tracker und Minimap.
+- Fensterstil Plakat in der neuen Form ohne Fahne (alle Fenster), Plakat-Tooltip, schräge Aura-Symbole, XP als Linie, schräger Quest-Tracker und Minimap.
 - Die neuen Designer (Einheitenfenster, Zauberleisten, Zeilen), das eigene Beutefenster und das eigene Mikromenü, der neue Talent-Reiter, der Bearbeitungsmodus.
 - Der Kampfbericht: wann Blizzard die Zahlen nach dem Kampf freigibt, Platz in der Gruppe, Namen der Gegner in Instanzen.
 - Viele ältere Skins. Die Punkte stehen Abschnitt für Abschnitt in `docs/RECHERCHE.md`.
@@ -538,4 +550,3 @@ Dazu passend: Zauberleiste, Gruppe, Raid (eigene Kacheln), Meter-Zeilen, schräg
 - Die Rollenabfrage (Role Check) reagiert nicht.
 - Offene Frage: Sollen neutrale Ziele im Kampf rot werden?
 - Die Kachel „Action bars“ der Übersicht sagt wenig aus.
-- Die Fahne im Seitenkopf der Einstellungen geht auf dunklem Grund unter.

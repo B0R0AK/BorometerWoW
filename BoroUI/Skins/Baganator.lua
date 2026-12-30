@@ -59,40 +59,8 @@ local function unreported(frame)
     end
 end
 
--- Style "Plakat": no plates; a gold line under the chosen tab, names in the capitals face.
-local function posterTab(t, frame)
-    local mark = extras[frame]
-    if not mark then
-        mark = frame:CreateTexture(nil, "OVERLAY")
-        mark:SetTexture(Theme.bar)
-        mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
-        mark:SetHeight(2)
-        mark:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 6, 3)
-        mark:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, 3)
-        extras[frame] = mark
-    end
-    t.pill:SetShown(false)
-    mark:SetShown(t.chosen)
-    if type(frame.SetNormalFontObject) ~= "function" then return end
-    frame:SetNormalFontObject(Skin.CapsFont(12, t.chosen and "text" or "dim"))
-    frame:SetHighlightFontObject(Skin.CapsFont(12, "text"))
-    frame:SetDisabledFontObject(Skin.CapsFont(12, t.chosen and "text" or "dimmer"))
-end
-
 local function paintTab(tab)
-    if tabs[tab] == "side" then
-        CS.SideTab(tab)
-        local t = CS.TabState(tab)
-        -- The gold mark at the edge stays; it is the line of an upright tab.
-        if t and Theme:Poster() then
-            t.base:SetShown(false)
-            t.on:SetShown(false)
-        end
-        return
-    end
-    PS.Tab(tab)
-    local t = PS.TabState(tab)
-    if t and Theme:Poster() then posterTab(t, tab) end
+    if tabs[tab] == "side" then CS.SideTab(tab) else PS.Tab(tab) end
 end
 
 local function paint()

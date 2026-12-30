@@ -44,7 +44,7 @@ local function heads(window, left)
         elseif isWidget(child) and child:IsObjectType("EditBox") then
             -- The search box brings its own three-part picture.
             for _, key in ipairs({ "Left", "Middle", "Right" }) do Skin.Hide(child[key]) end
-            Theme:Plate(child, { fill = C.well, ring = C.hair, inset = 1 })
+            Theme:Plate(child, { fill = C.well, ring = C.hair, inset = 1, control = true })
         end
     end
     local name = box.TitleText

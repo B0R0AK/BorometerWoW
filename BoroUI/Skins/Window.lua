@@ -175,11 +175,10 @@ function Skin.Window(frame, opts)
     if entry and opts.titleRole then entry.titleRole = opts.titleRole end
     local function titleInk() Skin.TitleFont(title, entry) end
     titleInk()
-    -- The head of every window: the dark band with a hairline, as on the character window.
+    -- The head of every window (Theme:Band), as on the character window.
     if isWidget(title) and not opts.noTitle and opts.fillAlpha ~= 0 then
         local band = Theme:Band(frame, frame, (opts.titleHeight or 24) + 1)
         if entry then entry.head = band end
-        if opts.titleLeft ~= false then band:Follow(title) end
     end
     -- The title stands left in its band.
     if isWidget(title) and opts.titleLeft ~= false and not opts.noTitle and type(title.ClearAllPoints) == "function" then

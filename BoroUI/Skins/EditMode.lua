@@ -106,7 +106,7 @@ local function button(b, hot)
         Skin.ButtonFonts(b, "labelBold", "inkOnGold", "inkOnGold", "dim")
     else
         Skin.Veil(h, 1)
-        Skin.ButtonFonts(b, "label", "text", "lite", "dim")
+        Skin.ButtonFonts(b, Theme:WordRole(), "text", "lite", "dim")
     end
 end
 
@@ -266,7 +266,8 @@ local function layoutDialog(d)
     if isWidget(box) then
         if Skin.Once(box) then
             Skin.StripTextures(box)
-            Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, inset = -4, keepRing = true })
+            Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, inset = -4, keepRing = true,
+                control = true })
         end
         scrollBar(box.ScrollBar)
         ink(box.EditBox, "label", C.text)

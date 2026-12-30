@@ -84,8 +84,8 @@ local function theme(s, f, changed)
     s.note("Die Grundfarbe aller Flächen. Schrift und Akzentfarbe bleiben.")
     s.row("Stil der Fenster", UI.Choice(f, { { "plain", "Wie bisher" }, { "poster", "Plakat" } }, cfgGet("windows"),
         cfgSet("windows"), changed))
-    s.note("„Plakat“: Der Titel steht in Großbuchstaben auf einer schräg geschnittenen Fahne, feine Linien ersetzen "
-        .. "Rahmen und Kästen, Zahlen sind größer. Gilt für BoroUIs Fenster und Blizzards Fenster mit BoroUI-Skin.")
+    s.note("„Plakat“: großer Titel in Großbuchstaben über einer schräg geschnittenen Linie, Reiter und Knöpfe als Wörter "
+        .. "ohne Kasten, kein Rahmen. Wichtige Zahlen stehen groß und golden im Kopf. Gilt für BoroUIs Fenster und Blizzards Fenster mit BoroUI-Skin.")
     s.more(true)
     -- With a backup, and also what no row shows.
     P.reset = s.action("Auf Vorgabe zurücksetzen", 200, "Schriften, Kontur, Akzentfarbe und Flächen gehen auf BoroUIs Vorgabe zurück.", function()

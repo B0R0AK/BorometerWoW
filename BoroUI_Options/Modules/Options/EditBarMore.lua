@@ -31,7 +31,8 @@ function B.BuildGroupList()
     list:SetPoint("TOPLEFT", bar.groups, "BOTTOMLEFT", 0, -12)
     list:SetClampedToScreen(true)
     list:EnableMouse(true)
-    Theme:Plate(list, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
+    Theme:Plate(list, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true,
+        window = true })
     list.rows = {}
     local y = -PAD
     for _, g in ipairs(G.LIST) do
@@ -69,7 +70,8 @@ local function buildMore()
     more:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", -12, -6)
     more:SetClampedToScreen(true)
     more:EnableMouse(true)
-    Theme:Plate(more, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
+    Theme:Plate(more, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true,
+        window = true })
     local y = -PAD
     local function row(control, x)
         control:SetPoint("TOPLEFT", more, "TOPLEFT", x or PAD, y)

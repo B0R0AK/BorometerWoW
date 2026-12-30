@@ -47,7 +47,7 @@ Core\Slash.lua
 
 Media\Theme.lua
 Media\Plate.lua
-Media\Banner.lua
+Media\PosterHead.lua
 Media\Look.lua
 BoroMedia\Media.lua
 

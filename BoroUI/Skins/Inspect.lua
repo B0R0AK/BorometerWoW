@@ -39,7 +39,14 @@ function I.Average()
     return math.floor(v)
 end
 
-local function paintHead(doll)
+local function paintHead(doll, win)
+    -- "Plakat": the number stands large in the window's head.
+    if Theme:Poster() then
+        local card = CS.Card(win) or Skin.WindowEntry("InspectFrame")
+        local avg = I.Average()
+        if card and card.head then card.head:Number(avg and tostring(avg), L("Gegenstandsstufe")) end
+        return
+    end
     if not head then
         if not isWidget(doll) then return end
         head = CreateFrame("Frame", nil, doll)
@@ -93,7 +100,7 @@ function I.Paint()
     end
     slots()
     SL.Refresh("inspect")
-    paintHead(rawget(_G, "InspectPaperDollFrame"))
+    paintHead(rawget(_G, "InspectPaperDollFrame"), win)
 end
 
 local pending = false
