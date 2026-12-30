@@ -124,8 +124,13 @@ function T.PosterLine(tooltip, fs, less)
 end
 -- The tooltip is emptied: those lines get Blizzard's font object back before new ones are written.
 function T.PosterUnline(tooltip)
-    local font = rawget(_G, "GameTooltipText")
+    local font, other = rawget(_G, "GameTooltipText"), rawget(_G, "GameFontNormal")
+    local face, size, flags = nil, nil, nil
+    if font and font.GetFont then face, size, flags = font:GetFont() end
     for fs in pairs(changed[tooltip] or {}) do
+        if face then fs:SetFont(face, size, flags) end  -- the look at once, whatever the next two calls do
+        -- Setting the font object a text already has does nothing in the game: another one first.
+        if font and other then fs:SetFontObject(other) end
         if font then fs:SetFontObject(font) end
     end
     changed[tooltip] = nil
