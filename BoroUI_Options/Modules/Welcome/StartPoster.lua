@@ -20,7 +20,8 @@ end
 local WIDTH, HEALTH, POWER, NUMBER = 340, 30, 6, 72
 local START_FRAMES = data.ownframes.frames
 local frames = {
-    player = { width = WIDTH, health = HEALTH, power = POWER, numberSize = NUMBER },
+    -- The resting sign shows in towns and inns.
+    player = { width = WIDTH, health = HEALTH, power = POWER, numberSize = NUMBER, elements = { resting = { show = true } } },
     -- Own debuffs under the target's cast bar, from the outer end of the bar inwards.
     target = { width = WIDTH, health = HEALTH, power = POWER, numberSize = NUMBER,
         elements = { debuffs = auras("own", 24, 8, 16, { grow = "left", x = WIDTH - 8 * 26, y = -110 }) } },

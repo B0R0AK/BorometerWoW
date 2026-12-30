@@ -10,7 +10,7 @@ own.posterForm, own.partyGap, own.groupGap = "number", 32, 3
 local ON = { show = true }
 -- Widths that follow the screen stand in `fit`; a line is 40 % of `health`; the number sizes itself.
 local frames = own.frames
-frames.player = { health = 50, power = 7, numberSize = 0 }
+frames.player = { health = 50, power = 7, numberSize = 0, elements = { resting = ON } }
 -- Own debuffs in the free half beside the target's number.
 frames.target = { health = 50, power = 7, numberSize = 0, elements = { debuffs = frames.target.elements.debuffs } }
 frames.target.elements.debuffs.x, frames.target.elements.debuffs.y, frames.target.elements.debuffs.grow = 0, 0, "right"
