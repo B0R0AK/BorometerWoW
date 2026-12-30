@@ -1652,7 +1652,17 @@ Annahmen: Eine Maske schneidet auch einen 6 bis 20 px hohen Strich glatt; `UnitG
 7. Zwischen „Plakat 1“, „Plakat 2“ und den anderen Designs wechseln, auch im Kampf (wirkt danach): nichts bleibt zurück.
 8. Meter „Eigene Zeile in Gold“: Name auf vollem und sehr kurzem Balken lesbar; beim Scrollen und nach Platzwechsel wandert das Gold mit; auch im Kampf (`isLocalPlayer` muss Klartext sein, sonst bleibt die Zeile in ihrer Farbe).
 9. Minimap „Etwas breiter als hoch“: Kanten glatt, Pins und Nordmarke an der schrägen Kante, die Welt nicht verzerrt.
-10. Vorlagen „Plakat 1“ und „Plakat 2“ auf 3840 × 1600 und 2560 × 1440 anlegen und neu laden: alles am Platz, nichts übereinander; langer Zaubername, 5 Bosse, 12 Buffs. Platz und Breite des Meters im Bearbeitungsmodus setzen.
+10. Basisprofile, siehe nächster Abschnitt.
+
+### Neun Basisprofile (`Welcome/StartRoles.lua`, `Options/ProfileTiles.lua`, 30.12.2026): offen / im Spiel prüfen
+Im Test sind alle neun auf 13 Bildschirmgrößen ohne Überlappung (1920 × 1080, 2560 × 1440, 3840 × 1600, 3840 × 2160 mit den UI-Skalierungen automatisch, 0,64 und 1,0, dazu 0,6 bis 0,67 auf 3840 × 1600 und 2560 × 1440). Der Test kennt Chat (430 × 150) und Mikromenü (300 × 40) nur als feste Kästen.
+1. Jedes Profil auf 3840 × 1600 und auf 2560 × 1440 (Skalierung 0,67) anlegen und neu laden: alles am Platz, nichts übereinander; langer Zaubername, 5 Bosse, 12 Buffs.
+2. Bild auf der Kachel gegen den echten Bildschirm halten; Profilseite und Willkommensfenster: nichts ragt aus einer Kachel, auch auf Englisch und bei Skalierung 1,0.
+3. BoroLite und BoroStyle Heiler: Gruppe zu fünft, Raid mit 20, 30 und 40: Namen lesbar, entfernbare Debuffs gefärbt, Mouseover-Zauber treffen, Raster nicht im Chat.
+4. BoroLite und BoroStyle Tank: Bedrohung an Spieler, Gruppe, Ziel und Fokus zu sehen; alle Debuffs am Ziel, ohne die Zauberleiste zu verdecken.
+5. Ein altes Profil „Plakat“ oder „Plakat 2“ (englisch „Poster“, „Poster 2“): „In Gebrauch“ steht auf BoroLite oder BoroStyle Schaden, das Profil ist unverändert.
+6. Damage Meter: Breite und Zeilenhöhe im Bearbeitungsmodus an den Bildschirm anpassen; es darf die Gruppe links nicht verdecken.
+7. 3840 × 2160 mit automatischer Skalierung (0,36): Schrift aller Teile, vor allem Chat und Meter (Blizzards Größe), noch lesbar?
 
 ### Gruppe und Raid im „Plakat“ (Stufe 2, `OwnFrames/SlantGroup.lua`): offen / im Spiel prüfen
 Belegt in den API-Dokus beider Clients: `UnitHealthPercent(unit, usePredicted, curve)` wertet eine Kurve aus, `FontString:SetTextColor` nimmt geheime Werte an. Annahmen: (1) Das Farbobjekt der Kurve lässt sich im Kampf mit `GetRGBA()` entpacken, wie beim Verlauf der Lebensfarbe. (2) Eine schmalere als hohe Maske schneidet sauber und flacher.

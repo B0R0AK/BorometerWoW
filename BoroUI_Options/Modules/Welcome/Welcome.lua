@@ -1,7 +1,8 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- Base profiles for healer, damage and tank, and a welcome screen on a character's first start.
+-- Base profiles: three designs (Standard, BoroLite, BoroStyle) for tank, damage and healer, and a welcome
+-- screen on a character's first start.
 local W = {}
 ns.Welcome = W
 local Theme = ns.Theme
@@ -206,21 +207,36 @@ end
 W.ROLE_PLACES = { healer = W.HEALER_PLACES, dps = W.PLACES, tank = W.PLACES }
 
 -- The movers of a role for a UIParent of w x h units; nil for a role without places.
--- size: how large the parts of "Plakat" are in this profile; nil: as large as this screen allows.
+-- size: how large the unit frames of "BoroLite" and "BoroStyle" are in this profile; nil: as this screen wants.
+-- The sums are made for screens 1080 to 1300 units high; the factor s brings them to this one.
 function W.Places(role, w, h, size)
-    local own = W.PRESETS[role] and W.PRESETS[role].place
-    if own then return own(w, h, size) end
-    local list = W.ROLE_PLACES[role]
-    if not list then return nil end
+    local preset, list = W.PRESETS[role], W.ROLE_PLACES[role]
+    if not (preset and (preset.place or list)) then return nil end
+    local s = ns.StartProfile.Factor(h)
+    w, h = w / s, h / s
+    if preset.place then return ns.StartProfile.ScalePlaces(preset.place(w, h, size and size / s, s), s) end
     local out = {}
+    -- 0 on the owner's screen, 1 on a 16:9 screen; between them a place slides from one to the other.
+    local narrow = math.max(0, math.min(1, (W.SCREEN.w - w) / (W.SCREEN.w - 1920)))
     for id, p in pairs(list) do
-        out[id] = { p[1], p[2], p[3], math.floor(p[4] + (p.fy or 0) * h + 0.5), 2 }
+        local x, y = p[3], p[4]
+        if p.narrow then x, y = x + (p.narrow[1] - x) * narrow, y + (p.narrow[2] - y) * narrow end
+        out[id] = { p[1], p[2], math.floor(x + 0.5), math.floor(y + (p.fy or 0) * h + 0.5), 2 }
     end
-    return out
+    return ns.StartProfile.ScalePlaces(out, s)
 end
-W.ORDER = { "healer", "dps", "tank" }
+-- The settings of a base profile for a UIParent of w x h units, with their places.
+function W.Settings(role, w, h)
+    local p, s = W.PRESETS[role], ns.StartProfile.Factor(h)
+    local data = ns.Copy(p.data)
+    if p.fit then p.fit(data, w / s, h / s, s) end
+    ns.StartProfile.Scale(data, s)
+    data.movers = W.Places(role, w, h) or data.movers
+    return data
+end
 -- The owner's screen (3840 x 1600) in UIParent's units: the places of all roles are made for it.
 W.SCREEN = { w = 2842, h = 1184 }
+W.NARROWEST = 1.7  -- width by height the places are checked for: from 16:9 (1.78) on
 
 local copy = ns.Copy
 
@@ -239,7 +255,7 @@ if START then
         W.ROLE_PLACES[role] = places
     end
     local of = W.PRESETS.tank.data.ownframes
-    of.healPrediction = true
+    of.healPrediction, of.threatEnemy = true, true
     of.auras = type(of.auras) == "table" and of.auras or {}
     of.auras.onlyMine = false
 end
@@ -257,9 +273,30 @@ if HEAL then
     W.ROLE_PLACES.healer = places
 end
 
--- The base profiles "Plakat 1" and "Plakat 2" (StartPoster.lua, StartPoster2.lua) belong to no role: not in W.ORDER, not in the welcome window.
-W.PRESETS.poster = START and START.poster
-W.PRESETS.poster2 = START and START.poster2
+-- The designs "BoroLite" and "BoroStyle" (StartPoster.lua, StartPoster2.lua), each for the three roles.
+-- old: what the two for damage were called; a profile with that name still counts as theirs.
+W.OLD = { poster = "Plakat", poster2 = "Plakat 2" }
+W.LINES = {
+    { title = "Standard", text = "Schlichte, schlanke Fenster", "tank", "dps", "healer" },
+    { title = "BoroLite", text = "Große Zahlen neben kräftigen schrägen Balken", "posterTank", "poster", "posterHealer" },
+    { title = "BoroStyle", text = "Sehr große Zahlen über feinen schrägen Strichen", "poster2Tank", "poster2", "poster2Healer" },
+}
+if START then
+    for i, make in pairs({ [2] = START.Lite, [3] = START.Style }) do
+        for n, kind in ipairs({ "tank", "dps", "healer" }) do
+            local p, id = make(kind), W.LINES[i][n]
+            local base = W.PRESETS[kind]
+            p.design, p.name, p.title, p.points = W.LINES[i].title, base.name, base.title, base.points
+            W.PRESETS[id] = p
+        end
+    end
+end
+-- The role a base profile is made for: "tank", "dps" or "healer".
+function W.Kind(id)
+    for _, line in ipairs(W.LINES) do
+        for n, kind in ipairs({ "tank", "dps", "healer" }) do if line[n] == id then return kind end end
+    end
+end
 
 -- Preset values over a profile, table by table; a place is replaced whole.
 local function merge(into, from)
@@ -289,16 +326,23 @@ end
 -- The profile name of a role (translated: the profile is the player's, in their language).
 function W.ProfileName(role)
     local p = W.PRESETS[role]
-    return p and L(p.name) or nil
+    if not p then return nil end
+    return p.design and p.design .. " " .. L(p.name) or L(p.name)
+end
+-- Is this the name of the role's base profile, also the one it had before.
+function W.IsProfile(role, name)
+    local old = W.OLD[role]
+    return name ~= nil and (name == W.ProfileName(role) or old ~= nil and (name == L(old) or name == old))
 end
 
 -- The role whose base profile runs in this session, or nil. A profile chosen a moment ago
 -- only runs after the reload.
 function W.ProfileRole()
     local movers = ns.Config:Get("movers")
-    for role in pairs(W.PRESETS) do
-        local p = BorometerDB.profiles[W.ProfileName(role)]
-        if type(p) == "table" and p.movers == movers then return role end
+    for name, p in pairs(BorometerDB.profiles) do
+        if type(p) == "table" and p.movers == movers then
+            for role in pairs(W.PRESETS) do if W.IsProfile(role, name) then return role end end
+        end
     end
 end
 
@@ -321,6 +365,8 @@ function W.Arrange(only)
             ns.Mover:Reapply()
         end)
     end
+    -- w = 0: nothing is moved apart.
+    if w / h >= W.NARROWEST then return ns.MoverFit.Arrange(places, { w = 0 }) end
     ns.MoverFit.Arrange(places, { places = W.Places(role, W.SCREEN.w, W.SCREEN.h, size), w = W.SCREEN.w, h = W.SCREEN.h })
 end
 
@@ -352,11 +398,9 @@ function W.UseRole(role, keep)
     local name = W.ProfileName(role)
     local db = BorometerDB
     if keep and db.profiles[name] then return ns.Config:UseProfile(name) end
-    local data = copy(p.data)
-    -- Places from the size of UIParent now (resolution and UI scale).
-    local places = W.Places(role, UIParent:GetWidth() or 1920, UIParent:GetHeight() or 1080)
-    if places then data.movers = places end
-    if p.fit then p.fit(data, UIParent:GetWidth() or 1920, UIParent:GetHeight() or 1080) end
+    -- Sizes and places from the size of UIParent now (resolution and UI scale).
+    local w, h = UIParent:GetWidth() or 1920, UIParent:GetHeight() or 1080
+    local data = W.Settings(role, w, h)
     if not db.profiles[name] then
         db.profiles[name] = data
     else
@@ -372,11 +416,11 @@ function W.UseRole(role, keep)
     local bossAuras = type(boss) == "table" and type(boss.elements) == "table" and boss.elements.debuffs
     if data.ownframes.frames.boss.bossAuras == false and type(bossAuras) == "table" then bossAuras.show = true end
     prof.movers = type(prof.movers) == "table" and prof.movers or {}
-    -- On a narrower screen than the places are made for they are moved apart after the reload
-    -- (Core/MoverFit.lua): only then the frames have the sizes of this profile.
+    -- On a screen narrower than 16:9 the places are moved apart after the reload (Core/MoverFit.lua):
+    -- only then the frames have the sizes of this profile.
     BorometerDB.arrangeMovers = BorometerDB.arrangeMovers or {}
     -- exact: the preset made its places for this very screen, nothing is moved afterwards.
-    BorometerDB.arrangeMovers[ns.charKey] = places and not p.exact and (UIParent:GetWidth() or 1920) < W.SCREEN.w and role or nil
+    BorometerDB.arrangeMovers[ns.charKey] = not p.exact and w / h < W.NARROWEST and role or nil
     -- The start profile places the tracker itself (top right, the minimap sits at the bottom).
     local tracker = not p.fromStart and W.TrackerPlace()
     if tracker then
@@ -411,114 +455,47 @@ local function seen()
     return BorometerDB.welcomed
 end
 
--- The role symbol: Blizzard's role atlas where the client has it, else the old role sheet.
-local ROLE_ATLAS = { HEALER = "UI-LFG-RoleIcon-Healer", TANK = "UI-LFG-RoleIcon-Tank", DAMAGER = "UI-LFG-RoleIcon-DPS" }
-local function roleIcon(tex, role)
-    local atlas = ROLE_ATLAS[role]
-    local ok = atlas and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)
-    if ok then
-        tex:SetAtlas(atlas)
-    else
-        tex:SetTexture("Interface\\LFGFrame\\UI-LFG-ICON-ROLES")
-        if type(GetTexCoordsForRole) == "function" then tex:SetTexCoord(GetTexCoordsForRole(role)) end
-    end
-end
-
 local win
-local CARD_W, CARD_H, GAP = 208, 236, 16
--- The welcome screen: one tile per role.
+-- The welcome screen: the nine base profiles as tiles (ProfileTiles.lua).
 local function build()
-    local UI = ns.UI
-    win = UI.Dialog("Willkommen", "Wähle dein Basisprofil", 3 * CARD_W + 2 * GAP + 56, 404, true)
+    local UI, ROOM = ns.UI, 624
+    local chosen, go
+    local grid
+    win = UI.Dialog("Willkommen", "Wähle dein Basisprofil", ROOM + 56, 404, true)
     win:SetFrameStrata("FULLSCREEN_DIALOG")
     win:SetToplevel(true)
-    local W0 = 3 * CARD_W + 2 * GAP + 56
     local intro = Theme:Text(win, nil, C.dim, "label")
-    intro:SetPoint("TOPLEFT", 28, -62)
-    intro:SetWidth(W0 - 56)
+    intro:SetPoint("TOPLEFT", 28, -58)
+    intro:SetWidth(ROOM)
     intro:SetJustifyH("LEFT")
     intro:SetWordWrap(true)
-    intro:SetText(L("BoroUI richtet Einheitenfenster, Gruppe und Auren passend zu deiner Rolle ein. Alles lässt sich danach unter /boro ändern. Ein Basisprofil teilen alle Charaktere mit derselben Rolle."))
-
-    win.cards = {}
-    local chosen
-    local go
+    intro:SetText(L("BoroUI richtet alles passend zu deiner Rolle ein. Die Rolle bestimmt Aufbau und Inhalt, die Reihe das Aussehen. Alles lässt sich danach unter /boro ändern."))
     local function paint()
-        for role, card in pairs(win.cards) do
-            local on, over = role == chosen, card.over
-            card.plate:SetFill(Theme.grad.lift3, (on or over) and 1 or 0)
-            card.plate:SetRing(on and C.gold or (over and C.ctlEdgeHi or C.hair))
-            card.glow:SetShown(on)
-            Theme:SetRole(card.title, "section", on and C.lite or C.text)
-        end
-        if go then
-            go:SetShown(chosen ~= nil)
-            if chosen then go.label:SetText(L("Als %s starten"):format(L(W.PRESETS[chosen].title))) end
-        end
+        grid:Draw()
+        grid:Mark(chosen or false)
+        go:SetShown(chosen ~= nil)
+        if chosen then go.label:SetText(L("Als %s starten"):format(W.ProfileName(chosen))) end
     end
-    for i, role in ipairs(W.ORDER) do
-        local p = W.PRESETS[role]
-        local card = CreateFrame("Button", nil, win)
-        card:SetSize(CARD_W, CARD_H)
-        card:SetPoint("TOPLEFT", 28 + (i - 1) * (CARD_W + GAP), -112)
-        card.plate = Theme:Plate(card, { radius = Theme.radius.popover, grad = Theme.grad.lift3, ring = C.hair,
-            keepRing = true })
-        -- A soft gold light behind the symbol of the picked tile.
-        card.glow = card:CreateTexture(nil, "BORDER")
-        card.glow:SetTexture(Theme.bar)
-        card.glow:SetPoint("TOPLEFT", 1, -1)
-        card.glow:SetPoint("TOPRIGHT", -1, -1)
-        card.glow:SetHeight(110)
-        if CreateColor and card.glow.SetGradient then
-            card.glow:SetGradient("VERTICAL", CreateColor(C.gold[1], C.gold[2], C.gold[3], 0),
-                CreateColor(C.gold[1], C.gold[2], C.gold[3], 0.14))
-        end
-        local icon = card:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(64, 64)
-        icon:SetPoint("TOP", 0, -24)
-        roleIcon(icon, p.role)
-        card.title = Theme:Display(card, "section", C.text)
-        card.title:SetPoint("TOP", icon, "BOTTOM", 0, -12)
-        card.title:SetText(L(p.title))
-        local rule = card:CreateTexture(nil, "ARTWORK")
-        rule:SetTexture(Theme.bar)
-        rule:SetVertexColor(C.amber[1], C.amber[2], C.amber[3], 0.8)
-        rule:SetSize(28, 2)
-        rule:SetPoint("TOP", card.title, "BOTTOM", 0, -8)
-        local y = -2
-        local prev = rule
-        for n, pt in ipairs(p.points or {}) do
-            if n > 3 then break end
-            local fs = Theme:Text(card, nil, C.dim, "hint")
-            fs:SetPoint("TOP", prev, "BOTTOM", 0, n == 1 and -10 or -4)
-            fs:SetWidth(CARD_W - 28)
-            fs:SetJustifyH("CENTER")
-            fs:SetText(L(pt))
-            prev = fs
-        end
-        if role == W.SuggestedRole() then
-            local tag = Theme:Text(card, nil, C.gold, "hint")
-            tag:SetPoint("TOPRIGHT", -10, -10)
-            tag:SetText(L("Deine Spezialisierung"))
-        end
-        card:SetScript("OnClick", function() chosen = role paint() end)
-        card:SetScript("OnDoubleClick", function() W.Choose(role) end)
-        card:SetScript("OnEnter", function(self) self.over = true paint() end)
-        card:SetScript("OnLeave", function(self) self.over = false paint() end)
-        win.cards[role] = card
-    end
+    grid = ns.ProfileTiles.New(win, ROOM, function(role)
+        chosen = role
+        paint()
+    end)
+    grid:SetPoint("TOPLEFT", 28, -100)
+    win:SetHeight(100 + grid:GetHeight() + 64)
+    for role, tile in pairs(grid.tiles) do tile:SetScript("OnDoubleClick", function() W.Choose(role) end) end
+    win.cards = grid.tiles
 
     -- Bottom: quiet choices left, the one hot button right.
     local keep = UI.Button(win, "Aktuelles Profil behalten", 200, function()
         seen()[ns.charKey] = true
         win:Hide()
     end)
-    keep:SetPoint("BOTTOMLEFT", 28, 22)
+    keep:SetPoint("BOTTOMLEFT", 28, 18)
     local later = UI.Button(win, "Später", 100, function() win:Hide() end)
     later:SetPoint("LEFT", keep, "RIGHT", 8, 0)
-    go = UI.Button(win, "", 200, function() if chosen then W.Choose(chosen) end end)
+    go = UI.Button(win, "", 240, function() if chosen then W.Choose(chosen) end end)
     go:SetHot(true)
-    go:SetPoint("BOTTOMRIGHT", -28, 22)
+    go:SetPoint("BOTTOMRIGHT", -28, 18)
     -- No note about the reload here: the reload window after the choice says it.
     win:HookScript("OnShow", function()
         chosen = W.SuggestedRole()
@@ -526,6 +503,7 @@ local function build()
     end)
     chosen = W.SuggestedRole()
     paint()
+    W.window = win  -- tests
 end
 
 -- Blizzard's damage meter on with a base profile, unless Details is there.
@@ -544,7 +522,7 @@ function W.Choose(role, again)
     if not W.UseRole(role, not again) then return end
     seen()[ns.charKey] = true
     -- Other addons now, in this session: they save their settings at the reload that follows.
-    -- "Plakat" leaves them and Blizzard's switches alone.
+    -- "BoroLite" and "BoroStyle" leave them and Blizzard's switches alone.
     if W.PRESETS[role].role then
         BorometerDB.placeAddons = BorometerDB.placeAddons or {}
         BorometerDB.placeAddons[ns.charKey] = role

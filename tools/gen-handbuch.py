@@ -569,139 +569,60 @@ def tooltips():
     s.save("tooltip.png")
 
 
-# The two templates: the same sums as in Welcome/StartPoster.lua and StartPoster2.lua, for a screen
-# of 2560 x 1440 units, drawn at half that size.
-W_, H_, Z = 2560, 1440, 0.5
+# The nine base profiles, drawn from the same boxes as their tiles in the game (ProfileTiles.lua): the
+# smoke test's pretend client loads both addons and lists them for a screen of 2560 x 1440 units.
+LIST = """
+return function(w, h)
+    local W, out = BoroUI_NS.Welcome, {}
+    for _, line in ipairs(W.LINES) do
+        for _, id in ipairs(line) do
+            for _, b in ipairs(BoroUI_NS.ProfileTiles.Boxes(id, 280, 157.5, w, h)) do
+                local cut = b[8] and b[8]:match("uf%-cut%-(%a+)") or "-"
+                out[#out + 1] = table.concat({ id, b[1], b[2], b[3], b[4], b[5][1], b[5][2], b[5][3], b[6] or 1, cut }, " ")
+            end
+        end
+    end
+    return table.concat(out, "\\n")
+end
+"""
 
 
-def pos(point, rel, x, y, w, h):
-    """Left top (in sketch pixels) of a w x h box placed like a WoW anchor (y counts upwards)."""
-    def at(p, bw, bh):
-        fx = 0 if "LEFT" in p else 1 if "RIGHT" in p else 0.5
-        fy = 0 if "BOTTOM" in p else 1 if "TOP" in p else 0.5
-        return fx * bw, fy * bh
-
-    rx, ry = at(rel, W_, H_)
-    ax, ay = at(point, w, h)
-    left, bottom = rx + x - ax, ry + y - ay
-    return left * Z, (H_ - bottom - h) * Z
+def profile_boxes(w, h):
+    from lupa import lua51
+    client = (ROOT / "tools/smoke_test.lua").read_text().split('\ntest("config creates', 1)[0]
+    lua = lua51.LuaRuntime(unpack_returned_tuples=True)
+    boxes = {}
+    for row in lua.eval("loadstring")(client + LIST)(str(ROOT))(w, h).split("\n"):
+        name, *numbers, cut = row.split(" ")
+        boxes.setdefault(name, []).append((list(map(float, numbers)), cut))
+    return list(boxes.values())
 
 
-def common(s, party_y, buffs_right, buffs_top, buff, chat=True):
-    for i in range(12):
-        x = W_ * Z - (buffs_right * Z) - (i + 1) * (buff + 5) * Z
-        s.rect(x, buffs_top * Z, buff * Z, buff * Z, fill=ICONS[i % 12], outline=PITCH)
-    s.card(8, H_ * Z - 130, 230, 115)
-    s.text(18, H_ * Z - 114, "Chat", "bold", 13, TEXT)
-    for i, t in enumerate(("[Gruppe] Mira: bin gleich da", "[Gilde] Finn: jemand im Turm?")):
-        s.text(18, H_ * Z - 90 + i * 18, t, "body", 12, SOFT)
-    for i in range(9):
-        s.circle(W_ * Z - 180 + i * 19, H_ * Z - 40, 6, outline=SOFT, width=1.5)
-    for i in range(4):
-        s.rect(W_ * Z - 100 + i * 23, H_ * Z - 75, 20, 20, fill=(70, 52, 34), outline=HAIR)
-
-
-def plakat1():
-    s = Sheet(1280, 748, WORLD)
-    w, h, k = W_, H_, 0.8 * max(1, min(1.25, int(W_ / 2270 * 20 + 0.5) / 20))
-    near, row, group_y = 0.179 * w - 209, -0.2 * h, -0.22 * h
-    fw, fh = 340 * k + 100 * k, 55 * k
-    common(s, group_y, 16, 16, 36)
-    for point, x, mirror, name, pct, col in (("RIGHT", -near, False, "Du", 92, GREEN),
-                                              ("LEFT", near, True, "Höhlenoger", 57, RED)):
-        lx, ly = pos(point, "CENTER", x, row, fw, fh)
-        bx = lx if mirror else lx + 100 * k * Z
-        poster1(s, bx, ly + 16 * k * Z, 340 * k * Z, name, pct, col, mirror, h=30 * k * Z,
-                num=72 * k * Z, sub="")
-    lx, ly = pos("LEFT", "CENTER", near + 450 * k, row, 110 * k, 40)
-    poster1(s, lx + 20, ly + 6, 110 * k * Z, "Borok", 80, BROWN, True, h=14, num=16, sub="")
-    size = int(40 * k)
-    bars = 12 * size + 11 * 4
-    for n, y in enumerate((18, 22 + 40 * k, 26 + 80 * k)):
-        lx, ly = pos("BOTTOM", "BOTTOM", 0, y, bars, size)
-        row_of_buttons(s, lx, ly, 12, size * Z, 4 * Z, keys=False, slanted=True, shift=n * 4)
-    lx, ly = pos("BOTTOM", "BOTTOM", 0, 72 + 120 * k, 420 * k, 24)
-    s.text(lx + 10, ly - 8, "HEILZAUBER", "caps", 14, TEXT, edge=1)
-    s.slant(lx, ly, 420 * k * Z, 8, AMBER, 0.6)
-    s.slant(16 * Z, H_ * Z - 8, (W_ - 32) * Z, 4, AMBER, 0.62, edge=False)
-    lx, ly = pos("TOPLEFT", "TOPLEFT", 40, group_y, 260, 290)
-    for i, (n, p, c) in enumerate((("Du", 92, GREEN), ("Mira", 61, VIOLET), ("Borok", 100, BROWN),
-                                   ("Finn", 34, TEAL))):
-        poster1(s, lx + 36, ly + i * 36, 100, n, p, RED if p <= 35 else c, h=17, num=20, sub="")
-    meter(s, 20, 415, 180, poster=True, row=18)
-    lx, ly = pos("TOPRIGHT", "TOPRIGHT", -16, -130, 250, 250)
-    square_map(s, lx, ly, 125, head=False)
-    s.rect(lx, ly - 20, 125, 20, fill=COMB)
-    s.text(lx + 62, ly - 10, "Nebeltal", "anton", 12, TEXT, "mm")
-    lx, ly = pos("TOPRIGHT", "TOPRIGHT", -16, -454, 240, 400)
-    quest_list(s, lx, ly + 16, 120, poster=True, size=12)
-    for x, y, t in ((110, 140, "Gruppe (Liste)"), (380, 462, "du"), (900, 462, "Ziel"),
-                    (110, 404, "Damage Meter (Platz von Blizzard)"), (900, 18, "Buffs"),
-                    (1188, 218, "Minimap, rechteckig"), (470, 615, "Zauberleiste"),
-                    (430, 680, "Aktionsleisten"), (430, 700, "darunter die XP-Linie"),
-                    (1150, 615, "Mikromenü und Taschen")):
-        s.text(x, y, t, "body", 13, LITE, "mm", edge=1.5)
-    s.text(16, 20, "Vorlage „Plakat 1“, Bildschirm 2560 × 1440", "anton", 17, TEXT, edge=1)
-    s.save("vorlage-plakat1.png")
-
-
-def plakat2():
-    s = Sheet(1280, 748, WORLD)
-    w, h = W_, H_
-    k = max(1, min(1.25, int(w / 2270 * 20 + 0.5) / 20))
-    u = 0.75 * k
-    near, frame = 0.11 * w, int(0.14 * w / u)
-    tot = int(0.063 * w / u)
-    button_, gap = int(0.021 * w), int(0.005 * w)
-    buff = int(0.0215 * w)
-    mapsize = max(230, int(0.1135 * w))
-    edge = int(16 + (k - 1) * 148)
-    tot_x = near + frame * u + 0.016 * w
-    bars = 12 * (button_ + gap) - gap
-    slim = 16 + 2 * button_ + gap - 4 + 8
-    top = 36 + 2 * (buff + 20) + 10
-    tracker = top + mapsize + 92
-    side = edge + int((k - 1) * 4 * 0.12 * mapsize)
-    row, group_y, fw = slim + 42 + 62 + 38 * u, -0.253 * h, frame * u
-    common(s, group_y, 0.081 * w, 36, buff)
-    for point, x, mirror, name, pct, col in (("BOTTOMRIGHT", -near, False, "Du", 92, GREEN),
-                                              ("BOTTOMLEFT", near, True, "Höhlenoger", 57, RED)):
-        lx, ly = pos(point, "BOTTOM", x, row, fw, 130)
-        poster2(s, lx, ly - 30, fw * Z, name, pct, col, mirror, num=54, sub="", line=9)
-    lx, ly = pos("BOTTOMLEFT", "BOTTOM", tot_x, row + 36 * u, tot * u, 70)
-    poster2(s, lx, ly - 14, tot * u * Z, "Borok", 80, BROWN, False, num=26, sub="", line=5)
-    for x, y, slanted_n in ((6, 12 + button_ + gap, 0), (-6, 16, 5)):
-        lx, ly = pos("BOTTOM", "BOTTOM", x, y, bars, button_)
-        row_of_buttons(s, lx, ly, 12, button_ * Z, gap * Z, keys=False, slanted=True, shift=slanted_n)
-    tiny = min(32, int((bars - 4) / 22) - 2)
-    for point, x, n in (("BOTTOMRIGHT", bars / 2, 12), ("BOTTOMLEFT", -bars / 2, 8)):
-        lx, ly = pos(point, "BOTTOM", x, slim, n * (tiny + 2), tiny)
-        row_of_buttons(s, lx, ly, n, tiny * Z, 1, keys=False, slanted=True, shift=2)
-    lx, ly = pos("BOTTOM", "BOTTOM", 32, slim + 42, 0.2 * w, 18)
-    s.text(lx + 10, ly - 9, "HEILZAUBER", "caps", 17, TEXT, edge=1)
-    s.slant(lx, ly, 0.2 * w * Z, 9, AMBER, 0.6)
-    s.slant(16 * Z, H_ * Z - 8, (W_ - 32) * Z, 4, AMBER, 0.62, edge=False)
-    lx, ly = pos("TOPLEFT", "TOPLEFT", 0.0264 * w, group_y, 0.1175 * w, 330)
-    for i, (n, p, c) in enumerate((("Du", 92, GREEN), ("Mira", 61, VIOLET), ("Borok", 100, BROWN),
-                                   ("Finn", 34, TEAL))):
-        y = ly - 30 + i * 48
-        s.text(lx, y + 16, str(p), "anton", 26, RED if p <= 35 else TEXT, edge=1)
-        s.text(lx + 52, y + 11, n.upper(), "caps", 14, TEXT, edge=1)
-        s.text(lx + 52, y + 25, ("TANK", "HEILER", "SCHADEN", "SCHADEN")[i], "caps", 10, SOFT, edge=1)
-        s.slant(lx, y + 35, 0.1175 * w * Z, 5, c, p / 100, lean=0.8)
-    meter(s, 20, 402, 180, poster=True, line=True, row=24, gold=True)
-    lx, ly = pos("TOPRIGHT", "TOPRIGHT", -edge, -top, mapsize, mapsize)
-    square_map(s, lx, ly + 22, mapsize * Z - 22, head=False)
-    s.text(lx + mapsize * Z - 22, ly + 9, "NEBELTAL  20:15", "caps", 16, TEXT, "rm", edge=1)
-    lx, ly = pos("TOPRIGHT", "TOPRIGHT", -side, -tracker, 300, 400)
-    quest_list(s, lx, ly + 16, 150, poster=True, size=13)
-    for x, y, t in ((110, 140, "Gruppe (Liste)"), (390, 420, "du"), (890, 420, "Ziel"),
-                    (110, 390, "Damage Meter (Platz von Blizzard)"), (900, 66, "Buffs"),
-                    (455, 610, "Zauberleiste"), (370, 644, "kleine Leiste"),
-                    (1150, 615, "Mikromenü und Taschen")):
-        s.text(x, y, t, "body", 13, LITE, "mm", edge=1.5)
-    s.text(16, 20, "Vorlage „Plakat 2“, Bildschirm 2560 × 1440", "anton", 17, TEXT, edge=1)
-    s.save("vorlage-plakat2.png")
+def base_profiles():
+    s = Sheet(930, 690)
+    rows = (("Standard", "Schlichte, schlanke Fenster"),
+            ("BoroLite", "Große Zahlen neben kräftigen schrägen Balken"),
+            ("BoroStyle", "Sehr große Zahlen über feinen Strichen"))
+    all_boxes = profile_boxes(2560, 1440)
+    for r, (title, text) in enumerate(rows):
+        top = 14 + r * 212
+        s.text(24, top + 10, title, "anton", 18, TEXT)
+        s.text(120, top + 11, text, "body", 14, DIM)
+        for n, role in enumerate(("Tank", "Schaden", "Heiler")):
+            ox, oy = 24 + n * 301, top + 26
+            for (x, y, w, h, *ink, alpha), cut in all_boxes[r * 3 + n]:
+                fill = tuple(int(255 * c * alpha) for c in ink)
+                x, y = x + ox, y + oy
+                if cut == "tl":
+                    s.poly([(x + w, y), (x + w, y + h), (x, y + h)], fill=fill)
+                elif cut == "br":
+                    s.poly([(x, y), (x + w, y), (x, y + h)], fill=fill)
+                else:
+                    s.rect(x, y, w, h, fill=fill)
+            s.text(ox + 140, oy + 16, role, "bold", 14, TEXT, "mm", edge=1)
+    s.text(24, 664, "Grün: du und die Gruppe. Rot: Ziel, Fokus, Bosse, Debuffs. Weiß: große Zahlen. Blau: Buffs und "
+           "Erfahrung. Orange: deine Zauberleiste.", "body", 14, SOFT)
+    s.save("basisprofile.png")
 
 
 def menu():
@@ -749,7 +670,7 @@ def menu():
 
 
 if __name__ == "__main__":
-    for draw in (overview, unit_designs, group, cast_auras, meter_rows, fight_report, buttons, minimaps, tooltips, plakat1,
-                 plakat2, menu):
+    for draw in (overview, unit_designs, group, cast_auras, meter_rows, fight_report, buttons, minimaps, tooltips, base_profiles,
+                 menu):
         draw()
     print("ok:", ", ".join(sorted(p.name for p in OUT.glob("*.png"))))

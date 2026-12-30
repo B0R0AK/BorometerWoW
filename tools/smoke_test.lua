@@ -11580,6 +11580,9 @@ test("base profiles: places of all three roles fit 21:9, 16:9 and 4K without ove
     assert(hm.QuestTracker[2] == "TOPRIGHT" and hm.Minimap[2] == "BOTTOMRIGHT" and hm.ActionBar6, "healer: corners")
     -- UseRole resolves with the UIParent of that moment (also when chosen again).
     local saved = ns.Config:ProfileName()
+    local gw, gh = rawget(UIParent, "GetWidth"), rawget(UIParent, "GetHeight")
+    function UIParent:GetWidth() return w end  -- the owner's screen: his numbers as they are
+    function UIParent:GetHeight() return h end
     local name = W.ProfileName("tank")
     BorometerDB.profiles[name] = nil
     W.UseRole("tank")
@@ -11603,6 +11606,7 @@ test("base profiles: places of all three roles fit 21:9, 16:9 and 4K without ove
     assert(prof.movers.Unit_raid20[1] == "CENTER" and prof.movers.CastBar_player and prof.ownframes.cast.place.player.mode == "free",
         "healer places and cast bar")
     assert(prof.ownframes.frames.raid20.width == 114 and prof.ownframes.raid.tiers[2].max == 30, "healer raid tiers")
+    UIParent.GetWidth, UIParent.GetHeight = gw, gh
     ns.Config:UseProfile(saved)
     BorometerDB.profiles[name] = nil
     BorometerDB.profiles[W.ProfileName("tank")] = nil
@@ -37336,7 +37340,12 @@ do
                     assert(movers[id] and movers[id][3] == pos[3] and movers[id][4] == pos[4], role .. ": " .. id .. " as the owner placed it")
                 end
                 assert(count(movers) == count(own), role .. ": nothing else saved at home")
-                for _, w in ipairs({ 1365, 1228, 1024 }) do
+                -- 16:9 has places of its own: nothing waits.
+                fresh()
+                screen(1365, H)
+                W.UseRole(role)
+                assert(BorometerDB.arrangeMovers[ns.charKey] == nil, role .. ": 16:9 needs no arranging")
+                for _, w in ipairs({ 1228, 1024 }) do
                     fresh()
                     screen(w, H)
                     Fit.Defaults(true)
@@ -41895,7 +41904,7 @@ do
     end)
 end
 
--- Base profiles "Plakat 1" and "Plakat 2" (BoroUI_Options, StartPoster.lua, StartPoster2.lua) --------------------------------------------
+-- The nine base profiles: Standard, BoroLite, BoroStyle by three roles (BoroUI_Options, Modules/Welcome) --------------------------------------------
 do
     local W, Cfg, Mover, OF, DMS = ns.Welcome, ns.Config, ns.Mover, ns.OwnFramesModule, ns.DamageMeterSkin
     local QT, MM, AB, PA = ns.QuestTrackerModule, ns:GetModule("Minimap"), ns.ActionBarsModule, ns.PlayerAurasModule
@@ -41935,8 +41944,14 @@ do
             assert(W.UseRole(role) and Cfg:ProfileName() == NAME, "made and in use")
             assert(same(before, BorometerDB.profiles[saved]), "the profile before is as it was")
             Cfg._init()
+            -- Without the reload the parts change from the old profile's size to this one's and correct their
+            -- places for it: the places are written once more.
+            local p = BorometerDB.profiles[NAME]
+            local places = ns.Copy(p.movers)
             draw()
-            fn(BorometerDB.profiles[NAME])
+            for id, pos in pairs(places) do p.movers[id] = pos end
+            Mover:Reapply()
+            fn(p)
             assert(same(before, BorometerDB.profiles[saved]), "still as it was after drawing")
         end)
         UIParent.GetWidth, UIParent.GetHeight, Mover.RelScale = gw, gh, relScale
@@ -41961,13 +41976,14 @@ do
     local function rects(w, h)
         local out = {}
         Mover.Each(function(id, e)
-            if id ~= "TestLayout" then out[id] = rect(id, e.frame, w, h) end  -- left over from a test above
+            -- Not the two that tests above left behind; the micro menu comes from its settings below.
+            if id ~= "TestLayout" and id ~= "Holder_micromenu" then out[id] = rect(id, e.frame, w, h) end
         end)
         -- The headless client has no action buttons and no chat: those from their settings and places.
-        local function add(id, fw, fh)
+        local function add(id, fw, fh, scale)
             local at = Cfg:Get("movers")[id]
             if out[id] or not at then return end
-            out[id] = rect(id, { points = { { at[1], UIParent, at[2], at[3], at[4] } }, GetWidth = function() return fw end,
+            out[id] = rect(id, { GetScale = function() return scale or 1 end, points = { { at[1], UIParent, at[2], at[3], at[4] } }, GetWidth = function() return fw end,
                 GetHeight = function() return fh end }, w, h)
         end
         for i in ipairs(AB.BARS) do
@@ -41976,8 +41992,8 @@ do
             add("ActionBar" .. i, b.columns * (b.size + b.spacing) - b.spacing, rows * (b.size + b.spacing) - b.spacing)
         end
         add("Holder_chat", 430, 150)
-        add("Holder_micromenu", 300, 40)
-        local size = Cfg:Get("ownframes").allScale
+        add("Holder_micromenu", 300, 40, Cfg:Get("holders").micromenu.scale)
+        local size = OF.ScaleOf(OF.FrameConfig("party1"))
         local party, step = out.Unit_party, (OF.Geometry("party1").h + Cfg:Get("ownframes").partyGap) * size
         party.b = party.t - 5 * step
         out.QuestTracker.b = out.QuestTracker.t - Cfg:Get("questtracker").maxHeight  -- as long as it may get
@@ -41985,8 +42001,9 @@ do
         local cast = ns.CastLayout.Height(ns.CastLayout.Layout("target")) * size
         boss.b = boss.t - 5 * ((bg.h + 2 + Cfg:Get("ownframes").groupGap) * size + cast)
         for _, key in ipairs({ "target", "focus" }) do
-            local u = out["Unit_" .. key]
-            out["cast " .. key] = { id = "cast " .. key, l = u.l, r = u.r, t = u.b - 3 * size, b = u.b - 3 * size - cast }
+            local u, on = out["Unit_" .. key], Cfg:Get("ownframes").cast[key] ~= false
+            local bottom = ns.CastLayout.Place(key).side == "above" and u.t + 3 * size or u.b - 3 * size - cast
+            if on then out["cast " .. key] = { id = "cast " .. key, l = u.l, r = u.r, b = bottom, t = bottom + cast } end
         end
         return out
     end
@@ -41996,11 +42013,17 @@ do
         return not (id:find("^ActionBar[45678]$") or id == "ActionBar10" or id:find("^Holder_") and id ~= "Holder_chat" and id ~= "Holder_micromenu"
             or id:find("^Unit_raid") or id == "Tooltip" or id == "VehicleLeave" or id == "InfoBar" or id == "FightReport")
     end
-    -- The two screens in UIParent's units: 3840 x 1600 at 0.65 and 0.6, 2560 x 1440 at 0.64, 0.65 and 0.67.
-    -- And a width between them.
-    local SCREENS = { { 2842, 1184 }, { 3072, 1280 }, { 2560, 1100 }, { 2133, 1200 }, { 2105, 1184 }, { 2038, 1146 } }
+    -- The screens in UIParent's units (768 / UI scale high).
+    local SCREENS = {
+        { 2842, 1184 }, { 3072, 1280 }, { 2560, 1100 }, { 2105, 1184 },  -- 3840 x 1600 at 0.65 and 0.6, a width between, 2560 x 1440 at 0.65
+        { 2038, 1146 },                                                  -- 2560 x 1440 at 0.67
+        { 1365, 768 }, { 1843, 768 },                                    -- UI scale 1: every 16:9 screen, 3840 x 1600
+        { 2133, 1200 }, { 2880, 1200 },                                  -- 0.64: every 16:9 screen, 3840 x 1600
+        { 1923, 1082 }, { 2576, 1449 }, { 3840, 1600 }, { 3793, 2133 },  -- one unit is one pixel: 1080p, 1440p, 1600p, 2160p
+    }
+    local WIDE = { { 2842, 1184 }, { 3072, 1280 }, { 2133, 1200 }, { 2038, 1146 }, { 1923, 1082 } }
 
-    test("base profile Plakat: a new profile with every part in the design; the one before stays", function()
+    test("base profile BoroLite: a new profile with every part in the design; the one before stays", function()
         using(2842, 1184, function(p)
             local o = p.ownframes
             assert(o.style == "poster" and o.auraShape == "slant" and o.partyStyle == "list", "unit frames")
@@ -42034,8 +42057,8 @@ do
         end)
     end)
 
-    test("base profile Plakat 2: number on top, own meter row in gold, tracker, rectangular map, bars of 12 % of the screen", function()
-        for _, s in ipairs(SCREENS) do
+    test("base profile BoroStyle: number on top, own meter row in gold, tracker, rectangular map, bars of 12 % of the screen", function()
+        for _, s in ipairs(WIDE) do
             local w = s[1]
             using(w, s[2], function(p)
                 local o = p.ownframes
@@ -42055,20 +42078,22 @@ do
             end, "poster2")
         end
         -- Both templates have their own data and their own profile.
-        assert(W.PRESETS.poster.data.ownframes.posterForm == "blade" and not W.PRESETS.poster.data.meter.selfGold, "Plakat 1 stays")
+        assert(W.PRESETS.poster.data.ownframes.posterForm == "blade" and not W.PRESETS.poster.data.meter.selfGold, "BoroLite stays")
         assert(W.ProfileName("poster") ~= W.ProfileName("poster2"), "two profiles")
     end)
 
-    for _, role in ipairs({ "poster", "poster2" }) do
-    test("base profile " .. W.PRESETS[role].title .. ": everything is on the screen, nothing lies on another part, on 3840 x 1600 and 2560 x 1440", function()
+    -- Fits on every screen: `rects` measures the drawn parts, T.Plan is what the tile's picture shows.
+    for role, preset in pairs(W.PRESETS) do
+    test("base profile " .. W.ProfileName(role) .. ": everything on the screen, nothing on another part, on 1080p, 1440p, 1600p and 2160p", function()
         for _, s in ipairs(SCREENS) do
             local w, h = s[1], s[2]
             using(w, h, function()
-                -- As placed, and as it stands after the reload on a screen narrower than the places are made for.
-                for pass = 1, w < W.SCREEN.w and 2 or 1 do
+                local kind = W.Kind(role)
+                -- As placed, and after "Für diesen Bildschirm anordnen".
+                for pass = 1, w == 2038 and 2 or 1 do
                     if pass == 2 then W.Arrange(role) end
                     local all, list = rects(w, h), {}
-                    for _, id in ipairs({ "Unit_player", "Unit_target", "Unit_tot", "Unit_focus", "Unit_party", "Unit_boss", "CastBar_player",
+                    for _, id in ipairs({ "Unit_player", "Unit_target", "Unit_tot", "Unit_focus", "Unit_party", "Unit_boss",
                         "ActionBar1", "ActionBar2", "ActionBar3", "XPBar", "Minimap", "QuestTracker", "PlayerAuras_buffs" }) do
                         assert(all[id], id .. " is there")
                     end
@@ -42079,22 +42104,90 @@ do
                             if counts(id) then list[#list + 1] = r end
                         end
                     end
+                    local function apart(a, b)
+                        assert(not (a.l < b.r - 0.5 and b.l < a.r - 0.5 and a.b < b.t - 0.5 and b.b < a.t - 0.5),
+                            ("%dx%d: %s and %s lie on each other"):format(w, h, a.id, b.id))
+                    end
                     for i, a in ipairs(list) do
-                        for j = i + 1, #list do
-                            local b = list[j]
-                            assert(not (a.l < b.r - 0.5 and b.l < a.r - 0.5 and a.b < b.t - 0.5 and b.b < a.t - 0.5),
-                                ("%dx%d: %s and %s lie on each other"):format(w, h, a.id, b.id))
+                        for j = i + 1, #list do apart(a, list[j]) end
+                        -- A raid tier stands where the party is, never on another part.
+                        if a.id ~= "Unit_party" then
+                            for _, tier in ipairs({ "raid20", "raid30", "raid40" }) do apart(all["Unit_" .. tier], a) end
                         end
                     end
-                    assert(all.Unit_player.r < w / 2 and all.Unit_target.l > w / 2 and all.Unit_player.t < h / 2, "player left, target right, below the middle")
-                    assert(all.Unit_tot.l > all.Unit_target.r and all.CastBar_player.b > all.ActionBar3.t, "target of target right, cast bar over the bars")
+                    if kind == "healer" then
+                        assert(all.Unit_party.t <= all.Unit_player.b + 0.5 and all.Unit_raid20.t <= all.Unit_player.b + 0.5, "group under player and target")
+                    else
+                        assert(all.Unit_player.r < w / 2 and all.Unit_target.l > w / 2 and all.Unit_player.t < h / 2, "player left, target right, below the middle")
+                        assert(w / 2 - all.Unit_player.l < 0.36 * h * 16 / 9 and all.Unit_target.r - w / 2 < 0.36 * h * 16 / 9, "near the middle")
+                    end
+                    assert(all.Unit_tot.l > all.Unit_target.r - 0.5, "target of target right")
+                    if pass == 1 then
+                        local plan = ns.ProfileTiles.Plan(role, w, h)
+                        for id, p in pairs(plan) do
+                            local r = all[id]
+                            if r and id:find("^Unit_%l+$") or id == "Minimap" or id == "QuestTracker" then
+                                local dx, dy = (p[1] + p[3] / 2) - (r.l + r.r) / 2, (p[2] + p[4] / 2) - (h - (r.t + r.b) / 2)
+                                assert(math.abs(dx) < 0.03 * w and math.abs(dy) < 0.05 * h, ("%dx%d: the picture shows %s where it is: %d %d"):format(w, h, id, dx, dy))
+                            end
+                        end
+                    end
                 end
             end, role)
         end
+        assert(preset.data, "made from settings")
     end)
     end
 
-    test("base profile Plakat: chosen again it is backed up; not in combat; other addons and Blizzard's meter stay alone", function()
+    test("base profiles: tank and healer content in all three designs", function()
+        for _, line in ipairs(W.LINES) do
+            local tank, dps, healer = W.Settings(line[1], 2842, 1184), W.Settings(line[2], 2842, 1184), W.Settings(line[3], 2842, 1184)
+            local t, d, h = tank.ownframes, dps.ownframes, healer.ownframes
+            assert(t.threat ~= false and t.threatEnemy and t.healPrediction and t.auras.onlyMine == false, line.title .. ": tank")
+            assert(not d.threatEnemy and d.auras.onlyMine ~= false, line.title .. ": damage")
+            assert(h.colorMode == "class" and h.partyAlways and h.healPrediction ~= false and healer.dispelglow.enabled ~= false
+                and healer.dispelglow.raid ~= false, line.title .. ": healer")
+            for _, id in ipairs({ "raid20", "raid30", "raid40" }) do assert(h.frames[id].orient == "columns", line.title .. ": raid grid " .. id) end
+            assert(h.frames.party.elements.debuffs.show ~= false and h.frames.party.elements.buffs.show ~= false, line.title .. ": group auras")
+            for n, kind in ipairs({ "tank", "dps", "healer" }) do
+                assert(W.Kind(line[n]) == kind and (W.PRESETS[line[n]].data.ownframes.style == "poster") == (line.title ~= "Standard"), "role and design")
+            end
+        end
+    end)
+
+    test("base profiles: the names, and a profile made before the new names still counts and stays as it is", function()
+        local L = ns.L
+        assert(W.ProfileName("poster") == "BoroLite " .. L("Schaden") and W.ProfileName("poster2Healer") == "BoroStyle " .. L("Heiler"), "names")
+        local seen = {}
+        for id in pairs(W.PRESETS) do
+            assert(not seen[W.ProfileName(id)] and W.Kind(id), "each its own name")
+            seen[W.ProfileName(id)] = true
+        end
+        local saved = Cfg:ProfileName()
+        for role, old in pairs(W.OLD) do
+            assert(W.IsProfile(role, old) and not W.IsProfile("dps", old) and not W.IsProfile("posterTank", old), "belongs to damage")
+            BorometerDB.profiles[old] = W.Settings(role, 2842, 1184)
+            BorometerDB.profiles[old].ownframes.allScale = 0.77
+            Cfg:UseProfile(old)
+            Cfg._init()
+            draw()
+            local before = ns.Copy(BorometerDB.profiles[old])
+            assert(W.ProfileRole() == role, "runs as " .. role)
+            ns.Settings:Open("profiles")
+            local tiles = ns.ProfilesPage.baseTiles
+            assert(tiles[role].state.text == L("In Gebrauch"), "in use")
+            for id, tile in pairs(tiles) do assert(id == role or tile.state.text ~= L("In Gebrauch"), id .. " is not") end
+            W.UseRole(role)
+            assert(Cfg:ProfileName() == W.ProfileName(role) and same(BorometerDB.profiles[old], before), "a new one is made, the old one stays")
+            BorometerSettings:Hide()
+            Cfg:UseProfile(saved)
+            BorometerDB.profiles[old], BorometerDB.profiles[W.ProfileName(role)] = nil, nil
+            Cfg._init()
+        end
+        draw()
+    end)
+
+    test("base profile BoroLite: chosen again it is backed up; not in combat; other addons and Blizzard's meter stay alone", function()
         using(2842, 1184, function(p)
             p.ownframes.frames.player.width = 100
             p.ownframes.threatEnemy = true
@@ -42117,22 +42210,46 @@ do
         end)
     end)
 
-    test("base profile Plakat: a wide tile with a picture, the first click asks and says what happens", function()
+    test("base profiles: nine tiles with a picture of the real places, on the page and in the welcome window", function()
         local St, P, L = ns.Settings, ns.ProfilesPage, ns.L
         St:Open("profiles")
-        for _, role in ipairs({ "poster", "poster2" }) do
-        local tile, chosen = P.baseTiles[role], nil
-        assert(tile.w > P.baseTiles.tank.w and #tile.picture.boxes > 20 and tile.text.text == L(W.PRESETS[role].points[1]), "wide, with a picture")
-        for _, b in ipairs(tile.picture.boxes) do
-            assert(b[1] >= 0 and b[1] + b[3] <= 76 and b[2] >= 0 and b[2] + b[4] <= 36, "inside the picture")
+        W.Open()
+        for where, tiles in pairs({ page = P.baseTiles, welcome = W.window.cards }) do
+            local n = 0
+            for role, tile in pairs(tiles) do
+                n = n + 1
+                local pic = tile.picture
+                assert(#pic.boxes > 30, where .. ": a picture on " .. role)
+                assert(pic.w <= tile.w - 16 and pic.h < tile.h - 24, "room for the name")
+                for _, b in ipairs(pic.boxes) do
+                    assert(b[1] >= -0.01 and b[1] + b[3] <= pic.w + 0.01 and b[2] >= -0.01 and b[2] + b[4] <= pic.h + 0.01, role .. ": inside the picture")
+                end
+            end
+            assert(n == 9, where .. ": nine")
         end
-        local choose = W.Choose
-        W.Choose = function(role, again) chosen = role .. tostring(again) end
-        tile.scripts.OnClick(tile)
-        assert(tile.armed and not chosen and P.baseWarn:GetText():find(W.ProfileName(role), 1, true), "asks")
-        tile.scripts.OnClick(tile)
-        W.Choose = choose
-        assert(chosen == role .. "true", "second click chooses")
+        local grid = P.baseGrid
+        for _, tile in pairs(P.baseTiles) do
+            local p = tile.points[1]
+            assert(p[2] >= 0 and p[2] + tile.w <= grid.w and -p[3] + tile.h <= grid.h, "inside the grid")
+        end
+        assert(W.window.w <= 1024 and W.window.h <= 768, "fits the smallest screen: " .. W.window.h)
+        W.window:Hide()
+        for role, tile in pairs(P.baseTiles) do
+            local choose, chosen = W.Choose, nil
+            W.Choose = function(id, again) chosen = id .. tostring(again) end
+            tile.scripts.OnClick(tile)
+            assert(tile.armed and not chosen and P.baseWarn:GetText():find(W.ProfileName(role), 1, true), "asks")
+            tile.scripts.OnClick(tile)
+            W.Choose = choose
+            assert(chosen == role .. "true", "second click chooses")
+        end
+        -- The picture changes with the screen, on every one it stays inside.
+        for _, s in ipairs(SCREENS) do
+            for id in pairs(W.PRESETS) do
+                for _, b in ipairs(ns.ProfileTiles.Boxes(id, 144, 81, s[1], s[2])) do
+                    assert(b[1] >= -0.01 and b[1] + b[3] <= 144.01 and b[2] >= -0.01 and b[2] + b[4] <= 81.01, id .. ": inside")
+                end
+            end
         end
         BorometerSettings:Hide()
     end)

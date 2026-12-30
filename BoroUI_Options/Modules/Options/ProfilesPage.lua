@@ -223,70 +223,45 @@ local function otherProfiles(s, f)
     s.more(false)
 end
 
--- Base profiles: a tile per role and a wide one for each "Plakat"; the first click asks.
+-- Base profiles: three designs for three roles (ProfileTiles.lua); the first click asks.
 local function baseProfiles(s, f)
-    local UI, W, K = ns.UI, ns.Welcome, ns.DesignKit
-    s.section("Basisprofile", "Fertige Profile je Rolle; alle Charaktere mit derselben Rolle teilen sie")
+    local W, K = ns.Welcome, ns.DesignKit
+    s.section("Basisprofile", "Fertige Profile je Design und Rolle, gerechnet für deinen Bildschirm; alle Charaktere können sie teilen")
     if not W then
         s.text("Die Basisprofile fehlen in dieser Version.")
         return
     end
-    local GAP, TH = 10, 76
-    local row = CreateFrame("Frame", nil, f)
-    row:SetSize(s.inner, 3 * TH + 2 * GAP)
-    local tw = math.floor((s.inner - 2 * GAP) / 3)
     local warn
-    row.tiles = {}
-    for i, role in ipairs({ "tank", "dps", "healer", "poster", "poster2" }) do
-        local p, wide = W.PRESETS[role], i > 3
-        local tile
-        tile = UI.ActionTile(row, wide and s.inner or tw, TH, p.title, p.points and p.points[1] or "", function()
-            if tile.confirm.Click() then return end
-            tile.confirm.Arm(L("Wirklich %s?"):format(L(p.title)), function() W.Choose(role, true) end,
-                L(not wide and "Noch einmal klicken: „%s“ bekommt die Plätze und Einstellungen der Rolle neu, dieser Charakter wechselt dorthin."
-                    or BorometerDB.profiles[W.ProfileName(role)] and "Noch einmal klicken: das Profil „%s“ gibt es schon, es bekommt Design, Maße und Plätze der Vorlage neu. Eine Sicherung davon bleibt."
-                    or "Noch einmal klicken: das neue Profil „%s“ wird angelegt, dieser Charakter wechselt dorthin. Dein jetziges bleibt."):format(W.ProfileName(role)))
-            -- The question needs the tile's width.
-            tile.state:SetText("")
-        end)
-        -- The three roles side by side, the wide tiles below them, each at the left edge.
-        tile:SetPoint("TOPLEFT", row, "TOPLEFT", wide and 0 or (i - 1) * (tw + GAP), wide and -(TH + GAP) * (i - 3) or 0)
-        if wide then
-            local pic = ns.TilePictures.New(tile, i == 4 and "Poster" or "Poster2")
-            pic:SetPoint("LEFT", 10, 0)
-            pic:Draw()
-            tile.picture = pic
-            tile.title:ClearAllPoints()
-            tile.title:SetPoint("TOPLEFT", ns.TilePictures.W + 24, -11)
-        end
-        tile.label = tile.title
-        tile.role = role
-        row.tiles[role] = tile
-        s.search(p.title, tile, p.points and p.points[1] or nil)
+    local grid = ns.ProfileTiles.New(f, s.inner, function(role, tile)
+        if tile.confirm.Click() then return end
+        local name, wide = W.ProfileName(role), W.PRESETS[role].design
+        tile.confirm.Arm(L("Wirklich %s?"):format(L(W.PRESETS[role].title)), function() W.Choose(role, true) end,
+            L(not wide and "Noch einmal klicken: „%s“ bekommt die Plätze und Einstellungen der Rolle neu, dieser Charakter wechselt dorthin."
+                or BorometerDB.profiles[name] and "Noch einmal klicken: das Profil „%s“ gibt es schon, es bekommt Design, Maße und Plätze der Vorlage neu. Eine Sicherung davon bleibt."
+                or "Noch einmal klicken: das neue Profil „%s“ wird angelegt, dieser Charakter wechselt dorthin. Dein jetziges bleibt."):format(name))
+        -- The question needs the tile's width.
+        tile.state:SetText("")
+    end)
+    function grid:Refresh()
+        self:Draw()
+        self:Mark()
     end
-    function row:Refresh()
-        local cur, suggested = ns.Config:ProfileName(), W.SuggestedRole and W.SuggestedRole()
-        for role, tile in pairs(self.tiles) do
-            if cur == W.ProfileName(role) then tile:SetOn(true, "In Gebrauch")
-            elseif role == suggested then tile:SetOn(false, "Deine Rolle")  -- short: it stands beside the title of a narrow tile
-            else tile:SetOn(false, "") end
-        end
-    end
-    s.custom(row, 3 * TH + 2 * GAP + 6)
+    s.custom(grid, grid:GetHeight() + 6)
     warn = s.text("Was das Basisprofil nicht nennt, bleibt, wie du es geändert hast. Erst der zweite Klick wählt; dann lädt die Oberfläche neu.")
-    for _, tile in pairs(row.tiles) do
-        local c = K.Confirm(tile, W.PRESETS[tile.role].title, 6, warn)
+    for role, tile in pairs(grid.tiles) do
+        s.search(W.ProfileName(role), tile, W.PRESETS[role].points[1])
+        local c = K.Confirm(tile, W.PRESETS[role].title, 6, warn)
         local disarm = c.Disarm
         function c.Disarm()
             disarm()
-            row:Refresh()
+            grid:Mark()
         end
         tile.confirm = c
     end
-    s.action("Willkommen-Fenster zeigen", 200, "Das Fenster vom ersten Start mit den drei Rollen", function()
+    s.action("Willkommen-Fenster zeigen", 200, "Das Fenster vom ersten Start mit den Basisprofilen", function()
         if W.Open then W.Open() end
     end)
-    P.baseTiles, P.baseWarn = row.tiles, warn  -- tests
+    P.baseTiles, P.baseWarn, P.baseGrid = grid.tiles, warn, grid  -- tests
     s.more(true)
     s.sub("HUD ohne Platten")
     s.action("Testprofil anlegen und laden", 240, "Chat, Quest-Tracker und Minimap ohne Fläche, schmale Leisten, als eigenes Profil", function()
