@@ -44931,6 +44931,7 @@ test("nameplates: stored places from before the redesign go back to the new desi
     assert(cfg.boro.width == std.boro.width and cfg.boro.height == std.boro.height, "the bar's size is the new design's")
     assert(cfg.boro.parts.cast.icon == false and cfg.boro.parts.cast.height == std.boro.parts.cast.height and cfg.boro.parts.cast.y == 0, "cast: its switch stays")
     assert(cfg.slant.parts.level.show == false and cfg.slant.parts.kind.show == false and cfg.slant.parts.name.show == true, "per design")
+    assert(cfg.slant.parts.cast.icon == std.slant.parts.cast.icon, "the old BoroStyle's missing cast icon was a default, not a choice")
     assert(cfg.boro.parts.execute.show == false and cfg.boro.parts.quest.show == true and cfg.bar.parts.auras.max == 4, "new parts with their defaults")
     assert(cfg.auras == false and cfg.hitArea == false and cfg.widgets == false, "the parts in test are off")
     -- Once only: what is moved afterwards stays.

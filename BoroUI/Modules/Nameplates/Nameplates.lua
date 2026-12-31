@@ -68,7 +68,8 @@ function M.Migrate()
             local was = type(old) == "table" and type(old.parts) == "table" and old.parts[name]
             if type(was) == "table" then
                 if was.show ~= nil then p.show = was.show end
-                if name == "cast" and was.icon ~= nil then p.icon = was.icon end
+                -- The old BoroStyle had no cast icon by default: there "off" was no choice of the player.
+                if name == "cast" and key ~= "slant" and was.icon ~= nil then p.icon = was.icon end
             end
         end
         o[key] = new
