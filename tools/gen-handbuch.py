@@ -414,59 +414,106 @@ def cast_auras():
 
 
 def nameplates():
-    s = Sheet(1000, 330, WORLD)
+    s = Sheet(1000, 372, WORLD)
     s.rect(0, 0, 1000, 56, fill=PITCH)
-    s.head("Namensplaketten: drei Designs")
-    hostile, cast, yellow = (200, 70, 58), AMBER, (242, 210, 60)
-    cols = ((60, "Standard", "Blizzards Plaketten"), (370, "BoroUI", "eckiger Balken"), (690, "BoroStyle", "Zahl und Strich"))
+    s.head("Namensplaketten: vier Designs")
+    hostile, cast, yellow, silver = (200, 70, 58), AMBER, (242, 210, 60), (195, 204, 214)
+    cols = ((36, "Block", "alles in Balkenbreite"), (282, "Leiste", "Stufe links, Zahl rechts"),
+            (528, "Klinge", "Zahl und schräge Klinge"), (774, "Plakat", "Zahl und feiner Strich"))
     for x, title, sub in cols:
         s.text(x, 84, title, "anton", 17, LITE, edge=1)
         s.text(x, 104, sub, "body", 12, SOFT, edge=1)
-    # Standard: what the game draws itself.
-    for y, name, part in ((150, "Scarlet Guard", 0.8), (220, "Scarlet Commander", 0.55)):
-        s.text(160, y - 12, name, "body", 13, (255, 210, 200), "mm", edge=1)
-        s.rect(80, y, 160, 12, fill=(20, 20, 20), outline=(90, 90, 90), r=3)
-        s.rect(82, y + 2, 156 * part, 8, fill=hostile, r=2)
-    s.text(60, 280, "BoroUI zeichnet hier nichts", "body", 12, DIM, edge=1)
-    # BoroUI: level, name, percent over a square bar; the target has a gold edge and marks.
-    def boro(x, y, level, name, pct, target=False, sign="", alpha=1.0):
-        tone = tuple(int(c * alpha + WORLD[i] * (1 - alpha)) for i, c in enumerate(hostile))
-        ink = tuple(int(c * alpha + WORLD[i] * (1 - alpha)) for i, c in enumerate(TEXT))
-        s.rect(x - 1, y - 1, 182, 12, fill=GOLD if target else PITCH)
-        s.rect(x, y, 180, 10, fill=COMB2)
-        s.rect(x, y, 180 * pct / 100, 10, fill=tone)
-        s.text(x, y - 12, str(level), "bold", 13, yellow, edge=1)
-        s.text(x + 24, y - 12, name, "bold", 13, ink, edge=1)
-        s.text(x + 180, y - 13, str(pct), "anton", 16, GOLD, "rm", edge=1)
-        if sign:
-            s.text(x + 188, y + 5, sign, "bold", 13, ink, edge=1)
+    for y, label in ((158, "Gegner"), (236, "Dein Ziel"), (314, "Elite, zaubert")):
+        s.text(988, y - 34, label, "body", 11, DIM, "rm", edge=1)
+
+    def band(x, y, w, h, pct, target=False):
+        s.rect(x - 1, y - 1, w + 2, h + 2, fill=GOLD if target else PITCH)
+        s.rect(x, y, w, h, fill=COMB2)
+        s.rect(x, y, w * pct / 100, h, fill=hostile)
+        s.rect(x, y, w * pct / 100, h * 0.4, fill=tuple(min(255, c + 26) for c in hostile))
+
+    # Block: level, kind and name over the bar, percent inside, the cast bar docked.
+    def block(x, y, level, name, pct, target=False, kind="", casting=False):
+        w = 190
+        band(x, y, w, 13, pct, target)
+        s.text(x, y - 10, str(level), "bold", 12, yellow, edge=1)
+        nx = x + 20
+        if kind:
+            s.text(nx, y - 9.5, kind, "caps", 9, yellow, edge=1)
+            nx += 34
+        s.text(nx, y - 10, name, "bold", 12, TEXT, edge=1)
+        s.text(x + w - 4, y + 6, str(pct), "anton", 11, TEXT, "rm", edge=1)
         if target:
-            for ax in (x - 9, x + 189):
-                s.poly([(ax, y + 1), (ax + 4, y + 5), (ax, y + 9), (ax - 4, y + 5)], fill=GOLD)
-    boro(390, 150, 60, "Scarlet Guard", 80, alpha=0.6)
-    boro(390, 205, 60, "Scarlet Guard", 55, target=True)
-    boro(390, 260, 62, "Scarlet Commander", 100, sign="+", alpha=0.6)
-    s.rect(390, 275, 14, 12, fill=ICONS[2], outline=PITCH)
-    s.rect(406, 275, 164, 8, fill=COMB2, outline=PITCH)
-    s.rect(407, 276, 100, 6, fill=cast)
-    s.text(406, 297, "Flash Heal", "body", 11, TEXT, edge=1)
-    s.text(570, 297, "1.2", "anton", 12, TEXT, "rm", edge=1)
-    # BoroStyle: a large number, the name in capitals, a thin slanted line.
-    def style(x, y, level, name, pct, target=False, kind=""):
-        num = 34 if target else 27
-        s.text(x, y, str(pct), "anton", num, GOLD if target else TEXT, "ls", edge=1.5)
-        nx = x + 52
-        s.text(nx, y - 20, f"STUFE {level}" + (f" · {kind}" if kind else ""), "caps", 10, yellow, "ls", edge=1)
-        s.text(nx, y, name.upper(), "caps", 15, TEXT, "ls", edge=1)
-        s.slant(x, y + 6, 200, 7 if target else 5, hostile, pct / 100)
+            for ax in (x - 9, x + w + 9):
+                s.poly([(ax, y + 2), (ax + 4, y + 6.5), (ax, y + 11), (ax - 4, y + 6.5)], fill=GOLD)
+        if casting:
+            s.rect(x - 1, y + 14, w + 2, 13, fill=PITCH)
+            s.rect(x, y + 15, 11, 11, fill=ICONS[2])
+            s.rect(x + 12, y + 15, w - 12, 11, fill=COMB2)
+            s.rect(x + 12, y + 15, (w - 12) * 0.6, 11, fill=cast)
+            s.text(x + 16, y + 20.5, "Flash Heal", "body", 10, TEXT, edge=1)
+            s.text(x + w - 4, y + 20.5, "1.2", "anton", 10, TEXT, "rm", edge=1)
+
+    # Leiste: the level in a box, the name in the middle, percent in gold beside the bar.
+    def bar(x, y, level, name, pct, target=False, rim=PITCH, casting=False):
+        w, bx = 150, x + 22
         if target:
-            s.slant(x - 3, y + 16, 200, 2, GOLD, 1, edge=False)
-    style(700, 150, 60, "Scarlet Guard", 80)
-    style(700, 210, 60, "Scarlet Guard", 55, target=True)
-    style(700, 272, 62, "Scarlet Commander", 100, kind="ELITE")
-    s.slant(698, 289, 200, 4, cast, 0.6)
-    s.text(700, 304, "FLASH HEAL", "caps", 10, TEXT, edge=1)
-    s.text(898, 304, "1.2", "anton", 12, TEXT, "rm", edge=1)
+            s.rect(bx - 4, y - 4, w + 8, 18, fill=tuple((g + q) // 2 for g, q in zip(DEEP, WORLD)), r=3)
+        band(bx, y, w, 10, pct, target)
+        s.rect(x, y - 2, 19, 14, fill=COMB, outline=rim)
+        s.text(x + 9.5, y + 5, str(level), "bold", 10, yellow, "mm")
+        s.text(bx + w / 2, y - 10, name, "bold", 12, TEXT, "mm", edge=1)
+        s.text(bx + w + 5, y + 5, str(pct), "anton", 14, GOLD, "lm", edge=1)
+        if casting:
+            s.rect(x + 4, y + 14, 11, 11, fill=ICONS[2], outline=PITCH)
+            s.rect(bx - 1, y + 15, w + 2, 9, fill=PITCH)
+            s.rect(bx, y + 16, w, 7, fill=COMB2)
+            s.rect(bx, y + 16, w * 0.6, 7, fill=cast)
+            s.text(bx + w + 5, y + 19.5, "1.2", "anton", 10, TEXT, "lm", edge=1)
+            s.text(bx + w / 2, y + 32, "Flash Heal", "body", 10, TEXT, "mm", edge=1)
+
+    # Klinge: a large number left of a strong slanted bar, level and kind at its right end.
+    def blade(x, y, level, name, pct, target=False, kind="", casting=False):
+        w, bx = 150, x + 46
+        s.text(bx - 6, y + 8, str(pct), "anton", 30 if target else 24, GOLD if target else TEXT, "rs", edge=1.5)
+        s.text(bx + 3, y - 9, name.upper(), "caps", 12, TEXT, edge=1)
+        s.text(bx + w, y - 9, f"{level} {kind}".strip(), "caps", 9, yellow, "rm", edge=1)
+        s.slant(bx, y, w, 8, hostile, pct / 100)
+        if target:
+            s.slant(bx - 3, y + 11, w, 2, GOLD, 1, edge=False)
+        if casting:
+            s.poly([(bx - 14, y + 16), (bx - 3, y + 16), (bx - 7, y + 27), (bx - 18, y + 27)], fill=ICONS[2], outline=PITCH)
+            s.slant(bx - 2, y + 16, w, 3, cast, 0.6)
+            s.text(bx, y + 28, "FLASH HEAL", "caps", 9, TEXT, edge=1)
+            s.text(bx + w - 4, y + 28, "1.2", "anton", 10, GOLD, "rm", edge=1)
+
+    # Plakat: number, a block of level line and name, one fine slanted line under all.
+    def poster(x, y, level, name, pct, target=False, kind="", casting=False):
+        w = 196
+        s.text(x, y + 2, str(pct), "anton", 30 if target else 24, GOLD if target else TEXT, "ls", edge=1.5)
+        nx = x + 46
+        s.text(nx, y - 17, f"STUFE {level}" + (f" · {kind}" if kind else ""), "caps", 9, yellow, "ls", edge=1)
+        s.text(nx, y + 1, name.upper(), "caps", 13, TEXT, "ls", edge=1)
+        s.slant(x, y + 6, w, 6 if target else 4, hostile, pct / 100)
+        if target:
+            s.slant(x - 3, y + 15, w, 2, GOLD, 1, edge=False)
+        if casting:
+            s.slant(x - 3, y + 16, w, 3, cast, 0.6)
+            s.text(x, y + 28, "FLASH HEAL", "caps", 9, TEXT, edge=1)
+            s.text(x + w - 6, y + 28, "1.2", "anton", 10, TEXT, "rm", edge=1)
+
+    block(36, 158, 60, "Scarlet Guard", 80)
+    block(36, 236, 60, "Scarlet Guard", 55, target=True)
+    block(36, 314, 62, "Scarlet Commander", 100, kind="ELITE", casting=True)
+    bar(282, 158, 60, "Scarlet Guard", 80)
+    bar(282, 236, 60, "Scarlet Guard", 55, target=True)
+    bar(282, 314, 62, "Scarlet Commander", 100, rim=GOLD, casting=True)
+    blade(528, 158, 60, "Scarlet Guard", 80)
+    blade(528, 236, 60, "Scarlet Guard", 55, target=True)
+    blade(528, 314, 62, "Scarlet Commander", 100, kind="ELITE", casting=True)
+    poster(774, 158, 60, "Scarlet Guard", 80)
+    poster(774, 236, 60, "Scarlet Guard", 55, target=True)
+    poster(774, 314, 62, "Scarlet Commander", 100, kind="ELITE", casting=True)
     s.save("namensplaketten.png")
 
 

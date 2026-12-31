@@ -349,41 +349,62 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 
 ### Namensplaketten
 
-**Was es macht:** Namensplaketten sind die kleinen Balken über den Köpfen von Gegnern. BoroUI kann sie selbst zeichnen, in zwei eigenen Designs. Das Teil ist am Anfang **aus**; dann siehst du Blizzards Plaketten wie immer.
+**Was es macht:** Namensplaketten sind die kleinen Balken über den Köpfen von Gegnern. BoroUI kann sie selbst zeichnen, in vier eigenen Designs. Das Teil ist am Anfang **aus**; dann siehst du Blizzards Plaketten wie immer.
 
 **Wo du es einstellst:** Namensplaketten (Nameplates), Schalter „BoroUIs Namensplaketten zeigen“. Die Seite steht in der Seitenleiste unter „Auf dem Bildschirm“. Der Schalter wirkt sofort, ohne Neuladen.
 
-**Die drei Designs:**
+**Die Designs** (Namensplaketten → Design):
 - **Standard:** Blizzards eigene Plaketten wie in WoW Forever. BoroUI zeichnet nichts und ändert nichts.
-- **BoroUI:** ein eckiger Balken mit feinem Rand. Darüber links die Stufe und der Name, rechts die Prozentzahl in Gold. Die Zauberleiste hängt darunter.
-- **BoroStyle:** passend zu „Plakat“ und „Klinge“. Kein Kasten: eine große Prozentzahl, der Name in Großbuchstaben, darüber eine kleine Zeile wie „STUFE 62 · ELITE“, das Leben als dünner schräger Strich.
+- **Block** (BoroUI): alles steht in der Breite des Balkens. Darüber links die Stufe, das Wort „ELITE“, „SELTEN“ oder „BOSS“ und der Name. Die Prozentzahl steht rechts im Balken. Das Ziel bekommt einen goldenen Rand und zwei Marken neben dem Balken. Die Zauberleiste dockt direkt unter dem Balken an, mit Symbol, Zaubername und Restzeit in der Leiste.
+- **Leiste** (BoroUI): die Stufe in einem kleinen Feld links vom Balken, die Prozentzahl in Gold rechts davon, der Name mittig darüber. Der Rand des Stufenfelds zeigt die Art: Gold für Elite, Silber für Selten, Rot für Boss. Das Ziel bekommt einen goldenen Rand mit weichem Schein.
+- **Klinge** (BoroStyle): eine große Zahl links, der Name in Großbuchstaben über einer kräftigen schrägen Klinge, Stufe und Art rechts über der Klinge. Beim Ziel wird die Zahl golden und größer, unter der Klinge liegt eine Goldlinie. Bedrohung färbt die Klinge.
+- **Plakat** (BoroStyle): große Zahl, daneben ein Block aus „STUFE 62 · ELITE“ und dem Namen, darunter ein feiner schräger Strich. Beim Ziel wird der Strich dicker und bekommt eine Goldlinie.
 
-![Die drei Designs der Namensplaketten](handbuch/bilder/namensplaketten.png)
-*Links Blizzards Plaketten, in der Mitte „BoroUI“, rechts „BoroStyle“. Die mittlere Plakette ist jeweils das Ziel, die untere wirkt einen Zauber.*
+![Die vier Designs der Namensplaketten](handbuch/bilder/namensplaketten.png)
+*Von links: Block, Leiste, Klinge, Plakat. Oben ein Gegner, in der Mitte dein Ziel, unten ein Elitegegner, der zaubert.*
 
-**Die wichtigsten Einstellungen:** Breite, Höhe des Lebensbalkens und Gesamtgröße; Name, Stufe und Prozent an oder aus und ihre Schriftgröße; Marke für Elite, Selten und Boss; Raid-Symbol; Ziel hervorheben, Ziel größer, andere Plaketten abdunkeln; Fokus hervorheben; Zauberleiste mit Symbol, Name und Restzeit; Bedrohung; freundliche und neutrale Einheiten nur als Name. Jedes der beiden Designs merkt sich seine eigenen Größen.
+**Lange Namen:** Die Plakette wächst mit dem Namen, bis zur „Höchstbreite bei langen Namen“ (Namensplaketten → Größe). Erst danach kürzt das Spiel den Namen. Im Kampf verrät das Spiel Addons die Namen von Gegnern nicht; BoroUI kann sie dann nicht messen. Eine Plakette, die erst im Kampf erscheint, behält darum ihre normale Breite, und ein langer Name ragt über den Balken hinaus, statt abgeschnitten zu werden.
+
+**Was du einstellen kannst** (Seite Namensplaketten; „Mehr“ klappt seltene Zeilen auf):
+- **Größe:** Breite, Höchstbreite bei langen Namen, Höhe des Lebensbalkens, Gesamtgröße. Unter „Mehr“: Größe von Bossen und Größe von Dienern und unwichtigen Gegnern (100 % heißt: alle gleich groß), nach oben oder unten rücken.
+- **Lebensbalken:** Lebenstext als Prozent, Wert (gekürzt, etwa 12,3K) oder beides; Klassenfarben für feindliche Spieler; Absorbschild (ein heller Streifen hinter dem Leben); „Unter der Maus hervorheben“. Unter „Mehr“: die Hinrichten-Marke, ein Strich im Balken bei einem Prozentwert, den du wählst (am Anfang aus).
+- **Texte:** Name, Stufe, Kennzeichen für Elite, Selten und Boss, Quest-Zeichen (ein gelbes „!“ an Gegnern, die zu einer deiner Quests gehören), Raid-Symbol.
+- **Ziel:** Ziel hervorheben, Ziel größer, andere Plaketten abdunkeln, Fokus hervorheben, Fokus-Zeichen (eine kleine helle Raute).
+- **Zauberleiste:** zeigen, Höhe, Schrift, Symbol, Schild-Zeichen für Zauber, die sich nicht unterbrechen lassen (sitzt am Symbol), Ziel des Zaubers nennen („Holy Fire » Mira“).
+- **Bedrohung** und **Freundlich und neutral** wie bisher.
+- Jedes der vier Designs merkt sich seine eigenen Größen und Plätze.
+
+**Im Test** (Namensplaketten → Im Test; alle drei am Anfang aus). Diese Teile sind gebaut, aber im Spiel noch nicht erprobt:
+- **Deine Debuffs an der Plakette:** deine eigenen Debuffs mit Restzeit über dem Namen. Die Symbole zeichnet Blizzard, BoroUI gibt Form und Platz vor. Erlaubt das Spiel das im Kampf nicht, schaltet sich dieser Teil bis zum nächsten Neuladen selbst ab und sagt es einmal im Chat. Die Plaketten bleiben.
+- **Eigene Klickfläche:** Die Fläche, auf die die Maus reagiert, folgt BoroUIs Plakette. Im Kampf erlaubt das Spiel die Änderung nur in dem Moment, in dem eine Plakette erscheint; sonst bleibt Blizzards Fläche.
+- **Blizzards Zusatzanzeigen zeigen:** Questbalken und ähnliche Anzeigen, die Blizzard an manche Gegner hängt, bleiben sichtbar. Sie stehen dort, wo Blizzards eigene Plakette sie hinsetzt.
 
 **Der Designer:** Der Knopf „Designer …“ (Designer …) oben auf der Seite öffnet ein Fenster mit einer großen Beispiel-Plakette. Bei „Standard“ ist er gesperrt, denn dort zeichnet BoroUI nichts.
-- **Verschieben:** Teil anklicken und ziehen, oder mit den Pfeiltasten um 1 px rücken (mit Umschalt 10 px). So gehen Name, Stufe, Prozent, Elite-Zeichen, Raid-Symbol und Zauberleiste. Der Lebensbalken bleibt in der Mitte.
-- **Einstellen:** Rechts stehen die Werte des gewählten Teils: zeigen, Schriftgröße oder Größe, Ankerpunkt; bei der Zauberleiste auch Höhe und Symbol, beim Lebensbalken Breite und Höhe. Unter der Plakette stehen X, Y und die Knöpfe zum Ausrichten. Das Mausrad ändert die Größe des gewählten Teils.
+- **Teile:** Lebensbalken, Name, Stufe, Lebenstext, Elite-Wort, Raid-Symbol, Zauberleiste, Quest-Zeichen, Fokus-Zeichen, Hinrichten-Marke, Absorbschild, Deine Debuffs.
+- **Verschieben:** Teil anklicken und ziehen, oder mit den Pfeiltasten um 1 px rücken (mit Umschalt 10 px). Lebensbalken, Hinrichten-Marke und Absorbschild stehen fest; sie lassen sich nur anklicken und einstellen.
+- **Einstellen:** Rechts stehen die Werte des gewählten Teils: zeigen, Schriftgröße oder Größe, Ankerpunkt; bei der Zauberleiste auch Höhe, Symbol, Schild-Zeichen und Ziel des Zaubers; bei der Hinrichten-Marke der Prozentwert; bei den Debuffs die Höchstzahl; beim Lebensbalken Breite und Höhe. Das Mausrad ändert die Größe des gewählten Teils.
 - **Ankerpunkt** (Anchor): die Stelle des Lebensbalkens, an der ein Teil hängt. Machst du den Balken breiter, wandert ein Teil an der rechten Ecke mit. „Platz im Design“ ist die Vorgabe.
-- **Zustand zeigen:** Normal, Ziel, Zaubert, Aggro, Elite. Das ändert nur das Beispiel, nicht deine Einstellungen.
-- **BoroUI / BoroStyle** oben wechselt das Design, auch im Spiel.
+- **Zustand zeigen:** Normal, Ziel, Zaubert, Aggro, Elite, Boss (mit einem Zauber, der sich nicht unterbrechen lässt), Quest, Fokus, Maus darüber. Das ändert nur das Beispiel, nicht deine Einstellungen.
+- **Block / Leiste / Klinge / Plakat** oben wechselt das Design, auch im Spiel.
+- Das Elite-Wort ist nur im Block ein eigenes Teil. In der Leiste zeigt es der Rand des Stufenfelds, in Klinge und Plakat steht es bei der Stufe.
 - **Zurück:** „Teil zurücksetzen“ und „Design zurücksetzen“ holen die Vorgabe; „Rückgängig“ und „Wiederholen“ (auch Strg+Z, Strg+Y) gehen Schritt für Schritt, solange das Fenster offen ist.
 - Jede Änderung siehst du sofort an den Plaketten im Spiel. Im Kampf lässt sich der Designer nicht öffnen.
 
 **Gut zu wissen:**
-- Die Stufe steht in Schwierigkeitsfarbe: Grau gibt keine Erfahrung, Gelb ist etwa deine Stufe, Rot liegt deutlich darüber. „??“ heißt: viel zu hoch oder ein Boss.
+- **Nach dem Update:** Die Designs sind neu gezeichnet. Plätze und Größen, die du vorher im Designer verschoben hattest, gehen einmal auf die neuen Vorgaben zurück. Alle Schalter (was du zeigst, welches Design, Ziel, Bedrohung) bleiben. Dein früheres „BoroUI“ heißt jetzt „Block“, „BoroStyle“ heißt „Plakat“.
+- Die Stufe steht in Schwierigkeitsfarbe: Grau gibt keine Erfahrung, Gelb ist etwa deine Stufe, Rot liegt deutlich darüber. „??“ heißt: viel zu hoch oder ein Boss. Das Wort „ELITE“ trägt dieselbe Farbe.
 - Bedrohung: Wer nicht tankt, sieht Orange, kurz bevor ein Gegner sich ihm zuwendet, und Rot, wenn er es getan hat. Ein Tank sieht Rot, wenn er einen Gegner verloren hat. Ob du Tank bist, erkennt BoroUI an deiner Rolle in der Gruppe, sonst an deinen Talenten; du kannst es auch fest einstellen.
-- Die Fläche, auf die du klickst, gehört weiter Blizzard. Sitzt BoroUIs Plakette sichtbar daneben, rückt „Nach oben oder unten rücken“ sie zurecht. Was du im Designer verschiebst, verschiebt die Klickfläche nicht.
+- Die Hinrichten-Marke ist nur ein Strich an fester Stelle. BoroUI weiß im Kampf nicht, wie viel Leben ein Gegner hat, und kann darum nichts umfärben, wenn er unter die Marke fällt.
+- Das Schild-Zeichen braucht das Symbol des Zaubers. Ohne Symbol zeigt nur die Farbe der Leiste, dass sich ein Zauber nicht unterbrechen lässt.
+- Ohne „Eigene Klickfläche“ gehört die Fläche, auf die du klickst, weiter Blizzard. Sitzt BoroUIs Plakette sichtbar daneben, rückt „Nach oben oder unten rücken“ sie zurecht.
 - Welche Einheiten überhaupt Plaketten zeigen und ob sie sich stapeln, stellst du bei Blizzard ein. Der Knopf „Blizzards Plaketten-Optionen …“ öffnet die Seite dort. BoroUI ändert diese Einstellungen nie von sich aus.
-- Im Kampf kennt nur das Spiel Leben, Namen und Zauber der Gegner. BoroUI reicht sie ungelesen an die Anzeige weiter. Deshalb geht manches nicht: Namen kürzen, einzelne Gegner anders färben, Debuffs nach eigener Liste zeigen.
+- Im Kampf kennt nur das Spiel Leben, Namen und Zauber der Gegner. BoroUI reicht sie ungelesen an die Anzeige weiter. Deshalb geht manches nicht: Namen selbst kürzen, einzelne Gegner anders färben, Debuffs nach eigener Liste zeigen.
 - Freundliche Plaketten in Dungeons und Raids bleiben immer Blizzards; das Spiel gibt sie Addons nicht.
-- Buffs und Debuffs an Plaketten gibt es noch nicht.
 - Läuft ein anderes Addon für Plaketten (Platynator, Plater, Kui, Threat Plates, NeatPlates), zeichnet BoroUI nichts.
 - Geht bei einer Plakette etwas schief, zeigt BoroUI für sie wieder Blizzards Plakette.
+- `/boro perf` führt die Plaketten als eigenen Bereich „Nameplates“.
 
-<sub>**Für Claude:** `BoroUI/Modules/Nameplates/` (`Nameplates.lua`, `Frame.lua`, `Cast.lua`, `Unit.lua`); Seite `BoroUI_Options/Modules/Nameplates/Options.lua`, Vorschau `Preview.lua`, Designer `Designer.lua` und `DesignerFields.lua` (`ns.NameplateDesigner`). Config `nameplates` (`design`, je Design `boro` und `slant` mit `parts`). Regeln in `docs/ARCHITEKTUR.md`, Abschnitt Namensplaketten; im Spiel noch nicht geprüft, Liste in `docs/RECHERCHE.md`.</sub>
+<sub>**Für Claude:** `BoroUI/Modules/Nameplates/` (`Nameplates.lua`, `Frame.lua`, `Designs.lua`, `Cast.lua`, `Unit.lua`, `Extras.lua`, `Risky.lua`); Seite `BoroUI_Options/Modules/Nameplates/Options.lua`, Vorschau `Preview.lua`, Designer `Designer.lua` und `DesignerFields.lua` (`ns.NameplateDesigner`). Config `nameplates` (`design`, je Design `boro`, `bar`, `blade`, `slant` mit `parts`; Marke `layout`). Regeln in `docs/ARCHITEKTUR.md`, Abschnitt Namensplaketten; das Redesign und die neuen Teile sind im Spiel noch nicht geprüft, Liste in `docs/RECHERCHE.md`.</sub>
 
 ### Gruppen-Knopf (Raid-Werkzeuge)
 

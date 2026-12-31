@@ -1826,6 +1826,50 @@ Annahmen: (1) `SetAlpha` auf Blizzards `UnitFrame` ist nicht geschützt und tain
 
 **Im Spiel bestätigt (Eigentümer, 31.12.2026, WoW Forever, außerhalb von Instanzen):** Mit dem Hook auf `SetAlpha` ist nur noch BoroUIs Plakette zu sehen. Noch offen: Klicken, Kampf mit vielen Plaketten, Taint, Instanzen.
 
+### Redesign und neue Teile der Namensplaketten (31.12.2026): belegt und im Spiel prüfen
+Nichts davon ist im Spiel geprüft. Die Sätze oben „Die Klickfläche bleibt Blizzards“ und „Auren an Plaketten sind nicht gebaut“ gelten weiter für die Vorgabe; beide Teile gibt es jetzt als Schalter „im Test“ (aus). Quelle wie oben: Forever-Quelltext, nur gelesen (NP, DOC).
+
+Belegt:
+- `FontString:GetStringWidth` und `GetUnboundedStringWidth` (DOC `SimpleFontStringAPIDocumentation.lua`) tragen nur `SecretWhenAnchoringSecret`, keinen Eintrag für einen geheimen Text. Ob die Breite eines geheimen Textes lesbar wäre, ist damit nicht belegt. BoroUI misst darum nur, wenn `UnitName` selbst Klartext ist, und prüft das Ergebnis mit `ns.IsPlain`.
+- `C_QuestLog.UnitIsRelatedToActiveQuest(unit)` gibt es (DOC `QuestLogDocumentation.lua`), ohne Secret-Eintrag.
+- `UnitSpellTargetName(unit)` gibt es (DOC `UnitDocumentation.lua`): `SecretReturns`, kann nichts liefern.
+- `UnitGetTotalAbsorbs`: `SecretReturns`. `UNIT_ABSORB_AMOUNT_CHANGED` je Einheit.
+- `AbbreviateLargeNumbers`, `AbbreviateNumbers`, `BreakUpLargeNumbers`: `SecretArguments = "AllowedWhenTainted"`, nehmen also geheime Zahlen aus Addon-Code.
+- `UnitClass`/`UnitClassBase`: `SecretWhenUnitIdentityRestricted`. `UnitIsPlayer` ohne Secret-Eintrag.
+- `UPDATE_MOUSEOVER_UNIT` gibt es; ein Ereignis für das Verlassen einer Einheit gibt es nicht.
+- `Frame:SetAlphaFromBoolean` nimmt einen geheimen Wahrheitswert (wie `SetVertexColorFromBoolean`).
+- Klickfläche (DOC `FrameAPINamePlateDocumentation.lua`): `CanChangeHitTestPoints()`, `GetHitTestPoints()` (Liste von Ankern), `SetHitTestPoints(points)`, `SetAllHitTestPoints(relativeTo)`, `ClearAllHitTestPoints()`. Wortlaut zu `CanChangeHitTestPoints`: Änderungen sind für getainteten Code im Kampf gesperrt, außer in dem Tick, in dem die Einheit zugewiesen wird, oder wenn nicht getainteter Code im selben Tick die Punkte setzt. Blizzards `NamePlateUnitFrameMixin:UpdateHitTestArea` (NP `Blizzard_NamePlateUnitFrame.lua`) setzt die Fläche bei jeder neuen Einheit, bei „nur Name“ und bei „nur Widgets“ selbst.
+- `UnitFrame.WidgetContainer` (Vorlage `UIWidgetContainerTemplate`, unter Blizzards Zauberleiste verankert) und `UnitFrame.SoftTargetFrame` sind Kinder des `UnitFrame` und erben dessen Deckkraft 0. Nur `selectionHighlight` hat `ignoreParentAlpha`.
+- `ADDON_ACTION_BLOCKED` und `ADDON_ACTION_FORBIDDEN` kommen als Ereignis, nicht als Lua-Fehler: Ein gesperrter Aufruf kehrt still zurück. `pcall` allein fängt ihn nicht; BoroUI beobachtet deshalb beide Ereignisse, während ein Bind der Debuffs läuft.
+
+Entschieden:
+- Name ohne Abschneiden: breites Namensfeld für alle (auch geheime) Namen, Messen und Mitwachsen nur bei Klartext. Einzelheiten in `docs/ARCHITEKTUR.md`.
+- Die Umstellung alter Plätze läuft über die Marke `nameplates.layout`, nicht über `DB_VERSION`.
+- Klickfläche: BoroUI setzt sie nur, wenn `CanChangeHitTestPoints()` wahr ist und `GetHitTestPoints()` eine Tabelle liefert, und hängt sie an einen eigenen Rahmen an der Plakette. Sauber zurücknehmen lässt sie sich nur, wenn das Spiel bei der Rückgabe die Änderung erlaubt; im Kampf bleibt BoroUIs Fläche, bis Blizzard sie beim nächsten Einheitenwechsel neu setzt. `SetStackingBoundsFrame` ruft BoroUI nicht.
+- Blizzards Zusatzanzeigen: nur `SetIgnoreParentAlpha`, kein Umhängen, kein neuer Anker. Sie stehen darum dort, wo Blizzards Plakette sie hinsetzt, nicht unter BoroUIs Zauberleiste.
+- Das Quest-Zeichen ist ein eigenes „!“ in BoroUIs Schrift, kein fremdes Symbol.
+
+#### Offen / im Spiel prüfen
+Annahmen: (1) Ein AuraContainer als Kindeskind einer Plakette darf im Kampf mit `SetUnit("nameplateN")` gebunden und mit `SetEnabled` stillgelegt werden, ohne Sperre und ohne Taint. (2) `SetAllHitTestPoints` mit einem Addon-Rahmen taintet die Plakette nicht so, dass Blizzards eigenes `UpdateHitTestArea` danach scheitert. (3) `CanChangeHitTestPoints()` ist in BoroUIs Handler für `NAME_PLATE_UNIT_ADDED` im Kampf wahr („Tick der Zuweisung“), auch wenn der Hook auf `OnNamePlateAdded` einen Frame später nachzieht. (4) `GetHitTestPoints()` liefert eine Tabelle, die `SetHitTestPoints` unverändert wieder annimmt. (5) `SetIgnoreParentAlpha` auf Kindern von Blizzards `UnitFrame` ist nicht geschützt und taintet nichts. (6) `GetUnboundedStringWidth()` eines Klartext-Namens liefert Klartext, auch wenn der Rahmen an einer Plakette hängt. (7) `SetWidth` an BoroUIs Rahmen und Balken ist im Kampf erlaubt (nicht sichere Rahmen). (8) `C_QuestLog.UnitIsRelatedToActiveQuest` ist für Plaketten-Einheiten außerhalb von Instanzen Klartext. (9) `UnitSpellTargetName` liefert im Kampf einen Wert, den `SetFormattedText` annimmt, und nichts, wenn der Zauber kein Ziel hat. (10) `AbbreviateLargeNumbers` nimmt geheimes Leben aus Addon-Code. (11) `UnitClass` feindlicher Spieler ist auf Schlachtfeldern Klartext oder geheim, aber nie ein Fehler. (12) `UnitIsUnit("mouseover", unit)` ist Klartext. (13) `UnitClassification` liefert `minus` für Diener.
+
+Nach Risiko geordnet, das Riskanteste zuerst. Vor allem: `/console scriptErrors 1`, `/console taintLog 1`, für Kampfproben `/console addonCombatRestrictionsForced 1`.
+1. **Eigene Klickfläche (im Test).** Einschalten, außerhalb des Kampfs und im Kampf mit kommenden und gehenden Plaketten: kein „Aktion blockiert“, kein Taint aus `Blizzard_NamePlates`. Linksklick, Rechtsklick und Mouseover treffen genau BoroUIs Bild, in allen vier Designs und bei verschobener Plakette. Nach dem Ausschalten, nach „Standard“ und nach `/reload`: Blizzards Fläche ist wieder da. Stapeln die Plaketten wie vorher? Was passiert mit Plaketten, die im Kampf zurückgegeben werden (Fläche bleibt bis zum nächsten Einheitenwechsel)?
+2. **Deine Debuffs (im Test).** Einschalten, Debuffs auf mehrere Gegner, im Kampf neue Plaketten: Symbole, Restzeit, Stapel erscheinen; kein Fehler, kein „Aktion blockiert“. Schaltet sich der Teil ab, kommt genau eine Chatzeile und alle Plaketten bleiben. In Dungeon, Mythisch+ und Bosskampf wiederholen. Speicher und `/boro perf` mit 40 Plaketten.
+3. **Blizzards Zusatzanzeigen (im Test).** Gegner mit Widget (Weltquest-Balken, Belagerungswaffe) und weiches Ziel: sichtbar über BoroUIs Plakette, an sinnvoller Stelle? Kein Doppelbild von Blizzards Plakette. Nach Ausschalten wieder unsichtbar. Kein Taint.
+4. **Kampf mit allen Teilen der Vorgabe**, alle vier Designs, große Gegnergruppe, Dungeon und Bosskampf (auch mit `addonEncounterRestrictionsForced`, `addonChallengeModeRestrictionsForced`, `addonPvPMatchRestrictionsForced`, `addonMapRestrictionsForced`): kein Lua-Fehler, keine Plakette fällt auf Blizzards zurück. Besonders: Lebenstext „Wert“ und „Beides“, Absorbschild, Ziel des Zaubers, Schild-Zeichen.
+5. **Lange Namen.** Außerhalb des Kampfs: „Elder Mottled Boar“ und längere Namen stehen ganz da, die Plakette ist breiter, Balken und Zauberleiste gehen mit; bei „Höchstbreite“ wird gekürzt. Im Kampf neu erscheinende Gegner: Name ragt über den Balken, wird nicht abgeschnitten, überdeckt er die Stufe („Klinge“) oder das Raid-Symbol („Block“) störend? Springt die Breite sichtbar, wenn ein Name nach dem Kampf wieder lesbar wird?
+6. **Die vier Designs im Vergleich mit der Skizze:** Raster (Stufe, Art, Name auf einer Linie), Prozent im Balken („Block“), Stufenfeld und Rand nach Art („Leiste“), Zahl und Klinge („Klinge“), Block und Strich („Plakat“); Ziel in jedem Design; angedockte Zauberleiste im „Block“; schräges Symbol in „Klinge“. Nichts überlappt bei 100 %, bei Stufe „??“ und bei dreistelligen Werten.
+7. **Umstellung:** Ein Profil mit verschobenen Teilen aus der alten Fassung laden: Plätze sind einmal zurück auf der Vorgabe, Schalter und gewähltes Design sind geblieben; nach erneutem Verschieben und `/reload` bleibt es.
+8. **Mauslicht:** Maus über Plaketten bewegen, schnell von einer zur nächsten, von der Plakette weg: das Licht folgt und erlischt innerhalb eines Augenblicks; `/boro perf` zeigt danach keinen laufenden Takt.
+9. **Quest-Zeichen:** an Gegnern einer aktiven Quest, verschwindet nach Abschluss; in Instanzen und im Kampf erscheint es oder bleibt aus, aber kein Fehler.
+10. **Klassenfarben** feindlicher Spieler (Duell, Schlachtfeld); mit geheimer Klasse bleibt es beim Rot.
+11. **Größe nach Art:** Boss 130 %, Diener 80 %: stimmt die Größe, auch zusammen mit dem Ziel; verschiebt sich die Plakette gegenüber der Klickfläche?
+12. **Hinrichten-Marke** bei 20 und 35 %: sitzt sie an der richtigen Stelle des Balkens, auch bei verbreiterter Plakette und in den schrägen Designs?
+13. **Fokus-Zeichen** und Hervorhebung des Fokus.
+14. **Designer:** zwölf Teile, neun Zustände, vier Designs; erfundene Debuffs; feste Teile lassen sich nicht ziehen; die Liste der Teile passt in die Werkbank (1920 × 1080).
+15. **Seite:** neun Abschnitte, „Mehr“ klappt auf, englische Texte passen in die Zeilen.
+16. **Leistung:** `/boro perf` zeigt den Bereich „Nameplates“ mit `NAME_PLATE_UNIT_ADDED`, `UNIT_HEALTH` und dem Messpunkt „Plaketten-Durchlauf“; 40 Plaketten in der Stadt und im Schlachtzug, vor allem die schrägen Designs (je Plakette mehrere Masken für Balken, Absorbschild, Zauberleiste und Symbol).
+
 ### Designer der Namensplaketten (31.12.2026): im Spiel prüfen
 Nichts davon im Spiel geprüft.
 1. Plakette auf der Bühne wie die echte, in „BoroUI“ und „BoroStyle“: Rand, Schrägen, Schriften, Zauberleiste; scharf trotz Vergrößerung (bis 4-fach). Nach dem Verschieben steht jedes Teil im Spiel an derselben Stelle.
