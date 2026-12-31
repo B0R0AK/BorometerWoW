@@ -44509,4 +44509,14 @@ test("nameplate designer: window style Plakat: line and large title like the oth
 end)
 end
 
+test("designers: every designer window gives the keyboard back to the game when a fight starts", function()
+    local win, got = CreateFrame("Frame"), nil
+    function win:SetPropagateKeyboardInput(v) got = v end
+    ns.DesignKit.Keys(win, { nudge = function() end, undo = function() end, redo = function() end })
+    got = false
+    S.fire("PLAYER_REGEN_DISABLED")
+    assert(got == true, "keys go to the game")
+    ns.Events:UnregisterAll(win)
+end)
+
 print(("OK %d tests"):format(passed))

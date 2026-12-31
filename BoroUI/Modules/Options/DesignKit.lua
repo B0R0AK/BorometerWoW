@@ -209,6 +209,8 @@ function K.Keys(win, k)
         end
         if arrows then arrows(self, key) end
     end)
+    -- In a fight the game does not let a window decide who gets a key: all go to the game before it starts.
+    ns.Events:Register("PLAYER_REGEN_DISABLED", win, function() win:SetPropagateKeyboardInput(true) end)
 end
 
 -- A row of an element list. o: { height, onDot(row), hover, tip }.

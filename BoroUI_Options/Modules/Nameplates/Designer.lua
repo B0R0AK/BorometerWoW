@@ -317,8 +317,6 @@ local function build()
             b.dragging = false
         end
     end)
-    -- In a fight the game does not let the window decide who gets a key: all go to the game before it starts.
-    ns.Events:Register("PLAYER_REGEN_DISABLED", D, function() win:SetPropagateKeyboardInput(true) end)
 end
 
 -- Nothing to design on Blizzard's own plates ("Standard").
