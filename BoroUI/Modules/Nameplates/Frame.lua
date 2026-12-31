@@ -181,13 +181,16 @@ function M.SetMode(f, nameOnly)
         for _, a in ipairs(f.arrows) do a:Hide() end
         M.CastHide(f)
         f.name:ClearAllPoints()
-        f.name:SetPoint("BOTTOM", f, "BOTTOM", p.name.x or 0, p.name.y or 0)
+        local free = p.name.point ~= nil  -- its x and y count from a corner of the bar, which is not there
+        f.name:SetPoint("BOTTOM", f, "BOTTOM", free and 0 or p.name.x or 0, free and 0 or p.name.y or 0)
         f.name:SetWidth(at.wide)
         f.name:SetJustifyH("CENTER")
     else
         place(f, f.name, p.name, "BOTTOMLEFT", "TOPLEFT", at.nameX, at.nameY)
         f.name:SetWidth(at.nameW)
-        f.name:SetJustifyH("LEFT")
+        -- With a place of its own the letters stand on the side of that place.
+        local point = p.name.point or "LEFT"
+        f.name:SetJustifyH(point:match("LEFT$") or point:match("RIGHT$") or "CENTER")
     end
     M.PaintTone(f, f.tone)
 end

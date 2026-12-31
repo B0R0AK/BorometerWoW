@@ -117,6 +117,7 @@ function widget:SetMinMaxValues(a, b) self.min, self.max = a, b end
 function widget:SetReverseFill(v) self.reverse = v end
 function widget:SetTexture(t) self.texture = t end
 function widget:SetRotation(r) self.rotation = r end
+function widget:SetJustifyH(j) self.justify = j end
 function widget:SetAlpha(a) self.alpha = a end
 function widget:SetTimerDuration(d, interp, dir) self.timer = { d, interp, dir } end
 function widget:GetStatusBarTexture() self.fill = rawget(self, "fill") or S.newWidget(); return self.fill end

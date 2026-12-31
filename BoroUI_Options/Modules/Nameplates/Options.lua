@@ -108,7 +108,17 @@ function P.Build()
             onChange = ns.Settings.RefreshNav,
             hint = "Eigene Plaketten über Gegnern. Aus: Blizzards Plaketten, BoroUI fasst nichts an." },
         preview = ns.NameplatesPreview.Build,
+        buttons = { { "designer", "Designer …", 84, function() ns.NameplateDesigner.Open() end,
+            "Teile der Plakette mit der Maus anordnen" } },
     })
+    s.watch({ Refresh = function() f.head.buttons.designer:SetEnabled(own()) end })
+    -- The design can also change in the designer or by undo: the rows follow.
+    local refresh = f.Refresh
+    function f.Refresh()
+        pick = o().design
+        f.area = pick
+        refresh()
+    end
     return s.finish()
 end
 

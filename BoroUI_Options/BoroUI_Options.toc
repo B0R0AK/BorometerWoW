@@ -85,6 +85,8 @@ Modules\Options\NpcSection.lua
 Modules\Options\ComfortPage.lua
 Modules\Options\HudPage.lua
 Modules\Nameplates\Preview.lua
+Modules\Nameplates\Designer.lua
+Modules\Nameplates\DesignerFields.lua
 Modules\Nameplates\Options.lua
 Modules\Options\ChangedList.lua
 Modules\Options\TilePictures.lua

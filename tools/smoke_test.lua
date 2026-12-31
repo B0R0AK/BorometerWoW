@@ -44158,6 +44158,355 @@ test("nameplates: the glow of the selected plate is hidden too, and Blizzard's o
     end)
     NamePlateDriverFrame = nil
 end)
+
+-- The nameplate designer (BoroUI_Options/Modules/Nameplates/Designer.lua).
+local D = ns.NameplateDesigner
+local function click(b) b:GetScript("OnClick")(b, "LeftButton") end
+local function named(list, field, key) for _, b in ipairs(list) do if b[field] == key then return b end end end
+local function at(r, l, t, w, h)
+    r.GetLeft, r.GetTop = function() return l end, function() return t end
+    r.GetRight, r.GetBottom = function() return l + w end, function() return t - h end
+end
+-- Opens the designer over a real plate: fn(cfg, boxes, stage, real) with real() the frame on that plate.
+local function designer(o, fn)
+    plates(o, function(cfg)
+        S.plate("nameplate1", { level = 62, kind = "elite" })
+        assert(D.Open() == true)
+        local win, boxes, stage = D._state()
+        local ok, err = pcall(fn, cfg, boxes, stage, function()
+            S.runTimers(true)
+            return NP.byUnit.nameplate1
+        end, win)
+        win:Hide()
+        S.runTimers(true)
+        for _, b in pairs(boxes) do for _, k in ipairs({ "GetLeft", "GetTop", "GetRight", "GetBottom" }) do b[k] = nil end end
+        for _, k in ipairs({ "GetLeft", "GetTop", "GetRight", "GetBottom" }) do stage[k] = nil end
+        assert(ok, err)
+    end)
+end
+
+test("nameplate designer: opens from the page, not on Standard and not in a fight, and closes", function()
+    plates(nil, function(cfg)
+        St:Open("nameplates")
+        local f = St.Page("nameplates")
+        f.Refresh()
+        local b = f.head.buttons.designer
+        assert(b.label.text == ns.L("Designer …") and not b.disabled, "a button in the page's head")
+        click(b)
+        local win, _, stage = D._state()
+        assert(win.shown and stage.shown and stage.parent == D.bench.canvas and NP.ActiveCount() == 0, "open, with a plate of its own")
+        -- "Standard" on the page: nothing to design.
+        cfg.design = "blizzard"
+        NP:Apply()
+        f.Refresh()
+        assert(b.disabled and not win.shown and D.Open() == false and not win.shown, "locked on Standard")
+        cfg.design = "slant"
+        f.Refresh()
+        assert(not b.disabled and f.area == "slant", "free again, the rows follow the design")
+        S.inCombat = true
+        local lines, print0 = {}, ns.Debug.Print
+        ns.Debug.Print = function(t) lines[#lines + 1] = t end
+        local opened = D.Open()
+        ns.Debug.Print = print0
+        S.inCombat = false
+        assert(opened == false and not win.shown and #lines == 1, "a fight: a hint")
+        BorometerSettings:Hide()
+    end)
+end)
+
+test("nameplate designer: the stage is built, laid out and painted by the code of the real plate", function()
+    local calls, keep = {}, {}
+    for _, k in ipairs({ "Layout", "SetMode", "PaintLevel", "PaintTarget", "PaintThreat", "CastSample" }) do
+        keep[k] = NP[k]
+        NP[k] = function(f, ...) calls[k] = calls[k] or {} calls[k][f] = true return keep[k](f, ...) end
+    end
+    local ok, err = pcall(designer, { design = "boro" }, function(cfg, boxes, stage, real)
+        cfg.boro.parts.name.size, cfg.boro.parts.level.x, cfg.boro.width = 15, 5, 150
+        D.SetState("cast")
+        D.Change()
+        local r = real()
+        for k in pairs(keep) do
+            assert(calls[k][stage] and (calls[k][r] or k == "CastSample"), k .. " for both")
+        end
+        assert(not calls.CastSample[r], "no invented cast in the game")
+        assert(stage.w == r.w and stage.h == r.h and stage.w == 150, "size")
+        for _, key in ipairs({ "name", "level", "percent", "kind", "mark" }) do
+            local a, b = stage[key], r[key]
+            if a.font then assert(a.font[1] == b.font[1] and a.font[2] == b.font[2], key .. ": font") end
+            assert(#a.points == 1 and #b.points == 1, key)
+            for _, i in ipairs({ 1, 3, 4, 5 }) do assert(a.points[1][i] == b.points[1][i], key .. ": place") end
+        end
+        assert(stage.scale > 1 and boxes.name.glass.scale == 1 / stage.scale, "enlarged, the edges stay thin")
+        assert(next(stage.events) == nil and stage.unit == nil and stage.scripts.OnUpdate == nil, "listens to nothing")
+        assert(not issecretvalue(stage.health.value) and stage.percent.text == 80, "invented values")
+    end)
+    for k, fn in pairs(keep) do NP[k] = fn end
+    assert(ok, err)
+end)
+
+test("nameplate designer: picking, dragging and the arrow keys move a part here and in the game", function()
+    designer({ design = "boro" }, function(cfg, boxes, stage, real, win)
+        local p = cfg.boro.parts
+        local function key(k) win:GetScript("OnKeyDown")(win, k) end
+        local function down(b) b:GetScript("OnMouseDown")(b, "LeftButton") end
+        local function up(b) b:GetScript("OnMouseUp")(b, "LeftButton") end
+        assert(D.Picked() == nil, "nothing picked at first")
+        key("LEFT")
+        assert(p.name.x == 0, "no part, no move")
+        click(D.bench.rows[2])
+        assert(D.Picked() == "name" and boxes.name.plate.ring[1].vcolor[1] == C.gold[1], "picked in the list, gold")
+        local x0 = real().name.points[1][4]
+        key("RIGHT")
+        S.shift = true
+        key("UP")
+        S.shift = false
+        assert(p.name.x == 1 and p.name.y == 10, "1 px, with Shift 10")
+        assert(real().name.points[1][4] == x0 + 1 and stage.name.points[1][4] == x0 + 1, "on the real plate and the stage")
+        -- A click without movement writes nothing.
+        at(boxes.level, 10, 50, 12, 10)
+        down(boxes.level)
+        assert(D.Picked() == "level" and boxes.level.moving and stage.level.points[1][2] == boxes.level, "the letters hang on the box")
+        local before = p.level.x
+        -- The pointer slips over another part meanwhile: the dragged one stays on its box.
+        D.Hover("name", true)
+        D.Hover("name", false)
+        assert(stage.level.points[1][2] == boxes.level and not D.Nudge(1, 0), "not torn off")
+        up(boxes.level)
+        assert(p.level.x == before and p.level.y == 0 and stage.level.points[1][2] == stage, "a click moves nothing")
+        down(boxes.level)
+        at(boxes.level, 31, 50, 12, 10)
+        up(boxes.level)
+        assert(p.level.x == 22 and p.level.y == 0 and p.level.point == nil, "21 px, snapped to the grid: " .. p.level.x)
+        assert(real().level.points[1][4] == 22 and not boxes.level.moving, "the real plate follows")
+        -- Back close to its own place: it snaps there.
+        down(boxes.level)
+        at(boxes.level, 11, 50, 12, 10)
+        up(boxes.level)
+        assert(p.level.x == 0, "snaps to its place")
+        -- The cast bar and the raid marker too; the health bar stays.
+        at(boxes.cast, 0, 0, 120, 6)
+        D.SetState("cast")
+        down(boxes.cast)
+        at(boxes.cast, 0, -8, 120, 6)
+        up(boxes.cast)
+        assert(p.cast.y == -8 and real().cast.points[1][5] == -3 - 8, "cast bar")
+        assert(boxes.health.scripts.OnMouseDown == nil and not D.Movable("health"), "the health bar is not dragged")
+        click(boxes.health)
+        key("LEFT")
+        assert(D.Picked() == "health" and p.health.x == 0, "nor nudged")
+    end)
+end)
+
+test("nameplate designer: size, show, anchor and alignment work at once; hidden parts stand there faintly", function()
+    designer({ design = "boro" }, function(cfg, boxes, stage, real)
+        local F, B, d = D.Fields, D.bench, cfg.boro
+        local p = d.parts
+        D.Pick("percent")
+        F.size.percent.Commit(20)
+        assert(p.percent.size == 20 and stage.percent.font[2] == 20 and real().percent.font[2] == 20, "font size")
+        click(B.bar.more)
+        assert(p.percent.size == 21, "tool bar")
+        for _ = 1, 30 do boxes.percent:GetScript("OnMouseWheel")(boxes.percent, 1) end
+        assert(p.percent.size == 40, "the wheel, up to the limit")
+        D.Undo()
+        assert(cfg.boro.parts.percent.size == 21, "one undo step for the turn")
+        p = cfg.boro.parts
+        click(F.show)
+        assert(p.percent.show == false and not real().percent.shown, "off in the game")
+        assert(stage.percent.shown and stage.percent.alpha == 0.4 and boxes.percent.shown, "faint while picked")
+        D.Pick(nil)
+        assert(not stage.percent.shown and not boxes.percent.shown, "gone")
+        D.Hover("percent", true)
+        assert(stage.percent.shown, "faint under the pointer")
+        D.Hover("percent", false)
+        assert(not stage.percent.shown)
+        click(B.rows[4].dot)
+        assert(p.percent.show == true and real().percent.shown and stage.percent.alpha == 1, "back by its dot")
+        -- The plate itself.
+        D.Pick("health")
+        F.width.Commit(160)
+        F.height.Commit(12)
+        assert(cfg.boro.width == 160 and real().w == 160 and stage.w == 160 and stage.h == 12, "width and height")
+        -- The cast bar: height, letters, icon.
+        D.Pick("cast")
+        assert(stage.cast.shown and boxes.cast.shown, "shows while picked, whatever the state")
+        D.Hover("name", true)
+        assert(stage.cast.shown, "also with the pointer elsewhere")
+        D.Hover("name", false)
+        F.castHeight.Commit(9)
+        click(F.icon)
+        assert(p.cast.height == 9 and p.cast.icon == false and real().cast.h == 9 and not stage.cast.icon.shown, "height and icon")
+        D.Remove("cast")
+        assert(p.cast.show == false and D.Picked() == nil and not stage.cast.shown and not real().cast.on, "hidden")
+        D.Hover("cast", true)
+        assert(stage.cast.shown and stage.cast.alpha == 0.4, "faint")
+        D.Hover("cast", false)
+        -- An anchor of its own, and back to the place in the design.
+        D.Pick("name")
+        local set
+        for _, r in ipairs(F.POINTS) do if r[1] == "RIGHT" then set = r[1] end end
+        F.point.source.set(set)
+        F.point.source.onChange()
+        local pt = real().name.points[1]
+        assert(p.name.point == "RIGHT" and pt[1] == "RIGHT" and pt[3] == "RIGHT" and pt[4] == 0 and stage.name.justify == "RIGHT", "anchor")
+        F.point.source.set("design")
+        F.point.source.onChange()
+        assert(p.name.point == nil and real().name.points[1][1] == "BOTTOMLEFT" and stage.name.justify == "LEFT", "in the design again")
+        -- Aligned: the height above the bar stays.
+        at(stage, 0, 12, 160, 12)
+        at(boxes.name, 20, 28, 60, 12)
+        D.Align("right")
+        assert(p.name.point == "TOPRIGHT" and p.name.x == -4 and p.name.y == 16, "right, as high as before")
+        assert(B.bar.align[3].active and not B.bar.align[1].active, "lit")
+    end)
+end)
+
+test("nameplate designer: reset of a part and of the design, undo and redo, the choice of the design", function()
+    designer({ design = "boro" }, function(cfg, boxes, stage, real, win)
+        local std = ns.Config:Defaults("nameplates")
+        local function same(a, b)
+            if type(a) ~= "table" then return a == b end
+            for k, v in pairs(a) do if not same(v, b[k]) then return false end end
+            for k in pairs(b) do if a[k] == nil then return false end end
+            return true
+        end
+        assert(same(cfg.boro, std.boro) and same(cfg.slant, std.slant), "opening writes nothing")
+        cfg.slant.width = 200
+        D.Pick("name")
+        D.Nudge(7, 3)
+        D.Pick("level")
+        D.Nudge(5, 0)
+        cfg.boro.parts.level.point = "LEFT"
+        click(D.Fields.reset)
+        assert(same(cfg.boro.parts.level, std.boro.parts.level) and cfg.boro.parts.name.x == 7, "one part back, the others stay")
+        click(D.bench.undo)
+        assert(cfg.boro.parts.level.x == 5 and real().level.points[1][4] == 5, "undo reaches the game")
+        click(D.bench.redo)
+        assert(cfg.boro.parts.level.x == 0, "redo")
+        D.Pick("health")
+        D.Fields.width.Commit(180)
+        click(D.Fields.reset)
+        assert(cfg.boro.width == std.boro.width and cfg.boro.parts.name.x == 7, "the bar's own size")
+        click(D.reset)
+        assert(same(cfg.boro, std.boro) and cfg.slant.width == 200 and real().name.points[1][5] == 3, "the design back, the other one untouched")
+        D.Undo()
+        assert(cfg.boro.parts.name.x == 7, "and undone")
+        -- The other design.
+        local pill = named(D.bench.pills, "key", "slant")
+        assert(not pill.active)
+        click(pill)
+        assert(cfg.design == "slant" and pill.active and stage.slant and real().slant, "BoroStyle, here and in the game")
+        assert(stage.w == 200, "its own values")
+        assert(not D.bench.rows[5].dot.shown and not boxes.kind.shown, "no sign of its own there")
+        D.Pick("kind")
+        D.ToggleShown("kind")
+        D.Remove("kind")
+        D.Step(1)
+        assert(cfg.slant.parts.kind.show and cfg.slant.parts.kind.size == std.slant.parts.kind.size, "nothing to set")
+        D.Pick("percent")
+        D.Nudge(2, 0)
+        assert(cfg.slant.parts.percent.x == 2 and cfg.boro.parts.percent.x == 0, "each design keeps its own")
+        D.Undo()
+        D.Undo()
+        assert(cfg.design == "boro" and not stage.slant and not real().slant, "undo brings the design back too")
+        -- A change on the page while the designer is open: the next undo keeps it.
+        cfg.boro.width = 144
+        NP:Apply()
+        assert(stage.w == 144, "the stage follows")
+        D.Pick("name")
+        D.Nudge(1, 0)
+        D.Undo()
+        assert(cfg.boro.width == 144, "not taken back with it")
+        win:Hide()
+        D.Open()
+        assert(D.Picked() == nil and D.bench.undo.alpha == 0.4, "fresh after closing")
+    end)
+end)
+
+test("nameplate designer: sample states show target, cast, threat and elite, store nothing", function()
+    designer({ design = "boro" }, function(cfg, boxes, stage)
+        local B, before = D.bench, ns.Copy(cfg)
+        local function state(k) return named(B.states, "state", k) end
+        assert(#B.states == 5 and state("normal").active and not stage.cast.shown and not stage.glow.shown and stage.mark.shown, "at rest")
+        local rest = stage.scale
+        click(state("target"))
+        assert(stage.isTarget and stage.arrows[1].shown and sameColor(stage.rim.vcolor, C.gold), "target")
+        assert(math.abs(stage.scale / rest - cfg.targetScale) < 0.001, "larger, as in the game")
+        click(state("cast"))
+        assert(stage.cast.shown and boxes.cast.shown and not stage.isTarget, "casting")
+        click(state("threat"))
+        assert(stage.glow.shown and sameColor(stage.glow.vcolor, Theme.threat.danger) and not stage.cast.shown, "threat")
+        local hint = B.note.text
+        cfg.threat = false
+        D.Refresh()
+        assert(not stage.glow.shown and B.note.text ~= hint, "switched off on the page: said so")
+        cfg.threat = true
+        click(state("elite"))
+        assert(stage.kind.text == "+" and stage.name.text == "Scarlet Commander" and boxes.kind.shown, "elite")
+        click(state("elite"))
+        assert(D.State() == "normal" and stage.name.text == "Scarlet Guard" and B.note.text == hint, "the same button again: at rest")
+        for k, v in pairs(before) do if type(v) ~= "table" then assert(cfg[k] == v, k) end end
+        assert(#D.bench.rows == 7 and D.bench.undo.alpha == 0.4, "nothing stored")
+        for _, design in ipairs({ "boro", "slant" }) do
+            cfg.design = design
+            for _, el in ipairs(D.ELEMENTS) do
+                D.Pick(el.key)
+                assert(B.flow.Layout() > -B.card.h, el.key .. " fits the card")
+            end
+        end
+    end)
+end)
+
+test("nameplate designer: a fight while it is open: no protected call, the keys go to the game, changes still arrive", function()
+    designer({ design = "slant" }, function(cfg, _, stage, real, win)
+        D.Pick("name")
+        win:GetScript("OnKeyDown")(win, "LEFT")
+        local passed
+        win.SetPropagateKeyboardInput = function(_, v)
+            assert(not S.inCombat, "not in a fight")
+            passed = v
+        end
+        S.fire("PLAYER_REGEN_DISABLED")
+        assert(passed == true, "handed back before it starts")
+        S.inCombat = true
+        win:GetScript("OnKeyDown")(win, "LEFT")
+        assert(cfg.slant.parts.name.x == -1, "keys do nothing here")
+        D.SetState("cast")
+        click(D.bench.bar.more)
+        assert(cfg.slant.parts.name.size == 13 and real().name.font[2] == 13 and stage.name.font[2] == 13, "the mouse still works")
+        S.inCombat = false
+        win.SetPropagateKeyboardInput = nil
+    end)
+end)
+
+test("nameplate designer: window style Plakat: line and large title like the other designers", function()
+    local Look, look = ns.Look, ns.Config:Get("look")
+    local function style(name)
+        look.windows = name
+        Look:_Reset()
+        Look:Apply()
+    end
+    style("poster")
+    -- The window is built once: a second copy of the file builds it in this style.
+    local keep, stage, bench = ns.NameplateDesigner, nil, nil
+    local ok, err = pcall(function()
+        for _, file in ipairs({ "Designer", "DesignerFields" }) do
+            assert(loadfile(root .. "/BoroUI_Options/Modules/Nameplates/" .. file .. ".lua"))("BoroUI_Options", {})
+        end
+        local D2 = ns.NameplateDesigner
+        assert(D2 ~= keep)
+        plates({ design = "slant" }, function()
+            D2.Open()
+            local win = D2._state()
+            assert(win.posterHead and win.titleText.font[1] == Theme.caps and not win.plate.ringOn, "no frame, a line, a large title")
+            win:Hide()
+            ns.Events:UnregisterAll(D2)
+        end)
+    end)
+    ns.NameplateDesigner = keep
+    style("plain")
+    assert(ok, err)
+end)
 end
 
 print(("OK %d tests"):format(passed))

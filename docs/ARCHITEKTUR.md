@@ -1045,15 +1045,16 @@ Vier Teile ohne eigenes Modul, je mit einem Schalter `enabled` (Vorgabe aus) in 
 - `LayoutPresets.lua`: schreibt Plätze in `movers` (Flügel, Mitte, Bogen), nur für Elemente in Gebrauch, mit Rückgängig bis zum /reload.
 - `RestMode.lua` (`restmode`): setzt außerhalb des Kampfs die Deckkraft der Mover-Rahmen herab; fasst nur Rahmen mit voller Deckkraft an und stellt nur zurück, was es selbst geändert hat.
 
-## Namensplaketten (`Modules/Nameplates/`, 31.12.2026, Stufe 1 und 2 von 3)
-Eigene Plaketten über Gegnern. Am Anfang **aus** (`nameplates.enabled = false`); dann gibt es kein Ereignis und keinen Rahmen. Stufe 3 (Maus-Designer) fehlt noch; das Datenmodell trägt sie schon (je Teil `show`, `size`, `x`, `y`, wahlweise `point`).
+## Namensplaketten (`Modules/Nameplates/`, 31.12.2026)
+Eigene Plaketten über Gegnern. Am Anfang **aus** (`nameplates.enabled = false`); dann gibt es kein Ereignis und keinen Rahmen. Je Teil stehen `show`, `size`, `x`, `y` und wahlweise `point` in der Config; ohne `point` zählen `x`, `y` vom Platz im Design, mit `point` vom gleichnamigen Punkt des Lebensbalkens. `point` schreibt nur der Designer.
 
 Dateien:
 - `Nameplates.lua`: `ns.Nameplates` (kein `ns:NewModule`, sondern ein Teil mit `:Apply()` wie die Infoleiste, damit der Schalter ohne Neuladen wirkt). Config, Pool, `NAME_PLATE_UNIT_ADDED/REMOVED`, Blizzards Rahmen unsichtbar machen und zurückgeben, ein gebündelter Durchgang (`Sweep`) für Ziel, Fokus, Raid-Symbole und Rollenwechsel.
 - `Frame.lua`: baut einen Rahmen (`M.New`) und legt ihn nach den Einstellungen aus (`M.Layout`): Design „BoroUI“ (eckiger Balken, feiner Rand) und „BoroStyle“ (große Zahl, Name in `Theme.caps`, Stufenzeile, dünner schräger Strich über `OwnFrames/Slant.lua` und `Theme:SlantLine`). `PaintTarget`, `PaintThreat`, `PaintLevel`, `SetMode` (nur Name).
 - `Cast.lua`: Zauberleiste je Plakette; Dauer über `SetTimerDuration`, Restzeit über die Textbindung von `CastBarModule.Binding`, Farbe „nicht unterbrechbar“ über `SetVertexColorFromBoolean`, Farben aus `ns.CastLayout.Color`.
 - `Unit.lua`: liest die Einheit und reicht Werte weiter; Einheiten-Ereignisse je Rahmen über `RegisterUnitEvent`.
-- `BoroUI_Options/Modules/Nameplates/Options.lua`, `Preview.lua`: Seite „Namensplaketten“ unter „Auf dem Bildschirm“; die Vorschau zeichnet drei Plaketten (Gegner, Ziel, Zaubernder) mit demselben Code wie im Spiel.
+- `BoroUI_Options/Modules/Nameplates/Options.lua`, `Preview.lua`: Seite „Namensplaketten“ unter „Auf dem Bildschirm“; die Vorschau zeichnet drei Plaketten (Gegner, Ziel, Zaubernder) mit demselben Code wie im Spiel. `V.Paint(f, sample)` füllt eine Plakette von `N.New` mit erfundenen Werten; Vorschau und Designer nutzen beide nur diese Funktion.
+- `BoroUI_Options/Modules/Nameplates/Designer.lua` (`ns.NameplateDesigner`), `DesignerFields.lua`: der Designer auf der gemeinsamen Werkbank (`K.Bench`, `DesignBench.lua`). Die Bühne ist ein eigener Rahmen aus `N.New`, ohne Einheit und Ereignisse, vergrößert mit `SetScale`; ausgelegt und gemalt von `N.Layout`, `SetMode`, `Paint…`, `CastSample`. Beim Ziehen wird nur die Strecke des Kastens auf `x`, `y` addiert (Anker bleibt; nur die gezogene Richtung rastet ein, 0 ist der Platz im Design). Ausrichten gibt einem Teil ohne `point` erst den nächsten Punkt an derselben Stelle. Rückgängig ist `K.History` wie bei den anderen Designern (Kopie beider Designs und der Wahl `design`), getrennt vom Rückgängig des Einstellungsfensters. Jede Änderung ruft über `K.Batch` höchstens einmal je Frame `N:Apply()` und danach `Settings.Follow()`; ein `Apply` von außen (Seite, Profil) zeichnet die Bühne neu und wird zum Ausgangspunkt des nächsten Schritts. „Standard“ schließt den Designer, im Kampf lässt er sich nicht öffnen; offen bleibt er bedienbar, die Tastatur geht bei Kampfbeginn ans Spiel.
 
 Config `nameplates`: `enabled`, `design` (`blizzard` | `boro` | `slant`), `scale`, `offsetY`, `target`, `targetScale`, `focus`, `dim`, `friendlyName`, `neutralName`, `threat`, `threatStyle` (`edge` | `bar`), `threatRole` (`auto` | `tank` | `other`), `threatSafe`; je Design (`boro`, `slant`) `width`, `height` und `parts` mit `health`, `name`, `level`, `percent`, `kind`, `mark`, `cast` (dort zusätzlich `height`, `icon`).
 
@@ -1069,5 +1070,6 @@ Regeln:
 Nicht möglich oder nicht gebaut:
 - Der Client erlaubt nicht: Namen kürzen, Farbe oder Größe je NPC, Auren nach eigener Zauber-ID, freundliche Plaketten in Instanzen gestalten.
 - Auren an Plaketten: weggelassen, bis im Spiel geklärt ist, ob ein AuraContainer im Kampf an eine Plakette gebunden werden darf.
-- Quest-Symbol, Klassenfarben feindlicher Spieler, eigene Klickfläche, Verschieben der Teile mit der Maus (Stufe 3).
+- Quest-Symbol, Klassenfarben feindlicher Spieler, eigene Klickfläche (der Designer sagt dazu, dass sie nicht mitwandert).
+- In BoroStyle wirkt `parts.kind` nicht: „Elite“ steht als Wort in der Stufenzeile, auch wenn `kind.show` aus ist. Der Designer bietet das Zeichen dort nicht an.
 - Mit Blizzards `UnitFrame` werden auch dessen Widgets unter der Plakette unsichtbar (in `docs/RECHERCHE.md` als Prüfpunkt).
