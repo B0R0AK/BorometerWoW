@@ -1044,3 +1044,30 @@ Vier Teile ohne eigenes Modul, je mit einem Schalter `enabled` (Vorgabe aus) in 
 - `Minimap/FieldMore.lua`: Uhr, Gegenstandsstufe, Erfahrung oder Ruf, Post, Speicher der Addons, Ort, Lautstärke; ab Werk aus. `UpdateAddOnMemoryUsage` läuft höchstens alle 30 s (Tooltip: 10 s) und nie im Kampf; die Lautstärke-CVars schreibt nur Klick oder Mausrad.
 - `LayoutPresets.lua`: schreibt Plätze in `movers` (Flügel, Mitte, Bogen), nur für Elemente in Gebrauch, mit Rückgängig bis zum /reload.
 - `RestMode.lua` (`restmode`): setzt außerhalb des Kampfs die Deckkraft der Mover-Rahmen herab; fasst nur Rahmen mit voller Deckkraft an und stellt nur zurück, was es selbst geändert hat.
+
+## Namensplaketten (`Modules/Nameplates/`, 31.12.2026, Stufe 1 und 2 von 3)
+Eigene Plaketten über Gegnern. Am Anfang **aus** (`nameplates.enabled = false`); dann gibt es kein Ereignis und keinen Rahmen. Stufe 3 (Maus-Designer) fehlt noch; das Datenmodell trägt sie schon (je Teil `show`, `size`, `x`, `y`, wahlweise `point`).
+
+Dateien:
+- `Nameplates.lua`: `ns.Nameplates` (kein `ns:NewModule`, sondern ein Teil mit `:Apply()` wie die Infoleiste, damit der Schalter ohne Neuladen wirkt). Config, Pool, `NAME_PLATE_UNIT_ADDED/REMOVED`, Blizzards Rahmen unsichtbar machen und zurückgeben, ein gebündelter Durchgang (`Sweep`) für Ziel, Fokus, Raid-Symbole und Rollenwechsel.
+- `Frame.lua`: baut einen Rahmen (`M.New`) und legt ihn nach den Einstellungen aus (`M.Layout`): Design „BoroUI“ (eckiger Balken, feiner Rand) und „BoroStyle“ (große Zahl, Name in `Theme.caps`, Stufenzeile, dünner schräger Strich über `OwnFrames/Slant.lua` und `Theme:SlantLine`). `PaintTarget`, `PaintThreat`, `PaintLevel`, `SetMode` (nur Name).
+- `Cast.lua`: Zauberleiste je Plakette; Dauer über `SetTimerDuration`, Restzeit über die Textbindung von `CastBarModule.Binding`, Farbe „nicht unterbrechbar“ über `SetVertexColorFromBoolean`, Farben aus `ns.CastLayout.Color`.
+- `Unit.lua`: liest die Einheit und reicht Werte weiter; Einheiten-Ereignisse je Rahmen über `RegisterUnitEvent`.
+- `BoroUI_Options/Modules/Nameplates/Options.lua`, `Preview.lua`: Seite „Namensplaketten“ unter „Auf dem Bildschirm“; die Vorschau zeichnet drei Plaketten (Gegner, Ziel, Zaubernder) mit demselben Code wie im Spiel.
+
+Config `nameplates`: `enabled`, `design` (`blizzard` | `boro` | `slant`), `scale`, `offsetY`, `target`, `targetScale`, `focus`, `dim`, `friendlyName`, `neutralName`, `threat`, `threatStyle` (`edge` | `bar`), `threatRole` (`auto` | `tank` | `other`), `threatSafe`; je Design (`boro`, `slant`) `width`, `height` und `parts` mit `health`, `name`, `level`, `percent`, `kind`, `mark`, `cast` (dort zusätzlich `height`, `icon`).
+
+Regeln:
+- Design `blizzard` („Standard“) zeichnet nichts und fasst Blizzards Plaketten nicht an. `M.Active()` ist dann falsch, genauso neben einem anderen Plaketten-Addon (`M.OTHERS`).
+- Blizzards `UnitFrame` wird nur mit `SetAlpha(0)` unsichtbar und bei jeder Rückgabe wieder auf 1 gesetzt. Kein `Hide`, kein Umhängen, kein Feld, kein Skript. Die Klickfläche bleibt Blizzards; `offsetY` rückt BoroUIs Bild darüber.
+- Leben, Name, Zauberdaten und Raid-Symbol gehen ungelesen an Engine-Widgets. Alles, worüber Lua entscheidet (Stufe, Klassifikation, Reaktion, Bedrohung, Ziel, Fokus), wird mit `ns.IsPlain` geprüft; ist es geheim, bleibt die Plakette neutral (graue Stufe, gedämpfte Balkenfarbe, keine Hervorhebung). `SetShown` und `SetScale` bekommen nur Klartext.
+- Kein geschützter Aufruf, auch nicht außerhalb des Kampfs: kein `SetNamePlateSize`, keine Hit-Test-Methode, kein CVar. Die Seite hat nur einen Knopf zu Blizzards eigenen Optionen.
+- Kein `OnUpdate`. Ereignisse der Welt (Ziel, Fokus, Raid-Symbole, Kampf, Rollen) lösen einen Durchgang im nächsten Frame aus (`ns.Scheduler:After(0, …)`). Die Rolle (Tank oder nicht) wird je Durchgang einmal gefragt.
+- Jeder Einstieg läuft durch `ns.Debug.Guard`. Scheitert eine Plakette, geht ihr Rahmen zurück in den Pool und Blizzards Plakette ist wieder sichtbar.
+- Farben stehen in `Theme.reaction`, `Theme.threat`, `Theme.difficulty`. Gold tragen nur die Prozentzahl und das Ziel.
+
+Nicht möglich oder nicht gebaut:
+- Der Client erlaubt nicht: Namen kürzen, Farbe oder Größe je NPC, Auren nach eigener Zauber-ID, freundliche Plaketten in Instanzen gestalten.
+- Auren an Plaketten: weggelassen, bis im Spiel geklärt ist, ob ein AuraContainer im Kampf an eine Plakette gebunden werden darf.
+- Quest-Symbol, Klassenfarben feindlicher Spieler, eigene Klickfläche, Verschieben der Teile mit der Maus (Stufe 3).
+- Mit Blizzards `UnitFrame` werden auch dessen Widgets unter der Plakette unsichtbar (in `docs/RECHERCHE.md` als Prüfpunkt).

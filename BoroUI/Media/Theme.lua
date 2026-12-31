@@ -39,6 +39,15 @@ Theme.color = {
     thumb = hex("4f3a1c"),
 }
 
+-- Nameplates (the small frames over units in the world). Reaction: how a unit stands to the player.
+Theme.reaction = { hostile = hex("c8463a"), neutral = hex("e0c050"), friendly = Theme.color.pos,
+    player = Theme.color.info, tapped = Theme.color.catNormal }
+-- Threat: safe (a tank holds the unit), warn (about to change), danger (the wrong one has it).
+Theme.threat = { safe = Theme.color.pos, warn = hex("f0962e"), danger = hex("ff4a3a") }
+-- Level of a unit against the player's: from "gives nothing" to "far too strong".
+Theme.difficulty = { trivial = hex("8a8a8a"), easy = hex("58b85c"), fair = hex("f2d23c"), hard = hex("f08a32"),
+    impossible = hex("e8483c") }
+
 -- Twelve series colors for abilities (rank 1 is sky blue: gold is never a series color).
 Theme.series = {
     hex("6baffa"), hex("8e2dc3"), hex("0094c1"), hex("e60012"), hex("5c5898"), hex("51ac61"),

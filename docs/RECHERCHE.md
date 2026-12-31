@@ -1785,3 +1785,39 @@ Annahmen: (1) Das Verschieben von `Background` aus Addon-Code taintet Blizzards 
 6. Anteil: im Kampf in Blizzards Text, nach dem Kampf klein vor der Zahl, sobald Blizzard die Liste auffrischt.
 7. Schräge Symbole der Zauber: nicht verzerrt, links nicht abgeschnitten.
 8. Zwischen „Eigenes“, „Klinge“ und „Feine Linie“ wechseln, auch bei offener Aufschlüsselung und im Kampf: keine Reste; altes Plakat-Profil erst nach einem Klick verändert.
+
+## Eigene Namensplaketten (`Modules/Nameplates/`, 31.12.2026): belegt und im Spiel prüfen
+Nichts davon ist im Spiel geprüft. Quelle ist Blizzards Forever-Quelltext (`.refs/wow-ui-forever/Interface/AddOns/`, nur gelesen): NP = `Blizzard_NamePlates/`, DOC = `Blizzard_APIDocumentationGenerated/`.
+
+Belegt:
+- Ereignisse `NAME_PLATE_CREATED`, `NAME_PLATE_UNIT_ADDED`, `NAME_PLATE_UNIT_REMOVED`, je eine `FORBIDDEN_`-Fassung (DOC `NamePlateManagerDocumentation.lua`). `C_NamePlate.GetNamePlateForUnit(unit, includeForbidden)` (DOC `NamePlateDocumentation.lua`): verbotene Plaketten (freundliche Einheiten in Instanzen) bekommt Addon-Code nicht.
+- Blizzard holt sein `UnitFrame` bei `NAME_PLATE_UNIT_ADDED` aus einem Pool und setzt `plate.UnitFrame`, bei `REMOVED` gibt es den Rahmen zurück und setzt das Feld auf nil (NP `Blizzard_NamePlates.lua`, `NamePlateBaseMixin`). `SetAlpha` ruft Blizzard auf dem `UnitFrame` nirgends.
+- Klickfläche: `NamePlateUnitFrameMixin:UpdateHitTestArea` setzt sie mit `plate:SetHitTestPoints` relativ zu Blizzards Lebensbalken und Namen (NP `Blizzard_NamePlateUnitFrame.lua`). `C_NamePlateManager.SetNamePlateHitTestFrame` gibt es nicht mehr; die Plakette hat `SetHitTestPoints`, `SetAllHitTestPoints`, `ClearAllHitTestPoints`, `SetStackingBoundsFrame`, nur erlaubt, wenn `CanChangeHitTestPoints()` (DOC `FrameAPINamePlateDocumentation.lua`). `SetNamePlateSize` und `SetNamePlateHitTestInsets` sind im Kampf gesperrt.
+- Geheim (DOC `UnitDocumentation.lua`): `UnitHealth` immer, `UnitHealthMax` bei NPCs, `UnitName` bei NPCs außerhalb der Gruppe, alle Zauberdaten außer `castBarID`, `GetRaidTargetIndex`. `StatusBar:SetMinMaxValues/SetValue`, `SetText`, `SetTexture`, `SetTimerDuration`, `SetVertexColorFromBoolean` und `Texture:SetSpriteSheetCell` nehmen Geheimes; `SetShown` und `SetScale` nicht.
+- Ohne Secret-Eintrag in der Doku: `UnitEffectiveLevel`, `UnitClassification`, `UnitReaction`, `UnitIsPlayer`, `UnitIsTapDenied`, `UnitAffectingCombat`, `UnitIsUnit` mit `target` und `focus`. `UnitThreatSituation("player", unit)` ist laut `SecretPredicatesDocumentation.lua` „generally not secret“; Blizzard fragt genauso (`Blizzard_UnitFrame/Shared/CompactUnitFrame.lua`). BoroUI prüft trotzdem jeden dieser Werte mit `ns.IsPlain` und bleibt neutral, wenn er geheim ist.
+- Schwierigkeitsfarbe der Stufe: Forevers Stufenrahmen (NP `Camelot/`) nimmt `C_QuestLog.GetTrivialRange` und die Schwellen −3, +2, +4. BoroUI rechnet dieselben Schwellen selbst nach, mit eigenen Farben.
+- `Settings.NAMEPLATE_OPTIONS_CATEGORY_ID` gibt es (`Blizzard_SettingsDefinitions_Frame/Nameplates.lua`).
+
+Entschieden:
+- BoroUI hängt einen eigenen, nicht sicheren Rahmen als Kind an die Plakette und macht Blizzards `UnitFrame` nur mit `SetAlpha(0)` unsichtbar. Nichts wird umgehängt, versteckt, kein Feld geschrieben, kein Skript ersetzt.
+- Die Klickfläche bleibt Blizzards. BoroUI ruft keine der Hit-Test-Methoden.
+- Auren an Plaketten sind nicht gebaut: Der einzige erlaubte Weg ist der AuraContainer, und ob `SetUnit("nameplateN")` im Kampf laufen darf, ist nicht belegt (siehe Abschnitt Auren oben).
+- Design „Standard“ ändert an Blizzards Plaketten nichts, auch keine Schrift: Was BoroUI an Blizzards gepoolten Rahmen setzt, ließe sich nicht sauber zurücknehmen.
+
+### Offen / im Spiel prüfen
+Annahmen: (1) `SetAlpha` auf Blizzards `UnitFrame` ist nicht geschützt und taintet nichts, auch im Kampf. (2) Ein nicht sicherer Rahmen darf im Kampf mit `SetParent` und `SetPoint` an eine Plakette gehängt werden. (3) Feindliche Plaketten sind in Instanzen und im Kampf erreichbar. (4) Blizzards `UnitFrame` ist da, wenn BoroUIs Handler für `NAME_PLATE_UNIT_ADDED` läuft, oder einen Frame später. (5) Stufe, Klassifikation, Reaktion, Bedrohung und `UnitIsUnit` sind in Instanzen Klartext. (6) `Settings.OpenToCategory` darf aus Addon-Code außerhalb des Kampfs laufen. (7) Vierzig Plaketten mit je vier Masken (BoroStyle) kosten nicht spürbar Bildrate.
+1. Taint und Fehler im Kampf: `/console scriptErrors 1`, `/console taintLog 1`, `/console addonCombatRestrictionsForced 1`. Beide Designs, Trainingspuppen und eine große Gegnergruppe, Plaketten kommen und gehen im Kampf: kein Lua-Fehler, kein „Aktion blockiert“, kein „tainted by 'BoroUI'“ aus `Blizzard_NamePlates` oder `CompactUnitFrame`.
+2. Klicken: Linksklick auf BoroUIs Plakette wählt das Ziel, Rechtsklick greift an, Mouseover-Makros treffen. Passt die Klickfläche zur gezeichneten Plakette, bei Breite 60, 120 und 260, bei Gesamtgröße 50 bis 200 %? Hilft „Nach oben oder unten rücken“? Stapeln Plaketten wie vorher?
+3. Instanzen: Dungeon, Mythisch+, Bosskampf, Schlachtfeld (auch mit `addonEncounterRestrictionsForced`, `addonChallengeModeRestrictionsForced`, `addonPvPMatchRestrictionsForced`, `addonMapRestrictionsForced`). Leben, Name, Zauber, Raid-Symbol erscheinen; Stufe, Elite-Marke, Bedrohung, Ziel-Hervorhebung: Klartext oder neutral (graue Stufe, keine Bedrohungsfarbe)? Freundliche Plaketten bleiben Blizzards.
+4. Blizzards Plakette ist wirklich weg (kein Doppelbild, auch nicht kurz beim Erscheinen) und sofort wieder da nach Ausschalten, Wechsel auf „Standard“ und `/reload` im Kampf. Blizzard setzt die Deckkraft nicht selbst zurück.
+5. Was mit Blizzards `UnitFrame` unsichtbar wird: Quest-Symbol, Widgets unter der Plakette (Balken von Weltquests, Belagerungswaffen), Blizzards Auren, die Marke für weiche Ziele. Plaketten „nur Widgets“ und Spielobjekte bleiben Blizzards.
+6. Größe: BoroUIs Plakette bei UI-Skalierung 0,64 bis 1 und mit Blizzards Einstellung der Plakettengröße; skaliert Blizzard die Plakette selbst für das Ziel, wächst BoroUIs Plakette doppelt?
+7. Ziel und Fokus: Goldrand und Marken (BoroUI), größere goldene Zahl und Goldlinie (BoroStyle), Abdunkeln der anderen, auch bei schnellem Zielwechsel.
+8. Bedrohung als Tank und als Schadensklasse, allein und in der Gruppe, Rolle „Automatisch“; als Rand und als Balkenfarbe.
+9. Zauberleiste: Name, Symbol, Restzeit, kanalisierte Zauber, nicht unterbrechbar in der anderen Farbe, Unterbrechung räumt die Leiste ab.
+10. Stufe: Farbe gegenüber Blizzards eigener Farbe an derselben Einheit; „??“ bei Bossen und Totenkopf-Gegnern; Stufe eines Gegners, der im Kampf hochskaliert.
+11. Neutrale und freundliche Einheiten nur als Name, Wechsel zum Balken beim Angreifen und zurück.
+12. BoroStyle: Strich sauber schräg bei Höhe 2 bis 24, Text nicht angeschnitten, Zahl und Name überlappen nicht bei 100 %.
+13. Knopf „Blizzards Plaketten-Optionen …“ öffnet die richtige Seite; im Kampf nur der Hinweis.
+14. Leistung: Stadt oder Schlachtzug mit 40 Plaketten, `/boro perf` vor und nach dem Einschalten.
+15. Neben Platynator, Plater, Kui, Threat Plates, NeatPlates: BoroUI zeichnet nichts und die Seite sagt es.

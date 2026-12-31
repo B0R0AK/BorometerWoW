@@ -93,6 +93,10 @@ PAGES = {
         function() return ns.HudPage and ns.HudPage.Build() end, moved = { layout = { "general", "Layout-Vorlagen" }, rest = { "comfort", "Ruhemodus" } },
         part = "InfoBar",
         areaOf = function(id) return ns.HudPage and ns.HudPage.AreaOf(id) end },
+    -- takenBy: BoroUI draws no plates beside another nameplate addon.
+    { "nameplates", "Namensplaketten", "Plaketten über Gegnern: drei Designs, Texte, Ziel, Zauberleiste, Bedrohung",
+        function() return ns.NameplatesPage and ns.NameplatesPage.Build() end, part = "Nameplates",
+        takenBy = function() return ns.Nameplates.Other() end },
     { "xpbar", "Erfahrungsbalken", "Balken, Text, Inhalt und Verhalten", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end,
         module = "XPBar", addons = {} },
     { "tooltips", "Tooltips", "Fläche, Schrift, Lebensbalken, Platz an der Maus oder an fester Stelle",

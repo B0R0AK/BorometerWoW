@@ -45,7 +45,7 @@ local SHAPES = {
 G.PAGES = {
     overview = "tiles", profiles = "person", look = "look", ownframes = "unit", groupframes = "group", castbars = "bar",
     actionbars = "squares", micromenu = "menu", auras = "icon", cooldowns = "clock", swing = "swing", meter = "chart",
-    minimap = "map", questtracker = "list", hud = "fields", xpbar = "line", tooltips = "tip", chat = "bubble",
+    minimap = "map", questtracker = "list", hud = "fields", nameplates = "bar", xpbar = "line", tooltips = "tip", chat = "bubble",
     unitframes = "unit", windows = "window", character = "person", worldmap = "atlas", comfort = "coin", general = "sliders",
 }
 

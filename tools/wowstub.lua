@@ -3692,3 +3692,101 @@ function S.mirrorTimers(mk)
     end
     return fx
 end
+
+-- Nameplates (the small frames over units in the world). S.plates[unit] is the plate the client hands
+-- to addons; a forbidden plate (friendly units in instances) is not in it. The plate is protected:
+-- an addon call that the client blocks in combat raises. Its UnitFrame is Blizzard's own drawing.
+-- S.plateUnits[unit] = { name, level, kind, reaction, player, threat, combat, mark, tapped }; a value that
+-- is S.SECRET answers with a secret value, like most of them in an instance fight.
+S.plates, S.plateUnits, S.SECRET = {}, {}, {}
+C_NamePlate = {
+    GetNamePlateForUnit = function(unit)
+        assert(not issecretvalue(unit), "secret unit token")
+        return S.plates[unit]
+    end,
+    GetNamePlates = function()
+        local out = {}
+        for _, p in pairs(S.plates) do out[#out + 1] = p end
+        return out
+    end,
+    SetNamePlateSize = function()
+        if S.inCombat then error("ADDON_ACTION_BLOCKED: SetNamePlateSize in combat", 2) end
+    end,
+}
+-- A plate appears for the unit; forbidden: the client keeps it to itself.
+function S.plate(unit, info, forbidden)
+    local p = CreateFrame("Frame", nil, WorldFrame)
+    p.UnitFrame = CreateFrame("Button", nil, p)
+    p.UnitFrame.alpha = 1
+    S.protect(p)
+    for _, m in ipairs({ "SetHitTestPoints", "SetAllHitTestPoints", "ClearAllHitTestPoints", "SetStackingBoundsFrame" }) do
+        p[m] = function() error("the click area of a plate is Blizzard's: " .. m, 2) end
+    end
+    S.plateUnits[unit] = info or {}
+    if not forbidden then S.plates[unit] = p end
+    S.fire(forbidden and "FORBIDDEN_NAME_PLATE_UNIT_ADDED" or "NAME_PLATE_UNIT_ADDED", unit)
+    return p
+end
+function S.unplate(unit)
+    local p = S.plates[unit]
+    S.fire("NAME_PLATE_UNIT_REMOVED", unit)
+    S.plates[unit], S.plateUnits[unit] = nil, nil
+    return p
+end
+-- Unit queries that answer from S.plateUnits for nameplate units and like the stub before for all others.
+-- Returns the function that puts the old ones back. S.plateWorld = { target = unit, focus = unit, role = "TANK" }.
+function S.plateApi()
+    local names = { "UnitExists", "UnitIsUnit", "UnitName", "UnitEffectiveLevel", "UnitClassification", "UnitReaction",
+        "UnitIsPlayer", "UnitThreatSituation", "UnitAffectingCombat", "UnitIsTapDenied", "GetRaidTargetIndex",
+        "UnitGroupRolesAssigned" }
+    local old = {}
+    for _, n in ipairs(names) do old[n] = _G[n] end
+    S.plateWorld = {}
+    local function of(unit) return type(unit) == "string" and S.plateUnits[unit] or nil end
+    -- kind: what type() says about the value when it is secret.
+    local function answer(key, default, kind, fallback)
+        return function(unit, ...)
+            assert(not issecretvalue(unit), "secret unit token")
+            local u = of(unit)
+            if not u then return fallback and fallback(unit, ...) end
+            local v = u[key]
+            if v == S.SECRET then return S.secret(key, kind) end
+            if v == nil then return default end
+            return v
+        end
+    end
+    function UnitExists(unit)
+        if unit == "target" or unit == "focus" then
+            if S.plateWorld[unit] == S.SECRET then return S.secret(unit, "boolean") end
+            return S.plateWorld[unit] ~= nil
+        end
+        return of(unit) ~= nil or old.UnitExists(unit)
+    end
+    function UnitIsUnit(a, b)
+        assert(not issecretvalue(a) and not issecretvalue(b), "UnitIsUnit with a secret token")
+        if S.plateWorld[b] == S.SECRET then return S.secret("same", "boolean") end
+        if b == "target" or b == "focus" then return S.plateWorld[b] == a end
+        return a == b
+    end
+    UnitName = answer("name", "Scarlet Guard", "string", old.UnitName)
+    UnitEffectiveLevel = answer("level", 60, "number", old.UnitEffectiveLevel)
+    UnitClassification = answer("kind", "normal", "string", old.UnitClassification)
+    UnitReaction = answer("reaction", 2, "number", old.UnitReaction)
+    UnitIsPlayer = answer("player", false, "boolean", old.UnitIsPlayer)
+    UnitAffectingCombat = answer("combat", false, "boolean")
+    UnitIsTapDenied = answer("tapped", false, "boolean")
+    GetRaidTargetIndex = answer("mark", nil, "number", old.GetRaidTargetIndex)
+    function UnitThreatSituation(who, unit)
+        assert(who == "player", "threat of the player")
+        return answer("threat", nil, "number")(unit)
+    end
+    function UnitGroupRolesAssigned(unit)
+        if unit == "player" and S.plateWorld.role then return S.plateWorld.role end
+        return old.UnitGroupRolesAssigned(unit)
+    end
+    return function()
+        for _, n in ipairs(names) do _G[n] = old[n] end
+        for unit in pairs(S.plates) do S.plates[unit], S.plateUnits[unit] = nil, nil end
+        S.plateUnits, S.plateWorld = {}, nil
+    end
+end

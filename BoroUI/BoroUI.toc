@@ -305,6 +305,10 @@ Modules\FightReport\Reader.lua
 Modules\FightReport\Store.lua
 Modules\FightReport\Card.lua
 Modules\FightReport\History.lua
+Modules\Nameplates\Nameplates.lua
+Modules\Nameplates\Frame.lua
+Modules\Nameplates\Cast.lua
+Modules\Nameplates\Unit.lua
 Modules\Minimap\Zone.lua
 Modules\Minimap\Ping.lua
 Modules\Minimap\North.lua

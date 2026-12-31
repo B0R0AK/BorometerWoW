@@ -158,6 +158,7 @@ U.REDRAW = {
     elementScale = function() ns.UIScale:ApplyElements() end,
     infobar = function() ns.InfoBar:Apply() end,
     restmode = function() ns.RestMode:Apply() end,
+    nameplates = function() ns.Nameplates:Apply() end,
     chatskin = function()
         call(ns.Skin, "ApplyChat")
         call(ns.ChattynatorSkin, "Refresh")

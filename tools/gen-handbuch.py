@@ -413,6 +413,63 @@ def cast_auras():
     s.save("zauberleiste-auren.png")
 
 
+def nameplates():
+    s = Sheet(1000, 330, WORLD)
+    s.rect(0, 0, 1000, 56, fill=PITCH)
+    s.head("Namensplaketten: drei Designs")
+    hostile, cast, yellow = (200, 70, 58), AMBER, (242, 210, 60)
+    cols = ((60, "Standard", "Blizzards Plaketten"), (370, "BoroUI", "eckiger Balken"), (690, "BoroStyle", "Zahl und Strich"))
+    for x, title, sub in cols:
+        s.text(x, 84, title, "anton", 17, LITE, edge=1)
+        s.text(x, 104, sub, "body", 12, SOFT, edge=1)
+    # Standard: what the game draws itself.
+    for y, name, part in ((150, "Scarlet Guard", 0.8), (220, "Scarlet Commander", 0.55)):
+        s.text(160, y - 12, name, "body", 13, (255, 210, 200), "mm", edge=1)
+        s.rect(80, y, 160, 12, fill=(20, 20, 20), outline=(90, 90, 90), r=3)
+        s.rect(82, y + 2, 156 * part, 8, fill=hostile, r=2)
+    s.text(60, 280, "BoroUI zeichnet hier nichts", "body", 12, DIM, edge=1)
+    # BoroUI: level, name, percent over a square bar; the target has a gold edge and marks.
+    def boro(x, y, level, name, pct, target=False, sign="", alpha=1.0):
+        tone = tuple(int(c * alpha + WORLD[i] * (1 - alpha)) for i, c in enumerate(hostile))
+        ink = tuple(int(c * alpha + WORLD[i] * (1 - alpha)) for i, c in enumerate(TEXT))
+        s.rect(x - 1, y - 1, 182, 12, fill=GOLD if target else PITCH)
+        s.rect(x, y, 180, 10, fill=COMB2)
+        s.rect(x, y, 180 * pct / 100, 10, fill=tone)
+        s.text(x, y - 12, str(level), "bold", 13, yellow, edge=1)
+        s.text(x + 24, y - 12, name, "bold", 13, ink, edge=1)
+        s.text(x + 180, y - 13, str(pct), "anton", 16, GOLD, "rm", edge=1)
+        if sign:
+            s.text(x + 188, y + 5, sign, "bold", 13, ink, edge=1)
+        if target:
+            for ax in (x - 9, x + 189):
+                s.poly([(ax, y + 1), (ax + 4, y + 5), (ax, y + 9), (ax - 4, y + 5)], fill=GOLD)
+    boro(390, 150, 60, "Scarlet Guard", 80, alpha=0.6)
+    boro(390, 205, 60, "Scarlet Guard", 55, target=True)
+    boro(390, 260, 62, "Scarlet Commander", 100, sign="+", alpha=0.6)
+    s.rect(390, 275, 14, 12, fill=ICONS[2], outline=PITCH)
+    s.rect(406, 275, 164, 8, fill=COMB2, outline=PITCH)
+    s.rect(407, 276, 100, 6, fill=cast)
+    s.text(406, 297, "Flash Heal", "body", 11, TEXT, edge=1)
+    s.text(570, 297, "1.2", "anton", 12, TEXT, "rm", edge=1)
+    # BoroStyle: a large number, the name in capitals, a thin slanted line.
+    def style(x, y, level, name, pct, target=False, kind=""):
+        num = 34 if target else 27
+        s.text(x, y, str(pct), "anton", num, GOLD if target else TEXT, "ls", edge=1.5)
+        nx = x + 52
+        s.text(nx, y - 20, f"STUFE {level}" + (f" · {kind}" if kind else ""), "caps", 10, yellow, "ls", edge=1)
+        s.text(nx, y, name.upper(), "caps", 15, TEXT, "ls", edge=1)
+        s.slant(x, y + 6, 200, 7 if target else 5, hostile, pct / 100)
+        if target:
+            s.slant(x - 3, y + 16, 200, 2, GOLD, 1, edge=False)
+    style(700, 150, 60, "Scarlet Guard", 80)
+    style(700, 210, 60, "Scarlet Guard", 55, target=True)
+    style(700, 272, 62, "Scarlet Commander", 100, kind="ELITE")
+    s.slant(698, 289, 200, 4, cast, 0.6)
+    s.text(700, 304, "FLASH HEAL", "caps", 10, TEXT, edge=1)
+    s.text(898, 304, "1.2", "anton", 12, TEXT, "rm", edge=1)
+    s.save("namensplaketten.png")
+
+
 def meter_rows():
     s = Sheet(900, 560, WORLD)
     s.rect(0, 0, 900, 56, fill=PITCH)
@@ -715,7 +772,7 @@ def menu():
 
 
 if __name__ == "__main__":
-    for draw in (overview, unit_designs, group, cast_auras, meter_rows, fight_report, buttons, minimaps, tooltips, window_style,
+    for draw in (overview, unit_designs, group, cast_auras, nameplates, meter_rows, fight_report, buttons, minimaps, tooltips, window_style,
                  base_profiles, menu):
         draw()
     print("ok:", ", ".join(sorted(p.name for p in OUT.glob("*.png"))))

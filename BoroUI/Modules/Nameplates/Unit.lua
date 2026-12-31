@@ -1,0 +1,186 @@
+local _, ns = ...
+
+-- What a nameplate (the small frame over a unit) of BoroUI shows about its unit. In a fight the game
+-- hides many values from addons ("secret values"): comparing or computing with one is an error. So
+-- health, name, cast and raid marker go to the widgets unread, and whatever Lua decides here (level,
+-- reaction, threat, target) is tested with ns.IsPlain first; a hidden answer leaves the plate neutral.
+local M = ns.Nameplates
+local Theme = ns.Theme
+local plain = ns.IsPlain
+
+local EVENTS = { "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_CLASSIFICATION_CHANGED",
+    "UNIT_FACTION", "UNIT_FLAGS", "UNIT_THREAT_LIST_UPDATE", "UNIT_THREAT_SITUATION_UPDATE" }
+local HEALTH = { UNIT_HEALTH = true, UNIT_MAXHEALTH = true }
+local THREAT = { UNIT_THREAT_LIST_UPDATE = true, UNIT_THREAT_SITUATION_UPDATE = true }
+local CAST = {}
+for _, e in ipairs(M.CAST_EVENTS) do CAST[e] = true end
+
+-- A plain "yes" of the game; a hidden answer counts as no.
+local function yes(v) return plain(v) and v == true end
+
+local function health(f)
+    local u = f.unit
+    f.health:SetMinMaxValues(0, UnitHealthMax(u))
+    f.health:SetValue(UnitHealth(u))
+    local to100 = CurveConstants and CurveConstants.ScaleTo100
+    if to100 and UnitHealthPercent then f.percent:SetFormattedText("%.0f", UnitHealthPercent(u, true, to100)) end
+end
+
+local function name(f)
+    local n = UnitName(f.unit)
+    if type(n) == "nil" then n = "" end  -- type() works on a secret value, a comparison would not
+    f.name:SetText(n)
+end
+
+-- The colour of a level against the player's own, as Blizzard's level frame on the plates sorts it.
+local function difficulty(level)
+    local D, mine = Theme.difficulty, UnitLevel("player")
+    if not plain(mine) then return nil end
+    local green = C_QuestLog and C_QuestLog.GetTrivialRange and C_QuestLog.GetTrivialRange()
+    if not plain(green) then green = 8 end
+    local diff = level - mine
+    if diff < -green then return D.trivial end
+    if diff <= -3 then return D.easy end
+    if diff <= 2 then return D.fair end
+    if diff <= 4 then return D.hard end
+    return D.impossible
+end
+
+local function level(f)
+    local u = f.unit
+    local lv = (UnitEffectiveLevel or UnitLevel)(u)
+    local kind = UnitClassification and UnitClassification(u)
+    if not plain(kind) then kind = nil end
+    if type(lv) == "nil" then return M.PaintLevel(f, "", nil, kind) end
+    if not plain(lv) then return M.PaintLevel(f, lv, nil, kind) end  -- hidden: shown unread, in a quiet colour
+    if lv <= 0 then return M.PaintLevel(f, "??", Theme.difficulty.impossible, kind) end  -- a boss
+    M.PaintLevel(f, lv, difficulty(lv), kind)
+end
+
+-- How the unit stands to the player: its colour, and "friendly", "neutral" or "hostile" (nil: hidden).
+local function reaction(u)
+    local R = Theme.reaction
+    if yes(UnitIsTapDenied and UnitIsTapDenied(u)) then return R.tapped, "hostile" end
+    local r = UnitReaction(u, "player")
+    if not plain(r) then return Theme.color.dim, nil end
+    if r >= 5 then return yes(UnitIsPlayer(u)) and R.player or R.friendly, "friendly" end
+    if r == 4 then return R.neutral, "neutral" end
+    return R.hostile, "hostile"
+end
+
+-- Colour and form of the plate: friendly units, and neutral ones at peace, show their name alone.
+local function stand(f, target)
+    local o, u = M.Config(), f.unit
+    local tone, kind = reaction(u)
+    local alone = kind == "friendly" and o.friendlyName
+        or kind == "neutral" and o.neutralName and not target and not yes(UnitAffectingCombat and UnitAffectingCombat(u))
+    alone = alone and true or false
+    if alone ~= f.nameOnly then
+        f.threatLast = false  -- the edge goes with the bar: the next look at the threat paints again
+        M.SetMode(f, alone)
+        if not alone then
+            health(f)
+            M.CastUpdate(f)
+        end
+        M.PaintTarget(f, f.isTarget, f.isFocus, f.isDim)
+    end
+    M.PaintTone(f, tone)
+end
+
+-- Is the player a tank: the setting, else the role in the group, else the specialization.
+function M.IsTank()
+    local o = M.Config().threatRole
+    if o ~= "auto" then return o == "tank" end
+    local role = UnitGroupRolesAssigned and UnitGroupRolesAssigned("player")
+    if plain(role) and role ~= "NONE" then return role == "TANK" end
+    local current = C_SpecializationInfo and C_SpecializationInfo.GetSpecialization or rawget(_G, "GetSpecialization")
+    local ask = rawget(_G, "GetSpecializationRole")
+    local spec = current and ask and current()
+    role = plain(spec) and spec and ask(spec)
+    if plain(role) and role then return role == "TANK" end
+    return ns.Spec.Role() == "tank"
+end
+
+-- Asked once and kept until the next pass over the plates: threat events come often.
+local tank
+function M.ForgetRole() tank = nil end
+
+-- The game's threat state of the player on a unit: 3 holds it safely, 2 holds it but is losing it,
+-- 1 does not hold it but is close, 0 is far behind. For a tank holding is good, for the others a warning.
+local function threatColor(status)
+    local T, o = Theme.threat, M.Config()
+    if tank == nil then tank = M.IsTank() end
+    if tank then
+        if status == 3 then return o.threatSafe and T.safe or nil end
+        return status == 0 and T.danger or T.warn
+    end
+    if status >= 2 then return T.danger end
+    return status == 1 and T.warn or nil
+end
+local function threat(f)
+    local c
+    if M.Config().threat and not f.nameOnly then
+        local status = UnitThreatSituation("player", f.unit)
+        if plain(status) then c = threatColor(status) end
+    end
+    if c == f.threatLast then return end
+    f.threatLast = c
+    M.PaintThreat(f, c)
+end
+
+-- The raid marker: its number may be hidden, then the texture picks the picture's cell itself.
+local function mark(f)
+    local t = f.mark
+    local i = M.Design().parts.mark.show and GetRaidTargetIndex and GetRaidTargetIndex(f.unit)
+    if type(i) ~= "number" then return t:Hide() end
+    t:Show()
+    local set = rawget(_G, "SetRaidTargetIconTexture")
+    if plain(i) and set then return set(t, i) end
+    t:SetTexCoord(0, 1, 0, 1)
+    pcall(t.SetSpriteSheetCell, t, i, 4, 4)
+end
+
+-- What can change without an event of the unit itself: target, focus, raid marker, threat, the fight.
+function M.Glance(f)
+    local o, u = M.Config(), f.unit
+    local target = yes(UnitIsUnit(u, "target"))
+    stand(f, target)
+    M.PaintTarget(f, target, yes(UnitIsUnit(u, "focus")), o.dim < 1 and not target and yes(UnitExists("target")))
+    mark(f)
+    threat(f)
+end
+
+-- Everything about the unit, once: the plate was just given to it.
+function M.Update(f)
+    f.threatLast = false  -- not a colour and not nil: the next look paints
+    name(f)
+    level(f)
+    health(f)
+    M.Glance(f)
+    M.CastUpdate(f)
+end
+
+local function handle(f, event)
+    if HEALTH[event] then
+        if not f.nameOnly then health(f) end
+    elseif THREAT[event] then threat(f)
+    elseif CAST[event] then M.CastUpdate(f)
+    elseif event == "UNIT_NAME_UPDATE" then name(f)
+    else
+        level(f)
+        stand(f, f.isTarget)
+        threat(f)
+    end
+end
+-- An error in one plate must not reach the game: the plate goes back to Blizzard.
+local function onEvent(f, event)
+    if not f.unit then return end
+    if not ns.Debug.Guard("Nameplates", handle, f, event) then pcall(M.Drop, f.unit) end
+end
+
+-- Unit events come only for this plate's unit; nothing runs per frame.
+function M.Listen(f, unit)
+    f:SetScript("OnEvent", onEvent)
+    for _, e in ipairs(EVENTS) do f:RegisterUnitEvent(e, unit) end
+    for _, e in ipairs(M.CAST_EVENTS) do f:RegisterUnitEvent(e, unit) end
+end

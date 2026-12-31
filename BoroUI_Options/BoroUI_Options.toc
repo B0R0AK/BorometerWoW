@@ -84,6 +84,8 @@ Modules\Options\CharacterSection.lua
 Modules\Options\NpcSection.lua
 Modules\Options\ComfortPage.lua
 Modules\Options\HudPage.lua
+Modules\Nameplates\Preview.lua
+Modules\Nameplates\Options.lua
 Modules\Options\ChangedList.lua
 Modules\Options\TilePictures.lua
 Modules\Options\OverviewPage.lua

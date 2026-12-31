@@ -21,6 +21,7 @@ P.MODULES = {
     { "DamageMeterSkin", "Damage Meter", "Blizzards Damage Meter mit BoroUI-Skin", "meter" },
     { "MeterVisibility", "Meter-Sichtbarkeit", "Meter ein- und ausblenden, Kopf erst bei Mausberührung", "meter", "visibility" },
     { "FightReport", "Kampfbericht", "Deine Zahlen nach jedem Kampf: eine Karte und ein Verlauf je Gegner", "meter", "fight" },
+    { "Nameplates", "Namensplaketten", "Eigene Plaketten über Gegnern in drei Designs; aus: Blizzards Plaketten", "nameplates" },
     { "XPBar", "Erfahrungsbalken", "Eigener Balken für Erfahrung, Ruf und Ehre", "xpbar" },
     { "UnitFrames", "Blizzard-Einheitenfenster", "Blizzards Spieler, Ziel und Fokus mit BoroUI-Skin, wenn BoroUIs eigene aus sind", "unitframes" },
     { "Minimap", "Minimap", "Form, Kopfleiste und Knöpfe der Minimap", "minimap" },
@@ -41,7 +42,7 @@ P.MODULES = {
     { "WindowMover", "Fenster verschieben", "Blizzards Fenster mit der Maus ziehen und ihren Platz merken", "general", "Fenster ziehen" },
 }
 -- Parts with only a switch in the settings, no module and no skin; they turn on and off at once.
-local LIVE = { InfoBar = "infobar", RestMode = "restmode" }
+local LIVE = { InfoBar = "infobar", RestMode = "restmode", Nameplates = "nameplates" }
 -- Also a module that says so itself (M.live).
 local function live(name) return LIVE[name] or ns.modules[name] and ns.modules[name].live end
 -- Whether this client has the part.

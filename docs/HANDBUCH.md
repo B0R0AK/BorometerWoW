@@ -347,6 +347,35 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 
 <sub>**Für Claude:** `BoroUI/Modules/Hud/InfoBar.lua`, Felder aus `Minimap/Fields*.lua`; Seite `HudPage.lua`. Config `infobar`.</sub>
 
+### Namensplaketten
+
+**Was es macht:** Namensplaketten sind die kleinen Balken über den Köpfen von Gegnern. BoroUI kann sie selbst zeichnen, in zwei eigenen Designs. Das Teil ist am Anfang **aus**; dann siehst du Blizzards Plaketten wie immer.
+
+**Wo du es einstellst:** Namensplaketten (Nameplates), Schalter „BoroUIs Namensplaketten zeigen“. Die Seite steht in der Seitenleiste unter „Auf dem Bildschirm“. Der Schalter wirkt sofort, ohne Neuladen.
+
+**Die drei Designs:**
+- **Standard:** Blizzards eigene Plaketten wie in WoW Forever. BoroUI zeichnet nichts und ändert nichts.
+- **BoroUI:** ein eckiger Balken mit feinem Rand. Darüber links die Stufe und der Name, rechts die Prozentzahl in Gold. Die Zauberleiste hängt darunter.
+- **BoroStyle:** passend zu „Plakat“ und „Klinge“. Kein Kasten: eine große Prozentzahl, der Name in Großbuchstaben, darüber eine kleine Zeile wie „STUFE 62 · ELITE“, das Leben als dünner schräger Strich.
+
+![Die drei Designs der Namensplaketten](handbuch/bilder/namensplaketten.png)
+*Links Blizzards Plaketten, in der Mitte „BoroUI“, rechts „BoroStyle“. Die mittlere Plakette ist jeweils das Ziel, die untere wirkt einen Zauber.*
+
+**Die wichtigsten Einstellungen:** Breite, Höhe des Lebensbalkens und Gesamtgröße; Name, Stufe und Prozent an oder aus und ihre Schriftgröße; Marke für Elite, Selten und Boss; Raid-Symbol; Ziel hervorheben, Ziel größer, andere Plaketten abdunkeln; Fokus hervorheben; Zauberleiste mit Symbol, Name und Restzeit; Bedrohung; freundliche und neutrale Einheiten nur als Name. Jedes der beiden Designs merkt sich seine eigenen Größen.
+
+**Gut zu wissen:**
+- Die Stufe steht in Schwierigkeitsfarbe: Grau gibt keine Erfahrung, Gelb ist etwa deine Stufe, Rot liegt deutlich darüber. „??“ heißt: viel zu hoch oder ein Boss.
+- Bedrohung: Wer nicht tankt, sieht Orange, kurz bevor ein Gegner sich ihm zuwendet, und Rot, wenn er es getan hat. Ein Tank sieht Rot, wenn er einen Gegner verloren hat. Ob du Tank bist, erkennt BoroUI an deiner Rolle in der Gruppe, sonst an deinen Talenten; du kannst es auch fest einstellen.
+- Die Fläche, auf die du klickst, gehört weiter Blizzard. Sitzt BoroUIs Plakette sichtbar daneben, rückt „Nach oben oder unten rücken“ sie zurecht.
+- Welche Einheiten überhaupt Plaketten zeigen und ob sie sich stapeln, stellst du bei Blizzard ein. Der Knopf „Blizzards Plaketten-Optionen …“ öffnet die Seite dort. BoroUI ändert diese Einstellungen nie von sich aus.
+- Im Kampf kennt nur das Spiel Leben, Namen und Zauber der Gegner. BoroUI reicht sie ungelesen an die Anzeige weiter. Deshalb geht manches nicht: Namen kürzen, einzelne Gegner anders färben, Debuffs nach eigener Liste zeigen.
+- Freundliche Plaketten in Dungeons und Raids bleiben immer Blizzards; das Spiel gibt sie Addons nicht.
+- Buffs und Debuffs an Plaketten gibt es noch nicht.
+- Läuft ein anderes Addon für Plaketten (Platynator, Plater, Kui, Threat Plates, NeatPlates), zeichnet BoroUI nichts.
+- Geht bei einer Plakette etwas schief, zeigt BoroUI für sie wieder Blizzards Plakette.
+
+<sub>**Für Claude:** `BoroUI/Modules/Nameplates/` (`Nameplates.lua`, `Frame.lua`, `Cast.lua`, `Unit.lua`); Seite `BoroUI_Options/Modules/Nameplates/Options.lua`, Vorschau `Preview.lua`. Config `nameplates` (`design`, je Design `boro` und `slant` mit `parts`). Regeln in `docs/ARCHITEKTUR.md`, Abschnitt Namensplaketten; im Spiel noch nicht geprüft, Liste in `docs/RECHERCHE.md`.</sub>
+
 ### Gruppen-Knopf (Raid-Werkzeuge)
 
 **Was es macht:** In einer Gruppe erscheint ein Knopf „Gruppe“ oder „Raid“ mit Mitgliederzahl und Rollen. Ein Klick öffnet eine Karte: Bereitschaftscheck, Rollenabfrage, Countdown, in Raid oder Gruppe umwandeln, Weltmarkierungen.
@@ -539,9 +568,10 @@ Dazu passend: Zauberleiste, Gruppe, Raid (eigene Kacheln), Meter-Zeilen, schräg
 
 ## Stand und offene Punkte
 
-**Stand: 30.12.2026.** Version 0.1.0 (in Arbeit).
+**Stand: 31.12.2026.** Version 0.1.0 (in Arbeit).
 
 **Noch nicht im Spiel geprüft** (Auswahl, Einzelheiten in `docs/RECHERCHE.md` und `CHANGELOG.md`):
+- Die Namensplaketten, ganz: Fehler und Taint im Kampf, Klicken auf Plaketten, Verhalten in Dungeons und Raids.
 - Die Plakat-Teile der Stufe 2 und die neun Basisprofile auf den vier Auflösungen. Plakat 2 in Gruppe und Einheitenfenstern.
 - Fensterstil Plakat in der neuen Form ohne Fahne (alle Fenster), Plakat-Tooltip, schräge Aura-Symbole, XP als Linie, schräger Quest-Tracker und Minimap.
 - Die neuen Designer (Einheitenfenster, Zauberleisten, Zeilen), das eigene Beutefenster und das eigene Mikromenü, der neue Talent-Reiter, der Bearbeitungsmodus.
