@@ -15,13 +15,20 @@ local bench, win, plate
 local boxes = {}
 local picked, state = nil, "normal"
 D.ELEMENTS = { { key = "health", label = "Lebensbalken" }, { key = "name", label = "Name" }, { key = "level", label = "Stufe" },
-    { key = "percent", label = "Prozent" }, { key = "kind", label = "Elite-Zeichen" }, { key = "mark", label = "Raid-Symbol" },
-    { key = "cast", label = "Zauberleiste" } }
-D.STATES = { { "normal", "Normal" }, { "target", "Ziel" }, { "cast", "Zaubert" }, { "threat", "Aggro" }, { "elite", "Elite" } }
+    { key = "percent", label = "Lebenstext" }, { key = "kind", label = "Elite-Wort" }, { key = "mark", label = "Raid-Symbol" },
+    { key = "cast", label = "Zauberleiste" }, { key = "quest", label = "Quest-Zeichen" }, { key = "focus", label = "Fokus-Zeichen" },
+    { key = "execute", label = "Hinrichten-Marke" }, { key = "absorb", label = "Absorbschild" }, { key = "auras", label = "Deine Debuffs" } }
+D.STATES = { { "normal", "Normal" }, { "target", "Ziel" }, { "cast", "Zaubert" }, { "threat", "Aggro" }, { "elite", "Elite" },
+    { "boss", "Boss" }, { "quest", "Quest" }, { "focus", "Fokus" }, { "hover", "Maus darüber" } }
 -- What "larger" and "smaller" change, with its limits (those of the settings page).
 D.STEP = { health = { "height", 2, 24 }, name = { "size", 7, 24 }, level = { "size", 6, 20 }, percent = { "size", 8, 40 },
-    kind = { "size", 6, 24 }, mark = { "size", 10, 40 }, cast = { "height", 2, 16 } }
-D.TEXT = { name = true, level = true, percent = true, kind = true }
+    kind = { "size", 6, 24 }, mark = { "size", 10, 40 }, cast = { "height", 2, 16 }, quest = { "size", 8, 24 },
+    focus = { "size", 4, 16 }, execute = { "at", 5, 50 }, auras = { "size", 10, 30 } }
+D.TEXT = { name = true, level = true, percent = true, kind = true, quest = true }
+-- Parts that lie in the health bar and cannot be dragged.
+local FIXED = { health = true, execute = true, absorb = true }
+-- The widget of the plate a part's box lies on, where it is not named like the part.
+local REGION = { absorb = "clip" }
 local LABEL = {}
 for _, e in ipairs(D.ELEMENTS) do LABEL[e.key] = e.label end
 
@@ -33,9 +40,11 @@ local function part(key) return N.Design().parts[key] end
 local function design() return N.Config().design end
 local function open() return win ~= nil and win:IsShown() end
 
--- BoroStyle writes "Elite" as a word in the level's line: there the sign is no part of its own.
-function D.Has(key) return key ~= "kind" or design() ~= "slant" end
-local function movable(key) return key ~= nil and key ~= "health" and D.Has(key) end
+-- Only the design "Block" has the word "Elite" as a part of its own: "Leiste" shows it as the edge of
+-- the level's box, the two BoroStyle designs write it into the level's line.
+function D.Has(key) return key ~= "kind" or not N.WORD[design()] end
+local function movable(key) return key ~= nil and not FIXED[key] and D.Has(key) end
+local function region(key) return plate[REGION[key] or key] end
 D.Movable = movable
 -- The step's table: the bar's height belongs to the design, all else to the part.
 local function holder(key) return key == "health" and N.Design() or part(key) end
@@ -45,14 +54,17 @@ local function dragging()
     return false
 end
 
--- History: copies of both designs and of the choice between them.
+-- History: copies of all designs and of the choice between them.
 local function snapshot()
     local o = N.Config()
-    return { design = o.design, boro = ns.Copy(o.boro), slant = ns.Copy(o.slant) }
+    local s = { design = o.design }
+    for _, key in ipairs(N.OWN) do s[key] = ns.Copy(o[key]) end
+    return s
 end
 local function restore(s)
     local o = N.Config()
-    o.design, o.boro, o.slant = s.design, ns.Copy(s.boro), ns.Copy(s.slant)
+    o.design = s.design
+    for _, key in ipairs(N.OWN) do o[key] = ns.Copy(s[key]) end
 end
 local history = K.History(snapshot, restore)
 
@@ -182,11 +194,22 @@ end
 -- Picked or under the pointer: such a part shows even if its state is not the chosen one.
 local function near(key) return key == picked or key == bench.HoverKey() end
 
+-- The invented unit of each state.
+local SAMPLE = {
+    elite = { name = "Scarlet Commander", level = 62, tone = "hard", kind = "elite" },
+    boss = { name = "High Inquisitor", level = "??", tone = "impossible", kind = "worldboss", cast = "locked" },
+}
+local sample = {}
 local function paint()
-    local elite = state == "elite"
-    V.Paint(plate, { name = elite and "Scarlet Commander" or "Scarlet Guard", level = elite and 62 or 60,
-        tone = elite and "hard" or "fair", health = 80, mark = 8, target = state == "target", threat = state == "threat",
-        kind = (elite or near("kind")) and "elite" or nil, cast = state == "cast" or near("cast") })
+    local from = SAMPLE[state] or {}
+    wipe(sample)
+    sample.name, sample.level, sample.tone = from.name or "Scarlet Guard", from.level or 60, from.tone or "fair"
+    sample.health, sample.mark, sample.absorb = 80, 8, 12
+    sample.target, sample.threat, sample.focus = state == "target", state == "threat", state == "focus" or near("focus")
+    sample.quest, sample.hover = state == "quest" or near("quest"), state == "hover"
+    sample.kind = from.kind or near("kind") and "elite" or nil
+    sample.cast = from.cast or (state == "cast" or near("cast")) and true or nil
+    V.Paint(plate, sample, false, N.Config().auras or near("auras"))
     -- A switched-off part that is near stands there faintly.
     for key in pairs(boxes) do
         local ghost = near(key) and D.Has(key) and not shownOf(key)
@@ -194,9 +217,9 @@ local function paint()
             plate.cast.on = true
             V.Cast(plate)
         elseif ghost then
-            plate[key]:Show()
+            region(key):Show()
         end
-        plate[key]:SetAlpha(ghost and 0.4 or 1)
+        region(key):SetAlpha(ghost and 0.4 or 1)
     end
 end
 
@@ -204,15 +227,20 @@ end
 local function zoom(o, d)
     local x, y, p = 0, 0, d.parts
     for _, e in pairs(p) do x, y = math.max(x, math.abs(e.x or 0)), math.max(y, math.abs(e.y or 0)) end
-    local over = math.max(p.name.size, p.percent.size * 1.3) + p.mark.size + 8 + y
-    return math.max(0.5, math.min(4, bench.roomW / ((d.width + 60 + 2 * x) * o.targetScale),
-        bench.roomH / ((d.height + 2 * over) * o.targetScale)))
+    local hit = plate.at.hit  -- how far the design's parts reach past the bar
+    local wide = (plate.fitted or d.width) + 2 * math.max(hit[1], hit[3]) + 40 + 2 * x
+    local over = hit[2] + p.mark.size + p.auras.size + 12 + y
+    return math.max(0.5, math.min(4, bench.roomW / (wide * o.targetScale), bench.roomH / ((d.height + 2 * over) * o.targetScale)))
 end
 
 local function note(o)
     if not o.enabled then return "Die Namensplaketten sind aus. Du kannst hier trotzdem gestalten; zu sehen ist es nach dem Einschalten." end
     if state == "target" and not o.target then return "„Ziel hervorheben“ ist auf der Seite „Namensplaketten“ aus." end
     if state == "threat" and not o.threat then return "„Bedrohung zeigen“ ist auf der Seite „Namensplaketten“ aus." end
+    if state == "focus" and not o.focus then return "„Fokus hervorheben“ ist auf der Seite „Namensplaketten“ aus." end
+    if state == "hover" and not o.mouseover then return "„Unter der Maus hervorheben“ ist auf der Seite „Namensplaketten“ aus." end
+    if picked == "auras" and not o.auras then return "„Deine Debuffs“ (im Test) ist auf der Seite „Namensplaketten“ aus." end
+    if o.hitArea then return "Die Klickfläche im Spiel folgt dem Balken und dem Namen, nicht verschobenen Teilen." end
     return "Die Klickfläche im Spiel bleibt Blizzards und wandert nicht mit."
 end
 
@@ -229,10 +257,10 @@ draw = function()
                 K.HugText(b, plate[key])
             else
                 b:ClearAllPoints()
-                b:SetAllPoints(plate[key])
+                b:SetAllPoints(region(key))
             end
         end
-        b:SetShown(key == "health" or plate[key]:IsShown())
+        b:SetShown(key == "health" or region(key):IsShown())
     end
     drawGrid()
     bench.note:SetText(L(note(o)))
@@ -269,7 +297,7 @@ local function build()
     local function set(axis) return function(v) if movable(picked) then part(picked)[axis] = v end end end
     bench = K.Bench(D, { title = "Plaketten-Designer", height = HEIGHT, parts = D.ELEMENTS, fixed = {},
         hint = "Teil ziehen · Mausrad ändert seine Größe · Pfeiltasten: 1 px",
-        pills = { N.DESIGNS[2], N.DESIGNS[3] }, choose = D.SetDesign, current = design,
+        pills = { N.DESIGNS[2], N.DESIGNS[3], N.DESIGNS[4], N.DESIGNS[5] }, choose = D.SetDesign, current = design,
         states = D.STATES, stateW = 120, state = D.State, setState = D.SetState,
         shown = shownOf, tools = tools, history = history, gridDraw = drawGrid,
         titleOf = function(key) return key and LABEL[key] or "Plakette" end,
@@ -296,8 +324,8 @@ local function build()
     over:SetAllPoints(plate)
     over:SetFrameLevel(plate.over:GetFrameLevel() + 5)
     -- What lies over what: the bars at the bottom, small parts on top.
-    for i, key in ipairs({ "health", "cast", "name", "percent", "level", "kind", "mark" }) do
-        local b = bench.Box(key, over, function() return plate[key] end, key ~= "health" and function(self, far)
+    for i, key in ipairs({ "health", "absorb", "execute", "cast", "auras", "name", "percent", "level", "kind", "mark", "quest", "focus" }) do
+        local b = bench.Box(key, over, function() return region(key) end, not FIXED[key] and function(self, far)
             if far then
                 drop(key, self)
                 change()

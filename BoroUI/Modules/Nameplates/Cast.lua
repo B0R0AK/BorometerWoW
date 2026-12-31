@@ -16,42 +16,87 @@ M.CAST_EVENTS = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST
 function M.CastNew(f)
     local c = CreateFrame("Frame", nil, f)
     c:Hide()
+    c.rim = M.Block(c, "BACKGROUND", -1)
+    c.rim:SetVertexColor(C.pitch[1], C.pitch[2], C.pitch[3], 1)
+    M.Around(c.rim, c, 1)
     c.bar = CreateFrame("StatusBar", nil, c)
     c.bar:SetStatusBarTexture(Theme.bar)
-    c.bar:SetAllPoints(c)
     c.track = M.Block(c.bar, "BACKGROUND", 0)
     c.track:SetAllPoints(c.bar)
     c.track:SetVertexColor(C.pitch[1], C.pitch[2], C.pitch[3], 0.85)
     c.icon = c:CreateTexture(nil, "ARTWORK")
     c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    c.name, c.time = c:CreateFontString(nil, "OVERLAY"), c:CreateFontString(nil, "OVERLAY")
+    c.top = CreateFrame("Frame", nil, c)  -- texts and the shield lie over the bar
+    c.top:SetAllPoints(c)
+    c.top:SetFrameLevel(c.bar:GetFrameLevel() + 2)
+    c.name, c.time = c.top:CreateFontString(nil, "OVERLAY"), c.top:CreateFontString(nil, "OVERLAY")
     for _, fs in ipairs({ c.name, c.time }) do
         fs:SetFont(Theme.body, 10, "")
         fs:SetWordWrap(false)
     end
-    c.name:SetJustifyH("LEFT")
-    c.h = 4
+    -- The sign "cannot be interrupted": a small shield drawn from a block and a diamond under it.
+    local s = CreateFrame("Frame", nil, c.top)
+    s.head, s.tip = M.Block(s, "OVERLAY", 2), M.Block(s, "OVERLAY", 1)
+    s.tip:SetRotation(math.rad(45))
+    for _, t in ipairs({ s.head, s.tip }) do t:SetVertexColor(C.ctlEdgeHi[1], C.ctlEdgeHi[2], C.ctlEdgeHi[3], 1) end
+    s:Hide()
+    c.shield = s
+    c.h, c.side = 4, 8
     f.cast = c
 end
 
--- at: where the design puts the bar under the health bar { x, y, w, textY, caps }.
+-- at: where the design puts the bar under the health bar { mode, x, y, inset, side, caps }.
+-- mode "inside": icon, name and time inside the bar. "sides": icon left of the bar, time right of it,
+-- name under it. "line": a thin line, icon, name and time under it.
 function M.CastLayout(f, d, at)
     local c, p = f.cast, d.parts.cast
-    c.on, c.h = p.show, math.max(2, p.height)
-    c:SetSize(at.w, c.h)
+    local mode = at.mode
+    c.on, c.h, c.aim = p.show, math.max(2, p.height), p.target ~= false
+    c:SetSize(d.width - at.inset, c.h)
     M.Place(f, c, p, "TOPLEFT", "BOTTOMLEFT", at.x, at.y)
     M.Font(c.name, at.caps and Theme.caps or Theme.bodyBold, p.size, C.text)
     M.Font(c.time, Theme.display, p.size + 1, C.gold)
-    c.name:ClearAllPoints()
-    c.name:SetPoint("TOPLEFT", c, "BOTTOMLEFT", 1, at.textY)
-    c.name:SetWidth(math.max(10, at.w - p.size * 3))
-    c.time:ClearAllPoints()
-    c.time:SetPoint("TOPRIGHT", c, "BOTTOMRIGHT", 0, at.textY)
-    local side = c.h + p.size + 3
+    local side = mode == "inside" and c.h or mode == "sides" and at.side or p.size + 4
+    c.side = side
+    c.rim:SetShown(mode ~= "line")
     c.icon:SetShown(p.icon)
     c.icon:SetSize(side, side)
     c.icon:ClearAllPoints()
-    c.icon:SetPoint("TOPRIGHT", c, "TOPLEFT", -3, 0)
+    c.bar:ClearAllPoints()
+    c.bar:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0)
+    c.bar:SetPoint("TOPLEFT", c, "TOPLEFT", mode == "inside" and p.icon and side or 0, 0)
+    c.name:ClearAllPoints()
+    c.time:ClearAllPoints()
+    local timeRoom = math.ceil(p.size * 2.4)
+    if mode == "inside" then
+        c.icon:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+        c.name:SetPoint("LEFT", c.bar, "LEFT", M.GAP, 0)
+        c.name:SetPoint("RIGHT", c.bar, "RIGHT", -timeRoom, 0)
+        c.time:SetPoint("RIGHT", c.bar, "RIGHT", -M.GAP, 0)
+    elseif mode == "sides" then
+        c.icon:SetPoint("RIGHT", c, "LEFT", -M.PAD, 0)
+        c.name:SetPoint("TOPLEFT", c, "BOTTOMLEFT", 0, -2)
+        c.name:SetPoint("TOPRIGHT", c, "BOTTOMRIGHT", 0, -2)
+        c.time:SetPoint("LEFT", c, "RIGHT", M.PAD, 0)
+    else
+        c.icon:SetPoint("TOPLEFT", c, "BOTTOMLEFT", 0, -2)
+        c.name:SetPoint("TOPLEFT", c, "BOTTOMLEFT", p.icon and side + M.GAP or 1, -M.GAP)
+        c.name:SetPoint("TOPRIGHT", c, "BOTTOMRIGHT", -timeRoom, -M.GAP)
+        c.time:SetPoint("TOPRIGHT", c, "BOTTOMRIGHT", 0, -2)
+    end
+    c.name:SetJustifyH(mode == "sides" and "CENTER" or "LEFT")
+    -- The shield sits on the icon's lower right corner; without the icon the bar's colour alone tells.
+    local s, w = c.shield, math.max(5, math.floor(side * 0.5))
+    c.shielded = p.icon and p.shield ~= false
+    s:SetSize(w, w)
+    s:ClearAllPoints()
+    s:SetPoint("CENTER", c.icon, "BOTTOMRIGHT", -1, 2)
+    s.head:ClearAllPoints()
+    s.head:SetPoint("TOPLEFT", s, "TOPLEFT", 0, 0)
+    s.head:SetPoint("BOTTOMRIGHT", s, "RIGHT", 0, 0)
+    s.tip:SetSize(w * 0.7, w * 0.7)
+    s.tip:ClearAllPoints()
+    s.tip:SetPoint("CENTER", s, "CENTER", 0, 0)
     if not c.on then M.CastHide(f) end
 end
 
@@ -83,6 +128,20 @@ local function paint(c, base, notInterruptible)
         local col = CL.Color(base)
         fill:SetVertexColor(col[1], col[2], col[3], 1)
     end
+    -- The shield: the game shows or hides it from the same hidden yes or no.
+    local s = c.shield
+    s:SetShown(c.shielded and type(notInterruptible) == "boolean")
+    if s:IsShown() then s:SetAlphaFromBoolean(notInterruptible, 1, 0) end
+end
+
+-- The spell's name, with the name of its target behind it when there is one. Both may be hidden
+-- values: type() works on them, and the game formats them unread.
+local function title(c, text, target)
+    if c.aim and type(target) ~= "nil" then
+        c.name:SetFormattedText("%s \194\187 %s", text, target)
+    else
+        c.name:SetText(text)
+    end
 end
 
 -- Shows the unit's cast or channel, or hides the bar when there is none.
@@ -103,7 +162,8 @@ function M.CastUpdate(f)
             way and (channel and way.RemainingTime or way.ElapsedTime) or nil)
     end
     c.icon:SetTexture(picture)
-    c.name:SetText(text)
+    local aim = rawget(_G, "UnitSpellTargetName")
+    title(c, text, c.aim and aim and aim(u) or nil)
     -- The time left: Blizzard's own text binding writes it; made with the first cast of this plate.
     if not c.bound then
         c.bound = true
@@ -118,13 +178,13 @@ function M.CastUpdate(f)
 end
 
 -- An invented cast for the picture in the settings: share 0 to 1 of the bar is filled.
-function M.CastSample(f, text, time, share, notInterruptible)
+function M.CastSample(f, text, time, share, notInterruptible, target)
     local c = f.cast
     if not c.on or f.nameOnly then return M.CastHide(f) end
     c.bar:SetMinMaxValues(0, 1)
     c.bar:SetValue(share)
     c.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
-    c.name:SetText(text)
+    title(c, text, target)
     c.time:SetText(time)
     paint(c, "cast", notInterruptible)
     c:Show()

@@ -3,12 +3,16 @@ local _, ns = ...
 -- Nameplates: the small frames the game puts over units in the world. BoroUI lays a frame of its own on
 -- each plate and makes Blizzard's invisible; the click area stays Blizzard's. Off until switched on.
 -- In a fight most values of a unit are "secret values" (hidden from addons): they go to widgets unread.
--- Frame.lua draws a plate, Unit.lua fills it, Cast.lua is its cast bar.
+-- Frame.lua builds a plate, Designs.lua lays out the four designs, Unit.lua fills it, Cast.lua is its cast
+-- bar, Extras.lua the pointer's light, Risky.lua the parts that are still in test.
 local M = {}
 ns.Nameplates = M
 local plain = ns.IsPlain
 
-M.DESIGNS = { { "blizzard", "Standard" }, { "boro", "BoroUI" }, { "slant", "BoroStyle" } }
+-- "blizzard": Blizzard's own plates. Block and Leiste are the look "BoroUI", Klinge and Plakat "BoroStyle".
+M.DESIGNS = { { "blizzard", "Standard" }, { "boro", "Block" }, { "bar", "Leiste" }, { "blade", "Klinge" }, { "slant", "Plakat" } }
+M.OWN = { "boro", "bar", "blade", "slant" }  -- the designs BoroUI draws, each with its own settings
+M.LAYOUT = 2  -- grows when the designs put their parts at new places
 M.MAX = 40  -- the game has the unit names nameplate1 to nameplate40
 -- Other addons that draw nameplates: BoroUI stands back for them.
 M.OTHERS = { "Platynator", "Plater", "Kui_Nameplates", "TidyPlates_ThreatPlates", "NeatPlates" }
@@ -20,26 +24,58 @@ local function part(size, more)
     for k, v in pairs(more or {}) do p[k] = v end
     return p
 end
+-- One design: the size of its health bar and the sizes of its parts { name, level, kind, percent, cast, cast's height }.
+local function design(width, height, s)
+    return { width = width, height = height, parts = {
+        health = part(0), name = part(s[1]), level = part(s[2]), kind = part(s[3]), percent = part(s[4]),
+        mark = part(16), cast = part(s[5], { height = s[6], icon = true, shield = true, target = true }),
+        execute = part(0, { show = false, at = 20 }),  -- a line in the health bar at this percent
+        quest = part(13), focus = part(7), absorb = part(0),
+        auras = part(16, { max = 4 }),  -- the player's debuffs; only with the switch `auras`
+    } }
+end
 
 ns.Config:Register("nameplates", {
     enabled = false,
     design = "boro",       -- blizzard: Blizzard's own plates, BoroUI draws nothing
     scale = 1, offsetY = 0,
+    maxWidth = 220,        -- a plate grows with a long name up to this width
+    scaleBoss = 1, scaleMinor = 1,
     target = true, targetScale = 1.15, focus = true, dim = 0.6,
     friendlyName = true, neutralName = true,
     threat = true, threatStyle = "edge", threatRole = "auto", threatSafe = true,
-    boro = { width = 120, height = 8, parts = {
-        health = part(0), name = part(11), level = part(11), percent = part(13), kind = part(11),
-        mark = part(18), cast = part(10, { height = 6, icon = true }),
-    } },
-    slant = { width = 130, height = 4, parts = {
-        health = part(0), name = part(12), level = part(8), percent = part(22), kind = part(8),
-        mark = part(18), cast = part(9, { height = 3, icon = false }),
-    } },
+    healthText = "percent",  -- percent | value | both
+    classColor = true, mouseover = true,
+    -- Still in test, off at first: the player's debuffs, a click area of BoroUI's own, Blizzard's widgets.
+    auras = false, hitArea = false, widgets = false,
+    boro = design(120, 13, { 11, 11, 8, 11, 9, 11 }),
+    bar = design(110, 10, { 11, 10, 8, 13, 9, 8 }),
+    blade = design(120, 7, { 12, 9, 9, 24, 9, 3 }),
+    slant = design(130, 4, { 12, 8, 8, 24, 9, 3 }),
 })
 
 local function cfg() return ns.Config:Get("nameplates") end
 M.Config = cfg
+-- Settings stored before the designs were drawn anew (no `layout`, or an older one): sizes and places of
+-- the parts go back to the design's own, once. What is switched on or off stays.
+function M.Migrate()
+    local o = cfg()
+    if o.layout == M.LAYOUT then return end
+    local std = ns.Config:Defaults("nameplates")
+    for _, key in ipairs(M.OWN) do
+        local old, new = o[key], ns.Copy(std[key])
+        for name, p in pairs(new.parts) do
+            local was = type(old) == "table" and type(old.parts) == "table" and old.parts[name]
+            if type(was) == "table" then
+                if was.show ~= nil then p.show = was.show end
+                if name == "cast" and was.icon ~= nil then p.icon = was.icon end
+            end
+        end
+        o[key] = new
+    end
+    o.layout = M.LAYOUT
+end
+
 -- The settings of the chosen design; nil for Blizzard's own plates.
 function M.Design()
     local o = cfg()
@@ -68,8 +104,10 @@ local function reset(f)
     f:UnregisterAllEvents()
     f:Hide()
     f:ClearAllPoints()
-    f.unit = nil
+    f.unit, f.plate = nil, nil
     M.CastHide(f)
+    M.HoverDrop(f)
+    M.AurasDrop(f)
 end
 
 -- Blizzard's frame on a plate, invisible or back. Alpha only: hidden or moved, its click area would go.
@@ -100,6 +138,8 @@ local function veil(f, plate)
         if not glowAlpha[glow] then glowAlpha[glow] = glow:GetAlpha() or 1 end
         glow:SetAlpha(0)
     end
+    M.WidgetsShow(theirs)
+    M.HitTake(f, plate)
     return true
 end
 -- Blizzard builds its frame in the same event; when BoroUI came first it is there one frame later.
@@ -113,8 +153,10 @@ local function release(unit)
     local f = byUnit[unit]
     if not f then return end
     byUnit[unit] = nil
+    M.HitGive(f.plate)
     if f.blizz then
         veiled[f.blizz] = nil
+        M.WidgetsBack(f.blizz)
         pcall(f.blizz.SetAlpha, f.blizz, 1)
         local glow = f.blizz.selectionHighlight
         if type(glow) == "table" and glowAlpha[glow] then pcall(glow.SetAlpha, glow, glowAlpha[glow]) end
@@ -154,16 +196,17 @@ local function attach(unit)
     if not plate or skip(unit) then return end
     local f = pool:Acquire()
     byUnit[unit] = f
-    f.unit = unit
+    f.unit, f.plate = unit, plate
     f:SetParent(plate)
-    f:SetPoint("CENTER", plate, "CENTER", 0, cfg().offsetY)
     if f.stamp ~= stamp then
         M.Layout(f)
         f.stamp = stamp
     end
+    f:SetPoint("CENTER", plate, "CENTER", f.at.shiftX, cfg().offsetY)
     M.Listen(f, unit)
     M.Update(f)
     f:Show()
+    M.AurasBind(f, unit)
     if not veil(f, plate) then ns.Scheduler:After(0, M.Veil, unit) end
 end
 
@@ -183,34 +226,49 @@ local function sweep()
         if not ns.Debug.Guard("Nameplates", M.Glance, f) then pcall(release, unit) end
     end
 end
+local function sweepNow() sweep() end  -- /boro perf times `sweep` by swapping it
 local function soon()
     if waiting then return end
     waiting = true
-    ns.Scheduler:After(0, sweep)
+    ns.Scheduler:After(0, sweepNow)
 end
-M.Sweep = sweep  -- tests
+function M.Sweep() sweep() end  -- tests
 
 function M.ActiveCount() return pool and pool:ActiveCount() or 0 end
 function M.FreeCount() return pool and pool.nFree or 0 end
 
 -- Reads the settings again: switches the part on or off and draws every plate anew.
+local frames = {}  -- every frame ever built, for /boro perf
 function M:Apply()
     ns.Events:UnregisterAll(M)
+    M.MouseoverStop()
     for unit in pairs(byUnit) do release(unit) end
+    M.Migrate()
     if not M.Active() then return end
-    pool = pool or ns.Pool:New(function() return M.New(UIParent) end, reset)
+    pool = pool or ns.Pool:New(function()
+        local f = M.New(UIParent)
+        frames[#frames + 1] = f
+        return f
+    end, reset)
     stamp = stamp + 1
     ns.Events:Register("NAME_PLATE_UNIT_ADDED", M, added)
     ns.Events:Register("NAME_PLATE_UNIT_REMOVED", M, removed)
     M.ForgetRole()
     for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "RAID_TARGET_UPDATE", "PLAYER_REGEN_ENABLED",
-        "PLAYER_REGEN_DISABLED", "PLAYER_ROLES_ASSIGNED", "GROUP_ROSTER_UPDATE", "PLAYER_TALENT_UPDATE" }) do
+        "PLAYER_REGEN_DISABLED", "PLAYER_ROLES_ASSIGNED", "GROUP_ROSTER_UPDATE", "PLAYER_TALENT_UPDATE", "QUEST_LOG_UPDATE" }) do
         ns.Events:Register(event, M, soon)
     end
+    if cfg().mouseover then ns.Events:Register("UPDATE_MOUSEOVER_UNIT", M, M.Mouseover) end
+    M.AurasWatch()
     for i = 1, M.MAX do
         local unit = "nameplate" .. i
         if UnitExists(unit) then added(nil, nil, unit) end
     end
 end
+
+-- /boro perf: the plates are an area of their own (events of the world, events per unit, the sweep).
+ns.Perf.Tag(M, "Nameplates")
+ns.Perf:Site("Nameplates", "Plaketten-Durchlauf", function() return sweep end, function(fn) sweep = fn end)
+ns.Perf:Scripts("Nameplates", "OnEvent", function(visit) for _, f in ipairs(frames) do visit(f) end end)
 
 ns.Events:Register("PLAYER_LOGIN", M, function() ns.Debug.Guard("Nameplates", M.Apply, M) end)

@@ -4,7 +4,7 @@ local ADDON, ns = ...
 local Perf = { on = false }
 ns.Perf = Perf
 
-local AREAS = { "Unitframes", "Raid", "Auren", "Tracker", "Meter", "Skins", "Sonstiges" }
+local AREAS = { "Unitframes", "Raid", "Auren", "Tracker", "Meter", "Skins", "Nameplates", "Sonstiges" }
 Perf.AREAS = AREAS
 local OTHER = "Sonstiges"
 local MODULE_AREA = { OwnFrames = "Unitframes", UnitFrames = "Unitframes", CastBar = "Unitframes",

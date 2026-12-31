@@ -21,7 +21,7 @@ P.MODULES = {
     { "DamageMeterSkin", "Damage Meter", "Blizzards Damage Meter mit BoroUI-Skin", "meter" },
     { "MeterVisibility", "Meter-Sichtbarkeit", "Meter ein- und ausblenden, Kopf erst bei Mausberührung", "meter", "visibility" },
     { "FightReport", "Kampfbericht", "Deine Zahlen nach jedem Kampf: eine Karte und ein Verlauf je Gegner", "meter", "fight" },
-    { "Nameplates", "Namensplaketten", "Eigene Plaketten über Gegnern in drei Designs; aus: Blizzards Plaketten", "nameplates" },
+    { "Nameplates", "Namensplaketten", "Eigene Plaketten über Gegnern in vier Designs; aus: Blizzards Plaketten", "nameplates" },
     { "XPBar", "Erfahrungsbalken", "Eigener Balken für Erfahrung, Ruf und Ehre", "xpbar" },
     { "UnitFrames", "Blizzard-Einheitenfenster", "Blizzards Spieler, Ziel und Fokus mit BoroUI-Skin, wenn BoroUIs eigene aus sind", "unitframes" },
     { "Minimap", "Minimap", "Form, Kopfleiste und Knöpfe der Minimap", "minimap" },

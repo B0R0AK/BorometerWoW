@@ -3697,8 +3697,8 @@ end
 -- Nameplates (the small frames over units in the world). S.plates[unit] is the plate the client hands
 -- to addons; a forbidden plate (friendly units in instances) is not in it. The plate is protected:
 -- an addon call that the client blocks in combat raises. Its UnitFrame is Blizzard's own drawing.
--- S.plateUnits[unit] = { name, level, kind, reaction, player, threat, combat, mark, tapped }; a value that
--- is S.SECRET answers with a secret value, like most of them in an instance fight.
+-- S.plateUnits[unit] = { name, level, kind, reaction, player, class, threat, combat, mark, tapped, quest,
+-- castTarget }; a value that is S.SECRET answers with a secret value, like most of them in an instance fight.
 S.plates, S.plateUnits, S.SECRET = {}, {}, {}
 C_NamePlate = {
     GetNamePlateForUnit = function(unit)
@@ -3720,12 +3720,34 @@ function S.plate(unit, info, forbidden)
     p.UnitFrame = CreateFrame("Button", nil, p)
     p.UnitFrame.alpha = 1
     S.protect(p)
-    for _, m in ipairs({ "SetHitTestPoints", "SetAllHitTestPoints", "ClearAllHitTestPoints", "SetStackingBoundsFrame" }) do
-        p[m] = function() error("the click area of a plate is Blizzard's: " .. m, 2) end
+    -- Blizzard's extras on its frame; the tests read ignoreAlpha.
+    for _, key in ipairs({ "WidgetContainer", "SoftTargetFrame" }) do
+        local w = CreateFrame("Frame", nil, p.UnitFrame)
+        w.SetIgnoreParentAlpha = function(self, v) self.ignoreAlpha = v end
+        p.UnitFrame[key] = w
     end
+    -- The click area. The client allows a change outside a fight and in the tick a plate gets its unit
+    -- (S.plateTick); a call at another time raises here so a test sees it. hitPoints is what is set.
+    p.hitPoints = { "blizzard" }
+    p.hitCalls = 0
+    function p:CanChangeHitTestPoints() return not S.inCombat or S.plateTick == true end
+    function p:GetHitTestPoints() return self.hitPoints end
+    local function change(m, fn)
+        p[m] = function(self, arg)
+            if not self:CanChangeHitTestPoints() then error("ADDON_ACTION_BLOCKED: " .. m, 2) end
+            self.hitCalls = self.hitCalls + 1
+            fn(self, arg)
+        end
+    end
+    change("SetHitTestPoints", function(self, points) self.hitPoints = points end)
+    change("SetAllHitTestPoints", function(self, region) self.hitPoints = { all = region } end)
+    change("ClearAllHitTestPoints", function(self) self.hitPoints = {} end)
+    p.SetStackingBoundsFrame = function() error("the stacking bounds of a plate are Blizzard's", 2) end
     S.plateUnits[unit] = info or {}
     if not forbidden then S.plates[unit] = p end
+    S.plateTick = true
     S.fire(forbidden and "FORBIDDEN_NAME_PLATE_UNIT_ADDED" or "NAME_PLATE_UNIT_ADDED", unit)
+    S.plateTick = nil
     return p
 end
 function S.unplate(unit)
@@ -3739,9 +3761,10 @@ end
 function S.plateApi()
     local names = { "UnitExists", "UnitIsUnit", "UnitName", "UnitEffectiveLevel", "UnitClassification", "UnitReaction",
         "UnitIsPlayer", "UnitThreatSituation", "UnitAffectingCombat", "UnitIsTapDenied", "GetRaidTargetIndex",
-        "UnitGroupRolesAssigned" }
+        "UnitGroupRolesAssigned", "UnitClass", "UnitSpellTargetName" }
     local old = {}
     for _, n in ipairs(names) do old[n] = _G[n] end
+    local questLog = C_QuestLog
     S.plateWorld = {}
     local function of(unit) return type(unit) == "string" and S.plateUnits[unit] or nil end
     -- kind: what type() says about the value when it is secret.
@@ -3757,7 +3780,7 @@ function S.plateApi()
         end
     end
     function UnitExists(unit)
-        if unit == "target" or unit == "focus" then
+        if unit == "target" or unit == "focus" or unit == "mouseover" then
             if S.plateWorld[unit] == S.SECRET then return S.secret(unit, "boolean") end
             return S.plateWorld[unit] ~= nil
         end
@@ -3766,9 +3789,18 @@ function S.plateApi()
     function UnitIsUnit(a, b)
         assert(not issecretvalue(a) and not issecretvalue(b), "UnitIsUnit with a secret token")
         if S.plateWorld[b] == S.SECRET then return S.secret("same", "boolean") end
-        if b == "target" or b == "focus" then return S.plateWorld[b] == a end
+        if b == "target" or b == "focus" or b == "mouseover" then return S.plateWorld[b] == a end
         return a == b
     end
+    -- The class of a player: its name and its key (the key of RAID_CLASS_COLORS).
+    function UnitClass(unit)
+        local u = of(unit)
+        if not u then return old.UnitClass(unit) end
+        if u.class == S.SECRET then return S.secret("class", "string"), S.secret("classKey", "string") end
+        return u.class, u.class
+    end
+    UnitSpellTargetName = answer("castTarget", nil, "string")
+    C_QuestLog = setmetatable({ UnitIsRelatedToActiveQuest = answer("quest", false, "boolean") }, { __index = questLog })
     UnitName = answer("name", "Scarlet Guard", "string", old.UnitName)
     UnitEffectiveLevel = answer("level", 60, "number", old.UnitEffectiveLevel)
     UnitClassification = answer("kind", "normal", "string", old.UnitClassification)
@@ -3787,6 +3819,7 @@ function S.plateApi()
     end
     return function()
         for _, n in ipairs(names) do _G[n] = old[n] end
+        C_QuestLog = questLog
         for unit in pairs(S.plates) do S.plates[unit], S.plateUnits[unit] = nil, nil end
         S.plateUnits, S.plateWorld = {}, nil
     end

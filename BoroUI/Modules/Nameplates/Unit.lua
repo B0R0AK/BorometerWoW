@@ -9,7 +9,7 @@ local Theme = ns.Theme
 local plain = ns.IsPlain
 
 local EVENTS = { "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_CLASSIFICATION_CHANGED",
-    "UNIT_FACTION", "UNIT_FLAGS", "UNIT_THREAT_LIST_UPDATE", "UNIT_THREAT_SITUATION_UPDATE" }
+    "UNIT_FACTION", "UNIT_FLAGS", "UNIT_THREAT_LIST_UPDATE", "UNIT_THREAT_SITUATION_UPDATE", "UNIT_ABSORB_AMOUNT_CHANGED" }
 local HEALTH = { UNIT_HEALTH = true, UNIT_MAXHEALTH = true }
 local THREAT = { UNIT_THREAT_LIST_UPDATE = true, UNIT_THREAT_SITUATION_UPDATE = true }
 local CAST = {}
@@ -18,18 +18,35 @@ for _, e in ipairs(M.CAST_EVENTS) do CAST[e] = true end
 -- A plain "yes" of the game; a hidden answer counts as no.
 local function yes(v) return plain(v) and v == true end
 
-local function health(f)
-    local u = f.unit
-    f.health:SetMinMaxValues(0, UnitHealthMax(u))
-    f.health:SetValue(UnitHealth(u))
-    local to100 = CurveConstants and CurveConstants.ScaleTo100
-    if to100 and UnitHealthPercent then f.percent:SetFormattedText("%.0f", UnitHealthPercent(u, true, to100)) end
+-- The absorb shield: its amount is hidden, a second bar with the health's scale draws it.
+local function absorb(f)
+    local ask = rawget(_G, "UnitGetTotalAbsorbs")
+    if ask and f.clip:IsShown() then f.absorb:SetValue(ask(f.unit)) end
 end
 
-local function name(f)
+-- Health is hidden from addons: bar and text get it unread, the game formats the numbers.
+local function health(f)
+    local u = f.unit
+    local max, now = UnitHealthMax(u), UnitHealth(u)
+    f.health:SetMinMaxValues(0, max)
+    f.health:SetValue(now)
+    f.absorb:SetMinMaxValues(0, max)
+    local mode, short = M.Config().healthText, rawget(_G, "AbbreviateLargeNumbers")
+    local to100 = CurveConstants and CurveConstants.ScaleTo100
+    local pct = to100 and UnitHealthPercent and UnitHealthPercent(u, true, to100)
+    if mode == "value" and short then
+        f.percent:SetText(short(now))
+    elseif mode == "both" and short and pct then
+        f.percent:SetFormattedText("%s \194\183 %.0f", short(now), pct)
+    elseif pct then
+        f.percent:SetFormattedText("%.0f", pct)
+    end
+end
+
+local function name(f, fresh)
     local n = UnitName(f.unit)
     if type(n) == "nil" then n = "" end  -- type() works on a secret value, a comparison would not
-    f.name:SetText(n)
+    M.PaintName(f, n, fresh)
 end
 
 -- The colour of a level against the player's own, as Blizzard's level frame on the plates sorts it.
@@ -51,10 +68,25 @@ local function level(f)
     local lv = (UnitEffectiveLevel or UnitLevel)(u)
     local kind = UnitClassification and UnitClassification(u)
     if not plain(kind) then kind = nil end
+    M.PaintSize(f, kind == "worldboss" and "boss" or (kind == "minus" or kind == "trivial") and "minor" or nil)
     if type(lv) == "nil" then return M.PaintLevel(f, "", nil, kind) end
     if not plain(lv) then return M.PaintLevel(f, lv, nil, kind) end  -- hidden: shown unread, in a quiet colour
     if lv <= 0 then return M.PaintLevel(f, "??", Theme.difficulty.impossible, kind) end  -- a boss
     M.PaintLevel(f, lv, difficulty(lv), kind)
+end
+
+-- The class colour of a player; nil when the class is hidden or unknown.
+local classTone = {}
+local function classColor(u)
+    local _, class = UnitClass(u)
+    if not (plain(class) and class) then return nil end
+    local c = classTone[class]
+    local known = not c and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+    if known then
+        c = { known.r, known.g, known.b }
+        classTone[class] = c
+    end
+    return c
 end
 
 -- How the unit stands to the player: its colour, and "friendly", "neutral" or "hostile" (nil: hidden).
@@ -63,9 +95,16 @@ local function reaction(u)
     if yes(UnitIsTapDenied and UnitIsTapDenied(u)) then return R.tapped, "hostile" end
     local r = UnitReaction(u, "player")
     if not plain(r) then return Theme.color.dim, nil end
-    if r >= 5 then return yes(UnitIsPlayer(u)) and R.player or R.friendly, "friendly" end
+    local player = yes(UnitIsPlayer(u))
+    if r >= 5 then return player and R.player or R.friendly, "friendly" end
     if r == 4 then return R.neutral, "neutral" end
-    return R.hostile, "hostile"
+    return player and M.Config().classColor and classColor(u) or R.hostile, "hostile"
+end
+
+-- Does the unit belong to a quest of the player. A hidden answer shows nothing.
+local function quest(f)
+    local ask = C_QuestLog and C_QuestLog.UnitIsRelatedToActiveQuest
+    M.PaintQuest(f, ask ~= nil and yes(ask(f.unit)))
 end
 
 -- Colour and form of the plate: friendly units, and neutral ones at peace, show their name alone.
@@ -80,6 +119,7 @@ local function stand(f, target)
         M.SetMode(f, alone)
         if not alone then
             health(f)
+            absorb(f)
             M.CastUpdate(f)
         end
         M.PaintTarget(f, f.isTarget, f.isFocus, f.isDim)
@@ -147,15 +187,17 @@ function M.Glance(f)
     stand(f, target)
     M.PaintTarget(f, target, yes(UnitIsUnit(u, "focus")), o.dim < 1 and not target and yes(UnitExists("target")))
     mark(f)
+    quest(f)
     threat(f)
 end
 
 -- Everything about the unit, once: the plate was just given to it.
 function M.Update(f)
     f.threatLast = false  -- not a colour and not nil: the next look paints
-    name(f)
+    name(f, true)
     level(f)
     health(f)
+    absorb(f)
     M.Glance(f)
     M.CastUpdate(f)
 end
@@ -163,6 +205,7 @@ end
 local function handle(f, event)
     if HEALTH[event] then
         if not f.nameOnly then health(f) end
+    elseif event == "UNIT_ABSORB_AMOUNT_CHANGED" then absorb(f)
     elseif THREAT[event] then threat(f)
     elseif CAST[event] then M.CastUpdate(f)
     elseif event == "UNIT_NAME_UPDATE" then name(f)

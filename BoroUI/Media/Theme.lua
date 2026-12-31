@@ -47,6 +47,10 @@ Theme.threat = { safe = Theme.color.pos, warn = hex("f0962e"), danger = hex("ff4
 -- Level of a unit against the player's: from "gives nothing" to "far too strong".
 Theme.difficulty = { trivial = hex("8a8a8a"), easy = hex("58b85c"), fair = hex("f2d23c"), hard = hex("f08a32"),
     impossible = hex("e8483c") }
+-- Small signs on a nameplate: the edge of the level box by kind of unit, quest sign, execute mark,
+-- absorb shield, the light under the pointer, the focus sign.
+Theme.plateSign = { elite = Theme.color.gold, rare = hex("c3ccd6"), boss = hex("e8483c"), quest = hex("f2d23c"),
+    execute = Theme.color.inkHi, shield = Theme.color.overshield, hover = Theme.color.inkHi, focus = hex("c6d6e2") }
 
 -- Twelve series colors for abilities (rank 1 is sky blue: gold is never a series color).
 Theme.series = {

@@ -308,7 +308,10 @@ Modules\FightReport\History.lua
 Modules\Nameplates\Nameplates.lua
 Modules\Nameplates\Frame.lua
 Modules\Nameplates\Cast.lua
+Modules\Nameplates\Designs.lua
 Modules\Nameplates\Unit.lua
+Modules\Nameplates\Extras.lua
+Modules\Nameplates\Risky.lua
 Modules\Minimap\Zone.lua
 Modules\Minimap\Ping.lua
 Modules\Minimap\North.lua
