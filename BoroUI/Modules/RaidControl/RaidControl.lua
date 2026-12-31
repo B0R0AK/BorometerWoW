@@ -16,7 +16,7 @@ local function cfg() return ns.Config:Get("raidcontrol") end
 local H, PAD = 24, 10
 local ROLES = { "TANK", "HEALER", "DAMAGER" }
 local LETTER = { TANK = "T", HEALER = "H", DAMAGER = "D" }
-local button, plate, count, heads, card
+local button, plate, blade, under, count, heads, card
 local roles, tally, units = {}, {}, { raid = {}, party = {} }
 local hovered = false
 
@@ -81,6 +81,14 @@ end
 local function paint()
     if not button then return end
     local open = card:IsShown()
+    -- Window style "Plakat": a dark slanted blade over a thin line instead of the pill; gold says "open".
+    local poster = Theme:Poster()
+    plate:SetShown(not poster)
+    blade:SetShown(poster)
+    under:SetShown(poster)
+    blade:SetAlpha(open and 0.9 or hovered and 0.8 or 0.65)
+    local edge = open and C.gold or hovered and C.text or C.hairStrong
+    under:SetVertexColor(edge[1], edge[2], edge[3], 1)
     plate:SetFill(open and Theme.grad.surfOn or hovered and Theme.grad.lift3 or Theme.grad.lift2)
     plate:SetRing((open or hovered) and C.gold or C.hairStrong)
     local ink = (open or hovered) and C.inkHi or C.text
@@ -140,6 +148,13 @@ local function build()
     -- The largest corner radius on this height makes the pill.
     plate = Theme:Plate(button, { radius = Theme.radius.surface, grad = Theme.grad.lift2, ring = C.hairStrong,
         lit = true, keepRing = true })
+    blade = Theme:SlantLine(button, H, C.pitch, "BACKGROUND")
+    blade:SetPoint("LEFT", button, "LEFT", 0, 0)
+    blade:SetPoint("RIGHT", button, "RIGHT", 0, 0)
+    under = Theme:SlantLine(button, 2, C.hairStrong, "BORDER")
+    under:SetPoint("TOPLEFT", button, "BOTTOMLEFT", -3, 0)
+    under:SetPoint("TOPRIGHT", button, "BOTTOMRIGHT", -3, 0)
+    button.blade, button.under = blade, under   -- tests
     heads = symbol(button)
     count = Theme:Display(button, "headline", C.gold)   -- numbers: gold (Glut rule)
     count:SetPoint("LEFT", button, "LEFT", PAD + 18, 0)

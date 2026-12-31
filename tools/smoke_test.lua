@@ -43581,4 +43581,19 @@ do
     end)
 end
 
+test("raid control in the window style Plakat: a slanted blade over a line instead of the pill, and back", function()
+    local b, M, T = BorometerRaidControl, ns.RaidControlModule, ns.Theme
+    if not b then return end
+    local was = T.look.poster
+    T.look.poster = true
+    M.Sync()
+    assert(b.blade.shown ~= false and b.under.shown ~= false, "blade and line")
+    assert(b.blade.vcolor[1] == T.color.pitch[1] and b.under.vcolor[1] ~= T.color.gold[1], "dark, no gold at rest")
+    T.look.poster = false
+    M.Sync()
+    assert(b.blade.shown == false and b.under.shown == false, "the pill again")
+    T.look.poster = was
+    M.Sync()
+end)
+
 print(("OK %d tests"):format(passed))
