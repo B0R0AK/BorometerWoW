@@ -210,7 +210,8 @@ function M.PaintLevel(f, level, tone, kind)
     ink(f.level, tone or C.dim)
     if f.slant then
         local word = Theme.Upper(L("Stufe"))
-        if k then f.level:SetFormattedText("%s %s · %s", word, level, Theme.Upper(L(k[2])))
+        local d = M.Design()
+        if k and d and d.parts.kind.show then f.level:SetFormattedText("%s %s · %s", word, level, Theme.Upper(L(k[2])))
         else f.level:SetFormattedText("%s %s", word, level) end
     else
         f.level:SetFormattedText("%s", level)
