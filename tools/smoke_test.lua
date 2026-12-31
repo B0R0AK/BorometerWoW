@@ -44121,6 +44121,43 @@ test("nameplates page: switch, design with its own rows and defaults, picture, B
         BorometerSettings:Hide()
     end)
 end)
+
+test("nameplates: Blizzard sets the alpha of its frame again, it stays invisible while the plate is BoroUI's", function()
+    plates(nil, function()
+        local theirs = S.plate("nameplate1").UnitFrame
+        assert(theirs.alpha == 0, "hidden at the start")
+        theirs:SetAlpha(1)  -- what Blizzard's range check and set-up do
+        assert(theirs.alpha == 0, "put back to invisible")
+        theirs:SetAlpha(0.55)
+        assert(theirs.alpha == 0, "every time")
+        S.unplate("nameplate1")
+        assert(theirs.alpha == 1, "given back: visible")
+        theirs:SetAlpha(0.55)
+        assert(theirs.alpha == 0.55, "and Blizzard's alpha counts again")
+    end)
+end)
+
+test("nameplates: the glow of the selected plate is hidden too, and Blizzard's own function is hooked once", function()
+    local calls = 0
+    NamePlateDriverFrame = { OnNamePlateAdded = function() calls = calls + 1 end }
+    plates(nil, function()
+        local p = CreateFrame("Frame", nil, WorldFrame)
+        local theirs = CreateFrame("Button", nil, p)
+        theirs.selectionHighlight = theirs:CreateTexture()
+        theirs.selectionHighlight:SetAlpha(0.25)
+        S.plates.nameplate1, S.plateUnits.nameplate1 = p, {}
+        S.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")  -- BoroUI first: Blizzard's frame is not there yet
+        assert(NP.byUnit.nameplate1 and NP.byUnit.nameplate1.blizz == nil)
+        p.UnitFrame = theirs
+        NamePlateDriverFrame:OnNamePlateAdded("nameplate1")
+        assert(calls == 1 and NP.byUnit.nameplate1.blizz == theirs, "hidden right after Blizzard built it")
+        assert(theirs:GetAlpha() == 0 and theirs.selectionHighlight:GetAlpha() == 0, "frame and glow invisible")
+        NamePlateDriverFrame:OnNamePlateAdded("nameplate7")  -- a plate BoroUI does not draw
+        S.unplate("nameplate1")
+        assert(theirs:GetAlpha() == 1 and theirs.selectionHighlight:GetAlpha() == 0.25, "both back as they were")
+    end)
+    NamePlateDriverFrame = nil
+end)
 end
 
 print(("OK %d tests"):format(passed))

@@ -73,11 +73,33 @@ local function reset(f)
 end
 
 -- Blizzard's frame on a plate, invisible or back. Alpha only: hidden or moved, its click area would go.
+local veiled = setmetatable({}, { __mode = "k" })  -- Blizzard's frame -> true while BoroUI draws its plate
+local hooked = setmetatable({}, { __mode = "k" })  -- Blizzard's frames that have the hook below
+local glowAlpha = setmetatable({}, { __mode = "k" })  -- Blizzard's glow -> its alpha before BoroUI hid it
+local busy = false
 local function veil(f, plate)
     local theirs = plate and plate.UnitFrame
     if type(theirs) ~= "table" or not theirs.SetAlpha then return false end
     f.blizz = theirs
+    veiled[theirs] = true
+    -- Blizzard sets the alpha again (range check, set-up): a hook (a function run after Blizzard's own)
+    -- puts it back to 0 while the plate is BoroUI's.
+    if not hooked[theirs] then
+        hooked[theirs] = true
+        hooksecurefunc(theirs, "SetAlpha", function(self)
+            if not veiled[self] or busy then return end
+            busy = true
+            self:SetAlpha(0)
+            busy = false
+        end)
+    end
     theirs:SetAlpha(0)
+    -- The white glow on the selected plate ignores the alpha of its parent: it gets its own.
+    local glow = theirs.selectionHighlight
+    if type(glow) == "table" and glow.SetAlpha and glow.GetAlpha then
+        if not glowAlpha[glow] then glowAlpha[glow] = glow:GetAlpha() or 1 end
+        glow:SetAlpha(0)
+    end
     return true
 end
 -- Blizzard builds its frame in the same event; when BoroUI came first it is there one frame later.
@@ -91,7 +113,12 @@ local function release(unit)
     local f = byUnit[unit]
     if not f then return end
     byUnit[unit] = nil
-    if f.blizz then pcall(f.blizz.SetAlpha, f.blizz, 1) end
+    if f.blizz then
+        veiled[f.blizz] = nil
+        pcall(f.blizz.SetAlpha, f.blizz, 1)
+        local glow = f.blizz.selectionHighlight
+        if type(glow) == "table" and glowAlpha[glow] then pcall(glow.SetAlpha, glow, glowAlpha[glow]) end
+    end
     f.blizz = nil
     pool:Release(f)
 end
@@ -108,7 +135,19 @@ local function skip(unit)
         or yes(rawget(_G, "UnitIsGameObject"), unit)
 end
 
+-- Blizzard builds its frame in this function of its own: hooked (run right after it), the frame is there for sure.
+local driverHooked = false
+local function hookDriver()
+    local driver = rawget(_G, "NamePlateDriverFrame")
+    if driverHooked or type(driver) ~= "table" or not driver.OnNamePlateAdded then return end
+    driverHooked = true
+    hooksecurefunc(driver, "OnNamePlateAdded", function(_, unit)
+        if type(unit) == "string" and byUnit[unit] then M.Veil(unit) end
+    end)
+end
+
 local function attach(unit)
+    hookDriver()
     release(unit)
     -- A "forbidden" plate (friendly units in instances) is not handed to addons: nil, it stays Blizzard's.
     local plate = C_NamePlate.GetNamePlateForUnit(unit)
