@@ -62,7 +62,7 @@ local function marker(x, y, icon, id)
     else
         b:SetAttribute("action", "clear")
     end
-    Theme:Plate(b, { radius = R.control, fill = C.pitch, ring = C.hairStrong, keepRing = true })
+    b.plate = Theme:Plate(b, { radius = R.control, fill = C.pitch, ring = C.hairStrong, keepRing = true })
     if id then
         b.icon = b:CreateTexture(nil, "ARTWORK")
         b.icon:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
@@ -109,6 +109,12 @@ function Card.Refresh(raid, n, cap)
     local may = (not raid or helper) and 1 or 0.35
     for _, b in ipairs(card.markers) do b.icon:SetAlpha(may) end
     card.clear.icon:SetAlpha(may)
+    -- Window style "Plakat": the markers stand free under a slanted line, without boxes.
+    local poster = Theme:Poster()
+    for _, b in ipairs(card.markers) do b.plate:SetShown(not poster) end
+    card.clear.plate:SetShown(not poster)
+    card.rule:SetShown(poster)
+    Theme:SetRole(card.head, Theme:WordRole("hint"), C.dim)
 end
 
 -- Builds the card under the pill. onToggle runs after it opened or closed.
@@ -163,7 +169,11 @@ function Card.Build(button, onToggle)
     card.actions = a
     y = y + ACTION_H + 14
 
+    card.rule = Theme:SlantLine(card, 1, C.hairStrong)
+    card.rule:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -y + 7)
+    card.rule:SetPoint("TOPRIGHT", card, "TOPRIGHT", -PAD, -y + 7)
     local head = Theme:Text(card, nil, C.dim, "hint")
+    card.head = head
     head:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -y)
     head:SetText(Theme.Upper(L("Weltmarkierungen")))
     y = y + 10 + 6

@@ -43588,10 +43588,14 @@ test("raid control in the window style Plakat: a slanted blade over a line inste
     T.look.poster = true
     M.Sync()
     assert(b.blade.shown ~= false and b.under.shown ~= false, "blade and line")
+    local card = BorometerRaidControlCard
+    assert(card.rule.shown ~= false and card.markers[1].plate.fill.shown == false and card.clear.plate.fill.shown == false,
+        "card: markers without boxes under a slanted line")
     assert(b.blade.vcolor[1] == T.color.pitch[1] and b.under.vcolor[1] ~= T.color.gold[1], "dark, no gold at rest")
     T.look.poster = false
     M.Sync()
     assert(b.blade.shown == false and b.under.shown == false, "the pill again")
+    assert(card.rule.shown == false and card.markers[1].plate.fill.shown ~= false, "card: boxes again")
     T.look.poster = was
     M.Sync()
 end)

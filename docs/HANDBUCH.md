@@ -351,7 +351,7 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 
 **Was es macht:** In einer Gruppe erscheint ein Knopf „Gruppe“ oder „Raid“ mit Mitgliederzahl und Rollen. Ein Klick öffnet eine Karte: Bereitschaftscheck, Rollenabfrage, Countdown, in Raid oder Gruppe umwandeln, Weltmarkierungen.
 
-**Gut zu wissen:** Im Fensterstil „Plakat“ ist der Knopf keine runde Pille, sondern eine dunkle schräge Fläche über einem feinen Strich. Der Strich wird golden, solange die Karte offen ist.
+**Gut zu wissen:** Im Fensterstil „Plakat“ ist der Knopf keine runde Pille, sondern eine dunkle schräge Fläche über einem feinen Strich. Der Strich wird golden, solange die Karte offen ist. In der Karte stehen die Weltmarkierungen dann frei unter einer schrägen Linie, ohne Kästchen.
 
 **Wo du es einstellst:** Gruppe und Raid, Abschnitt „Gruppen-Lasche“ (Group tab). Ausschalten bringt nach dem Neuladen Blizzards Lasche zurück.
 
