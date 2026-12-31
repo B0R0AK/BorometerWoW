@@ -126,7 +126,8 @@ function Theme:Plate(owner, opts)
     local p = setmetatable({ owner = owner, quiet = quiet, ringOn = true, k = k, radius = radius,
         card = card, bare = bare }, Plate)
 
-    local shadow = opts.shadow or (poster and opts.window)  -- a dialog stands out from the window behind it
+    -- A dialog stands out from the window behind it: a close, light shadow is enough.
+    local shadow = opts.shadow or (poster and opts.window and "soft")
     if shadow then
         local s = owner:CreateTexture(nil, layer, nil, SUB.shadow + base)
         sliced(s, self.shadow.file, self.shadow.margin)
