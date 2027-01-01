@@ -93,6 +93,8 @@ function M.New(parent)
         fs:SetWordWrap(false)
         f[key] = fs
     end
+    f.questDisc = f.over:CreateTexture(nil, "ARTWORK", nil, 3)  -- the disc behind the quest sign
+    f.questDisc:SetTexture(Theme.shape.round.fill)
     f.mark = f.over:CreateTexture(nil, "OVERLAY")
     f.mark:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
     f.focus = block(f.over, "OVERLAY", 1)    -- the focus sign: a small light diamond
@@ -147,9 +149,15 @@ function M.Layout(f)
     f.at = M.DESIGN_LAYOUT[o.design](f, d, o)
     f.mark:SetSize(p.mark.size, p.mark.size)
     f.focus:SetSize(p.focus.size, p.focus.size)
-    font(f.quest, Theme.display, p.quest.size, Sign.quest)
+    -- The quest sign is a small badge: a dark "!" on a disc in the quest colour.
+    font(f.quest, Theme.display, p.quest.size, C.pitch)
     f.quest:SetText("!")
     f.quest:Hide()
+    f.questDisc:SetSize(p.quest.size + 3, p.quest.size + 3)
+    f.questDisc:ClearAllPoints()
+    f.questDisc:SetPoint("CENTER", f.quest, "CENTER", 0, 0)
+    f.questDisc:SetVertexColor(Sign.quest[1], Sign.quest[2], Sign.quest[3])
+    f.questDisc:Hide()
     f.execute:SetWidth(1)
     M.Fit(f, nil)
     if f.slant then M.Cut(f, d.height) end
@@ -228,7 +236,7 @@ function M.SetMode(f, nameOnly)
     f.kind:SetShown(not nameOnly and p.kind.show and f.design == "boro")
     f.name:SetShown(p.name.show)
     if nameOnly then
-        for _, t in ipairs({ f.glow, f.halo, f.under, f.arrows[1], f.arrows[2], f.focus, f.quest, f.hover }) do t:Hide() end
+        for _, t in ipairs({ f.glow, f.halo, f.under, f.arrows[1], f.arrows[2], f.focus, f.quest, f.questDisc, f.hover }) do t:Hide() end
         M.CastHide(f)
     end
     nameAt(f)
@@ -342,7 +350,9 @@ end
 -- The quest sign: this unit belongs to a quest of the player.
 function M.PaintQuest(f, on)
     local d = M.Design()
-    f.quest:SetShown(on and d ~= nil and d.parts.quest.show and not f.nameOnly)
+    local show = on and d ~= nil and d.parts.quest.show and not f.nameOnly
+    f.quest:SetShown(show)
+    f.questDisc:SetShown(show)
 end
 
 -- The light under the pointer.

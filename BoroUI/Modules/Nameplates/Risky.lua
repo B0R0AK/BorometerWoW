@@ -22,18 +22,23 @@ local function wanted()
     return not broken and cfg().auras and d ~= nil and d.parts.auras.show
 end
 
+-- A debuff icon is wider than high, so a row of them stays low over the plate.
+local function high(size) return math.floor(size * 0.72 + 0.5) end
+
 local function style(b, size)
-    b:SetSize(size, size)
+    -- The game can hand out a forbidden button (one an addon may not touch): it keeps the game's look.
+    if type(b.IsForbidden) == "function" and b:IsForbidden() then return end
+    b:SetSize(size, high(size))
     if b.boroIcon then return end
     Theme:Plate(b, { fill = C.pitch, ring = C.hairStrong, inset = -1 })
     local icon = b:CreateTexture(nil, "ARTWORK")
     icon:SetPoint("TOPLEFT", 1, -1)
     icon:SetPoint("BOTTOMRIGHT", -1, 1)
-    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    icon:SetTexCoord(0.08, 0.92, 0.2, 0.8)
     b:SetIcon(icon)
     local time = b:CreateFontString(nil, "OVERLAY")
-    time:SetFont(Theme.display, math.max(7, math.floor(size * 0.6)), Theme:Flags("OUTLINE"))
-    time:SetPoint("TOP", b, "BOTTOM", 0, 3)
+    time:SetFont(Theme.display, math.max(8, math.floor(size * 0.5)), Theme:Flags("OUTLINE"))
+    time:SetPoint("BOTTOM", b, "BOTTOM", 0, -3)  -- on the lower edge of the icon
     time:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
     b:SetDurationText(time)
     local count = b:CreateFontString(nil, "OVERLAY")
@@ -58,7 +63,7 @@ local function build(f, p)
             ns.Debug.Guard("Nameplates", style, b, h.size)
         end,
         sortMethod = sort and sort.Expiration or 0, maxFrameCount = p.max,
-        layout = { elementSpacing = 2, lineSpacing = 2, elementWidth = p.size, elementHeight = p.size },
+        layout = { elementSpacing = 3, lineSpacing = 2, elementWidth = p.size, elementHeight = high(p.size) },
     })
     c:SetPoint("BOTTOMLEFT", h, "BOTTOMLEFT", 0, 0)
     return h
@@ -75,10 +80,10 @@ local function bind(f, unit)
     local c = h.container
     if h.stamp ~= f.stamp then
         h.stamp, h.size = f.stamp, p.size
-        h:SetSize(p.max * (p.size + 2), p.size)
+        h:SetSize(p.max * (p.size + 3), high(p.size))
         M.Place(f, h, p, at[1], at[2], at[3], at[4])
         c:SetAuraGroupMaxFrameCount("mine", p.max)
-        c:SetAuraGroupLayout("mine", { elementSpacing = 2, lineSpacing = 2, elementWidth = p.size, elementHeight = p.size })
+        c:SetAuraGroupLayout("mine", { elementSpacing = 3, lineSpacing = 2, elementWidth = p.size, elementHeight = high(p.size) })
         for _, b in ipairs(h.buttons) do style(b, p.size) end
     end
     c:SetUnit(unit)

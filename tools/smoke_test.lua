@@ -43827,8 +43827,9 @@ test("nameplates: design Plakat: no box, large number, a block of level line and
         assert(f.name.font[1] == Theme.caps and f.percent.font[1] == Theme.display, "capitals and the number font")
         assert(f.percent.font[2] == d.parts.percent.size and sameColor(f.percent.tc, C.text), "the number, light at rest")
         assert(f.level.text == "LEVEL 62 · ELITE" and sameColor(f.level.tc, Theme.difficulty.fair), f.level.text)
-        -- One grid: number at the left edge, level line and name start at the same x beside it.
-        assert(f.percent.points[1][4] == 0 and f.name.points[1][4] == f.level.points[1][4] and f.name.points[1][4] > d.parts.percent.size * 0.5,
+        -- One grid: the number ends right before the block, level line and name start at the same x.
+        assert(f.percent.points[1][1] == "BOTTOMRIGHT" and f.percent.points[1][4] == f.name.points[1][4] - NP.PAD
+            and f.name.points[1][4] == f.level.points[1][4] and f.name.points[1][4] > d.parts.percent.size * 0.5,
             "the block stands beside the number")
         assert(f.level.points[1][5] > f.name.points[1][5], "the level line over the name")
         d.parts.kind.show = false
@@ -44757,7 +44758,8 @@ test("nameplates: quest sign on units of a quest, focus sign on the focus; hidde
         S.plate("nameplate2")
         S.plate("nameplate3", { quest = S.SECRET })
         local a, b, c = NP.byUnit.nameplate1, NP.byUnit.nameplate2, NP.byUnit.nameplate3
-        assert(a.quest.shown and a.quest.text == "!" and sameColor(a.quest.tc, Theme.plateSign.quest), "a drawn sign of BoroUI's own")
+        assert(a.quest.shown and a.quest.text == "!" and a.questDisc.shown and sameColor(a.questDisc.vcolor, Theme.plateSign.quest)
+            and sameColor(a.quest.tc, C.pitch), "a badge of BoroUI's own: dark sign on a disc in the quest colour")
         assert(a.quest.font[1] == Theme.display and not b.quest.shown and not c.quest.shown, "only where the game says yes")
         S.plateUnits.nameplate2.quest = true
         S.fire("QUEST_LOG_UPDATE")
@@ -44911,7 +44913,7 @@ test("nameplates: stored places from before the redesign go back to the new desi
     local cfg = ns.Config:Get("nameplates")
     local saved = ns.Copy(cfg)
     local std = ns.Config:Defaults("nameplates")
-    assert(std.layout == nil and NP.LAYOUT == 2, "the mark is no default: a stored profile without it is an old one")
+    assert(std.layout == nil and NP.LAYOUT == 3, "the mark is no default: a stored profile without it is an old one")
     -- A profile of the first version: two designs, moved parts, own sizes and switches.
     cfg.layout = nil
     cfg.enabled, cfg.design, cfg.target, cfg.threatStyle, cfg.dim = true, "slant", false, "bar", 0.4
@@ -44923,7 +44925,7 @@ test("nameplates: stored places from before the redesign go back to the new desi
     cfg.slant.parts.kind.show = false
     local restore = S.plateApi()
     NP:Apply()
-    assert(cfg.layout == 2, "marked")
+    assert(cfg.layout == 3, "marked")
     assert(cfg.enabled and cfg.design == "slant" and cfg.target == false and cfg.threatStyle == "bar" and cfg.dim == 0.4, "switches and choices stay")
     local n, p = cfg.boro.parts.name, cfg.boro.parts.percent
     assert(n.x == 0 and n.y == 0 and n.point == nil and n.size == std.boro.parts.name.size, "moved parts: back to the new place and size")

@@ -12,7 +12,7 @@ local plain = ns.IsPlain
 -- "blizzard": Blizzard's own plates. Block and Leiste are the look "BoroUI", Klinge and Plakat "BoroStyle".
 M.DESIGNS = { { "blizzard", "Standard" }, { "boro", "Block" }, { "bar", "Leiste" }, { "blade", "Klinge" }, { "slant", "Plakat" } }
 M.OWN = { "boro", "bar", "blade", "slant" }  -- the designs BoroUI draws, each with its own settings
-M.LAYOUT = 2  -- grows when the designs put their parts at new places
+M.LAYOUT = 3  -- grows when the designs put their parts at new places
 M.MAX = 40  -- the game has the unit names nameplate1 to nameplate40
 -- Other addons that draw nameplates: BoroUI stands back for them.
 M.OTHERS = { "Platynator", "Plater", "Kui_Nameplates", "TidyPlates_ThreatPlates", "NeatPlates" }
@@ -31,7 +31,7 @@ local function design(width, height, s)
         mark = part(16), cast = part(s[5], { height = s[6], icon = true, shield = true, target = true }),
         execute = part(0, { show = false, at = 20 }),  -- a line in the health bar at this percent
         quest = part(13), focus = part(7), absorb = part(0),
-        auras = part(16, { max = 4 }),  -- the player's debuffs; only with the switch `auras`
+        auras = part(22, { max = 4 }),  -- the player's debuffs; only with the switch `auras`
     } }
 end
 

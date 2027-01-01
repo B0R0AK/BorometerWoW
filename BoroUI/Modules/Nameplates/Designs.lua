@@ -95,7 +95,7 @@ local function blade(f, d)
     place(f, f.level, p.level, "BOTTOMRIGHT", "TOPRIGHT", 0, GAP + 1)
     place(f, f.mark, p.mark, "BOTTOM", "TOPLEFT", -(PAD + 2) - number / 2 + PAD, math.ceil(p.percent.size * CAP) - h + GAP)
     place(f, f.focus, p.focus, "LEFT", "RIGHT", PAD + 2, GAP + 6)
-    place(f, f.quest, p.quest, "LEFT", "RIGHT", PAD, 0)
+    place(f, f.quest, p.quest, "RIGHT", "LEFT", -(PAD + 2) - number - 2, GAP + 2)  -- left of the number
     f.under:ClearAllPoints()
     f.under:SetPoint("TOPLEFT", f, "BOTTOMLEFT", -3, -1)
     f.under:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", -1, -1)
@@ -117,18 +117,19 @@ local function poster(f, d, o)
     font(f.level, Theme.caps, p.level.size, C.dim)
     local number = p.percent.show and math.ceil(digits(p.percent.size, 3) * big) + PAD or 0
     local nameHigh = p.name.show and math.ceil(p.name.size * CAP) + GAP or 0
-    place(f, f.percent, p.percent, "BOTTOMLEFT", "TOPLEFT", 0, GAP + 1)
+    -- The number ends at the text block: its digits are hidden from addons in a fight, so its width is unknown.
+    place(f, f.percent, p.percent, "BOTTOMRIGHT", "TOPLEFT", number - PAD, GAP + 1)
     place(f, f.level, p.level, "BOTTOMLEFT", "TOPLEFT", number, GAP + 2 + nameHigh)
     place(f, f.mark, p.mark, "BOTTOMRIGHT", "TOPRIGHT", 0, GAP + 2)
     place(f, f.focus, p.focus, "LEFT", "RIGHT", PAD + 2, GAP + 6)
-    place(f, f.quest, p.quest, "LEFT", "RIGHT", PAD, GAP)
+    place(f, f.quest, p.quest, "RIGHT", "TOPLEFT", -PAD, GAP + 1 + math.ceil(p.percent.size * CAP / 2))  -- left of the number
     f.under:ClearAllPoints()
     f.under:SetPoint("TOPLEFT", f, "BOTTOMLEFT", -3, -1)
     f.under:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", -1, -1)
     local high = math.max(p.percent.size * big, nameHigh + p.level.size + GAP)
     local at = { namePoint = "BOTTOMLEFT", nameTo = "TOPLEFT", nameX = number, nameY = GAP + 2, reserve = number, shiftX = 0,
         cast = { mode = "line", x = -2, y = -(GAP + 2), inset = 0, caps = true },
-        auras = { "BOTTOMRIGHT", "TOPRIGHT", 0, math.ceil(high) + GAP + PAD },
+        auras = { "BOTTOMLEFT", "TOPLEFT", number, math.ceil(high) + GAP + PAD + 2 },
         hit = { 6, math.ceil(high), 6, 6 } }
     M.CastLayout(f, d, at.cast)
     return at
