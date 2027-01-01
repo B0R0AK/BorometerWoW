@@ -126,6 +126,8 @@ function P.More(s, f, x)
         s.row("Höhe über der Einheit", step(g("y"), st("y"), -40, 40, 1, px))
         s.check("Gilde als zweite Zeile", g("guild"), st("guild"), apply)
         s.note("Nur bei Spielern, und nur wenn das Spiel den Gildennamen offen nennt")
+        s.check("Beruf von NPCs als zweite Zeile", g("title"), st("title"), apply)
+        s.note("Etwa „Schneiderbedarf“ bei einem Händler. Nicht in Dungeons und Schlachtzügen.")
         s.more(false)
     end
 end

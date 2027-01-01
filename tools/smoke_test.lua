@@ -45818,6 +45818,42 @@ test("nameplates in test: Blizzard's widgets and its soft target icon have a swi
     end)
 end)
 
+test("nameplates: a friendly NPC shows its trade under the name: the tooltip's second line, never the level, never hidden text", function()
+    plates({ design = "slant" }, function(cfg)
+        assert(cfg.friendly.title == true, "on by default")
+        local tip0, inside0 = rawget(_G, "C_TooltipInfo"), IsInInstance
+        local second = "Tailoring Supplies"
+        C_TooltipInfo = { GetUnit = function() return { lines = { { leftText = "Mira" }, { leftText = second }, { leftText = "Level 32" } } } end }
+        S.plate("nameplate1", { reaction = 5 })
+        local f = NP.byUnit.nameplate1
+        assert(f.nameOnly and f.sub.shown and f.sub.formatted[2] == "Tailoring Supplies", "the trade as the second line")
+        S.plate("nameplate2", { reaction = 1 })
+        assert(not NP.byUnit.nameplate2.sub.shown, "an enemy with a bar has none")
+        second = "Level 32"
+        NP.Sweep()
+        assert(not NP.byUnit.nameplate1.sub.shown, "an NPC without a trade: the level line is no title")
+        second = S.secret("trade", "string")
+        local errors = #ns.Debug.errors
+        NP.Sweep()
+        assert(#ns.Debug.errors == errors and not NP.byUnit.nameplate1.sub.shown, "hidden text: nothing, no error")
+        second = "Innkeeper"
+        IsInInstance = function() return true, "party" end
+        NP.Sweep()
+        assert(not NP.byUnit.nameplate1.sub.shown, "not in instances")
+        IsInInstance = inside0
+        cfg.friendly.title = false
+        NP:Apply()
+        S.plate("nameplate1", { reaction = 5 })
+        assert(not NP.byUnit.nameplate1.sub.shown, "switched off")
+        C_TooltipInfo = nil
+        cfg.friendly.title = true
+        NP:Apply()
+        S.plate("nameplate1", { reaction = 5 })
+        assert(not NP.byUnit.nameplate1.sub.shown, "no tooltip API: nothing")
+        C_TooltipInfo, IsInInstance = tip0, inside0
+    end)
+end)
+
 test("nameplates page: highlight per state, aura groups with filters, friendly names, look", function()
     plates({ design = "slant" }, function(cfg)
         local L = ns.L

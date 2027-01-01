@@ -132,7 +132,7 @@ local function stand(f, target)
     -- A name that stands alone: its colour and, for a player, the guild as a second line.
     local player = alone and yes(UnitIsPlayer(u))
     f.soloInk = alone and M.FriendInk(tone, player and classColor(u) or nil) or nil
-    M.PaintSub(f, player and M.Guild(u) or nil)
+    M.PaintSub(f, player and M.Guild(u) or not player and f.nameOnly and M.NpcTitle(u) or nil)
     M.PaintTone(f, tone)
     M.Combo(f, target)
 end

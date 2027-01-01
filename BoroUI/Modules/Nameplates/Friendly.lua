@@ -45,3 +45,26 @@ function M.Guild(unit)
     local guild = GetGuildInfo(unit)
     if plain(guild) and type(guild) == "string" and guild ~= "" then return guild end
 end
+
+-- What an NPC is ("Tailoring Supplies", "Innkeeper"): the line under its name in the tooltip (the
+-- info box at the mouse). Not in instances (dungeons, raids) and not while the game hides who the
+-- unit is; the line with the level is no title.
+function M.NpcTitle(unit)
+    local api = rawget(_G, "C_TooltipInfo")
+    if not M.Config().friendly.title or not (api and api.GetUnit) then return nil end
+    local inside = IsInInstance()
+    if not plain(inside) or inside == true then return nil end
+    local hides = C_Secrets and C_Secrets.ShouldUnitIdentityBeSecret
+    if hides then
+        local hidden = hides(unit)
+        if not (plain(hidden) and hidden == false) then return nil end
+    end
+    local ok, data = pcall(api.GetUnit, unit)
+    local lines = ok and plain(data) and type(data) == "table" and data.lines
+    local line = plain(lines) and type(lines) == "table" and lines[2]
+    local text = plain(line) and type(line) == "table" and line.leftText
+    if not (plain(text) and type(text) == "string") or text == "" then return nil end
+    local level = rawget(_G, "LEVEL") or "Level"
+    if text:sub(1, #level) == level or text:find("^%d") then return nil end
+    return text
+end

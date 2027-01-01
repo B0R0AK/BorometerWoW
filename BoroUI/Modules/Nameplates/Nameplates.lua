@@ -80,7 +80,7 @@ ns.Config:Register("nameplates", {
         focus = { edge = true, edgeSize = 1, glow = false, glowAlpha = 0.4, text = false, arrows = false },
     },
     -- The name of a unit that shows no bar. font: body | caps | display; color: class | reaction | white.
-    friendly = { font = "body", size = 12, color = "class", edge = "outlineshadow", y = 0, guild = false },
+    friendly = { font = "body", size = 12, color = "class", edge = "outlineshadow", y = 0, guild = false, title = true },
     auras = true,  -- the player's debuffs on the plate (the other aura groups: their part's `show`)
     -- The cast bar: seconds an interrupted cast stays (0: not at all), a quieter colour while the player's own
     -- interrupt is not ready, the spell's target in its class colour, a mark on a cast aimed at the player.

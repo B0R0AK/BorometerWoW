@@ -395,6 +395,7 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 - **Bedrohung:** wie bisher. Unter „Mehr“ neu: „Aggro-Wert als Zahl“ und „Aggro in Prozent“ (beide am Anfang aus). Sie stehen unter der Plakette; bei 100 % wendet sich der Gegner dir zu. Platz und Größe setzt du im Designer.
 - **Debuffs und Buffs:** siehe unten.
 - **Freundlich und neutral:** „nur als Name“ wie bisher. Neu für diese Namen: Schrift (Text, Großbuchstaben, Anzeige), Größe und Farbe (Klassenfarbe bei Spielern, Reaktionsfarbe oder Weiß). Unter „Mehr“: Textrand, Höhe über der Einheit und „Gilde als zweite Zeile“ (nur bei Spielern). Einen Lebensbalken haben diese Plaketten nicht.
+- **Beruf von NPCs:** Unter dem Namen eines freundlichen oder neutralen NPCs steht, was er ist (etwa „Tailoring Supplies“ bei einem Händler). Vorgabe an; Schalter „Beruf von NPCs als zweite Zeile“ unter „Mehr“. Nicht in Dungeons und Schlachtzügen. Fundstelle: `BoroUI/Modules/Nameplates/Friendly.lua` (`M.NpcTitle`).
 - Jedes der vier Designs merkt sich seine eigenen Größen und Plätze.
 
 **Debuffs und Buffs** (Namensplaketten → Debuffs und Buffs): Vier Gruppen von Symbolen, jede mit eigenem Platz.
