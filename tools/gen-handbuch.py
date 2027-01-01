@@ -432,6 +432,11 @@ def nameplates():
         s.rect(x, y, w * pct / 100, h, fill=hostile)
         s.rect(x, y, w * pct / 100, h * 0.4, fill=tuple(min(255, c + 26) for c in hostile))
 
+    # The target's arrows point at the bar from both sides; lean shifts their top (slanted designs).
+    def arrows(left, right, y, lean=0):
+        for ax, d in ((left - 6, 1), (right + 6, -1)):
+            s.poly([(ax - 6 * d + lean, y - 5), (ax, y), (ax - 6 * d - lean, y + 5)], fill=GOLD)
+
     # Block: level, kind and name over the bar, percent inside, the cast bar docked.
     def block(x, y, level, name, pct, target=False, kind="", casting=False):
         w = 190
@@ -444,8 +449,7 @@ def nameplates():
         s.text(nx, y - 10, name, "bold", 12, TEXT, edge=1)
         s.text(x + w - 4, y + 6, str(pct), "anton", 11, TEXT, "rm", edge=1)
         if target:
-            for ax in (x - 9, x + w + 9):
-                s.poly([(ax, y + 2), (ax + 4, y + 6.5), (ax, y + 11), (ax - 4, y + 6.5)], fill=GOLD)
+            arrows(x, x + w, y + 6.5)
         if casting:
             s.rect(x - 1, y + 14, w + 2, 13, fill=PITCH)
             s.rect(x, y + 15, 11, 11, fill=ICONS[2])
@@ -460,6 +464,8 @@ def nameplates():
         if target:
             s.rect(bx - 4, y - 4, w + 8, 18, fill=tuple((g + q) // 2 for g, q in zip(DEEP, WORLD)), r=3)
         band(bx, y, w, 10, pct, target)
+        if target:
+            arrows(x - 2, bx + w + 28, y + 5)
         s.rect(x, y - 2, 19, 14, fill=COMB, outline=rim)
         s.text(x + 9.5, y + 5, str(level), "bold", 10, yellow, "mm")
         s.text(bx + w / 2, y - 10, name, "bold", 12, TEXT, "mm", edge=1)
@@ -481,6 +487,7 @@ def nameplates():
         s.slant(bx, y, w, 8, hostile, pct / 100)
         if target:
             s.slant(bx - 3, y + 11, w, 2, GOLD, 1, edge=False)
+            arrows(bx - 4, bx + w + 2, y + 4, 1.5)
         if casting:
             s.poly([(bx - 14, y + 16), (bx - 3, y + 16), (bx - 7, y + 27), (bx - 18, y + 27)], fill=ICONS[2], outline=PITCH)
             s.slant(bx - 2, y + 16, w, 3, cast, 0.6)
@@ -497,6 +504,7 @@ def nameplates():
         s.slant(x, y + 6, w, 6 if target else 4, hostile, pct / 100)
         if target:
             s.slant(x - 3, y + 15, w, 2, GOLD, 1, edge=False)
+            arrows(x - 4, x + w + 2, y + 9, 1.5)
         if casting:
             s.slant(x - 3, y + 16, w, 3, cast, 0.6)
             s.text(x, y + 28, "FLASH HEAL", "caps", 9, TEXT, edge=1)

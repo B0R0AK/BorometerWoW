@@ -2,8 +2,7 @@ local ns = BoroUI_NS
 
 -- Settings page "Namensplaketten": BoroUI's nameplates (the small frames over units in the world).
 -- The rows of sizes, texts and cast bar belong to the chosen design; each design keeps its own values.
-local P = {}
-ns.NameplatesPage = P
+local P = ns.NameplatesPage
 
 P.STYLES = { { "edge", "Rand" }, { "bar", "Balkenfarbe" } }
 P.ROLES = { { "auto", "Automatisch" }, { "tank", "Tank" }, { "other", "Schaden oder Heilung" } }
@@ -63,6 +62,14 @@ function P.Build()
     s.note("Sitzt BoroUIs Plakette neben der Klickfläche, rückt dieser Wert sie darüber.")
     s.more(false)
 
+    s.section("Aussehen")
+    s.needs(own, OWN)
+    s.row("Balkentextur", UI.SwatchPick(f, "bar", function() return ns.Look:BarChoices() end, g("texture"), st("texture"), apply))
+    s.note("Auch für die Zauberleiste und die schrägen Balken")
+    s.row("Textrand", UI.Dropdown(f, 200, function() return ns.Look:OutlineChoices() end, g("textEdge"), st("textEdge"), apply))
+    s.check("Weiche Bewegung", g("animate"), st("animate"), apply)
+    s.note("Das Leben gleitet, neue Plaketten blenden ein")
+
     s.section("Lebensbalken")
     s.needs(own, OWN)
     s.row("Lebenstext", UI.Choice(f, P.TEXTS, g("healthText"), st("healthText"), apply))
@@ -71,7 +78,6 @@ function P.Build()
     s.row("Größe des Lebenstexts", step(pg("percent", "size"), pst("percent", "size"), 8, 40, 1, pt))
     s.check("Klassenfarben für feindliche Spieler", g("classColor"), st("classColor"), apply)
     s.check("Absorbschild zeigen", pg("absorb", "show"), pst("absorb", "show"), apply)
-    s.check("Unter der Maus hervorheben", g("mouseover"), st("mouseover"), apply)
     s.more(true)
     s.check("Hinrichten-Marke", pg("execute", "show"), pst("execute", "show"), apply)
     s.note("Ein Strich im Lebensbalken, ab dem dein Hinrichten-Zauber wirkt")
@@ -87,6 +93,11 @@ function P.Build()
     s.row("Größe der Stufe", step(pg("level", "size"), pst("level", "size"), 6, 20, 1, pt))
     s.check("Elite, Selten und Boss kennzeichnen", pg("kind", "show"), pst("kind", "show"), apply)
     s.check("Quest-Zeichen an Gegnern deiner Quests", pg("quest", "show"), pst("quest", "show"), apply)
+    s.row("Art des Quest-Zeichens", UI.Choice(f, N.QUEST_STYLES, pg("quest", "style"), pst("quest", "style"), apply))
+    s.row("Größe des Quest-Zeichens", step(pg("quest", "size"), pst("quest", "size"), 8, 24, 1, pt))
+    s.check("Beutezeichen", pg("loot", "show"), pst("loot", "show"), apply)
+    s.note("Das Zeichen des Spiels an der Einheit, mit der du gerade etwas tun kannst, etwa ein Beutel an Beute. "
+        .. "BoroUI zeichnet es selbst; es folgt Blizzards Einstellungen für weiche Ziele.")
     s.more(true)
     s.check("Raid-Symbol zeigen", pg("mark", "show"), pst("mark", "show"), apply)
     s.row("Größe des Raid-Symbols", step(pg("mark", "size"), pst("mark", "size"), 10, 40, 1, px))
@@ -95,14 +106,16 @@ function P.Build()
     s.section("Ziel")
     s.needs(own, OWN)
     s.check("Ziel hervorheben", g("target"), st("target"), apply)
-    s.note("Block: goldener Rand und Marken neben dem Balken. Leiste: goldener Rand mit Schein. Klinge und Plakat: "
-        .. "goldene, größere Zahl und eine Goldlinie.")
     s.row("Größe der Ziel-Plakette", step(g("targetScale"), st("targetScale"), 1, 1.6, 0.05, pct))
     s.row("Deckkraft der anderen Plaketten", step(g("dim"), st("dim"), 0.2, 1, 0.05, pct))
     s.note("Wirkt, solange du ein Ziel hast. 100 %: nichts wird abgedunkelt.")
     s.check("Fokus hervorheben", g("focus"), st("focus"), apply)
     s.check("Fokus-Zeichen", pg("focus", "show"), pst("focus", "show"), apply)
     s.note("Eine kleine helle Raute an der Plakette deines Fokus; braucht „Fokus hervorheben“")
+
+    s.check("Unter der Maus hervorheben", g("mouseover"), st("mouseover"), apply)
+
+    ns.NameplatesPage.More(s, f, { o = o, d = d, own = own, apply = apply, step = step, part = "light" })
 
     s.section("Zauberleiste")
     s.needs(own, OWN)
@@ -125,27 +138,26 @@ function P.Build()
     s.row("Meine Rolle", UI.Choice(f, P.ROLES, g("threatRole"), st("threatRole"), apply))
     s.note("Automatisch: die Rolle in der Gruppe, sonst der Talentbaum mit den meisten Punkten")
     s.check("Als Tank: sicher gehaltene Gegner grün", g("threatSafe"), st("threatSafe"), apply)
+    s.more(true)
+    s.check("Aggro-Wert als Zahl", pg("threatValue", "show"), pst("threatValue", "show"), apply)
+    s.check("Aggro in Prozent", pg("threatPercent", "show"), pst("threatPercent", "show"), apply)
+    s.note("Unter der Plakette; Platz und Größe im Designer. Die Zahlen schreibt das Spiel selbst.")
+    s.more(false)
 
-    s.section("Freundlich und neutral")
-    s.needs(own, OWN)
-    s.check("Freundliche Einheiten nur als Name", g("friendlyName"), st("friendlyName"), apply)
-    s.check("Neutrale Einheiten nur als Name", g("neutralName"), st("neutralName"), apply)
-    s.note("Bis sie kämpfen oder dein Ziel sind. Freundliche Plaketten in Dungeons und Raids bleiben immer Blizzards: "
-        .. "das Spiel gibt sie Addons nicht.")
+    ns.NameplatesPage.More(s, f, { o = o, d = d, own = own, apply = apply, step = step, part = "auras" })
+
+    ns.NameplatesPage.More(s, f, { o = o, d = d, own = own, apply = apply, step = step, part = "friendly" })
 
     s.section("Im Test")
     s.needs(own, OWN)
-    s.check("Deine Debuffs an der Plakette (im Test)", g("auras"), st("auras"), apply)
-    s.note("Mit Restzeit. Die Symbole zeichnet Blizzard, BoroUI gibt nur Form und Platz vor. Lässt das Spiel das im "
-        .. "Kampf nicht zu, schaltet sich dieser Teil bis zum nächsten Neuladen selbst ab und sagt es im Chat.")
-    s.row("Größe der Debuffs", step(pg("auras", "size"), pst("auras", "size"), 10, 30, 1, px))
-    s.row("Höchstzahl der Debuffs", step(pg("auras", "max"), pst("auras", "max"), 1, 8, 1, tostring))
     s.check("Eigene Klickfläche (im Test)", g("hitArea"), st("hitArea"), apply)
     s.note("Die Fläche, auf die die Maus reagiert, folgt BoroUIs Plakette statt Blizzards unsichtbarer. Das Spiel "
         .. "erlaubt die Änderung im Kampf nur in dem Moment, in dem eine Plakette erscheint.")
     s.check("Blizzards Zusatzanzeigen zeigen (im Test)", g("widgets"), st("widgets"), apply)
     s.note("Questbalken und ähnliche Anzeigen, die Blizzard an manche Gegner hängt, bleiben sichtbar; sie stehen "
         .. "dort, wo Blizzards eigene Plakette sie hinsetzt.")
+    s.check("Blizzards eigenes Zeichen am weichen Ziel (im Test)", g("softIcon"), st("softIcon"), apply)
+    s.note("Statt BoroUIs Beutezeichen: Blizzards Zeichen bleibt sichtbar, an seinem Platz an Blizzards Plakette.")
 
     ns.FlatHead.Attach(s, f, {
         title = "Namensplaketten",

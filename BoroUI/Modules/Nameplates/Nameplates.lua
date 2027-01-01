@@ -4,7 +4,8 @@ local _, ns = ...
 -- each plate and makes Blizzard's invisible; the click area stays Blizzard's. Off until switched on.
 -- In a fight most values of a unit are "secret values" (hidden from addons): they go to widgets unread.
 -- Frame.lua builds a plate, Designs.lua lays out the four designs, Unit.lua fills it, Cast.lua is its cast
--- bar, Extras.lua the pointer's light, Risky.lua the parts that are still in test.
+-- bar, Highlight.lua marks target, pointer and focus, Signs.lua holds the small signs and numbers,
+-- Extras.lua follows the pointer, Risky.lua has the parts that are still in test.
 local M = {}
 ns.Nameplates = M
 local plain = ns.IsPlain
@@ -24,14 +25,30 @@ local function part(size, more)
     for k, v in pairs(more or {}) do p[k] = v end
     return p
 end
--- One design: the size of its health bar and the sizes of its parts { name, level, kind, percent, cast, cast's height }.
-local function design(width, height, s)
+-- A group of auras (Auras.lua): size and number of its icons, which auras (filter), where it grows
+-- (right | left), the gap between icons, rows, time left, stacks, the sweep, its form and order.
+local function auras(size, max, more)
+    local p = part(size, { max = max, grow = "right", gap = 3, rows = 1, time = true, timeSize = 0, count = true,
+        swipe = false, form = "design", sort = "time" })
+    for k, v in pairs(more or {}) do p[k] = v end
+    return p
+end
+-- One design: the size of its health bar, the sizes of its parts { name, level, kind, percent, cast,
+-- cast's height } and the form of the arrows beside a marked plate.
+local function design(width, height, s, arrow)
     return { width = width, height = height, parts = {
         health = part(0), name = part(s[1]), level = part(s[2]), kind = part(s[3]), percent = part(s[4]),
         mark = part(16), cast = part(s[5], { height = s[6], icon = true, shield = true, target = true }),
         execute = part(0, { show = false, at = 20 }),  -- a line in the health bar at this percent
-        quest = part(13), focus = part(7), absorb = part(0),
-        auras = part(22, { max = 4 }),  -- the player's debuffs; only with the switch `auras`
+        quest = part(13, { style = "atlas" }),  -- atlas: the game's picture | text: a plain "!"
+        focus = part(7), absorb = part(0),
+        auras = auras(22, 4, { filter = "mine" }),  -- debuffs on the unit; also needs the switch `auras`
+        buffs = auras(18, 3, { show = false, filter = "important", grow = "left" }),  -- the unit's own buffs
+        cc = auras(28, 2, { show = false }),         -- crowd control on the unit, from anybody
+        defensive = auras(20, 2, { show = false, grow = "left" }),  -- the unit's big defensives
+        arrows = part(7, { form = arrow, gap = 4 }),  -- beside the bar; which plates get them: `highlight`
+        loot = part(14),  -- the game's sign on the unit the player would interact with (a bag on loot)
+        threatValue = part(9, { show = false }), threatPercent = part(9, { show = false }),
     } }
 end
 
@@ -46,12 +63,26 @@ ns.Config:Register("nameplates", {
     threat = true, threatStyle = "edge", threatRole = "auto", threatSafe = true,
     healthText = "percent",  -- percent | value | both
     classColor = true, mouseover = true,
-    -- Still in test, off at first: the player's debuffs, a click area of BoroUI's own, Blizzard's widgets.
-    auras = false, hitArea = false, widgets = false,
-    boro = design(120, 13, { 11, 11, 8, 11, 9, 11 }),
-    bar = design(110, 10, { 11, 10, 8, 13, 9, 8 }),
-    blade = design(120, 7, { 12, 9, 9, 24, 9, 3 }),
-    slant = design(130, 4, { 12, 8, 8, 24, 9, 3 }),
+    texture = "glas",            -- the bars' picture: a key of Look:BarChoices
+    textEdge = "outlineshadow",  -- how texts stand off the world: a key of Look.OUTLINE_LIST
+    animate = true,              -- health glides, a new plate fades in
+    -- What marks a plate, per state: a gold (target) or light edge or line, a soft light behind the
+    -- bar, a lighter name or a gold number, arrows beside the bar. The switches above turn a state off.
+    highlight = {
+        target = { edge = true, edgeSize = 1, glow = true, glowAlpha = 0.5, text = true, arrows = true },
+        mouse = { edge = true, edgeSize = 1, glow = true, glowAlpha = 0.45, text = true, arrows = false },
+        focus = { edge = true, edgeSize = 1, glow = false, glowAlpha = 0.4, text = false, arrows = false },
+    },
+    -- The name of a unit that shows no bar. font: body | caps | display; color: class | reaction | white.
+    friendly = { font = "body", size = 12, color = "class", edge = "outlineshadow", y = 0, guild = false },
+    auras = true,  -- the player's debuffs on the plate (the other aura groups: their part's `show`)
+    -- Still in test, off at first: a click area of BoroUI's own, and two of Blizzard's extras made
+    -- visible again: its widgets and its own soft target icon.
+    hitArea = false, widgets = false, softIcon = false,
+    boro = design(120, 13, { 11, 11, 8, 11, 9, 11 }, "triangle"),
+    bar = design(110, 10, { 11, 10, 8, 13, 9, 8 }, "triangle"),
+    blade = design(120, 7, { 12, 9, 9, 24, 9, 3 }, "chevron"),
+    slant = design(130, 4, { 12, 8, 8, 24, 9, 3 }, "chevron"),
 })
 
 local function cfg() return ns.Config:Get("nameplates") end
@@ -106,6 +137,7 @@ local function reset(f)
     f:Hide()
     f:ClearAllPoints()
     f.unit, f.plate = nil, nil
+    f.fade:Stop()
     M.CastHide(f)
     M.HoverDrop(f)
     M.AurasDrop(f)
@@ -207,6 +239,7 @@ local function attach(unit)
     M.Listen(f, unit)
     M.Update(f)
     f:Show()
+    M.FadeIn(f)
     M.AurasBind(f, unit)
     if not veil(f, plate) then ns.Scheduler:After(0, M.Veil, unit) end
 end
@@ -256,7 +289,8 @@ function M:Apply()
     ns.Events:Register("NAME_PLATE_UNIT_REMOVED", M, removed)
     M.ForgetRole()
     for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "RAID_TARGET_UPDATE", "PLAYER_REGEN_ENABLED",
-        "PLAYER_REGEN_DISABLED", "PLAYER_ROLES_ASSIGNED", "GROUP_ROSTER_UPDATE", "PLAYER_TALENT_UPDATE", "QUEST_LOG_UPDATE" }) do
+        "PLAYER_REGEN_DISABLED", "PLAYER_ROLES_ASSIGNED", "GROUP_ROSTER_UPDATE", "PLAYER_TALENT_UPDATE", "QUEST_LOG_UPDATE",
+        "PLAYER_SOFT_ENEMY_CHANGED", "PLAYER_SOFT_FRIEND_CHANGED", "PLAYER_SOFT_INTERACT_CHANGED" }) do
         ns.Events:Register(event, M, soon)
     end
     if cfg().mouseover then ns.Events:Register("UPDATE_MOUSEOVER_UNIT", M, M.Mouseover) end

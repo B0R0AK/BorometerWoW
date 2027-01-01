@@ -11,6 +11,7 @@ local plain = ns.IsPlain
 local EVENTS = { "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_CLASSIFICATION_CHANGED",
     "UNIT_FACTION", "UNIT_FLAGS", "UNIT_THREAT_LIST_UPDATE", "UNIT_THREAT_SITUATION_UPDATE", "UNIT_ABSORB_AMOUNT_CHANGED" }
 local HEALTH = { UNIT_HEALTH = true, UNIT_MAXHEALTH = true }
+local EASE = Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.ExponentialEaseOut
 local THREAT = { UNIT_THREAT_LIST_UPDATE = true, UNIT_THREAT_SITUATION_UPDATE = true }
 local CAST = {}
 for _, e in ipairs(M.CAST_EVENTS) do CAST[e] = true end
@@ -25,11 +26,12 @@ local function absorb(f)
 end
 
 -- Health is hidden from addons: bar and text get it unread, the game formats the numbers.
-local function health(f)
+-- glide: the bar moves to the new value (the game animates it) instead of jumping.
+local function health(f, glide)
     local u = f.unit
     local max, now = UnitHealthMax(u), UnitHealth(u)
     f.health:SetMinMaxValues(0, max)
-    f.health:SetValue(now)
+    if glide and EASE and M.Config().animate then f.health:SetValue(now, EASE) else f.health:SetValue(now) end
     f.absorb:SetMinMaxValues(0, max)
     local mode, short = M.Config().healthText, rawget(_G, "AbbreviateLargeNumbers")
     local to100 = CurveConstants and CurveConstants.ScaleTo100
@@ -124,6 +126,10 @@ local function stand(f, target)
         end
         M.PaintTarget(f, f.isTarget, f.isFocus, f.isDim)
     end
+    -- A name that stands alone: its colour and, for a player, the guild as a second line.
+    local player = alone and yes(UnitIsPlayer(u))
+    f.soloInk = alone and M.FriendInk(tone, player and classColor(u) or nil) or nil
+    M.PaintSub(f, player and M.Guild(u) or nil)
     M.PaintTone(f, tone)
 end
 
@@ -163,6 +169,14 @@ local function threat(f)
         local status = UnitThreatSituation("player", f.unit)
         if plain(status) then c = threatColor(status) end
     end
+    -- The numbers: percent and amount go to the texts unread; without an entry in the unit's threat list both are nil.
+    local p = M.Design().parts
+    if (p.threatValue.show or p.threatPercent.show) and not f.nameOnly and UnitDetailedThreatSituation then
+        local _, _, pct, _, value = UnitDetailedThreatSituation("player", f.unit)
+        local short = rawget(_G, "AbbreviateLargeNumbers")
+        if short and type(value) ~= "nil" then value = short(value) end
+        M.PaintThreatText(f, c, pct, value)
+    end
     if c == f.threatLast then return end
     f.threatLast = c
     M.PaintThreat(f, c)
@@ -188,6 +202,7 @@ function M.Glance(f)
     M.PaintTarget(f, target, yes(UnitIsUnit(u, "focus")), o.dim < 1 and not target and yes(UnitExists("target")))
     mark(f)
     quest(f)
+    M.Loot(f)
     threat(f)
 end
 
@@ -204,7 +219,7 @@ end
 
 local function handle(f, event)
     if HEALTH[event] then
-        if not f.nameOnly then health(f) end
+        if not f.nameOnly then health(f, true) end
     elseif event == "UNIT_ABSORB_AMOUNT_CHANGED" then absorb(f)
     elseif THREAT[event] then threat(f)
     elseif CAST[event] then M.CastUpdate(f)

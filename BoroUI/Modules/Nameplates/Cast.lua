@@ -23,7 +23,7 @@ function M.CastNew(f)
     c.bar:SetStatusBarTexture(Theme.bar)
     c.track = M.Block(c.bar, "BACKGROUND", 0)
     c.track:SetAllPoints(c.bar)
-    c.track:SetVertexColor(C.pitch[1], C.pitch[2], C.pitch[3], 0.85)
+    c.track:SetVertexColor(C.pitch[1], C.pitch[2], C.pitch[3], 0.62)
     c.icon = c:CreateTexture(nil, "ARTWORK")
     c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     c.top = CreateFrame("Frame", nil, c)  -- texts and the shield lie over the bar
@@ -53,6 +53,11 @@ function M.CastLayout(f, d, at)
     local mode = at.mode
     c.on, c.h, c.aim = p.show, math.max(2, p.height), p.target ~= false
     c:SetSize(d.width - at.inset, c.h)
+    local file = ns.Look:BarFile(f, M.Config().texture, c.h)  -- the same picture as the health bar
+    if file ~= c.barFile then
+        c.barFile = file
+        c.bar:SetStatusBarTexture(file)
+    end
     M.Place(f, c, p, "TOPLEFT", "BOTTOMLEFT", at.x, at.y)
     M.Font(c.name, at.caps and Theme.caps or Theme.bodyBold, p.size, C.text)
     M.Font(c.time, Theme.display, p.size + 1, C.gold)

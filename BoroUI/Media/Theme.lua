@@ -40,7 +40,7 @@ Theme.color = {
 }
 
 -- Nameplates (the small frames over units in the world). Reaction: how a unit stands to the player.
-Theme.reaction = { hostile = hex("c8463a"), neutral = hex("e0c050"), friendly = Theme.color.pos,
+Theme.reaction = { hostile = hex("d6402f"), neutral = hex("ecc644"), friendly = Theme.color.pos,
     player = Theme.color.info, tapped = Theme.color.catNormal }
 -- Threat: safe (a tank holds the unit), warn (about to change), danger (the wrong one has it).
 -- Both warnings are orange: red would not show on the red bar of a hostile unit.

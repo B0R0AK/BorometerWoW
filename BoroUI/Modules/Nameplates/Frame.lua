@@ -20,11 +20,9 @@ M.SLANTED = { blade = true, slant = true }  -- BoroStyle: no box, slanted lines
 M.WORD = { blade = true, slant = true, bar = true }  -- designs without a sign of its own for "Elite"
 
 local function ink(fs, c) fs:SetTextColor(c[1], c[2], c[3], 1) end
--- Texts stand over the game world: numbers and capitals get an outline, plain text a dark shadow.
-local function font(fs, file, size, c)
-    local outlined = file ~= Theme.bodyBold
-    fs:SetFont(file, math.max(6, size), Theme:Flags(outlined and "OUTLINE" or ""))
-    Theme:ApplyShadow(fs, outlined and 1 or 2, 0.9)
+-- Texts stand over the game world: the setting `textEdge` gives them a shadow, an outline or both.
+local function font(fs, file, size, c, edge)
+    Theme:ApplyOutline(fs, file, math.max(6, size), edge or M.Config().textEdge)
     ink(fs, c)
 end
 -- Puts a part at its place in the design, moved by its own x and y; a part with a `point` stands there.
@@ -48,12 +46,27 @@ local function around(t, f, out)
     t:SetPoint("TOPLEFT", f, "TOPLEFT", -out, out)
     t:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", out, -out)
 end
-M.Place, M.Font, M.Block, M.Tint, M.Around, M.Ink = place, font, block, tint, around, ink
+-- A soft-edged block (the picture of BoroUI's drop shadow): a shadow in black, a light in a colour.
+local SLICE = Enum.UITextureSliceMode and Enum.UITextureSliceMode.Stretched or 0
+local function soft(f, sub)
+    local t, m = f:CreateTexture(nil, "BACKGROUND", nil, sub), Theme.shadow.margin
+    t:SetTexture(Theme.shadow.file)
+    t:SetTextureSliceMargins(m, m, m, m)
+    t:SetTextureSliceMode(SLICE)
+    return t
+end
+M.Place, M.Font, M.Block, M.Tint, M.Around, M.Ink, M.Soft = place, font, block, tint, around, ink, soft
 
 function M.New(parent)
     local f = CreateFrame("Frame", nil, parent)
     f:Hide()
-    f.halo = block(f, "BACKGROUND", -3)  -- a soft light around the target (design "Leiste")
+    f.shade = soft(f, -4)  -- a soft dark shadow under the bar: it lifts the plate off the world
+    f.shade:SetVertexColor(0, 0, 0, 0.45)
+    f.shade:SetPoint("TOPLEFT", f, "TOPLEFT", -4, 2)
+    f.shade:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 4, -5)
+    f.halo = soft(f, -3)   -- a soft light behind the bar of a marked plate
+    f.halo:SetBlendMode("ADD")
+    around(f.halo, f, 8)
     f.glow = block(f, "BACKGROUND", -2)  -- threat as an edge
     f.rim = block(f, "BACKGROUND", -1)   -- the fine edge; gold on the target
     f.health = CreateFrame("StatusBar", nil, f)
@@ -61,7 +74,7 @@ function M.New(parent)
     f.health:SetAllPoints(f)
     f.track = block(f.health, "BACKGROUND", 0)
     f.track:SetAllPoints(f.health)
-    tint(f.track, C.pitch, 0.85)
+    tint(f.track, C.pitch, 0.62)  -- the empty part of the bar lets the world shine through a little
     -- The absorb shield begins where the health ends; what runs past the bar's end is cut off.
     f.clip = CreateFrame("Frame", nil, f)
     f.clip:SetAllPoints(f)
@@ -87,7 +100,7 @@ function M.New(parent)
     f.box = block(f.over, "BACKGROUND", 1)   -- the level's box (design "Leiste") and its edge
     tint(f.box, C.pitch, 0.9)
     f.boxRim = block(f.over, "BACKGROUND", 0)
-    for _, key in ipairs({ "name", "level", "percent", "kind", "quest" }) do
+    for _, key in ipairs({ "name", "level", "percent", "kind", "quest", "sub", "threatValue", "threatPercent" }) do
         local fs = f.over:CreateFontString(nil, "OVERLAY")
         fs:SetFont(Theme.body, 11, "")
         fs:SetWordWrap(false)
@@ -103,13 +116,13 @@ function M.New(parent)
     f.focus = block(f.over, "OVERLAY", 1)    -- the focus sign: a small light diamond
     f.focus:SetRotation(math.rad(45))
     tint(f.focus, Sign.focus)
-    f.arrows = {}
-    for i = 1, 2 do
-        local a = block(f.over, "OVERLAY", 1)
-        a:SetRotation(math.rad(45))
-        tint(a, C.gold)
-        f.arrows[i] = a
-    end
+    f.arrows = { f.over:CreateTexture(nil, "OVERLAY", nil, 1), f.over:CreateTexture(nil, "OVERLAY", nil, 1) }
+    f.loot = f.over:CreateTexture(nil, "OVERLAY")
+    -- A new plate fades in: an animation of the game, no script runs per frame.
+    f.fade = f:CreateAnimationGroup()
+    f.fadeStep = f.fade:CreateAnimation("Alpha")
+    f.fadeStep:SetFromAlpha(0)
+    f.fadeStep:SetDuration(0.15)
     f.under = Theme:SlantLine(f, 2, C.gold, "ARTWORK")
     f.kit = Slant.Kit(f)
     f.kindW = 0
@@ -144,7 +157,15 @@ function M.Layout(f)
     f.boxed = not f.slant
     f.fitted, f.kindW = nil, 0
     f:SetSize(d.width, d.height)
+    f.isHover = false
     for _, t in ipairs({ f.halo, f.glow, f.rim, f.band, f.box, f.boxRim, f.under, f.arrows[1], f.arrows[2] }) do t:Hide() end
+    -- The bars' picture; a thin bar takes the quiet copy of BoroUI's own (Look:BarFile).
+    local file = ns.Look:BarFile(f, o.texture, d.height)
+    if file ~= f.barFile then
+        f.barFile = file
+        f.health:SetStatusBarTexture(file)
+    end
+    f.sheen = not ns.Look.HasDepth(o.texture)  -- a flat bar gets its light from the band on top
     if not f.slant then
         Slant.Undo(f.kit)
         f.cutH = nil
@@ -152,15 +173,8 @@ function M.Layout(f)
     f.at = M.DESIGN_LAYOUT[o.design](f, d, o)
     f.mark:SetSize(p.mark.size, p.mark.size)
     f.focus:SetSize(p.focus.size, p.focus.size)
-    -- The text "!" keeps the sign's place (the designer moves it); it only shows when the game's picture is missing.
-    font(f.quest, Theme.display, p.quest.size, Sign.quest)
-    f.quest:SetText("!")
-    f.quest:SetAlpha(f.questArt and 0 or 1)
-    f.quest:Hide()
-    f.questIcon:SetSize(p.quest.size + 6, p.quest.size + 6)
-    f.questIcon:ClearAllPoints()
-    f.questIcon:SetPoint("CENTER", f.quest, "CENTER", 0, 0)
-    f.questIcon:Hide()
+    M.MarksLayout(f, d)
+    M.SignsLayout(f, d)
     f.execute:SetWidth(1)
     M.Fit(f, nil)
     if f.slant then M.Cut(f, d.height) end
@@ -208,11 +222,9 @@ local function nameAt(f)
     local p = d.parts
     f.name:ClearAllPoints()
     if f.nameOnly then
-        local free = p.name.point ~= nil  -- its x and y count from a corner of the bar, which is not there
-        f.name:SetPoint("BOTTOM", f, "BOTTOM", free and 0 or p.name.x or 0, free and 0 or p.name.y or 0)
-        f.name:SetWidth(math.max(d.width, M.Config().maxWidth) * 1.2)
-        f.name:SetJustifyH("CENTER")
+        M.FriendLook(f, d)
     else
+        font(f.name, at.nameFile, p.name.size, C.text)
         place(f, f.name, p.name, at.namePoint, at.nameTo, at.nameX + (at.inline and f.kindW or 0), at.nameY)
         -- With a place of its own the letters stand on the side of that place.
         local point = p.name.point or at.namePoint
@@ -220,7 +232,7 @@ local function nameAt(f)
     end
 end
 
--- nameOnly: a friendly or neutral unit shows its name alone, in the middle.
+-- nameOnly: a friendly or neutral unit shows its name alone, in the middle (its look: Friendly.lua).
 function M.SetMode(f, nameOnly)
     local d, at = M.Design(), f.at
     if not (d and at) then return end
@@ -228,8 +240,9 @@ function M.SetMode(f, nameOnly)
     f.nameOnly = nameOnly
     local bars = not nameOnly and p.health.show
     f.health:SetShown(bars)
+    f.shade:SetShown(bars)
     f.rim:SetShown(bars and f.boxed)
-    f.band:SetShown(bars and f.boxed)
+    f.band:SetShown(bars and f.boxed and f.sheen)
     f.clip:SetShown(bars and p.absorb.show)
     f.execute:SetShown(bars and p.execute.show)
     f.percent:SetShown(not nameOnly and p.percent.show)
@@ -239,8 +252,11 @@ function M.SetMode(f, nameOnly)
     f.kind:SetShown(not nameOnly and p.kind.show and f.design == "boro")
     f.name:SetShown(p.name.show)
     if nameOnly then
-        for _, t in ipairs({ f.glow, f.halo, f.under, f.arrows[1], f.arrows[2], f.focus, f.quest, f.questIcon, f.hover }) do t:Hide() end
+        for _, t in ipairs({ f.glow, f.halo, f.under, f.arrows[1], f.arrows[2], f.focus, f.quest, f.questIcon, f.hover,
+            f.threatValue, f.threatPercent }) do t:Hide() end
         M.CastHide(f)
+    else
+        f.sub:Hide()
     end
     nameAt(f)
     M.Fit(f, f.textW)
@@ -248,12 +264,13 @@ function M.SetMode(f, nameOnly)
     M.PaintTone(f, f.tone)
 end
 
--- The colour of the unit (hostile, neutral ...): the bar's, and the name's when it stands alone.
+-- The colour of the unit (hostile, neutral ...): the bar's, and the name's when it stands alone
+-- (soloInk: another colour for that name, set by Unit.lua). A marked plate can have a lighter name.
 function M.PaintTone(f, c)
     f.tone = c
     local bar = f.threatBar or c
     f.health:SetStatusBarColor(bar[1], bar[2], bar[3], 1)
-    ink(f.name, f.nameOnly and c or C.text)
+    ink(f.name, f.nameOnly and (f.soloInk or c) or f.lift and C.inkHi or C.text)
 end
 
 -- The width of the word "Elite" beside the name (design "Block"), with the gap after it.
@@ -300,36 +317,7 @@ local function zoom(f, target)
     f.zoom = o.scale * (target and o.targetScale or 1) * (f.kindScale or 1)
     f:SetScale(f.zoom)
 end
-
--- Marks the player's target (gold: it is the selection) and focus, and dims the plates that are neither.
-function M.PaintTarget(f, target, focus, dimmed)
-    local o, d = M.Config(), M.Design()
-    if not d then return end
-    f.isTarget, f.isFocus, f.isDim = target, focus, dimmed
-    local picked = target and o.target
-    local lit = picked or (focus and o.focus)
-    local c = picked and C.gold or C.ctlEdgeHi
-    local bars = not f.nameOnly and d.parts.health.show
-    local p = d.parts.percent
-    if f.slant then
-        -- The line of the design "Plakat" is thin: the target's is thicker.
-        local h = d.height + (picked and f.design == "slant" and 2 or 0)
-        if h ~= f.cutH then
-            f:SetHeight(h)
-            M.Cut(f, h)
-        end
-        f.under:SetShown(bars and lit)
-        tint(f.under, c)
-        font(f.percent, Theme.display, p.size * (picked and 1.25 or 1), picked and C.gold or C.text)
-    else
-        tint(f.rim, lit and c or C.pitch)
-        f.halo:SetShown(bars and picked and f.design == "bar")
-        for _, a in ipairs(f.arrows) do a:SetShown(bars and picked and f.design == "boro") end
-    end
-    f.focus:SetShown(bars and focus and o.focus and d.parts.focus.show)
-    zoom(f, target)
-    f:SetAlpha(dimmed and o.dim or 1)
-end
+M.Zoom = zoom
 
 -- Bosses larger, small units smaller: kind is "boss", "minor" or nil. Only from an answer Lua may read.
 function M.PaintSize(f, kind)
@@ -350,15 +338,10 @@ function M.PaintThreat(f, c)
     M.PaintTone(f, f.tone)
 end
 
--- The quest sign: this unit belongs to a quest of the player.
-function M.PaintQuest(f, on)
-    local d = M.Design()
-    local show = on and d ~= nil and d.parts.quest.show and not f.nameOnly
-    f.quest:SetShown(show)
-    f.questIcon:SetShown(show and f.questArt)
-end
-
--- The light under the pointer.
-function M.PaintHover(f, on)
-    f.hover:SetShown(on and not f.nameOnly and M.Config().mouseover)
+-- A plate that just got its unit fades in, up to the alpha it has (a dimmed one stays dimmed).
+function M.FadeIn(f)
+    local o = M.Config()
+    if not o.animate then return end
+    f.fadeStep:SetToAlpha(f.isDim and o.dim or 1)
+    f.fade:Play()
 end

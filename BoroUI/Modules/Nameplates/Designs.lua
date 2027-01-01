@@ -5,17 +5,21 @@ local _, ns = ...
 -- A layout returns `at`: where the name stands (namePoint on the bar's nameTo, nameX, nameY), `reserve`
 -- (px of the plate's width the name must leave free), `inline` (the word "Elite" stands before the
 -- name), `shiftX` (moves the plate so the whole picture is centred), `cast` (for Cast.lua), `auras`
--- (their place), `hit` (how far the click area reaches past the bar: left, top, right, bottom).
+-- (their place), `hit` (how far the click area reaches past the bar: left, top, right, bottom),
+-- `nameFile` (the name's font), `arrowY` (how far over the bar's middle the arrows stand) and
+-- `arrowOut` (what stands left and right of the bar, px: the arrows go past it).
 local M = ns.Nameplates
 local Theme = ns.Theme
 local C = Theme.color
-local place, font, tint, around = M.Place, M.Font, M.Tint, M.Around
+local place, font, around = M.Place, M.Font, M.Around
 local GAP, PAD = 3, 4
 local CAP = 0.86  -- height of a capital, as a share of the font size
 M.GAP, M.PAD = GAP, PAD
 
 -- Room for a number in the display font: `chars` digits of this size.
 local function digits(size, chars) return math.ceil(size * 0.5 * chars) end
+-- Room the arrows take beside the bar (0 when the part is off).
+local function arrowRoom(p) return p.arrows.show and (p.arrows.gap or 4) + p.arrows.size or 0 end
 
 -- "Block" (BoroUI): everything as wide as the bar. Level, kind and name in a line over it, the percent
 -- inside it at the right, the cast bar docked under it.
@@ -35,15 +39,11 @@ local function block(f, d)
     place(f, f.kind, p.kind, "BOTTOMLEFT", "TOPLEFT", levelRoom, GAP + 1)
     place(f, f.percent, p.percent, "RIGHT", "RIGHT", -GAP, 0)
     -- Raid mark and focus sign stand right of the bar, past the target's arrow: over it a long name would cover them.
-    place(f, f.mark, p.mark, "LEFT", "RIGHT", 12, 0)
-    place(f, f.focus, p.focus, "LEFT", "RIGHT", 12 + p.mark.size + PAD, 0)
-    place(f, f.quest, p.quest, "RIGHT", "LEFT", -(PAD + 8), 0)
-    for i, a in ipairs(f.arrows) do
-        a:SetSize(5, 5)
-        a:ClearAllPoints()
-        a:SetPoint("CENTER", f, i == 1 and "LEFT" or "RIGHT", i == 1 and -7 or 7, 0)
-    end
-    local at = { namePoint = "BOTTOMLEFT", nameTo = "TOPLEFT", nameX = levelRoom, nameY = GAP, reserve = levelRoom,
+    local arrow = arrowRoom(p)
+    place(f, f.mark, p.mark, "LEFT", "RIGHT", math.max(12, arrow + PAD), 0)
+    place(f, f.focus, p.focus, "LEFT", "RIGHT", math.max(12, arrow + PAD) + p.mark.size + PAD, 0)
+    place(f, f.quest, p.quest, "RIGHT", "LEFT", -math.max(PAD + 8, arrow + PAD), 0)
+    local at = { nameFile = Theme.bodyBold, namePoint = "BOTTOMLEFT", nameTo = "TOPLEFT", nameX = levelRoom, nameY = GAP, reserve = levelRoom,
         inline = true, shiftX = 0, cast = { mode = "inside", x = 0, y = -2, inset = 0 },
         auras = { "BOTTOMLEFT", "TOPLEFT", 0, GAP + p.name.size + PAD },
         hit = { 10, GAP + p.name.size, 10, h / 2 } }
@@ -57,8 +57,6 @@ local function bar(f, d)
     local p, h = d.parts, d.height
     around(f.rim, f, 1)
     around(f.glow, f, 3)
-    around(f.halo, f, 3)
-    tint(f.halo, C.gold, 0.35)
     f.band:ClearAllPoints()
     f.band:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
     f.band:SetPoint("BOTTOMRIGHT", f, "RIGHT", 0, 1)
@@ -74,8 +72,10 @@ local function bar(f, d)
     place(f, f.percent, p.percent, "LEFT", "RIGHT", PAD, 0)
     place(f, f.mark, p.mark, "BOTTOM", "TOP", 0, GAP + p.name.size + GAP)
     place(f, f.focus, p.focus, "BOTTOMRIGHT", "TOPRIGHT", 0, GAP + 2)
-    place(f, f.quest, p.quest, "RIGHT", "LEFT", -(PAD + side + PAD), 0)
-    local at = { namePoint = "BOTTOM", nameTo = "TOP", nameX = 0, nameY = GAP, reserve = 0, shiftX = 0,
+    local boxRoom = p.level.show and PAD + side or 0
+    local numberRoom = p.percent.show and PAD + digits(p.percent.size, 3) or 0
+    place(f, f.quest, p.quest, "RIGHT", "LEFT", -(PAD + side + PAD + arrowRoom(p)), 0)
+    local at = { arrowOut = { boxRoom, numberRoom }, nameFile = Theme.bodyBold, namePoint = "BOTTOM", nameTo = "TOP", nameX = 0, nameY = GAP, reserve = 0, shiftX = 0,
         cast = { mode = "sides", x = 0, y = -GAP, inset = 0, side = side },
         auras = { "BOTTOMLEFT", "TOPLEFT", 0, GAP + p.name.size + PAD },
         hit = { side + PAD + 6, GAP + p.name.size, digits(p.percent.size, 3) + PAD + 6, h / 2 } }
@@ -95,12 +95,12 @@ local function blade(f, d)
     place(f, f.percent, p.percent, "BOTTOMRIGHT", "BOTTOMLEFT", -(PAD + 2), -2)
     place(f, f.level, p.level, "BOTTOMRIGHT", "TOPRIGHT", 0, GAP + 1)
     place(f, f.mark, p.mark, "BOTTOM", "TOPLEFT", -(PAD + 2) - number / 2 + PAD, math.ceil(p.percent.size * CAP) - h + GAP)
-    place(f, f.focus, p.focus, "LEFT", "RIGHT", PAD + 2, GAP + 6)
-    place(f, f.quest, p.quest, "RIGHT", "LEFT", -(PAD + 2) - number - PAD - 4, GAP + 2)  -- left of the number, with air
+    place(f, f.focus, p.focus, "LEFT", "RIGHT", PAD + 2 + arrowRoom(p), GAP + 6)
+    place(f, f.quest, p.quest, "RIGHT", "LEFT", -(PAD + 2) - number - PAD - 4 - arrowRoom(p), GAP + 2)  -- left of the number, with air
     f.under:ClearAllPoints()
     f.under:SetPoint("TOPLEFT", f, "BOTTOMLEFT", -3, -1)
     f.under:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", -1, -1)
-    local at = { namePoint = "BOTTOMLEFT", nameTo = "TOPLEFT", nameX = PAD, nameY = GAP + 1, reserve = PAD + levelRoom,
+    local at = { arrowOut = { number, 0 }, nameFile = Theme.caps, namePoint = "BOTTOMLEFT", nameTo = "TOPLEFT", nameX = PAD, nameY = GAP + 1, reserve = PAD + levelRoom,
         shiftX = math.floor(number / 2), cast = { mode = "line", x = -2, y = -(GAP + 2), inset = 0, caps = true },
         auras = { "BOTTOMLEFT", "TOPLEFT", PAD, GAP + p.name.size + PAD + 1 },
         hit = { number + 6, math.max(p.name.size + GAP, p.percent.size - h), 10, 6 } }
@@ -129,7 +129,9 @@ local function poster(f, d, o)
     f.under:SetPoint("TOPLEFT", f, "BOTTOMLEFT", -3, -1)
     f.under:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", -1, -1)
     local high = math.max(p.percent.size * big, nameHigh + p.level.size + GAP)
-    local at = { namePoint = "BOTTOMLEFT", nameTo = "TOPLEFT", nameX = number, nameY = GAP + 2, reserve = number, shiftX = 0,
+    -- The arrows stand beside the block of number and texts, not beside the thin line.
+    local at = { nameFile = Theme.caps, arrowY = math.floor(GAP + high / 2), namePoint = "BOTTOMLEFT", nameTo = "TOPLEFT",
+        nameX = number, nameY = GAP + 2, reserve = number, shiftX = 0,
         cast = { mode = "line", x = -2, y = -(GAP + 2), inset = 0, caps = true },
         auras = { "BOTTOMLEFT", "TOPLEFT", number, math.ceil(high) + GAP + PAD + 2 },
         hit = { 6, math.ceil(high), 6, 6 } }

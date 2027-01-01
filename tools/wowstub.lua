@@ -411,6 +411,9 @@ auraButton.SetDurationBar = adopt("durationBar")
 auraButton.SetSpellName = adopt("spellName")
 auraButton.SetApplicationCount = adopt("count")
 auraButton.AddDispelTypeTexture = adopt("dispel")
+function auraButton:ClearDurationText() self.display.durationText = nil end
+function auraButton:ClearApplicationCount() self.display.count = nil end
+function auraButton:ClearDurationCooldown() self.display.cooldown = nil end
 function auraButton:SetSize(w, h) self.w, self.h = w, h end
 
 -- What the engine does when an aura is assigned while auras are secret.
@@ -3765,7 +3768,8 @@ end
 function S.plateApi()
     local names = { "UnitExists", "UnitIsUnit", "UnitName", "UnitEffectiveLevel", "UnitClassification", "UnitReaction",
         "UnitIsPlayer", "UnitThreatSituation", "UnitAffectingCombat", "UnitIsTapDenied", "GetRaidTargetIndex",
-        "UnitGroupRolesAssigned", "UnitClass", "UnitSpellTargetName" }
+        "UnitGroupRolesAssigned", "UnitClass", "UnitSpellTargetName", "UnitDetailedThreatSituation", "SetUnitCursorTexture",
+        "GetGuildInfo", "C_CVar" }
     local old = {}
     for _, n in ipairs(names) do old[n] = _G[n] end
     local questLog = C_QuestLog
@@ -3793,9 +3797,33 @@ function S.plateApi()
     function UnitIsUnit(a, b)
         assert(not issecretvalue(a) and not issecretvalue(b), "UnitIsUnit with a secret token")
         if S.plateWorld[b] == S.SECRET then return S.secret("same", "boolean") end
-        if b == "target" or b == "focus" or b == "mouseover" then return S.plateWorld[b] == a end
+        if b == "target" or b == "focus" or b == "mouseover" or b:find("^soft") then return S.plateWorld[b] == a end
         return a == b
     end
+    -- The player's threat on a unit: tanking, state, percent, raw percent, amount. threatPct and
+    -- threatValue of the unit answer; without threatPct the unit has no entry for the player.
+    function UnitDetailedThreatSituation(who, unit)
+        assert(who == "player", "threat of the player")
+        local pct = answer("threatPct", nil, "number")(unit)
+        if type(pct) == "nil" then return nil end
+        return false, answer("threat", nil, "number")(unit), pct, pct, answer("threatValue", 0, "number")(unit)
+    end
+    -- The game draws the cursor's picture for the unit into a texture; `cursor` of the unit is its name.
+    S.cursorCalls = 0
+    function SetUnitCursorTexture(texture, unit)
+        S.cursorCalls = S.cursorCalls + 1
+        local v = answer("cursor", nil, "string")(unit)
+        if v == nil then return false end
+        texture.cursor = v
+        return true
+    end
+    GetGuildInfo = answer("guild", nil, "string")
+    -- Blizzard's switches of the soft target signs; S.plateWorld.cvars[name] = false switches one off.
+    C_CVar = setmetatable({ GetCVarBool = function(name)
+        local set = S.plateWorld.cvars
+        if set and set[name] ~= nil then return set[name] end
+        return true
+    end }, { __index = old.C_CVar })
     -- The class of a player: its name and its key (the key of RAID_CLASS_COLORS).
     function UnitClass(unit)
         local u = of(unit)

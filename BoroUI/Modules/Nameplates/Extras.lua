@@ -1,6 +1,6 @@
 local _, ns = ...
 
--- The light on the nameplate (the small frame over a unit) under the pointer. The game says when the
+-- Which nameplate (the small frame over a unit) is under the pointer; Highlight.lua marks it. The game says when the
 -- pointer reaches a unit (UPDATE_MOUSEOVER_UNIT) but not when it leaves: while one plate is lit, a
 -- slow tick asks whether it still is the one. No plate lit, no tick.
 local M = ns.Nameplates
@@ -42,6 +42,7 @@ end
 -- A frame goes back to the pool.
 function M.HoverDrop(f)
     f.hover:Hide()
+    f.isHover = false
     if hot == f then hot = nil end
 end
 

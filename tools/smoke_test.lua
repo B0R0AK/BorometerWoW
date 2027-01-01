@@ -43688,7 +43688,7 @@ test("nameplates: design Block: all as wide as the bar, level and kind before th
         S.plate("nameplate1", { level = 62, kind = "elite", name = "Scarlet Commander" })
         local f, d = NP.byUnit.nameplate1, cfg.boro
         assert(f.w == d.width and f.h == d.height and d.height == 13 and not f.slant and f.design == "boro", "the bar's size")
-        assert(f.rim.shown and f.band.shown and not f.glow.shown and not f.under.shown and not f.box.shown, "edge and band, no slant, no box")
+        assert(f.rim.shown and not f.band.shown and not f.glow.shown and not f.under.shown and not f.box.shown, "edge, no slant, no box; the bar's picture has its own light, so no band")
         assert(count(f.health:GetStatusBarTexture().masks) == 0, "square ends")
         assert(f.name.text == "Scarlet Commander" and f.name.shown and f.level.text == "62" and f.kind.text == "ELITE", "name, level, kind")
         assert(sameColor(f.level.tc, Theme.difficulty.fair) and sameColor(f.kind.tc, Theme.difficulty.fair), "level and kind in the level's colour")
@@ -43743,7 +43743,7 @@ test("nameplates: design Leiste: level in a box at the left whose edge tells the
         S.plate("nameplate1", { level = 62, kind = "elite" })
         local f, d = NP.byUnit.nameplate1, cfg.bar
         assert(f.w == d.width and f.h == d.height and d.height == 10 and f.design == "bar" and not f.slant, "the bar")
-        assert(f.rim.shown and f.band.shown and f.box.shown and f.boxRim.shown and not f.kind.shown and not f.arrows[1].shown, "box, no word, no marks")
+        assert(f.rim.shown and not f.band.shown and f.box.shown and f.boxRim.shown and not f.kind.shown and not f.arrows[1].shown, "box, no word, no marks")
         assert(f.box.points[1][1] == "RIGHT" and f.box.points[1][3] == "LEFT" and f.box.points[1][4] == -NP.PAD, "the box left of the bar")
         assert(f.level.points[1][2] == f.box and f.level.text == "62", "the level in the box")
         assert(sameColor(f.boxRim.vcolor, Theme.plateSign.elite), "elite: a gold edge")
@@ -43763,10 +43763,10 @@ test("nameplates: design Leiste: level in a box at the left whose edge tells the
         assert(c.icon.points[1][1] == "RIGHT" and c.icon.points[1][3] == "LEFT" and c.icon.w == f.box.w, "the icon in the box's column")
         assert(c.time.points[1][1] == "LEFT" and c.time.points[1][3] == "RIGHT" and c.name.justify == "CENTER", "time right, name in the middle")
         S.casts.nameplate1 = nil
-        -- The target: a gold edge with a soft light, no marks.
+        -- The target: a gold edge with a soft light, and arrows as in every design.
         S.plateWorld.target = "nameplate1"
         NP.Sweep()
-        assert(sameColor(f.rim.vcolor, C.gold) and f.halo.shown and sameColor(f.halo.vcolor, C.gold) and not f.arrows[1].shown, "target")
+        assert(sameColor(f.rim.vcolor, C.gold) and f.halo.shown and sameColor(f.halo.vcolor, C.gold) and f.arrows[1].shown, "target")
         S.plateWorld.target = nil
         NP.Sweep()
         assert(not f.halo.shown and sameColor(f.rim.vcolor, C.pitch), "at rest")
@@ -44222,7 +44222,7 @@ test("nameplates page: switch, design with its own rows and defaults, picture, B
         end
         local keys = {}
         for _, sec in ipairs(f.sections) do keys[#keys + 1] = sec.key end
-        assert(table.concat(keys, ",") == "Design,Größe,Lebensbalken,Texte,Ziel,Zauberleiste,Bedrohung,Freundlich und neutral,Im Test", table.concat(keys, ","))
+        assert(table.concat(keys, ",") == "Design,Größe,Aussehen,Lebensbalken,Texte,Ziel,Hervorhebung,Zauberleiste,Bedrohung,Debuffs und Buffs,Freundlich und neutral,Im Test", table.concat(keys, ","))
         -- The switch works at once, without a reload.
         local applied, apply = 0, NP.Apply
         NP.Apply = function(...) applied = applied + 1 return apply(...) end
@@ -44582,7 +44582,7 @@ test("nameplate designer: sample states show target, cast, threat and elite, sto
     designer({ design = "boro" }, function(cfg, boxes, stage)
         local B, before = D.bench, ns.Copy(cfg)
         local function state(k) return named(B.states, "state", k) end
-        assert(#B.states == 9 and state("normal").active and not stage.cast.shown and not stage.glow.shown and stage.mark.shown, "at rest")
+        assert(#B.states == 10 and state("normal").active and not stage.cast.shown and not stage.glow.shown and stage.mark.shown, "at rest")
         local rest = stage.scale
         click(state("target"))
         assert(stage.isTarget and stage.arrows[1].shown and sameColor(stage.rim.vcolor, C.gold), "target")
@@ -44613,7 +44613,7 @@ test("nameplate designer: sample states show target, cast, threat and elite, sto
         click(state("elite"))
         assert(D.State() == "normal" and stage.name.text == "Scarlet Guard" and B.note.text == hint, "the same button again: at rest")
         for k, v in pairs(before) do if type(v) ~= "table" then assert(cfg[k] == v, k) end end
-        assert(#D.bench.rows == 12 and #D.bench.pills == 4 and D.bench.undo.alpha == 0.4, "nothing stored")
+        assert(#D.bench.rows == 19 and #D.bench.pills == 4 and D.bench.undo.alpha == 0.4, "nothing stored")
         for _, design in ipairs(NP.OWN) do
             cfg.design = design
             for _, el in ipairs(D.ELEMENTS) do
@@ -44678,9 +44678,9 @@ end)
 -- New parts (execute mark, health text, class colours, quest and focus sign, pointer, size by kind,
 -- shield and target of a cast, absorb shield) and the parts in test (debuffs, click area, widgets).
 local function tick(n) for _ = 1, n or 1 do ns.Scheduler._driver.scripts.OnUpdate(ns.Scheduler._driver, 0.11) end end
-local function containers()
+local function containers(holder)
     local n = 0
-    for _, fr in ipairs(S.frames) do if fr.kind == "AuraContainer" then n = n + 1 end end
+    for _, fr in ipairs(S.frames) do if fr.kind == "AuraContainer" and (holder == nil or fr.parent == holder) then n = n + 1 end end
     return n
 end
 
@@ -44936,7 +44936,7 @@ test("nameplates: stored places from before the redesign go back to the new desi
     assert(cfg.slant.parts.level.show == false and cfg.slant.parts.kind.show == false and cfg.slant.parts.name.show == true, "per design")
     assert(cfg.slant.parts.cast.icon == std.slant.parts.cast.icon, "the old BoroStyle's missing cast icon was a default, not a choice")
     assert(cfg.boro.parts.execute.show == false and cfg.boro.parts.quest.show == true and cfg.bar.parts.auras.max == 4, "new parts with their defaults")
-    assert(cfg.auras == false and cfg.hitArea == false and cfg.widgets == false, "the parts in test are off")
+    assert(cfg.auras == true and cfg.hitArea == false and cfg.widgets == false and cfg.softIcon == false, "the debuffs are on, the parts in test are off")
     -- Once only: what is moved afterwards stays.
     cfg.boro.parts.name.x, cfg.bar.width = 9, 150
     NP:Apply()
@@ -44947,13 +44947,15 @@ test("nameplates: stored places from before the redesign go back to the new desi
     restore()
 end)
 
-test("nameplates: parts in test are off at first: no aura container, no click area call, Blizzard's extras untouched", function()
-    plates({ design = "boro" }, function(cfg)
-        assert(not cfg.auras and not cfg.hitArea and not cfg.widgets, "off")
+test("nameplates: parts in test are off at first: no click area call, Blizzard's extras untouched; debuffs switched off: no aura container", function()
+    assert(ns.Config:Defaults("nameplates").auras == true, "the player's debuffs left the test: on in a new profile")
+    plates({ design = "boro", auras = false }, function(cfg)
+        assert(not cfg.hitArea and not cfg.widgets and not cfg.softIcon, "off")
         local before = containers()
         local p = S.plate("nameplate1")
         local f = NP.byUnit.nameplate1
-        assert(containers() == before and f.auras == nil, "no container")
+        -- A pooled frame may bring a resting container along from an earlier plate; none is built, none shows.
+        assert(containers() == before and not (f.auras and (f.auras.shown or f.auras.bound)), "no container built, none bound")
         assert(p.hitCalls == 0 and p.hitPoints[1] == "blizzard" and NP.HitOf(p) == nil, "the click area stays Blizzard's")
         assert(p.UnitFrame.WidgetContainer.ignoreAlpha == nil and p.UnitFrame.SoftTargetFrame.ignoreAlpha == nil, "extras untouched")
         ns.Events:Flush()
@@ -44966,12 +44968,13 @@ end)
 test("nameplates in test: your debuffs: Blizzard's container bound to the plate's unit, one per pooled frame, rests in the pool", function()
     NP._AurasReset()
     plates({ design = "boro", auras = true }, function(cfg)
-        local before = containers()
         S.plate("nameplate1")
         local f = NP.byUnit.nameplate1
         local h = f.auras
         local c = h.container
-        assert(containers() == before + 1 and c.unit == "nameplate1" and c.enabled == true and h.shown, "bound")
+        local before = containers() - 1
+        -- A pooled frame may carry its container from an earlier plate: one per frame, whoever built it.
+        assert(containers(h) == 1 and c.unit == "nameplate1" and c.enabled == true and h.shown, "bound")
         local g = c.groups.mine
         assert(g.filter == "HARMFUL|PLAYER" and g.options.maxFrameCount == cfg.boro.parts.auras.max, "the player's debuffs, a few")
         assert(g.options.layout.elementWidth == cfg.boro.parts.auras.size, "their size")
@@ -44993,7 +44996,7 @@ test("nameplates in test: your debuffs: Blizzard's container bound to the plate'
         S.unplate("nameplate1")
         assert(c.enabled == false and not h.shown, "rests in the pool")
         S.plate("nameplate2")
-        assert(NP.byUnit.nameplate2 == f and containers() == before + 1 and c.unit == "nameplate2" and c.enabled == true, "used again")
+        assert(NP.byUnit.nameplate2 == f and containers() == before + 1 and containers(h) == 1 and c.unit == "nameplate2" and c.enabled == true, "used again")
         -- Size and number follow the settings; the part's own switch hides it.
         cfg.boro.parts.auras.size, cfg.boro.parts.auras.max = 20, 6
         NP:Apply()
@@ -45017,19 +45020,22 @@ test("nameplates in test: a failed bind of the debuffs switches only that part o
         -- In a fight the game refuses the bind (here: an error; in the client it may be a blocked action).
         S.inCombat = true
         local make = CreateFrame
+        local function refuse(fr)
+            refused[fr] = fr.SetUnit
+            fr.SetUnit = function() error("ADDON_ACTION_BLOCKED: SetUnit in combat") end
+        end
+        -- Containers new and old (a pooled frame brings its own along) refuse alike.
+        for _, fr in ipairs(S.frames) do if fr.kind == "AuraContainer" then refuse(fr) end end
         CreateFrame = function(kind, ...)
             local fr = make(kind, ...)
-            if kind == "AuraContainer" then
-                refused[fr] = fr.SetUnit
-                fr.SetUnit = function() error("ADDON_ACTION_BLOCKED: SetUnit in combat") end
-            end
+            if kind == "AuraContainer" then refuse(fr) end
             return fr
         end
         local p = S.plate("nameplate2")
         CreateFrame = make
         local f = NP.byUnit.nameplate2
         assert(f and f.shown and p.UnitFrame.alpha == 0 and issecretvalue(f.health.value), "the plate itself stands")
-        assert(NP.AurasBroken() and #lines == 1 and lines[1]:find(ns.L("Namensplaketten: Deine Debuffs ließen sich nicht an die Plakette binden und sind bis zum nächsten Neuladen aus."), 1, true),
+        assert(NP.AurasBroken() and #lines == 1 and lines[1]:find(ns.L("Namensplaketten: Die Auren ließen sich nicht an die Plakette binden und sind bis zum nächsten Neuladen aus."), 1, true),
             "said once: " .. tostring(lines[1]))
         assert(not f.auras.shown and not first.auras.shown and NP.byUnit.nameplate1 == first and good.UnitFrame.alpha == 0, "debuffs gone everywhere, plates stay")
         assert(#ns.Debug.errors == errors, "no error reaches the log of a plate")
@@ -45038,7 +45044,8 @@ test("nameplates in test: a failed bind of the debuffs switches only that part o
         S.plate("nameplate3")
         S.unplate("nameplate2")
         S.plate("nameplate2")
-        assert(containers() == n and #lines == 1 and NP.byUnit.nameplate3.auras == nil and NP.ActiveCount() == 3, "off for the session")
+        local third = NP.byUnit.nameplate3.auras
+        assert(containers() == n and #lines == 1 and (third == nil or not third.shown and not third.bound) and NP.ActiveCount() == 3, "off for the session")
         S.inCombat = false
         NP:Apply()
         assert(NP.ActiveCount() == 3 and not NP.byUnit.nameplate1.auras.shown, "also after the settings change")
@@ -45048,12 +45055,14 @@ test("nameplates in test: a failed bind of the debuffs switches only that part o
         NP:Apply()
         assert(NP.byUnit.nameplate1.auras.shown, "a new session")
         local bindUnit
+        local function block(fr)
+            refused[fr] = refused[fr] or fr.SetUnit
+            fr.SetUnit = function() S.fire("ADDON_ACTION_BLOCKED", "BoroUI", "SetUnit") bindUnit = true end
+        end
+        for _, fr in ipairs(S.frames) do if fr.kind == "AuraContainer" then block(fr) end end
         CreateFrame = function(kind, ...)
             local fr = make(kind, ...)
-            if kind == "AuraContainer" then
-                refused[fr] = fr.SetUnit
-                fr.SetUnit = function() S.fire("ADDON_ACTION_BLOCKED", "BoroUI", "SetUnit") bindUnit = true end
-            end
+            if kind == "AuraContainer" then block(fr) end
             return fr
         end
         S.plate("nameplate4")
@@ -45064,6 +45073,15 @@ test("nameplates in test: a failed bind of the debuffs switches only that part o
         for fr, fn in pairs(refused) do fr.SetUnit = fn end
         ns.Debug.Print = print0
         NP._AurasReset()
+    end)
+end)
+
+test("nameplates: your debuffs are on in a new profile, without a switch set", function()
+    NP._AurasReset()
+    plates({ design = "boro" }, function(cfg)
+        assert(cfg.auras == true, "on without a switch set")
+        S.plate("nameplate1")
+        assert(NP.byUnit.nameplate1.auras.shown and not NP.AurasBroken(), "your debuffs stand by default")
     end)
 end)
 
@@ -45118,7 +45136,7 @@ test("nameplates in test: own click area: set only when the game allows it, arou
 end)
 
 test("nameplates in test: Blizzard's extras stay visible by ignoring the alpha of their parent; back to normal at the return", function()
-    plates({ design = "boro", widgets = true }, function()
+    plates({ design = "boro", widgets = true, softIcon = true }, function()
         local p = S.plate("nameplate1")
         local theirs = p.UnitFrame
         assert(theirs.alpha == 0 and theirs.WidgetContainer.ignoreAlpha == true and theirs.SoftTargetFrame.ignoreAlpha == true, "visible again")
@@ -45196,12 +45214,12 @@ test("nameplates: forty plates in a fight with every part on, in every design: n
 end)
 
 test("nameplate designer: knows the four designs and the new parts: fixed ones are not dragged, invented debuffs, execute percent", function()
-    designer({ design = "bar" }, function(cfg, boxes, stage, real)
+    designer({ design = "bar", auras = false }, function(cfg, boxes, stage, real)
         local B, F = D.bench, D.Fields
         local keys, pills = {}, {}
         for _, r in ipairs(B.rows) do keys[#keys + 1] = r.key end
         for _, b in ipairs(B.pills) do pills[#pills + 1] = b.key end
-        assert(table.concat(keys, ",") == "health,name,level,percent,kind,mark,cast,quest,focus,execute,absorb,auras", table.concat(keys, ","))
+        assert(table.concat(keys, ",") == "health,name,level,percent,kind,mark,cast,quest,focus,execute,absorb,arrows,loot,threatValue,threatPercent,auras,buffs,cc,defensive", table.concat(keys, ","))
         assert(table.concat(pills, ",") == "boro,bar,blade,slant", table.concat(pills, ","))
         for _, key in ipairs(keys) do assert(boxes[key], key .. ": a box on the stage") end
         -- Leiste shows the kind as the edge of the level's box: no part of its own, as in Klinge and Plakat.
@@ -45231,8 +45249,8 @@ test("nameplate designer: knows the four designs and the new parts: fixed ones a
         -- Your debuffs: invented icons on the stage, moved like any part; the real ones need the switch.
         D.Pick("auras")
         local demo = stage.auras
-        assert(demo and demo.shown and demo.container == nil and #demo.cells == 3 and boxes.auras.shown, "invented icons, no container")
-        assert(B.note.text == ns.L("„Deine Debuffs“ (im Test) ist auf der Seite „Namensplaketten“ aus."), "says that the switch is off")
+        assert(demo and demo.shown and demo.container == nil and #demo.cells == 4 and boxes.auras.shown, "invented icons, no container")
+        assert(B.note.text == ns.L("„Deine Debuffs an der Plakette“ ist auf der Seite „Namensplaketten“ aus."), "says that the switch is off")
         assert(D.Nudge(4, 2) and cfg.bar.parts.auras.x == 4 and demo.points[1][4] == stage.at.auras[3] + 4, "moved")
         F.size.auras.Commit(22)
         F.auraMax.Commit(2)
@@ -45301,6 +45319,603 @@ test("nameplates: /boro perf books the plates as an area of their own: world eve
         Perf.Report()
         ns.Debug.Print = print0
         assert(table.concat(out, "\n"):find("  Nameplates ", 1, true), "the report names the area")
+    end)
+end)
+
+-- Highlight, signs, threat numbers, aura groups, friendly names, look ---------------------------------
+test("nameplates: highlight: target, pointer and focus each have their own means, in all four designs", function()
+    for _, design in ipairs(NP.OWN) do
+        plates({ design = design }, function(cfg)
+            local h = cfg.highlight
+            assert(h.target.arrows and h.mouse.edge and h.mouse.glow and h.mouse.text and not h.mouse.arrows and not h.focus.glow, "the defaults")
+            S.plate("nameplate1")
+            S.plate("nameplate2")
+            S.plate("nameplate3")
+            local a, b, c = NP.byUnit.nameplate1, NP.byUnit.nameplate2, NP.byUnit.nameplate3
+            local function edge(f) return f.slant and f.under or f.rim end
+            local function lit(f, tone) return (not f.slant or f.under.shown) and sameColor(edge(f).vcolor, tone) end
+            assert(not a.halo.shown and not a.arrows[1].shown and not (a.slant and a.under.shown), design .. ": at rest")
+            S.plateWorld.target, S.plateWorld.focus, S.plateWorld.mouseover = "nameplate1", "nameplate2", "nameplate3"
+            S.fire("PLAYER_TARGET_CHANGED")
+            S.fire("UPDATE_MOUSEOVER_UNIT")
+            S.runTimers(true)
+            -- Target: gold, with light and arrows. Gold is the target's alone.
+            assert(lit(a, C.gold) and a.halo.shown and sameColor(a.halo.vcolor, C.gold) and a.halo.vcolor[4] == h.target.glowAlpha, design .. ": target edge and light")
+            assert(a.arrows[1].shown and a.arrows[2].shown and sameColor(a.arrows[1].vcolor, C.gold), design .. ": target arrows")
+            -- Pointer: clearly seen, but neutral: light edge, light behind, lighter name, no arrows.
+            assert(lit(c, C.ctlEdgeHi) and c.halo.shown and sameColor(c.halo.vcolor, C.ctlEdgeHi) and c.hover.shown, design .. ": pointer edge and light")
+            assert(sameColor(c.name.tc, C.inkHi) and not c.arrows[1].shown, design .. ": pointer: lighter name, no arrows")
+            -- Focus: only the light edge.
+            assert(lit(b, C.ctlEdgeHi) and not b.halo.shown and not b.arrows[1].shown and not sameColor(b.name.tc, C.inkHi), design .. ": focus")
+            -- Every means can be switched, and the strength set.
+            h.target.arrows, h.target.glow, h.target.edgeSize = false, false, 3
+            h.mouse.arrows, h.mouse.text, h.mouse.glowAlpha = true, false, 0.8
+            NP:Apply()
+            S.fire("UPDATE_MOUSEOVER_UNIT")
+            S.runTimers(true)
+            a, c = NP.byUnit.nameplate1, NP.byUnit.nameplate3
+            assert(not a.arrows[1].shown and not a.halo.shown and lit(a, C.gold), design .. ": target without arrows and light")
+            if a.slant then assert(a.under.h == 4, design .. ": a thicker line") end
+            assert(c.arrows[1].shown and sameColor(c.arrows[1].vcolor, C.ctlEdgeHi) and c.arrows[1].vcolor[4] < 1, design .. ": pointer arrows, paler and not gold")
+            assert(c.halo.vcolor[4] == 0.8 and not sameColor(c.name.tc, C.inkHi), design .. ": stronger light, name as it was")
+            h.target.edge = false
+            NP:Apply()
+            S.runTimers(true)
+            a = NP.byUnit.nameplate1
+            assert(not lit(a, C.gold) or (a.slant and not a.under.shown), design .. ": no edge")
+            -- The pointer leaves: everything of it goes.
+            S.plateWorld.mouseover = nil
+            tick()
+            c = NP.byUnit.nameplate3
+            assert(not c.hover.shown and not c.halo.shown and not c.arrows[1].shown, design .. ": dark again")
+        end)
+    end
+end)
+
+test("nameplates: arrows are a part: form, size, gap and place; they lean in the slanted designs; off hides them", function()
+    plates({ design = "boro" }, function(cfg)
+        local p = cfg.boro.parts.arrows
+        assert(p.show and p.form == "triangle" and p.gap == 4 and cfg.slant.parts.arrows.form == "chevron", "the defaults")
+        S.plate("nameplate1")
+        S.plateWorld.target = "nameplate1"
+        NP.Sweep()
+        local f = NP.byUnit.nameplate1
+        local l, r = f.arrows[1], f.arrows[2]
+        assert(l.texture:find("plate-arrow-triangle", 1, true) and l.w == p.size and l.shown, "the triangle")
+        assert(l.points[1][1] == "RIGHT" and l.points[1][3] == "LEFT" and l.points[1][4] == -4, "left of the bar")
+        assert(r.points[1][1] == "LEFT" and r.points[1][3] == "RIGHT" and r.points[1][4] == 4, "right of the bar")
+        assert(l.texCoord[1] == 0 and r.texCoord[1] == 1, "the right one is the mirror; upright in a square design")
+        p.form, p.size, p.gap, p.x, p.y = "double", 12, 10, 3, 2
+        NP:Apply()
+        NP.Sweep()
+        f = NP.byUnit.nameplate1
+        l, r = f.arrows[1], f.arrows[2]
+        assert(l.texture:find("plate-arrow-double", 1, true) and l.w == 12 and l.points[1][4] == -7 and r.points[1][4] == 7 and l.points[1][5] == 2, "form, size, gap, moved towards the bar")
+        p.show = false
+        NP:Apply()
+        NP.Sweep()
+        assert(not NP.byUnit.nameplate1.arrows[1].shown, "the part switched off")
+        cfg.design = "slant"
+        NP:Apply()
+        NP.Sweep()
+        f = NP.byUnit.nameplate1
+        assert(f.arrows[1].shown and f.arrows[1].texture:find("plate-arrow-chevron", 1, true), "Plakat: chevrons")
+        assert(f.arrows[1].texCoord[1] ~= f.arrows[1].texCoord[3], "leaning like the line")
+        for _, key in ipairs({ "triangle", "chevron", "double" }) do
+            local fh = io.open(root .. "/BoroUI/Media/plate-arrow-" .. key .. ".tga", "rb")
+            assert(fh, key .. ": the picture is in the addon")
+            fh:close()
+        end
+    end)
+end)
+
+test("nameplates: quest sign: the game's picture, a plain mark or off; its size follows", function()
+    plates({ design = "boro" }, function(cfg)
+        local p = cfg.boro.parts.quest
+        assert(p.style == "atlas", "the game's picture by default")
+        S.plate("nameplate1", { quest = true })
+        local f = NP.byUnit.nameplate1
+        assert(f.quest.shown and f.questIcon.shown and f.quest.alpha == 0, "the picture stands, the text only keeps the place")
+        p.style, p.size = "text", 16
+        NP:Apply()
+        f = NP.byUnit.nameplate1
+        assert(f.quest.shown and f.quest.text == "!" and f.quest.alpha == 1 and f.quest.font[2] == 16 and not f.questIcon.shown, "the plain mark")
+        p.style = "off"
+        NP:Apply()
+        f = NP.byUnit.nameplate1
+        assert(not f.quest.shown and not f.questIcon.shown, "off")
+    end)
+end)
+
+test("nameplates: loot sign: the game draws its cursor picture into BoroUI's texture, only from plain answers", function()
+    plates({ design = "boro" }, function(cfg)
+        local p = cfg.boro.parts.loot
+        assert(p.show and cfg.softIcon == false, "on; Blizzard's own frame stays invisible")
+        local theirs = S.plate("nameplate1", { cursor = "loot" })
+        S.plate("nameplate2", { cursor = "loot" })
+        local a, b = NP.byUnit.nameplate1, NP.byUnit.nameplate2
+        assert(not a.loot.shown and not b.loot.shown, "no soft target: nothing")
+        assert(ns.Events._frame.events.PLAYER_SOFT_INTERACT_CHANGED, "listens to the soft target")
+        S.plateWorld.softinteract = "nameplate1"
+        S.fire("PLAYER_SOFT_INTERACT_CHANGED")
+        S.runTimers(true)
+        assert(a.loot.shown and a.loot.cursor == "loot" and not b.loot.shown, "the sign at the unit to interact with")
+        assert(a.loot.parent ~= theirs.UnitFrame and theirs.UnitFrame.SoftTargetFrame.ignoreAlpha == nil and theirs.UnitFrame.SoftTargetFrame.points == nil, "Blizzard's frame is not touched")
+        assert(a.loot.w == p.size, "its size")
+        -- Blizzard's own switch for this kind of soft target is off: no sign.
+        S.plateWorld.cvars = { SoftTargetIconInteract = false }
+        NP.Sweep()
+        assert(not a.loot.shown, "Blizzard's switch counts")
+        S.plateWorld.cvars = nil
+        -- The game has no picture for the unit.
+        S.plateUnits.nameplate1.cursor = nil
+        NP.Sweep()
+        assert(not a.loot.shown, "no picture: hidden")
+        -- A hidden answer is never read.
+        S.plateUnits.nameplate1.cursor = "loot"
+        S.plateWorld.softinteract = S.SECRET
+        local errors = #ns.Debug.errors
+        NP.Sweep()
+        assert(not a.loot.shown and #ns.Debug.errors == errors, "secret: hidden, no error")
+        -- The part switched off: the game is not even asked.
+        S.plateWorld.softinteract = "nameplate1"
+        p.show = false
+        NP:Apply()
+        local calls = S.cursorCalls
+        NP.Sweep()
+        assert(not NP.byUnit.nameplate1.loot.shown and S.cursorCalls == calls, "off: no call")
+    end)
+end)
+
+test("nameplates: threat as a number and in percent: off at first, written by the game, never read", function()
+    plates({ design = "boro" }, function(cfg)
+        local p = cfg.boro.parts
+        assert(p.threatValue.show == false and p.threatPercent.show == false, "off in a new profile")
+        S.plate("nameplate1", { threat = 3, threatPct = 87, threatValue = 12400 })
+        local f = NP.byUnit.nameplate1
+        assert(not f.threatValue.shown and not f.threatPercent.shown, "off")
+        p.threatValue.show, p.threatPercent.show = true, true
+        NP:Apply()
+        f = NP.byUnit.nameplate1
+        assert(f.threatPercent.shown and f.threatPercent.text == "87%" and f.threatValue.shown and f.threatValue.text == "12400", "both")
+        assert(sameColor(f.threatPercent.tc, Theme.threat.danger), "in the threat's colour")
+        assert(f.threatValue.points[1][3] == "BOTTOMLEFT" and f.threatPercent.points[1][3] == "BOTTOMRIGHT", "under the plate")
+        -- Hidden values: handed to the text unread.
+        S.plateUnits.nameplate1.threatPct, S.plateUnits.nameplate1.threatValue, S.plateUnits.nameplate1.threat = S.SECRET, S.SECRET, S.SECRET
+        local errors = #ns.Debug.errors
+        S.fireUnit("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+        assert(#ns.Debug.errors == errors and f.threatPercent.shown and issecretvalue(f.threatPercent.formatted[2]), "secret: formatted by the game")
+        assert(f.threatValue.shown and sameColor(f.threatPercent.tc, C.text), "the number too; no colour from a hidden state")
+        -- Not on the unit's threat list: nothing to show.
+        S.plateUnits.nameplate1.threatPct = nil
+        S.fireUnit("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+        assert(not f.threatPercent.shown and not f.threatValue.shown, "no entry: hidden")
+        -- Only one of them; moved like any part.
+        S.plateUnits.nameplate1.threatPct, S.plateUnits.nameplate1.threatValue = 40, 900
+        p.threatValue.show, p.threatPercent.x, p.threatPercent.size = false, 5, 14
+        NP:Apply()
+        f = NP.byUnit.nameplate1
+        assert(f.threatPercent.shown and not f.threatValue.shown and f.threatPercent.points[1][4] == 5 and f.threatPercent.font[2] == 14, "one alone, moved and sized")
+        assert(f.scripts.OnUpdate == nil, "no polling")
+    end)
+end)
+
+test("nameplates: aura groups: debuffs, buffs, crowd control and defensives, each its own container and place", function()
+    NP._AurasReset()
+    AuraUtil = S.AuraUtil()
+    plates({ design = "boro" }, function(cfg)
+        local p = cfg.boro.parts
+        assert(p.auras.show and not p.buffs.show and not p.cc.show and not p.defensive.show, "only the debuffs at first")
+        local before = containers()
+        S.plate("nameplate1")
+        local f = NP.byUnit.nameplate1
+        assert(f.auras.container.groups.mine.filter == "HARMFUL|PLAYER" and not (f.buffs and f.buffs.bound) and not (f.cc and f.cc.bound), "debuffs alone")
+        local one = containers()
+        -- Buffs and crowd control on: one container each, bound to the unit, at their own places.
+        p.buffs.show, p.cc.show = true, true
+        NP:Apply()
+        f = NP.byUnit.nameplate1
+        local d, b, c = f.auras, f.buffs, f.cc
+        assert(b.container ~= d.container and c.container ~= d.container and b.container.unit == "nameplate1" and c.container.enabled, "own containers")
+        assert(containers(b) == 1 and containers(c) == 1 and containers() <= one + 2, "one per group")
+        assert(b.container.groups.mine.filter == "HELPFUL|IMPORTANT" and c.container.groups.mine.filter == "HARMFUL|CROWD_CONTROL", "their filter words")
+        assert(d.container.groups.mine.filter == "HARMFUL|PLAYER|!CROWD_CONTROL", "what has its own group is left out of the debuffs")
+        assert(d.points[1][1] == "BOTTOMLEFT" and b.points[1][1] == "BOTTOMRIGHT" and c.points[1][1] == "BOTTOM", "left, right, middle")
+        assert(c.points[1][5] > d.points[1][5], "crowd control one row higher")
+        assert(c.container.groups.mine.options.layout.elementWidth == p.cc.size and p.cc.size > p.auras.size, "larger icons")
+        for _, h in ipairs({ d, b, c }) do
+            for _, pt in ipairs(f.points) do assert(pt[2] ~= h and pt[2] ~= h.container, "nothing hangs on a container") end
+            assert(h.parent == f and h.points[1][2] == f, "hangs on BoroUI's frame")
+        end
+        -- Growth, rows, spacing, number.
+        assert(d.container.flowAnchor == "BOTTOMLEFT" and d.container.growth[1] == AnchorUtil.FlowDirection.Right, "debuffs grow right")
+        assert(b.container.flowAnchor == "BOTTOMRIGHT" and b.container.growth[1] == AnchorUtil.FlowDirection.Left, "buffs grow left")
+        p.auras.max, p.auras.rows, p.auras.gap, p.auras.size, p.auras.grow = 6, 2, 5, 20, "left"
+        NP:Apply()
+        f = NP.byUnit.nameplate1
+        d = f.auras
+        local g = d.container.groups.mine
+        assert(g.options.maxFrameCount == 6 and g.options.layout.elementSpacing == 5 and g.options.layout.elementWidth == 20, "number, gap, size")
+        assert(math.abs(d.container.maxLine - (3 * 25 + 0.5)) < 0.01 and d.container.growth[2] == AnchorUtil.FlowDirection.Up, "two rows of three, upwards")
+        assert(d.container.flowAnchor == "BOTTOMRIGHT" and d.points[1][1] == "BOTTOMRIGHT", "to the left from the right corner")
+        -- Moved and anchored like any part.
+        p.cc.x, p.cc.y = 7, 3
+        p.buffs.point = "TOPRIGHT"
+        NP:Apply()
+        f = NP.byUnit.nameplate1
+        assert(f.cc.points[1][4] == 7 and f.buffs.points[1][1] == "TOPRIGHT" and f.buffs.points[1][3] == "TOPRIGHT", "own place")
+        -- Time, stacks, sweep and form per group.
+        local btn = f.auras.container.groups.mine.buttons[1]
+        assert(btn.display.durationText and btn.display.count and not btn.display.cooldown and not (btn.boro.slab and btn.boro.slab.shown), "time and stacks, square in Block")
+        assert(btn.w == 20 and btn.h < btn.w, "a square icon is low")
+        p.auras.time, p.auras.count, p.auras.swipe, p.auras.form, p.auras.timeSize = false, false, true, "slant", 11
+        NP:Apply()
+        assert(not btn.display.durationText and not btn.display.count and btn.display.cooldown and btn.boro.cooldown.shown, "no texts, a sweep")
+        assert(btn.boro.slab.shown and btn.h == btn.w, "slanted by choice")
+        p.auras.time = true
+        NP:Apply()
+        assert(btn.display.durationText and btn.boro.time.font[2] == 11, "the time's own size")
+        S.assignSecretAura(btn)
+        assert(issecretvalue(btn.boro.time.text), "the game fills it; BoroUI reads nothing")
+        -- Order.
+        local SM = AuraContainerSortMethod
+        assert(g.options.sortMethod == SM.Expiration, "by time left")
+        p.auras.sort = "name"
+        NP:Apply()
+        assert(g.options.sortMethod == SM.Name, "by name")
+        -- A group switched off rests; name-only plates show none.
+        p.cc.show = false
+        NP:Apply()
+        f = NP.byUnit.nameplate1
+        assert(not f.cc.shown and f.cc.container.enabled == false, "off: rests")
+        assert(f.auras.container.groups.mine.filter == "HARMFUL|PLAYER", "and crowd control is back among the debuffs")
+        S.plateUnits.nameplate1.reaction = 5
+        S.fireUnit("UNIT_FACTION", "nameplate1")
+        assert(f.nameOnly and not f.auras.shown and not f.buffs.shown, "none under a name alone")
+        -- A fresh plate with no group on builds nothing.
+        p.auras.show, p.buffs.show = false, false
+        NP:Apply()
+        local n = containers()
+        for i = 2, 6 do S.plate("nameplate" .. i) end
+        assert(containers() == n, "no group on: no container")
+        assert(before <= n)
+    end)
+    AuraUtil = nil
+end)
+
+test("nameplates: aura filters: each choice gives the game's filter words; no exclusion where the client has none", function()
+    AuraUtil = S.AuraUtil()
+    plates({ design = "boro" }, function(cfg)
+        local d, p = cfg.boro, cfg.boro.parts
+        local function plans(key) return NP.AuraPlans(key, d) end
+        local function first(key) return plans(key)[1][1] end
+        for _, e in ipairs(NP.AURA_FILTERS.auras) do assert(ns.L(e[2]) ~= nil) end
+        p.auras.filter = "mine"
+        assert(first("auras") == "HARMFUL|PLAYER" and #plans("auras") == 1, "only mine")
+        p.auras.filter = "minecc"
+        local two = plans("auras")
+        assert(#two == 2 and two[1][1] == "HARMFUL|PLAYER" and two[2][1] == "HARMFUL|CROWD_CONTROL|!PLAYER", "mine, and crowd control of others: never twice")
+        p.auras.filter = "plate"
+        two = plans("auras")
+        assert(two[1][1] == "HARMFUL|INCLUDE_NAME_PLATE_ONLY" and two[1][2].nameplateShowAll == true, "what Blizzard shows for everybody")
+        assert(two[2][1] == "HARMFUL|PLAYER|INCLUDE_NAME_PLATE_ONLY" and two[2][2].nameplateShowPersonal == true and two[2][2].nameplateShowAll == false, "and the player's own of it, never twice")
+        p.auras.filter = "all"
+        assert(first("auras") == "HARMFUL|INCLUDE_NAME_PLATE_ONLY" and plans("auras")[1][2] == nil, "all")
+        p.buffs.filter = "important"
+        assert(first("buffs") == "HELPFUL|IMPORTANT", "important buffs")
+        p.buffs.filter = "purge"
+        two = plans("buffs")
+        assert(two[1][1] == "HELPFUL|RAID_PLAYER_DISPELLABLE" and two[2][1] == "HELPFUL|!RAID_PLAYER_DISPELLABLE" and two[2][2].isStealable == true, "what the player can dispel, or steal")
+        p.buffs.filter = "all"
+        assert(first("buffs") == "HELPFUL|INCLUDE_NAME_PLATE_ONLY", "all buffs")
+        assert(first("cc") == "HARMFUL|CROWD_CONTROL" and first("defensive") == "HELPFUL|BIG_DEFENSIVE", "the kinds with a group of their own")
+        -- A group of its own takes its kind out of the general one.
+        p.cc.show, p.defensive.show, p.auras.filter = true, true, "minecc"
+        assert(first("auras") == "HARMFUL|PLAYER|!CROWD_CONTROL" and #plans("auras") == 1, "crowd control has its own group")
+        assert(first("buffs") == "HELPFUL|INCLUDE_NAME_PLATE_ONLY|!BIG_DEFENSIVE", "defensives have their own group")
+        -- A client that knows no "not": the plain words stay, doubles are accepted; a second plan that
+        -- would only repeat the first is dropped.
+        local valid = AuraUtil.IsValidFilterString
+        AuraUtil.IsValidFilterString = function(s) return not s:find("!", 1, true) and valid(s) end
+        assert(first("auras") == "HARMFUL|PLAYER" and first("buffs") == "HELPFUL|INCLUDE_NAME_PLATE_ONLY", "without exclusion")
+        p.buffs.filter = "purge"
+        assert(#plans("buffs") == 1 and first("buffs") == "HELPFUL|RAID_PLAYER_DISPELLABLE", "no second plan that repeats the first")
+        -- A word the client does not know at all: the group falls back to its base filter at the bind.
+        AuraUtil.IsValidFilterString = function(s) return not s:find("CROWD_CONTROL", 1, true) end
+        assert(#plans("cc") == 0, "unknown word: no plan")
+        NP:Apply()
+        S.plate("nameplate1")
+        local f = NP.byUnit.nameplate1
+        assert(f.cc.container.groups.mine.filter == "HARMFUL" and not NP.AurasBroken(), "bound with the base filter, no failure")
+        AuraUtil.IsValidFilterString = valid
+    end)
+    AuraUtil = nil
+end)
+
+test("nameplates: aura icons: a forbidden button keeps the game's look; an error in one group never costs a plate", function()
+    NP._AurasReset()
+    plates({ design = "slant" }, function(cfg)
+        cfg.slant.parts.buffs.show = true
+        NP:Apply()
+        S.plate("nameplate1")
+        local f = NP.byUnit.nameplate1
+        local h = f.auras
+        local ok = h.container.groups.mine.buttons[1]
+        assert(ok.boro and ok.boro.slab.shown and ok.w == cfg.slant.parts.auras.size, "slanted as the design")
+        -- A button the game forbids: BoroUI must not call anything on it.
+        local touched = 0
+        local bad = setmetatable({}, { __index = function(_, k)
+            if k == "IsForbidden" then return function() return true end end
+            return function() touched = touched + 1 error("Attempt to access forbidden object from code tainted by an AddOn") end
+        end })
+        local errors = #ns.Debug.errors
+        NP._AuraStyle(bad, h)
+        assert(touched == 0 and rawget(bad, "boro") == nil and #ns.Debug.errors == errors, "skipped untouched")
+        -- Restyling with a forbidden button in the list goes on to the others.
+        table.insert(h.buttons, 1, bad)
+        cfg.slant.parts.auras.size = 26
+        NP:Apply()
+        assert(touched == 0 and ok.w == 26 and not NP.AurasBroken() and NP.byUnit.nameplate1.auras.shown, "the others are restyled, the part stays")
+        table.remove(h.buttons, 1)
+        -- A button that raises while it is styled (as seen in the game): caught, the auras go, the plate stays.
+        local lines, print0 = {}, ns.Debug.Print
+        ns.Debug.Print = function(...) lines[#lines + 1] = table.concat({ ... }, " ") end
+        local size = ok.SetSize
+        ok.SetSize = function() error("calling 'SetSize' on bad self") end
+        cfg.slant.parts.auras.size = 24
+        NP:Apply()
+        ok.SetSize = size
+        f = NP.byUnit.nameplate1
+        assert(NP.AurasBroken() and #lines == 1 and f.shown and not f.auras.shown and not f.buffs.shown, "said once, auras off, the plate stands")
+        assert(NP.ActiveCount() == 1 and f.health.shown, "the plate is whole")
+        ns.Debug.Print = print0
+        NP._AurasReset()
+    end)
+end)
+
+test("nameplates: forty plates with three aura groups in a fight: pooled containers, nothing new in the second wave", function()
+    NP._AurasReset()
+    plates({ design = "slant" }, function(cfg)
+        local p = cfg.slant.parts
+        p.buffs.show, p.cc.show, p.threatPercent.show = true, true, true
+        NP:Apply()
+        local errors = #ns.Debug.errors
+        S.inCombat = true
+        for i = 1, NP.MAX do S.plate("nameplate" .. i, { name = S.SECRET, threat = S.SECRET, threatPct = S.SECRET, threatValue = S.SECRET }) end
+        assert(NP.ActiveCount() == NP.MAX and #ns.Debug.errors == errors and not NP.AurasBroken(), "forty plates")
+        for i = 1, NP.MAX do
+            local f = NP.byUnit["nameplate" .. i]
+            assert(f.auras.container.unit == f.unit and f.buffs.container.unit == f.unit and f.cc.container.unit == f.unit, "three groups each")
+            assert(f.defensive == nil or not f.defensive.bound, "the fourth is off: nothing of it")
+            assert(f.scripts.OnUpdate == nil and f.auras.scripts.OnUpdate == nil, "no OnUpdate")
+        end
+        local frames, made = #S.frames, containers()
+        for i = 1, NP.MAX do S.unplate("nameplate" .. i) end
+        for i = 1, NP.MAX do S.plate("nameplate" .. i) end
+        assert(containers() == made and NP.ActiveCount() == NP.MAX and #ns.Debug.errors == errors, "the second wave builds no container")
+        assert(ns.Combat:Pending() == 0, "nothing waits for the fight's end")
+        assert(frames > 0)
+    end)
+end)
+
+test("nameplates: friendly names: font, size, colour, text edge and height of their own; a guild line only from plain text", function()
+    plates({ design = "boro" }, function(cfg)
+        local fr = cfg.friendly
+        assert(fr.font == "body" and fr.color == "class" and fr.guild == false and fr.y == 0, "the defaults")
+        local colors = RAID_CLASS_COLORS
+        RAID_CLASS_COLORS = { WARRIOR = { r = .78, g = .61, b = .43 } }
+        S.plate("nameplate1", { reaction = 5, player = true, class = "WARRIOR", guild = "Scarlet Crusade" })
+        S.plate("nameplate2", { reaction = 5 })
+        local a, b = NP.byUnit.nameplate1, NP.byUnit.nameplate2
+        assert(a.nameOnly and b.nameOnly and not a.health.shown, "names alone, no bar")
+        local mage = RAID_CLASS_COLORS.WARRIOR
+        assert(math.abs(a.name.tc[1] - mage.r) < 0.01 and math.abs(a.name.tc[3] - mage.b) < 0.01, "a player in the class colour")
+        assert(sameColor(b.name.tc, Theme.reaction.friendly), "a unit of the world in its reaction colour")
+        assert(a.name.font[2] == fr.size and not a.sub.shown, "own size, no guild line at first")
+        fr.font, fr.size, fr.color, fr.edge, fr.y, fr.guild = "caps", 16, "white", "thick", 6, true
+        NP:Apply()
+        a, b = NP.byUnit.nameplate1, NP.byUnit.nameplate2
+        assert(a.name.font[1] == Theme.caps and a.name.font[2] == 16 and a.name.font[3]:find("THICK", 1, true), "font, size, edge")
+        assert(sameColor(a.name.tc, C.inkHi) and sameColor(b.name.tc, C.inkHi) and a.name.points[1][5] == 6, "white, higher")
+        assert(a.sub.shown and a.sub.text == "<Scarlet Crusade>" and not b.sub.shown, "a player's guild; nothing for a unit of the world")
+        fr.color = "reaction"
+        NP:Apply()
+        assert(sameColor(NP.byUnit.nameplate1.name.tc, Theme.reaction.player), "reaction colour for players too")
+        -- A hidden guild name is not shown, and not read.
+        S.plateUnits.nameplate1.guild = S.SECRET
+        local errors = #ns.Debug.errors
+        S.fireUnit("UNIT_FACTION", "nameplate1")
+        assert(not NP.byUnit.nameplate1.sub.shown and #ns.Debug.errors == errors, "secret: no line, no error")
+        -- With a bar again the plate's own name look is back and the second line gone.
+        S.plateUnits.nameplate1.guild = "Scarlet Crusade"
+        S.plateUnits.nameplate1.reaction = 2
+        S.fireUnit("UNIT_FACTION", "nameplate1")
+        a = NP.byUnit.nameplate1
+        assert(not a.nameOnly and not a.sub.shown and a.name.font[2] == cfg.boro.parts.name.size, "an enemy: the design's name")
+        RAID_CLASS_COLORS = colors
+    end)
+end)
+
+test("nameplates: look: bar picture, text edge, soft shadow; health glides and plates fade in only with the switch", function()
+    plates({ design = "boro" }, function(cfg)
+        assert(cfg.texture == "glas" and cfg.textEdge == "outlineshadow" and cfg.animate == true, "the defaults")
+        S.plate("nameplate1")
+        local f = NP.byUnit.nameplate1
+        local glas = ns.Look:BarFile(f, "glas", cfg.boro.height)
+        assert(f.health.barTexture == glas and f.shade.shown and not f.band.shown, "a picture with its own light, a soft shadow under the bar")
+        assert(f.name.font[3]:find("OUTLINE", 1, true) and f.name.shadow and f.name.shadow[1] ~= 0, "outline and shadow on the texts")
+        assert(f.fade.playing and f.scripts.OnUpdate == nil, "fades in by the engine")
+        -- Health: at once when the plate comes, gliding on a change.
+        local calls, set = {}, f.health.SetValue
+        f.health.SetValue = function(self, v, how) calls[#calls + 1] = how or false return set(self, v, how) end
+        S.fireUnit("UNIT_HEALTH", "nameplate1")
+        assert(calls[#calls] == Enum.StatusBarInterpolation.ExponentialEaseOut and issecretvalue(f.health.value), "glides; the value stays unread")
+        cfg.animate, cfg.texture, cfg.textEdge = false, "flat", "none"
+        NP:Apply()
+        f = NP.byUnit.nameplate1
+        f.health.SetValue = function(self, v, how) calls[#calls + 1] = how or false return set(self, v, how) end
+        S.fireUnit("UNIT_HEALTH", "nameplate1")
+        assert(calls[#calls] == false, "no gliding with the switch off")
+        assert(f.health.barTexture == ns.Look:BarFile(f, "flat", cfg.boro.height) and f.band.shown, "flat: the band gives the light")
+        assert(not (f.name.font[3] or ""):find("OUTLINE", 1, true), "no edge on the texts")
+        f.health.SetValue = nil
+        S.unplate("nameplate1")
+        S.plate("nameplate1")
+        assert(not NP.byUnit.nameplate1.fade.playing, "no fade with the switch off")
+        -- The cast bar carries the same picture.
+        cfg.texture = "glas"
+        NP:Apply()
+        S.casts.nameplate1 = { kind = "cast", castBarID = 1 }
+        S.fireUnit("UNIT_SPELLCAST_START", "nameplate1")
+        f = NP.byUnit.nameplate1
+        assert(f.cast.shown and f.cast.bar.barTexture == ns.Look:BarFile(f, "glas", cfg.boro.parts.cast.height), "cast bar too")
+        S.casts.nameplate1 = nil
+    end)
+end)
+
+test("nameplates in test: Blizzard's widgets and its soft target icon have a switch each", function()
+    plates({ design = "boro", widgets = true }, function(cfg)
+        local p = S.plate("nameplate1")
+        assert(p.UnitFrame.WidgetContainer.ignoreAlpha == true and p.UnitFrame.SoftTargetFrame.ignoreAlpha == nil, "widgets alone")
+        S.unplate("nameplate1")
+        assert(p.UnitFrame.WidgetContainer.ignoreAlpha == false and p.UnitFrame.SoftTargetFrame.ignoreAlpha == nil, "given back, the other never touched")
+        cfg.widgets, cfg.softIcon = false, true
+        NP:Apply()
+        local q = S.plate("nameplate2")
+        assert(q.UnitFrame.WidgetContainer.ignoreAlpha == nil and q.UnitFrame.SoftTargetFrame.ignoreAlpha == true, "the soft target icon alone")
+        assert(q.UnitFrame.SoftTargetFrame.parent == q.UnitFrame and q.UnitFrame.SoftTargetFrame.points == nil, "not moved, not hung elsewhere")
+    end)
+end)
+
+test("nameplates page: highlight per state, aura groups with filters, friendly names, look", function()
+    plates({ design = "slant" }, function(cfg)
+        local L = ns.L
+        -- The two pickers are not settings; an earlier test may have left them anywhere.
+        ns.NameplatesPage._pick("light", "target")
+        ns.NameplatesPage._pick("group", "auras")
+        St:Open("nameplates")
+        local f = St.Page("nameplates")
+        f.Refresh()
+        local function cell(label)
+            for _, c in ipairs(f.cells) do if c.name == L(label) then return c end end
+            error("no row " .. label)
+        end
+        local function choose(label, key)
+            local ctl = cell(label).control
+            for _, it in ipairs(ctl.items) do if it.key == key or it.value == key then return it.scripts.OnClick(it) end end
+            error(label .. ": no choice " .. tostring(key))
+        end
+        -- Highlight: the rows write the picked state's means.
+        cell("Stärke des Scheins").control.Commit(0.7)
+        assert(math.abs(cfg.highlight.target.glowAlpha - 0.7) < 0.001 and cfg.highlight.mouse.glowAlpha == 0.45, "the target's first")
+        choose("Hervorhebung für", "mouse")
+        cell("Stärke von Rand oder Linie").control.Commit(3)
+        assert(cfg.highlight.mouse.edgeSize == 3 and cfg.highlight.target.edgeSize == 1, "then the pointer's")
+        cell("Größe der Pfeile").control.Commit(10)
+        assert(cfg.slant.parts.arrows.size == 10 and cfg.boro.parts.arrows.size ~= 10, "the arrows belong to the design")
+        -- Aura groups: the rows write the picked group.
+        cell("Größe der Symbole").control.Commit(25)
+        assert(cfg.slant.parts.auras.size == 25, "the debuffs first")
+        choose("Gruppe", "cc")
+        cell("Höchstzahl").control.Commit(3)
+        assert(cfg.slant.parts.cc.max == 3 and cfg.slant.parts.auras.max == 4, "then crowd control")
+        -- Friendly names and the look.
+        cell("Größe des Namens allein").control.Commit(15)
+        assert(cfg.friendly.size == 15, "friendly size")
+        for _, label in ipairs({ "Balkentextur", "Textrand", "Welche Debuffs", "Welche Buffs", "Gruppe", "Form der Symbole", "Reihenfolge",
+            "Art des Quest-Zeichens", "Farbe des Namens", "Schrift des Namens", "Hervorhebung für", "Form der Pfeile" }) do
+            assert(cell(label), label)
+        end
+        ns.NameplatesPage._pick("light", "target")
+        ns.NameplatesPage._pick("group", "auras")
+        BorometerSettings:Hide()
+    end)
+end)
+
+test("nameplate designer: highlight and friendly cards, arrows, loot, threat numbers and aura groups as parts", function()
+    designer({ design = "slant" }, function(cfg, boxes, stage, real)
+        local B, F = D.bench, D.Fields
+        local function state(k) return named(B.states, "state", k) end
+        for _, key in ipairs({ "arrows", "loot", "threatValue", "threatPercent", "buffs", "cc", "defensive" }) do assert(boxes[key], key) end
+        -- No part picked, state "Ziel": the card shows the target's means.
+        assert(not F.lightEdge.shown, "at rest: no highlight fields")
+        click(state("target"))
+        assert(F.lightEdge.shown and F.lightArrows.shown and not F.friendFont.shown and B.title.text == Theme.Upper(ns.L("Hervorhebung")), "the card of the state")
+        assert(stage.arrows[1].shown and stage.halo.shown and boxes.arrows.shown, "the stage shows the means")
+        click(F.lightArrows)
+        assert(cfg.highlight.target.arrows == false and not stage.arrows[1].shown, "arrows off for the target, at once")
+        D.Undo()
+        assert(cfg.highlight.target.arrows == true and stage.arrows[1].shown, "undo brings it back")
+        click(state("hover"))
+        F.lightGlowAlpha.Commit(0.9)
+        assert(cfg.highlight.mouse.glowAlpha == 0.9 and cfg.highlight.target.glowAlpha == 0.5 and stage.halo.shown and stage.hover.shown, "the pointer's own strength")
+        click(state("focus"))
+        click(F.lightGlow)
+        assert(cfg.highlight.focus.glow == true and stage.halo.shown, "the focus gets a light")
+        -- Arrows as a part: drawn while picked, form, gap, size; no anchor.
+        click(state("focus"))
+        D.Pick("arrows")
+        assert(stage.arrows[1].shown and boxes.arrows.shown and F.arrowForm.shown and F.arrowGap.shown and not F.point.shown and not F.lightEdge.shown, "picked")
+        F.arrowGap.Commit(9)
+        D.Step(1)
+        assert(cfg.slant.parts.arrows.gap == 9 and cfg.slant.parts.arrows.size == 8 and stage.arrows[1].w == 8, "gap and size")
+        assert(D.Nudge(0, 3) and cfg.slant.parts.arrows.y == 3, "moved")
+        -- State "Freundlich": the name alone, its fields, and the guild line.
+        D.Pick(nil)
+        click(state("friendly"))
+        assert(stage.nameOnly and not stage.health.shown and F.friendFont.shown and F.friendGuild.shown and not F.lightEdge.shown, "the friendly card")
+        F.friendSize.Commit(18)
+        click(F.friendGuild)
+        assert(cfg.friendly.size == 18 and cfg.friendly.guild == true and stage.name.font[2] == 18 and stage.sub.shown, "size and guild line on the stage")
+        D.Undo()
+        D.Undo()
+        assert(cfg.friendly.size == 12 and cfg.friendly.guild == false, "undo covers the card")
+        click(state("friendly"))
+        -- Quest state: sign and loot sign; the style is a field.
+        click(state("quest"))
+        assert(stage.quest.shown and stage.loot.shown and boxes.loot.shown, "quest and loot sign")
+        D.Pick("quest")
+        assert(F.questStyle.shown, "the sign's style")
+        D.Pick("loot")
+        D.Step(1)
+        assert(cfg.slant.parts.loot.size == 15 and stage.loot.w == 15 and D.Nudge(2, 0) and cfg.slant.parts.loot.x == 2, "loot: sized and moved")
+        click(state("quest"))
+        -- Threat state: sample numbers; the parts are off at first and stand faintly while picked.
+        click(state("threat"))
+        assert(not stage.threatPercent.shown, "off: not drawn")
+        D.Pick("threatPercent")
+        assert(stage.threatPercent.shown and stage.threatPercent.alpha == 0.4 and stage.threatPercent.text == "87%", "faint while picked")
+        click(F.show)
+        assert(cfg.slant.parts.threatPercent.show and stage.threatPercent.alpha == 1 and not stage.threatValue.shown, "on")
+        D.Pick("threatValue")
+        click(F.show)
+        assert(stage.threatValue.shown and stage.threatValue.text == "12.4K", "the number")
+        click(state("threat"))
+        -- Aura groups: sample icons in the group's form, own place, own fields.
+        D.Pick("cc")
+        local demo = stage.cc
+        assert(demo and demo.shown and demo.container == nil and demo.alpha == 0.4 and F.auraMax.shown and F.auraForm.shown and not F.auraFilter.shown, "crowd control: faint sample")
+        click(F.show)
+        assert(cfg.slant.parts.cc.show and demo.alpha == 1 and demo.cells[1].look.slab.shown and demo.cells[1].t.w == cfg.slant.parts.cc.size, "on, slanted in Plakat")
+        assert(demo.cells[2].t.shown and not demo.cells[3].t.shown, "two icons: its number")
+        assert(D.Nudge(5, 4) and cfg.slant.parts.cc.x == 5 and real().cc and real().cc.shown, "moved; bound in the game")
+        D.Pick("buffs")
+        assert(F.buffFilter.shown and not F.auraFilter.shown and stage.buffs.shown, "buffs have their own choice")
+        D.Pick("auras")
+        assert(F.auraFilter.shown and stage.auras.cells[1].look.slab.shown, "debuffs: slanted samples in a slanted design")
+        cfg.slant.parts.auras.form = "square"
+        D.Change()
+        assert(not stage.auras.cells[1].look.slab.shown, "square by choice")
+        for _, el in ipairs(D.ELEMENTS) do
+            D.Pick(el.key)
+            assert(B.flow.Layout() > -B.card.h, el.key .. " fits the card")
+        end
+        D.Pick(nil)
+        for _, s in ipairs({ "target", "friendly" }) do
+            click(state(s))
+            assert(B.flow.Layout() > -B.card.h, s .. ": the state card fits")
+            click(state(s))
+        end
     end)
 end)
 end
