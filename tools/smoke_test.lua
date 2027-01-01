@@ -43700,7 +43700,8 @@ test("nameplates: design Block: all as wide as the bar, level and kind before th
         local lv, kd, nm = f.level.points[1], f.kind.points[1], f.name.points[1]
         assert(lv[1] == "BOTTOMLEFT" and lv[3] == "TOPLEFT" and lv[4] == 0 and lv[5] == NP.GAP, "the level at the left edge")
         assert(kd[4] > 0 and nm[4] > kd[4] and nm[5] == NP.GAP, "kind, then name")
-        assert(f.mark.points[1][1] == "BOTTOMRIGHT" and f.mark.points[1][3] == "TOPRIGHT", "the raid marker at the right over the bar")
+        assert(f.mark.points[1][1] == "LEFT" and f.mark.points[1][3] == "RIGHT" and f.mark.points[1][4] > 7,
+            "the raid marker right of the bar, past the target's arrow: a long name cannot cover it")
         for _, case in ipairs({ { 40, "trivial" }, { 56, "easy" }, { 64, "hard" }, { 70, "impossible" } }) do
             S.plateUnits.nameplate1.level = case[1]
             S.fireUnit("UNIT_LEVEL", "nameplate1")

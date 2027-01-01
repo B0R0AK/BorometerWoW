@@ -43,7 +43,8 @@ Theme.color = {
 Theme.reaction = { hostile = hex("c8463a"), neutral = hex("e0c050"), friendly = Theme.color.pos,
     player = Theme.color.info, tapped = Theme.color.catNormal }
 -- Threat: safe (a tank holds the unit), warn (about to change), danger (the wrong one has it).
-Theme.threat = { safe = Theme.color.pos, warn = hex("f0962e"), danger = hex("ff4a3a") }
+-- Both warnings are orange: red would not show on the red bar of a hostile unit.
+Theme.threat = { safe = Theme.color.pos, warn = hex("ffc07a"), danger = hex("ff8a00") }
 -- Level of a unit against the player's: from "gives nothing" to "far too strong".
 Theme.difficulty = { trivial = hex("8a8a8a"), easy = hex("58b85c"), fair = hex("f2d23c"), hard = hex("f08a32"),
     impossible = hex("e8483c") }

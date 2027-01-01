@@ -34,8 +34,9 @@ local function block(f, d)
     place(f, f.level, p.level, "BOTTOMLEFT", "TOPLEFT", 0, GAP)
     place(f, f.kind, p.kind, "BOTTOMLEFT", "TOPLEFT", levelRoom, GAP + 1)
     place(f, f.percent, p.percent, "RIGHT", "RIGHT", -GAP, 0)
-    place(f, f.mark, p.mark, "BOTTOMRIGHT", "TOPRIGHT", 0, GAP)
-    place(f, f.focus, p.focus, "BOTTOMRIGHT", "TOPRIGHT", -(p.mark.size + PAD), GAP + 2)
+    -- Raid mark and focus sign stand right of the bar, past the target's arrow: over it a long name would cover them.
+    place(f, f.mark, p.mark, "LEFT", "RIGHT", 12, 0)
+    place(f, f.focus, p.focus, "LEFT", "RIGHT", 12 + p.mark.size + PAD, 0)
     place(f, f.quest, p.quest, "RIGHT", "LEFT", -(PAD + 8), 0)
     for i, a in ipairs(f.arrows) do
         a:SetSize(5, 5)
@@ -120,7 +121,8 @@ local function poster(f, d, o)
     -- The number ends at the text block: its digits are hidden from addons in a fight, so its width is unknown.
     place(f, f.percent, p.percent, "BOTTOMRIGHT", "TOPLEFT", number - PAD, GAP + 1)
     place(f, f.level, p.level, "BOTTOMLEFT", "TOPLEFT", number, GAP + 2 + nameHigh)
-    place(f, f.mark, p.mark, "BOTTOMRIGHT", "TOPRIGHT", 0, GAP + 2)
+    -- The raid mark stands at the height of the short level line: a long name cannot reach it there.
+    place(f, f.mark, p.mark, "BOTTOMRIGHT", "TOPRIGHT", 0, GAP + 2 + nameHigh)
     place(f, f.focus, p.focus, "LEFT", "RIGHT", PAD + 2, GAP + 6)
     place(f, f.quest, p.quest, "RIGHT", "TOPLEFT", -PAD, GAP + 1 + math.ceil(p.percent.size * CAP / 2))  -- left of the number
     f.under:ClearAllPoints()
