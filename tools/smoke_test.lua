@@ -46342,17 +46342,19 @@ test("nameplates: time left of auras: the fine format is a rule set for the game
     NP._AuraTimeReset()
 end)
 
-test("nameplates: a rim by the aura's kind per group: off for debuffs, on for buffs; the game colours and shows it", function()
+test("nameplates: a rim by the aura's kind per group: on for debuffs and buffs; the game colours and shows it", function()
     NP._AurasReset()
     plates({ design = "boro" }, function(cfg)
         local p = cfg.boro.parts
-        assert(p.auras.rim == false and p.buffs.rim == true and p.cc.rim == false and p.defensive.rim == false, "defaults")
+        assert(p.auras.rim == true and p.buffs.rim == true and p.cc.rim == false and p.defensive.rim == false, "defaults: as on the unit frames")
+        p.auras.rim = false
         p.buffs.show = true
         NP:Apply()
         S.plate("nameplate1")
         local f = NP.byUnit.nameplate1
         local a, b = f.auras.container.groups.mine.buttons[1], f.buffs.container.groups.mine.buttons[1]
-        assert(a.display.dispel == nil and NP.AuraLook(a).rim == nil, "debuffs: none, not even a texture")
+        local old = NP.AuraLook(a).rim  -- a button from the pool may carry the texture of an earlier rim
+        assert(a.display.dispel == nil and (old == nil or not old.shown), "debuffs switched off: nothing handed to the game, nothing shown")
         local rim, o = NP.AuraLook(b).rim, b.displayOptions.dispel
         assert(b.display.dispel == rim and rim.parent == b, "buffs: a texture of the button handed to the game")
         local E = Enum.CustomAuraButtonDispelTypeTextureStyle
@@ -46538,7 +46540,7 @@ test("nameplates page: time format, rim and spell lists per aura group; the list
         choose("Restzeit schreiben", "game")
         assert(p.auras.grow == "center" and p.auras.timeFormat == "game" and p.buffs.timeFormat == "fine", "the picked group's")
         click(cell("Rand nach Art der Aura").control)
-        assert(p.auras.rim == true, "rim on")
+        assert(p.auras.rim == false, "the switch writes the picked group: the debuffs' rim, on by default, goes off")
         -- The list fields: Enter stores IDs, names what it could not read, and shows the cleaned text.
         local lines, print0 = {}, ns.Debug.Print
         ns.Debug.Print = function(...) lines[#lines + 1] = table.concat({ ... }, " ") end

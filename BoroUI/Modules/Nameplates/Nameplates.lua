@@ -46,7 +46,7 @@ local function design(width, height, s, arrow, pip)
         execute = part(0, { show = false, at = 20 }),  -- a line in the health bar at this percent
         quest = part(13, { style = "atlas" }),  -- atlas: the game's picture | text: a plain "!"
         focus = part(7), absorb = part(0),
-        auras = auras(22, 4, { filter = "mine" }),  -- debuffs on the unit; also needs the switch `auras`
+        auras = auras(22, 4, { filter = "mine", rim = true }),  -- debuffs on the unit; also needs the switch `auras`
         buffs = auras(18, 3, { show = false, filter = "important", grow = "left", rim = true }),  -- the unit's own buffs
         cc = auras(28, 2, { show = false, grow = "center" }),  -- crowd control on the unit, from anybody
         defensive = auras(20, 2, { show = false, grow = "left" }),  -- the unit's big defensives
@@ -94,12 +94,23 @@ ns.Config:Register("nameplates", {
     slant = design(130, 4, { 12, 8, 8, 24, 9, 3 }, "chevron", { 5, 16 }),
 })
 
+-- The rim by the aura's kind was off for debuffs at first: on once, as on the unit frames.
+local function rimOnce(o)
+    if o.rimMark == 1 then return end
+    o.rimMark = 1
+    for _, key in ipairs(M.OWN) do
+        local p = type(o[key]) == "table" and type(o[key].parts) == "table" and o[key].parts
+        if p and type(p.auras) == "table" then p.auras.rim = true end
+    end
+end
+
 local function cfg() return ns.Config:Get("nameplates") end
 M.Config = cfg
 -- Settings stored before the designs were drawn anew (no `layout`, or an older one): sizes and places of
 -- the parts go back to the design's own, once. What is switched on or off stays.
 function M.Migrate()
     local o = cfg()
+    rimOnce(o)
     -- The target's light was switched off for profiles while it looked like a box: on again, once.
     if o.haloMark ~= 1 then
         o.haloMark = 1
@@ -121,6 +132,7 @@ function M.Migrate()
     end
     o.layout = M.LAYOUT
 end
+
 
 -- The settings of the chosen design; nil for Blizzard's own plates.
 function M.Design()
