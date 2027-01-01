@@ -156,7 +156,8 @@ end
 -- cases around them; h: height of the health bar. f.edgeOut: how thick a marked plate's edge is.
 function M.Cut(f, h)
     local kit, c = f.kit, f.cast
-    local k, px, e = SLANT_PX / h, Theme.PixelSize(f), f.edgeOut or 0
+    -- The case is 1 unit thick, not one pixel of the screen: a plate's scale is not settled while it appears.
+    local k, px, e = SLANT_PX / h, 1, f.edgeOut or 0
     kit.slope = k / Slant.LEAN
     local left, right = Slant.Ends(kit, "health", f.health, h, false)
     local fill = { left, Slant.Tip(kit, "tip", f.health, h, false) }

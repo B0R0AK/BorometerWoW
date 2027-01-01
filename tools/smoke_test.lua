@@ -45829,6 +45829,12 @@ test("nameplates: slanted designs: cast bar as wide as the health bar and in lin
         local x = -math.floor((4 + ch) * NP.SLANT_PX / d.height + 0.5)
         assert(c.points[1][4] == x and c.points[1][5] == -4 and x < 0, "right under the bar, moved left along the slant")
         assert(f.track.vcolor[4] == 0.9 and c.track.vcolor[4] == 0.9, "the empty part is dark, the world does not shine through")
+        -- The case is as thick whatever scale the plate has while it is built: a tiny scale once made it huge.
+        local scale0 = f.GetEffectiveScale
+        f.GetEffectiveScale = function() return 0.02 end
+        NP.Cut(f, d.height)
+        f.GetEffectiveScale = scale0
+        assert(f.case.points[1][5] == 1 and c.case.points[1][5] == 1, "one unit around the bars")
         -- An old profile: the 4 px line becomes the bar, the soft light goes off; a height of the player's own stays.
         cfg.caseMark, d.height, cfg.highlight.target.glow, cfg.highlight.mouse.glow = nil, 4, true, true
         NP:Apply()
