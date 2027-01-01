@@ -97,6 +97,9 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 - Lebenstext: Prozent, Zahl, beides oder aus.
 - Auren (Buffs und Debuffs) am Fenster, Symbole (Rolle, Anführer, Kampf), Porträt, Bedrohung (wenn du angegriffen wirst, färbt sich der Rand).
 - Färbung, wenn ein Debuff auf der Einheit liegt, den du entfernen kannst.
+- **Balken gleiten zum neuen Wert** (am Anfang an): Leben und Kraft laufen weich statt zu springen. Ein neues Ziel steht sofort richtig.
+- **Funke am Ende des Kraftbalkens** (nur bei dir, am Anfang an): ein helles Licht an der Füllkante, das mitwandert.
+- **Combopunkte** (Forever, Abschnitt Kraft beim Spieler): Segmente oder Punkte am Porträtring des Ziels (Design „Rund“), „Reihe am Spieler“ oder „Reihe am Ziel“. Am Ziel steht die Reihe unter dem Zielfenster, in jedem Design; die Auren rücken darunter.
 - Im Designer: Texte und Symbole verschieben, „Kopieren von …“ (Copy from) ein anderes Fenster.
 
 ![Die fünf Designs der Einheitenfenster](handbuch/bilder/einheiten-designs.png)
@@ -109,7 +112,7 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 - Manche Änderungen wirken erst nach dem Kampf.
 - Sind BoroUIs Fenster aus, stellst du Blizzards Fenster über den Knopf „Blizzards Fenster einstellen“ ein (Seite **Blizzard-Einheitenfenster**, Blizzard unit frames).
 
-<sub>**Für Claude:** `BoroUI/Modules/OwnFrames/` (`OwnFrames.lua`, Zeichner `Styles.lua` = Rund, `Slant.lua` und `SlantNumber.lua` = Plakat, `FrameCopy.lua` = `OF.DESIGNS`), Designer `BoroUI_Options/Modules/OwnFrames/`. Config `ownframes`: `style` (`flat`, `portrait`, `round`, `poster`), `posterForm` (`blade` = Plakat 1, `number` = Plakat 2), `frames[...]`, `allScale`, `auraShape`. Blizzards Fenster: Modul `UnitFrames`, Config `unitframes`.</sub>
+<sub>**Für Claude:** `BoroUI/Modules/OwnFrames/` (`OwnFrames.lua`, Zeichner `Styles.lua` = Rund, `Slant.lua` und `SlantNumber.lua` = Plakat, `FrameCopy.lua` = `OF.DESIGNS`), Combopunkte `ClassPower.lua`, Funke `PowerSpark.lua`, Designer `BoroUI_Options/Modules/OwnFrames/`. Config `ownframes`: `comboAt`, `smoothFill`, `powerSpark`, `style` (`flat`, `portrait`, `round`, `poster`), `posterForm` (`blade` = Plakat 1, `number` = Plakat 2), `frames[...]`, `allScale`, `auraShape`. Blizzards Fenster: Modul `UnitFrames`, Config `unitframes`.</sub>
 
 ### Gruppe und Raid
 
@@ -383,6 +386,7 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 - **Beutezeichen** (unter Texte): das Zeichen, das das Spiel an der Einheit zeigt, mit der du gerade etwas tun kannst, zum Beispiel ein Beutel an einem Gegner mit Beute. BoroUI zeichnet es selbst an seine Plakette. Es folgt Blizzards Einstellungen für weiche Ziele (Spielmenü → Optionen → Steuerung); sind sie dort aus, erscheint nichts.
 - **Ziel:** Ziel hervorheben, Ziel größer, andere Plaketten abdunkeln, Fokus hervorheben, Fokus-Zeichen (eine kleine helle Raute), unter der Maus hervorheben.
 - **Zauberleiste:** zeigen, Höhe, Schrift, Symbol, Schild-Zeichen für Zauber, die sich nicht unterbrechen lassen (sitzt am Symbol), Ziel des Zaubers nennen („Holy Fire » Mira“).
+- **Combopunkte an der Plakette des Ziels** (Abschnitt Ziel, am Anfang an): eine Reihe aus fünf Punkten, nur an deinem Ziel, für Schurken und für Druiden in Katzengestalt. In Klinge und Plakat sind es schräge Striche, in Block und Leiste kleine Kästen. Zaubert das Ziel, weicht die Reihe unter die Zauberleiste aus.
 - **Bedrohung:** wie bisher. Unter „Mehr“ neu: „Aggro-Wert als Zahl“ und „Aggro in Prozent“ (beide am Anfang aus). Sie stehen unter der Plakette; bei 100 % wendet sich der Gegner dir zu. Platz und Größe setzt du im Designer.
 - **Debuffs und Buffs:** siehe unten.
 - **Freundlich und neutral:** „nur als Name“ wie bisher. Neu für diese Namen: Schrift (Text, Großbuchstaben, Anzeige), Größe und Farbe (Klassenfarbe bei Spielern, Reaktionsfarbe oder Weiß). Unter „Mehr“: Textrand, Höhe über der Einheit und „Gilde als zweite Zeile“ (nur bei Spielern). Einen Lebensbalken haben diese Plaketten nicht.
@@ -405,9 +409,9 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 - **Blizzards eigenes Zeichen am weichen Ziel:** statt BoroUIs Beutezeichen bleibt Blizzards Zeichen sichtbar, an seinem Platz an Blizzards Plakette. (Früher hing es am Schalter für die Zusatzanzeigen; wer den an hatte, behält nur die Zusatzanzeigen.)
 
 **Der Designer:** Der Knopf „Designer …“ (Designer …) oben auf der Seite öffnet ein Fenster mit einer großen Beispiel-Plakette. Bei „Standard“ ist er gesperrt, denn dort zeichnet BoroUI nichts.
-- **Teile:** Lebensbalken, Name, Stufe, Lebenstext, Elite-Wort, Raid-Symbol, Zauberleiste, Quest-Zeichen, Fokus-Zeichen, Hinrichten-Marke, Absorbschild, Pfeile, Beutezeichen, Aggro-Wert, Aggro in Prozent, Debuffs, Buffs, Kontrollverlust, Schutzzauber.
+- **Teile:** Lebensbalken, Name, Stufe, Lebenstext, Elite-Wort, Raid-Symbol, Zauberleiste, Quest-Zeichen, Fokus-Zeichen, Hinrichten-Marke, Absorbschild, Pfeile, Beutezeichen, Aggro-Wert, Aggro in Prozent, Combopunkte, Debuffs, Buffs, Kontrollverlust, Schutzzauber.
 - **Verschieben:** Teil anklicken und ziehen, oder mit den Pfeiltasten um 1 px rücken (mit Umschalt 10 px). Lebensbalken, Hinrichten-Marke und Absorbschild stehen fest; sie lassen sich nur anklicken und einstellen.
-- **Einstellen:** Rechts stehen die Werte des gewählten Teils: zeigen, Schriftgröße oder Größe, Ankerpunkt; bei der Zauberleiste auch Höhe, Symbol, Schild-Zeichen und Ziel des Zaubers; bei der Hinrichten-Marke der Prozentwert; beim Quest-Zeichen die Art; bei den Pfeilen Form und Abstand zum Balken; bei den vier Aura-Gruppen Auswahl, Höchstzahl, Reihen, Richtung und Form; beim Lebensbalken Breite und Höhe. Das Mausrad ändert die Größe des gewählten Teils.
+- **Einstellen:** Rechts stehen die Werte des gewählten Teils: zeigen, Schriftgröße oder Größe, Ankerpunkt; bei der Zauberleiste auch Höhe, Symbol, Schild-Zeichen und Ziel des Zaubers; bei der Hinrichten-Marke der Prozentwert; beim Quest-Zeichen die Art; bei den Pfeilen Form und Abstand zum Balken; bei den Combopunkten Höhe, Breite eines Punkts und Abstand (hast du sie verschoben, weichen sie der Zauberleiste nicht mehr aus); bei den vier Aura-Gruppen Auswahl, Höchstzahl, Reihen, Richtung und Form; beim Lebensbalken Breite und Höhe. Das Mausrad ändert die Größe des gewählten Teils.
 - **Ankerpunkt** (Anchor): die Stelle des Lebensbalkens, an der ein Teil hängt. Machst du den Balken breiter, wandert ein Teil an der rechten Ecke mit. „Platz im Design“ ist die Vorgabe.
 - **Zustand zeigen:** Normal, Ziel, Zaubert, Aggro (mit Beispielzahlen für die Bedrohung), Elite, Boss (mit einem Zauber, der sich nicht unterbrechen lässt), Quest (mit Quest- und Beutezeichen), Fokus, Maus darüber, Freundlich. Das ändert nur das Beispiel, nicht deine Einstellungen.
 - **Karte des Zustands:** Ist kein Teil gewählt, zeigt die Karte rechts bei „Ziel“, „Maus darüber“ und „Fokus“ die Mittel der Hervorhebung (Rand, Stärke, Schein, Text, Pfeile) und bei „Freundlich“ Schrift, Größe, Farbe, Textrand, Höhe und Gilde des Namens.
@@ -432,7 +436,7 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 - Geht bei einer Plakette etwas schief, zeigt BoroUI für sie wieder Blizzards Plakette.
 - `/boro perf` führt die Plaketten als eigenen Bereich „Nameplates“.
 
-<sub>**Für Claude:** `BoroUI/Modules/Nameplates/` (`Nameplates.lua`, `Frame.lua`, `Designs.lua`, `Cast.lua`, `Unit.lua`, `Extras.lua`, `Highlight.lua`, `Signs.lua`, `Friendly.lua`, `Auras.lua`, `Risky.lua`); Seite `BoroUI_Options/Modules/Nameplates/Options.lua` und `OptionsMore.lua`, Vorschau `Preview.lua`, Designer `Designer.lua` und `DesignerFields.lua` (`ns.NameplateDesigner`). Config `nameplates` (`design`, je Design `boro`, `bar`, `blade`, `slant` mit `parts`; `highlight`, `friendly`, `texture`, `textEdge`, `animate`, `auras`, `softIcon`; Marke `layout`). Regeln in `docs/ARCHITEKTUR.md`, Abschnitt Namensplaketten; das Redesign und die neuen Teile sind im Spiel noch nicht geprüft, Liste in `docs/RECHERCHE.md`.</sub>
+<sub>**Für Claude:** `BoroUI/Modules/Nameplates/` (`Nameplates.lua`, `Frame.lua`, `Designs.lua`, `Cast.lua`, `Unit.lua`, `Extras.lua`, `Highlight.lua`, `Signs.lua`, `Combo.lua`, `Friendly.lua`, `Auras.lua`, `Risky.lua`); Seite `BoroUI_Options/Modules/Nameplates/Options.lua` und `OptionsMore.lua`, Vorschau `Preview.lua`, Designer `Designer.lua` und `DesignerFields.lua` (`ns.NameplateDesigner`). Config `nameplates` (`design`, je Design `boro`, `bar`, `blade`, `slant` mit `parts`; `highlight`, `friendly`, `texture`, `textEdge`, `animate`, `auras`, `softIcon`; Marke `layout`). Regeln in `docs/ARCHITEKTUR.md`, Abschnitt Namensplaketten; das Redesign und die neuen Teile sind im Spiel noch nicht geprüft, Liste in `docs/RECHERCHE.md`.</sub>
 
 ### Gruppen-Knopf (Raid-Werkzeuge)
 

@@ -263,6 +263,7 @@ local function cutFrame(f)
         plan[f.power.lane], plan[f.power.shade[3]] = { a, b }, { a, b }
         for _, t in ipairs({ f.power:GetStatusBarTexture(), f.power.shade[1], f.power.shade[2], f.power.shade[4],
             f.manaCost and f.manaCost:GetStatusBarTexture() }) do plan[t] = { a, end_ } end
+        if f.powerSpark then plan[f.powerSpark] = { a, end_ } end
         -- A dark line between the two bars, so the threat colour only runs around them.
         local line = kit.rims.gap or f.health:CreateTexture(nil, "BACKGROUND", nil, 1)
         kit.rims.gap = line

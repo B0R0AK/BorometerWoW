@@ -109,6 +109,7 @@ function M.CastHide(f)
     local c = f.cast
     if not c then return end
     c:Hide()
+    M.ComboDodge(f)
     if c.binding and type(c.binding.SetEnabled) == "function" then pcall(c.binding.SetEnabled, c.binding, false) end
 end
 
@@ -180,6 +181,7 @@ function M.CastUpdate(f)
     end
     paint(c, channel and "channel" or "cast", notInterruptible)
     c:Show()
+    M.ComboDodge(f)
 end
 
 -- An invented cast for the picture in the settings: share 0 to 1 of the bar is filled.

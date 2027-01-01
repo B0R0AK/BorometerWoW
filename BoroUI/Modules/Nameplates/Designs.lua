@@ -6,7 +6,7 @@ local _, ns = ...
 -- (px of the plate's width the name must leave free), `inline` (the word "Elite" stands before the
 -- name), `shiftX` (moves the plate so the whole picture is centred), `cast` (for Cast.lua), `auras`
 -- (their place), `hit` (how far the click area reaches past the bar: left, top, right, bottom),
--- `nameFile` (the name's font), `arrowY` (how far over the bar's middle the arrows stand) and
+-- `nameFile` (the name's font), `comboLeft` (combo points from this x at the left end, not in the middle), `arrowY` (how far over the bar's middle the arrows stand) and
 -- `arrowOut` (what stands left and right of the bar, px: the arrows go past it).
 local M = ns.Nameplates
 local Theme = ns.Theme
@@ -130,7 +130,7 @@ local function poster(f, d, o)
     f.under:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", -1, -1)
     local high = math.max(p.percent.size * big, nameHigh + p.level.size + GAP)
     -- The arrows point at the ends of the line, a little over it: the loot sign hangs under its left end.
-    local at = { nameFile = Theme.caps, arrowY = 2, namePoint = "BOTTOMLEFT", nameTo = "TOPLEFT",
+    local at = { nameFile = Theme.caps, arrowY = 2, comboLeft = -2, namePoint = "BOTTOMLEFT", nameTo = "TOPLEFT",
         nameX = number, nameY = GAP + 2, reserve = number, shiftX = 0,
         cast = { mode = "line", x = -2, y = -(GAP + 2), inset = 0, caps = true },
         auras = { "BOTTOMLEFT", "TOPLEFT", number, math.ceil(high) + GAP + PAD + 2 },

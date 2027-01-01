@@ -41,18 +41,21 @@ local PIPS, PIP_H, PIP_GAP = 5, 6, 3
 local combo  -- the row under the frame
 local ring   -- the segments at the target's portrait ring (design "Rund")
 local watch  -- one frame for the events of both
+-- Does the player have combo points now, and does the class have them at all.
 local function comboWanted()
     local _, class = UnitClass("player")
-    if class == "ROGUE" then return true end
+    if class ~= "DRUID" then return class == "ROGUE", class == "ROGUE" end
     -- A druid has combo points only in cat form, where the main bar is energy.
-    return class == "DRUID" and UnitPowerType("player") == (Enum.PowerType.Energy or 3)
+    local pt = UnitPowerType("player")
+    return ns.IsPlain(pt) and pt == (Enum.PowerType.Energy or 3), true
 end
+M.HasCombo = comboWanted  -- also for the nameplates (Nameplates/Combo.lua)
 local function comboUpdate()
     local o = cfg()
     local show = o.classPower ~= false and comboWanted() and UnitExists("target") and true or false
     -- At the ring when the design has one, else in the row.
     local style = o.comboAt or "segments"
-    local atRing = ring ~= nil and ring.active and style ~= "row"
+    local atRing = ring ~= nil and ring.active and style ~= "row" and style ~= "target"
     if combo then combo:SetShown(show and not atRing) end
     if ring then
         ring:SetShown(show and atRing)
@@ -183,10 +186,28 @@ local function comboBuild()
     end
     comboWatch()
 end
+-- The target's frame when the row stands under it (the choice "Reihe am Ziel"), else nil.
+local function comboTarget() return combo and cfg().comboAt == "target" and OF.GetFrame("target") or nil end
+-- Room the row takes there; the auras under the target move down by it (CastBar.lua).
+function M.TargetRoom()
+    local _, class = comboWanted()
+    return comboTarget() and class and cfg().classPower ~= false and PIP_H + 4 or 0
+end
 local function comboPlace(w, above)
     if not combo then return end
+    local t, CB = comboTarget(), ns.CastBarModule
     combo:ClearAllPoints()
-    combo:SetPoint(above and "BOTTOM" or "TOP", holder, above and "BOTTOM" or "TOP", 0, 0)
+    if t then
+        local g, cast = OF.Geometry("target"), CB and CB.BelowFrame("target")
+        w = g.barW
+        combo:SetParent(t)
+        combo:SetPoint("TOP", cast or t, "BOTTOM", cast and 0 or g.barX + (g.barW - g.w) / 2, -4)
+    else
+        combo:SetParent(holder)
+        combo:SetPoint(above and "BOTTOM" or "TOP", holder, above and "BOTTOM" or "TOP", 0, 0)
+    end
+    -- Blizzard can move its container in a fight and call this; the auras wait until after it.
+    if CB and not InCombatLockdown() then CB.PlaceAuras("target") end
     combo:SetSize(w, PIP_H)
     local pw = (w - (PIPS - 1) * PIP_GAP) / PIPS
     for i, pip in ipairs(combo.pips) do

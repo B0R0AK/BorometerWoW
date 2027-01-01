@@ -64,6 +64,8 @@ local function health(s, f, apply)
     end, apply))
     s.row("Balkentextur", UI.SwatchPick(f, "bar", function() return ns.Look:BarChoices() end, get("barTexture"),
         set("barTexture"), apply))
+    s.check("Balken gleiten zum neuen Wert", get("smoothFill"), set("smoothFill"), apply)
+    s.note("Leben und Kraft; das Spiel bewegt den Balken selbst")
     s.wide()
     s.check("Heilvorhersage: eingehende Heilung (eigene kräftiger) und Heilabsorption", get("healPrediction"),
         set("healPrediction"), apply)
@@ -100,6 +102,8 @@ local function power(s, f, apply)
     s.only(ALL)
     s.row("Kraftfarbe", UI.Choice(f, { { "type", "Nach Art" }, { "accent", "Akzent" } }, get("powerColor"), set("powerColor"), apply))
     s.only({ "player" })
+    s.check("Funke am Ende des Kraftbalkens", get("powerSpark"), set("powerSpark"), apply)
+    s.note("Ein helles Licht, das mit der Füllung wandert")
     s.check("Kosten des Zaubers am Kraftbalken des Spielers zeigen", get("manaCost"), set("manaCost"), apply)
     local function resources() if OF.ClassPower then OF.ClassPower.Apply() end s.refresh() end
     s.check("Klassenressourcen und Totems zeigen", get("classPower"), set("classPower"), resources)
@@ -111,8 +115,8 @@ local function power(s, f, apply)
     -- Forever only: there Blizzard has the combo points on its target frame.
     if rawget(_G, "ComboFrame") then
         s.row("Combopunkte", UI.Choice(f, { { "segments", "Segmente am Ziel" }, { "dots", "Punkte am Ziel" },
-            { "row", "Reihe am Spieler" } }, get("comboAt"), set("comboAt"), resources))
-        s.note("Segmente und Punkte sitzen außen am Porträtring des Zielfensters (Design „Rund“). In einem anderen Design: eine Reihe an der Stelle der Klassenressourcen.")
+            { "row", "Reihe am Spieler" }, { "target", "Reihe am Ziel" } }, get("comboAt"), set("comboAt"), resources))
+        s.note("Segmente und Punkte sitzen außen am Porträtring des Zielfensters (Design „Rund“). In einem anderen Design: eine Reihe an der Stelle der Klassenressourcen. „Reihe am Ziel“: in jedem Design unter dem Zielfenster, die Auren rücken darunter.")
     end
 end
 

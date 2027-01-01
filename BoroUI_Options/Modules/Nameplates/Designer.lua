@@ -19,7 +19,7 @@ D.ELEMENTS = { { key = "health", label = "Lebensbalken" }, { key = "name", label
     { key = "cast", label = "Zauberleiste" }, { key = "quest", label = "Quest-Zeichen" }, { key = "focus", label = "Fokus-Zeichen" },
     { key = "execute", label = "Hinrichten-Marke" }, { key = "absorb", label = "Absorbschild" },
     { key = "arrows", label = "Pfeile" }, { key = "loot", label = "Beutezeichen" },
-    { key = "threatValue", label = "Aggro-Wert" }, { key = "threatPercent", label = "Aggro in Prozent" },
+    { key = "threatValue", label = "Aggro-Wert" }, { key = "threatPercent", label = "Aggro in Prozent" }, { key = "combo", label = "Combopunkte" },
     { key = "auras", label = "Debuffs" }, { key = "buffs", label = "Buffs" }, { key = "cc", label = "Kontrollverlust" },
     { key = "defensive", label = "Schutzzauber" } }
 D.STATES = { { "normal", "Normal" }, { "target", "Ziel" }, { "cast", "Zaubert" }, { "threat", "Aggro" }, { "elite", "Elite" },
@@ -30,7 +30,7 @@ D.LIGHT = { target = "target", hover = "mouse", focus = "focus" }
 D.STEP = { health = { "height", 2, 24 }, name = { "size", 7, 24 }, level = { "size", 6, 20 }, percent = { "size", 8, 40 },
     kind = { "size", 6, 24 }, mark = { "size", 10, 40 }, cast = { "height", 2, 16 }, quest = { "size", 8, 24 },
     focus = { "size", 4, 16 }, execute = { "at", 5, 50 }, arrows = { "size", 4, 24 }, loot = { "size", 8, 32 },
-    threatValue = { "size", 6, 20 }, threatPercent = { "size", 6, 20 },
+    threatValue = { "size", 6, 20 }, threatPercent = { "size", 6, 20 }, combo = { "size", 2, 16 },
     auras = { "size", 10, 40 }, buffs = { "size", 10, 40 }, cc = { "size", 10, 48 }, defensive = { "size", 10, 40 } }
 D.TEXT = { name = true, level = true, percent = true, kind = true, quest = true, threatValue = true, threatPercent = true }
 D.AURAS = {}
@@ -225,6 +225,7 @@ local function paint()
     sample.quest, sample.hover = state == "quest" or near("quest"), state == "hover"
     sample.friendly, sample.guild = state == "friendly", "Scarlet Crusade"
     sample.arrows, sample.loot = near("arrows"), state == "quest" or near("loot")
+    sample.combo = (state == "target" or near("combo")) and 3 or nil
     sample.threatText = state == "threat" or near("threatValue") or near("threatPercent")
     local d = N.Design()
     for key in pairs(D.AURAS) do groups[key] = N.AuraOn(key, d) or near(key) end
@@ -355,7 +356,7 @@ local function build()
     over:SetFrameLevel(plate.over:GetFrameLevel() + 5)
     -- What lies over what: the bars at the bottom, small parts on top.
     for i, key in ipairs({ "health", "absorb", "execute", "cast", "auras", "buffs", "cc", "defensive", "name", "percent", "level",
-        "kind", "threatValue", "threatPercent", "arrows", "mark", "quest", "loot", "focus" }) do
+        "kind", "threatValue", "threatPercent", "combo", "arrows", "mark", "quest", "loot", "focus" }) do
         local b = bench.Box(key, over, function() return region(key) end, not FIXED[key] and function(self, far)
             if far then
                 drop(key, self)

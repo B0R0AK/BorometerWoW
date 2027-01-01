@@ -131,6 +131,7 @@ local function stand(f, target)
     f.soloInk = alone and M.FriendInk(tone, player and classColor(u) or nil) or nil
     M.PaintSub(f, player and M.Guild(u) or nil)
     M.PaintTone(f, tone)
+    M.Combo(f, target)
 end
 
 -- Is the player a tank: the setting, else the role in the group, else the specialization.

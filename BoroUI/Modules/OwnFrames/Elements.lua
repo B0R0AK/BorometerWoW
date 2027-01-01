@@ -1,7 +1,7 @@
 local _, ns = ...
 
 -- Element register of the unit frames. An element signs in with:
---   build(f, textLayer), layout(f, o, g, S), update(f), events, wanted(f), visibleOnly,
+--   build(f, textLayer), layout(f, o, g, S), update(f), events, wanted(f, event), visibleOnly,
 --   live (its layout needs a real unit: not run on the designer's stage)
 -- A unit event reaches only the elements that asked for it. Hot path: nothing is allocated
 -- per event.
@@ -104,7 +104,7 @@ local function wantedOn(f, event)
     local list = listeners[event]
     for i = 1, #list do
         local w = list[i].wanted
-        if not w or w(f) then return true end
+        if not w or w(f, event) then return true end
     end
     return false
 end

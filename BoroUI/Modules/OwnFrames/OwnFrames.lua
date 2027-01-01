@@ -72,10 +72,12 @@ local defaults = { enabled = true, text = "percent", classColor = true, style = 
     threatEnemy = false,
     -- Tooltip, status text and icons, target and hover edge, class resources.
     tooltip = true, tooltipCombat = true, statusText = true, statusAway = false, statusIcons = true, targetBorder = true, hover = true,
-    classPower = true, classPowerPos = "below", comboAt = "segments",  -- combo points at the target's ring: segments | dots | row (at the player)
+    classPower = true, classPowerPos = "below", comboAt = "segments",  -- combo points at the target's ring: segments | dots | row (at the player) | target (a row under the target)
    
     -- Mana cost preview on the player's power bar while casting (ManaCost.lua).
     manaCost = true,
+    -- Health and power glide to a new value; a light at the end of the player's power fill (PowerSpark.lua).
+    smoothFill = true, powerSpark = true,
     -- Cast bars (CastBar.lua, CastLayout.lua).
     cast = { player = true, target = true, focus = true, pet = false, boss = true, hideBlizzardPlayer = true,
         shared = true, flash = true, ticks = true, tickSpells = {}, layouts = {}, colors = {},
@@ -283,10 +285,13 @@ local function updatePrediction(f, setMax, healthOnly)
     end
 end
 
+-- The game itself moves a bar to its new value; also allowed for secret values.
+local EASE = Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.ExponentialEaseOut
 -- What the health events need from the settings, kept on the frame.
 local function readModes(f)
     f.textMode = M.FrameConfig(f.key).text or cfg().text
     f.gradient = frameMode(f.key) == "gradient"
+    f.glide = cfg().smoothFill ~= false and EASE or nil
 end
 
 -- Design "Plakat": a word in the place of the large number is smaller, so it fits.
@@ -351,11 +356,11 @@ local function updateHealth(f)
     healthRest(f, u, true)
 end
 
--- UNIT_HEALTH: the value only.
+-- UNIT_HEALTH: the value only. It glides; a full update (another unit) jumps.
 local function healthValue(f)
     local u = f.unit
     if not UnitExists(u) then return end
-    f.health:SetValue(UnitHealth(u))
+    f.health:SetValue(UnitHealth(u), f.glide)
     healthRest(f, u, false)
 end
 
@@ -385,7 +390,7 @@ local function updatePower(f)
     end
 end
 
--- UNIT_POWER_UPDATE: the value only.
+-- UNIT_POWER_UPDATE, UNIT_POWER_FREQUENT: the value only.
 local function powerValue(f)
     local u = f.unit
     if not UnitExists(u) then return end
@@ -393,7 +398,7 @@ local function powerValue(f)
     if M.UpdateBars then M.UpdateBars(f, "power") end
     if not f.showsPower then return end
     local v = UnitPower(u)
-    f.power:SetValue(v)
+    f.power:SetValue(v, f.glide)
     if f.powerText:IsShown() then
         f.powerText:SetText(AbbreviateLargeNumbers and AbbreviateLargeNumbers(v) or "")
     end
@@ -556,9 +561,14 @@ El:Register({ name = "health", order = 50, update = healthFull,
     events = { UNIT_HEALTH = healthValue, UNIT_MAXHEALTH = updateHealth, UNIT_FLAGS = flagsValue,
         PLAYER_FLAGS_CHANGED = flagsValue, UNIT_CONNECTION = healthFull, UNIT_HEAL_PREDICTION = predictionValue,
         UNIT_ABSORB_AMOUNT_CHANGED = predictionValue, UNIT_HEAL_ABSORB_AMOUNT_CHANGED = predictionValue } })
--- Power: only frames that show it listen (f.wantsPower from the layout).
-El:Register({ name = "power", order = 60, update = updatePower, wanted = function(f) return f.wantsPower end,
-    events = { UNIT_POWER_UPDATE = powerValue, UNIT_MAXPOWER = updatePower, UNIT_DISPLAYPOWER = updatePower } })
+-- Power: only frames that show it listen (f.wantsPower from the layout). The player's own comes in
+-- small steps (UNIT_POWER_FREQUENT), all others with the slower event.
+local function wantsPower(f, event)
+    if event == "UNIT_POWER_FREQUENT" then return f.wantsPower and f.key == "player" end
+    return f.wantsPower and not (event == "UNIT_POWER_UPDATE" and f.key == "player")
+end
+El:Register({ name = "power", order = 60, update = updatePower, wanted = wantsPower,
+    events = { UNIT_POWER_UPDATE = powerValue, UNIT_POWER_FREQUENT = powerValue, UNIT_MAXPOWER = updatePower, UNIT_DISPLAYPOWER = updatePower } })
 El:Register({ name = "auraRow", order = 70, update = function(f) updateAuras(f) end })
 -- Threat events come for the frame's own unit and only mark it; off with the edge.
 local function onThreatEvent(f) markThreat(f) end
@@ -1563,7 +1573,7 @@ local function applyNow(scope)
     end
     -- The dispel glow follows the frame size.
     if M.DispelGlow then M.DispelGlow.Apply(scope and function(f) return scopeOfFrame(f) == scope end or nil) end
-    if M.ClassPower and (not scope or scope == "player") then M.ClassPower.Place() end
+    if M.ClassPower and (not scope or scope == "player" or scope == "target") then M.ClassPower.Place() end
     -- A cast bar over a health bar follows its size and its round end.
     local CB = ns.CastBarModule
     if CB and ns.Config:IsModuleEnabled("CastBar") then CB:Apply() end

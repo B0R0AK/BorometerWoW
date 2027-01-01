@@ -158,6 +158,7 @@ local function maskBar(f, b, e, on, near)
         if on then f.healthCut = e end
     end
     for _, t in ipairs(b.shade or {}) do list[#list + 1] = t end
+    if b == f.power then list[#list + 1] = f.powerSpark end
     -- Kept per texture: one made later (the depth, switched on afterwards) is cut too.
     e.cut = e.cut or { {}, {} }
     for i, m in ipairs(e.masks) do

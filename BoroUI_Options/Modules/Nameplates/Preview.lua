@@ -74,8 +74,8 @@ end
 -- Lays the plate out after the settings and fills it. sample: name, level, tone (of the level), health, and
 -- if wanted kind, target, focus, threat, cast ("locked": cannot be interrupted), mark (number of a raid
 -- symbol), quest, hover, absorb (share of the bar), friendly (the name alone, guild: its second line),
--- arrows, loot and threatText (these parts show whatever the state). groups: the aura groups to draw,
--- by key.
+-- combo (number of points), arrows, loot and threatText (these parts show whatever the state).
+-- groups: the aura groups to draw, by key.
 function V.Paint(f, sample, dimmed, groups)
     local N = ns.Nameplates
     N.Layout(f)
@@ -111,6 +111,10 @@ function V.Paint(f, sample, dimmed, groups)
     f.loot:SetShown(sample.loot == true and d.parts.loot.show)
     for _, key in ipairs(N.AURA_GROUPS) do auras(f, key, groups and groups[key] or false) end
     if sample.cast then V.Cast(f, sample.cast == "locked") else N.CastHide(f) end
+    f.combo = f.combo or N.ComboNew(f)
+    N.ComboLay(f.combo, f, 5)
+    N.ComboFill(f.combo, sample.combo or 3)
+    f.combo:SetShown(sample.combo ~= nil and d.parts.combo.show and not f.nameOnly)
     f:Show()
 end
 
@@ -132,6 +136,8 @@ function V.Build(head, page)
         for i, sample in ipairs(V.SAMPLES) do
             local f = v.plates[i] or N.New(v.stage)
             v.plates[i] = f
+            -- Combo points only for a class that has them.
+            sample.combo = sample.target and select(2, ns.OwnFramesModule.ClassPower.HasCombo()) and 3 or nil
             V.Paint(f, sample, o.dim < 1, sample.auras and groups or nil)
             -- A plate's scale also scales its own offsets: take it out again.
             local k = f.zoom / o.scale  -- the stage carries the size of all plates

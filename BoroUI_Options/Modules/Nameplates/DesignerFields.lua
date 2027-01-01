@@ -74,7 +74,7 @@ function F.Build(bench)
     for _, el in ipairs(D.ELEMENTS) do
         local key, s = el.key, D.STEP[el.key]
         if s and s[1] == "size" then
-            F.size[key] = step(key, D.TEXT[key] and "Schriftgröße" or "Größe", "size", s[2], s[3], D.TEXT[key] and pt or px)
+            F.size[key] = step(key, D.TEXT[key] and "Schriftgröße" or key == "combo" and "Höhe" or "Größe", "size", s[2], s[3], D.TEXT[key] and pt or px)
         end
     end
     F.castHeight = step("cast", "Höhe", "height", D.STEP.cast[2], D.STEP.cast[3], px)
@@ -89,6 +89,9 @@ function F.Build(bench)
     text("loot", C.dimmer, "hint", "Das Zeichen des Spiels an der Einheit, mit der du gerade etwas tun kannst (etwa ein Beutel an Beute). Es folgt Blizzards Einstellungen für weiche Ziele.")
     text("threatValue", C.dimmer, "hint", "Deine Bedrohung als Zahl. Sie kommt vom Spiel; ist sie verborgen, schreibt es sie selbst hin.")
     text("threatPercent", C.dimmer, "hint", "Deine Bedrohung in Prozent: bei 100 wendet sich der Gegner dir zu.")
+    F.comboWidth = step("combo", "Breite eines Punkts", "width", 4, 40, px)
+    F.comboGap = step("combo", "Abstand", "gap", 0, 12, px)
+    text("combo", C.dimmer, "hint", "Nur an der Plakette deines Ziels, als Schurke und als Druide in Katzengestalt. Zaubert das Ziel, weicht die Reihe unter die Zauberleiste aus; an einem eigenen Platz bleibt sie stehen.")
     F.executeAt = step("execute", "Bei Prozent Leben", "at", D.STEP.execute[2], D.STEP.execute[3], function(v) return ("%d\194\160%%"):format(v) end)
     text("execute", C.dimmer, "hint", "Ein Strich im Lebensbalken, ab dem dein Hinrichten-Zauber wirkt. Er steht fest und rechnet nicht mit.")
     text("absorb", C.dimmer, "hint", "Der Schild beginnt, wo das Leben endet; was über das Balkenende hinausgeht, ist abgeschnitten.")

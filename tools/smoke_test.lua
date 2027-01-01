@@ -11303,7 +11303,23 @@ test("combo points (Forever): own row under the player frame, the count goes to 
     o.comboAt = "row"
     CP.Apply()
     assert(row:IsShown() and not ring:IsShown(), "switch off: the row again")
+    -- "Reihe am Ziel": the same row under the target's frame, also where the design has a ring; the auras go below.
+    local target = OF.GetFrame("target")
+    local aurasY = target.auraHolder.points[1][5]
+    o.comboAt = "target"
+    CP.Apply()
+    assert(row:IsShown() and not ring:IsShown() and row.parent == target and row.points[1][1] == "TOP" and row.points[1][3] == "BOTTOM", "under the target")
+    assert(row.w == OF.Geometry("target").barW, "as wide as the target's bars")
+    assert(target.auraHolder.points[1][5] == aurasY - row.h - 4, "the auras make room")
+    OF:Apply("target")
+    assert(row.parent == target and target.auraHolder.points[1][5] == aurasY - row.h - 4, "and after a new layout")
+    o.classPower = false
+    CP.Apply()
+    assert(not row:IsShown() and target.auraHolder.points[1][5] == aurasY, "off: no gap left")
+    o.classPower = true
     o.comboAt = "segments"
+    CP.Apply()
+    assert(row.parent == CP._state() and target.auraHolder.points[1][5] == aurasY, "back at the player, the auras too")
     CP.Ring(top, portrait, 0, false)
     assert(row:IsShown() and not ring:IsShown(), "another design: the row again")
     -- A mage has none.
@@ -38596,7 +38612,7 @@ test("unit frame page: every old setting has its row, the drawing leads to the s
         ns.Config.Get = get
         assert(ok, err)
         for _, k in ipairs({ "allScale", "shadow", "pet", "boss", "colorMode", "barTexture", "healPrediction", "lane", "laneRGB", "shieldRGB",
-            "healAbsorbRGB", "healRGB", "powerColor", "manaCost", "classPower", "classPowerPos", "text", "nameColor", "statusText",
+            "healAbsorbRGB", "healRGB", "powerColor", "manaCost", "smoothFill", "powerSpark", "classPower", "classPowerPos", "text", "nameColor", "statusText",
             "barEnds", "barEdge", "ringEdge", "auras", "threat", "threatPulse", "threatEnemy", "threatRound", "tooltip", "statusIcons",
             "targetBorder", "groupGap", "frames" }) do
             assert(read[k], "no row reads ownframes." .. k)
@@ -44613,7 +44629,7 @@ test("nameplate designer: sample states show target, cast, threat and elite, sto
         click(state("elite"))
         assert(D.State() == "normal" and stage.name.text == "Scarlet Guard" and B.note.text == hint, "the same button again: at rest")
         for k, v in pairs(before) do if type(v) ~= "table" then assert(cfg[k] == v, k) end end
-        assert(#D.bench.rows == 19 and #D.bench.pills == 4 and D.bench.undo.alpha == 0.4, "nothing stored")
+        assert(#D.bench.rows == 20 and #D.bench.pills == 4 and D.bench.undo.alpha == 0.4, "nothing stored")
         for _, design in ipairs(NP.OWN) do
             cfg.design = design
             for _, el in ipairs(D.ELEMENTS) do
@@ -45219,7 +45235,7 @@ test("nameplate designer: knows the four designs and the new parts: fixed ones a
         local keys, pills = {}, {}
         for _, r in ipairs(B.rows) do keys[#keys + 1] = r.key end
         for _, b in ipairs(B.pills) do pills[#pills + 1] = b.key end
-        assert(table.concat(keys, ",") == "health,name,level,percent,kind,mark,cast,quest,focus,execute,absorb,arrows,loot,threatValue,threatPercent,auras,buffs,cc,defensive", table.concat(keys, ","))
+        assert(table.concat(keys, ",") == "health,name,level,percent,kind,mark,cast,quest,focus,execute,absorb,arrows,loot,threatValue,threatPercent,combo,auras,buffs,cc,defensive", table.concat(keys, ","))
         assert(table.concat(pills, ",") == "boro,bar,blade,slant", table.concat(pills, ","))
         for _, key in ipairs(keys) do assert(boxes[key], key .. ": a box on the stage") end
         -- Leiste shows the kind as the edge of the level's box: no part of its own, as in Klinge and Plakat.
@@ -45931,7 +45947,175 @@ test("nameplate designer: highlight and friendly cards, arrows, loot, threat num
         end
     end)
 end)
+-- Combo points: runs fn as a rogue (or another class) with a known or secret count and a target.
+local function combos(o, class, fn)
+    local keep = { UnitClass, GetComboPoints, UnitPowerMax, S.canAttack, UnitPowerType }
+    local points, form = S.secret(3, "number"), 3
+    UnitClass = function() return class, class end
+    GetComboPoints = function() return points end
+    UnitPowerMax = function() return S.secret(5, "number") end
+    UnitPowerType = function() return form end
+    S.canAttack = true
+    local ok, err = pcall(plates, o, function(cfg)
+        fn(cfg, function(unit)
+            S.plateWorld.target = unit
+            S.fire("PLAYER_TARGET_CHANGED")
+            S.runTimers(true)
+        end, function(v) points = v end, function(v) form = v end)
+    end)
+    UnitClass, GetComboPoints, UnitPowerMax, S.canAttack, UnitPowerType = keep[1], keep[2], keep[3], keep[4], keep[5]
+    if not ok then error(err, 0) end
 end
+
+test("nameplates: combo points on the target's plate only, one shared row, the count goes to the bars unread", function()
+    combos(nil, "ROGUE", function(_, target, set)
+        S.plate("nameplate1")
+        S.plate("nameplate2")
+        assert(select(2, NP.ComboRow()) == nil, "no target: no row")
+        target("nameplate1")
+        local row, owner = NP.ComboRow()
+        assert(owner == NP.byUnit.nameplate1 and row.parent == owner and row.shown, "on the target's plate")
+        for i, pip in ipairs(row.pips) do
+            assert(pip.min == i - 1 and pip.max == i and issecretvalue(pip.value) and sameColor(pip.color, C.amber), "pip " .. i)
+        end
+        assert(#row.pips == 5 and row.unitEvents.UNIT_POWER_FREQUENT[1] == "player" and row.events.COMBO_TARGET_CHANGED, "five, and it listens")
+        assert(row.scripts.OnUpdate == nil, "no script per frame")
+        set(S.secret(4, "number"))
+        row.scripts.OnEvent(row, "UNIT_POWER_FREQUENT", "player", "COMBO_POINTS")
+        assert(issecretvalue(row.pips[1].value), "a new count")
+        set(2)
+        row.scripts.OnEvent(row, "COMBO_TARGET_CHANGED")
+        assert(row.pips[1].value == 2 and row.pips[5].value == 2, "a plain count as well, the same for every pip")
+        target("nameplate2")
+        assert(select(2, NP.ComboRow()) == NP.byUnit.nameplate2 and row.parent == NP.byUnit.nameplate2 and row.shown, "follows the target")
+        UnitPowerMax = function() return 6 end
+        row.scripts.OnEvent(row, "UNIT_MAXPOWER", "player")
+        assert(#row.pips == 6 and row.pips[6].shown, "a known higher maximum: one more")
+        UnitPowerMax = function() return 5 end
+        row.scripts.OnEvent(row, "UNIT_MAXPOWER", "player")
+        assert(not row.pips[6].shown, "and back")
+        S.unplate("nameplate2")
+        assert(select(2, NP.ComboRow()) == nil and not row.shown and next(row.events) == nil, "the plate goes: silent")
+        target("nameplate1")
+        assert(row.shown, "again on the next one")
+        target(nil)
+        assert(not row.shown and select(2, NP.ComboRow()) == nil, "no target: gone")
+    end)
+end)
+
+test("nameplates: combo points only for a class that has them, a druid in cat form, and not on a friend", function()
+    combos(nil, "MAGE", function(_, target)
+        S.plate("nameplate1")
+        target("nameplate1")
+        assert(select(2, NP.ComboRow()) == nil, "a mage has none")
+    end)
+    combos(nil, "DRUID", function(_, target, _, form)
+        S.plate("nameplate1")
+        target("nameplate1")
+        local row = NP.ComboRow()
+        assert(row.shown, "cat form: energy")
+        form(1)
+        row.scripts.OnEvent(row, "UNIT_DISPLAYPOWER", "player")
+        assert(not row.shown, "bear form: none")
+        form(3)
+        row.scripts.OnEvent(row, "UNIT_DISPLAYPOWER", "player")
+        assert(row.shown, "cat again")
+    end)
+    combos(nil, "ROGUE", function(cfg, target)
+        S.canAttack = false
+        S.plate("nameplate1")
+        target("nameplate1")
+        assert(select(2, NP.ComboRow()) == nil, "nobody to attack")
+        S.canAttack = true
+        cfg.boro.parts.combo.show = false
+        NP:Apply()
+        assert(select(2, NP.ComboRow()) == nil, "part switched off")
+        cfg.boro.parts.combo.show = true
+        NP:Apply()
+        assert(NP.ComboRow().shown, "and on")
+    end)
+end)
+
+test("nameplates: combo points in all four designs: form, place, below a running cast, a place of their own stays", function()
+    for _, design in ipairs(NP.OWN) do
+        combos({ design = design }, "ROGUE", function(cfg, target)
+            S.plate("nameplate1")
+            target("nameplate1")
+            local row, f = NP.ComboRow()
+            local p, pip = cfg[design].parts.combo, row.pips[2]
+            assert(pip.w == p.width and pip.h == p.size and pip.points[1][4] == p.width + p.gap, design .. ": sizes")
+            assert((count(pip:GetStatusBarTexture().masks) > 0) == (f.slant == true), design .. ": slanted with the plate")
+            local at = row.points[1]
+            assert(at[1] == (design == "slant" and "TOPLEFT" or "TOP") and at[5] < 0, design .. ": under the bar")
+            local rest = at[5]
+            S.casts.nameplate1 = { kind = "cast", castBarID = 1 }
+            S.fireUnit("UNIT_SPELLCAST_START", "nameplate1")
+            assert(f.cast.shown and row.points[1][5] <= rest - cfg[design].parts.cast.height, design .. ": below the cast bar")
+            p.x = 7
+            NP:Apply()
+            target("nameplate1")
+            assert(NP.ComboRow().points[1][5] == rest and row.points[1][4] == at[4] + 7, design .. ": moved: it stays there")
+            S.casts.nameplate1 = nil
+        end)
+    end
+end)
+
+test("nameplate designer: combo points can be picked, moved and sized, with three sample points at the target", function()
+    designer({ design = "slant" }, function(cfg, boxes, stage)
+        local F = D.Fields
+        D.Pick("combo")
+        assert(stage.combo.shown and boxes.combo and F.size.combo.shown and F.comboWidth.shown and F.comboGap.shown, "own fields, drawn while picked")
+        assert(stage.combo.pips[3].value == 3 and #stage.combo.pips == 5, "three of five")
+        cfg.slant.parts.combo.width, cfg.slant.parts.combo.size = 20, 8
+        D.Change()
+        assert(stage.combo.pips[1].w == 20 and stage.combo.pips[1].h == 8, "follows the fields")
+        cfg.slant.parts.combo.show = false
+        D.Change()
+        assert(stage.combo.alpha == 0.4, "switched off: faint while picked")
+        D.Pick(nil)
+        D.Change()
+        assert(not stage.combo.shown, "and gone at rest")
+    end)
+end)
+end
+
+test("unit frames: bars glide, the player's power comes in small steps, a light rides on its fill", function()
+    local OF = ns.OwnFramesModule
+    local o = ns.Config:Get("ownframes")
+    local f, t = BorometerUnit_player, BorometerUnit_target
+    assert(o.smoothFill == true and o.powerSpark == true, "on by default")
+    OF:Apply()
+    assert(f.events.UNIT_POWER_FREQUENT and not t.events.UNIT_POWER_FREQUENT, "the frequent event for the player only")
+    local how = {}
+    local h0, p0, exists = f.health.SetValue, f.power.SetValue, S.unitExists
+    f.health.SetValue = function(b, v, i) how.health, how.value = i, v return h0(b, v) end
+    f.power.SetValue = function(b, v, i) how.power = i return p0(b, v) end
+    local on, up = f:GetScript("OnEvent"), UnitHealth
+    local hp = S.secret(40, "number")
+    UnitHealth = function() return hp end
+    on(f, "UNIT_HEALTH", "player")
+    on(f, "UNIT_POWER_FREQUENT", "player")
+    assert(how.health == 1 and how.power == 1 and rawequal(how.value, hp), "the engine glides, the secret value as it is")
+    on(f, "UNIT_MAXHEALTH", "player")
+    assert(how.health == nil, "a full update jumps")
+    o.smoothFill = false
+    OF:Apply()
+    on(f, "UNIT_HEALTH", "player")
+    on(f, "UNIT_POWER_FREQUENT", "player")
+    assert(how.health == nil and how.power == nil, "switched off: at once")
+    o.smoothFill = true
+    f.health.SetValue, f.power.SetValue, UnitHealth, S.unitExists = h0, p0, up, exists
+    OF:Apply()
+    local s = f.powerSpark
+    local a = s.points[1]
+    assert(s.shown and a[1] == "TOPRIGHT" and a[2] == f.power:GetStatusBarTexture() and a[3] == "TOPRIGHT", "hangs on the end of the fill")
+    assert(not t.powerSpark and s.parent.scripts.OnUpdate == nil, "player only, no script per frame")
+    o.powerSpark = false
+    OF:Apply()
+    assert(not s.shown, "switched off")
+    o.powerSpark = true
+    OF:Apply()
+end)
 
 test("designers: every designer window gives the keyboard back to the game when a fight starts", function()
     local win, got = CreateFrame("Frame"), nil

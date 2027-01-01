@@ -1910,3 +1910,25 @@ Nach Risiko, das Gefährlichste zuerst. Mit `/console scriptErrors 1`, und je ei
 14. Reaktionsfarben (Rot `d6402f`, Gelb `ecc644`): satter, aber nicht grell; die Bedrohungsfarben heben sich weiter ab.
 15. Designer: neue Teile greifbar (Pfeile als ein Teil, Beutezeichen, Aggro-Zahlen, vier Aura-Gruppen); Karte „Hervorhebung“ bei Ziel, Maus darüber, Fokus; Karte „Freundlich“; nichts läuft aus der Karte; Rückgängig nimmt die Karten mit.
 16. Seite: die neuen Abschnitte „Aussehen“, „Hervorhebung“, „Debuffs und Buffs“ deutsch und englisch, nichts abgeschnitten; die Auswahl „Hervorhebung für“ und „Gruppe“ schaltet die Zeilen darunter um.
+
+### Combopunkte an Plakette und Zielfenster, gleitende Balken, Funke (01.01.2027): belegt und im Spiel prüfen
+Nichts davon ist im Spiel geprüft.
+
+Belegt (Forever-Quelltext `.refs/wow-ui-forever`):
+- `ComboFrame` gibt es in Forever: `Blizzard_UnitFrame.toc` lädt `Camelot\ComboFrame.lua/.xml`, der Rahmen ist anfangs versteckt und hängt am Zielfenster. `GetComboPoints` ist dokumentiert (`SecretWhenUnitPowerRestricted`).
+- Blizzards Combopunkte an der Plakette sind für `camelot` ausgenommen; BoroUIs Reihe doppelt dort nichts.
+- Blizzards Manabalken hört entweder `UNIT_POWER_FREQUENT` oder `UNIT_POWER_UPDATE`, nie beide.
+- `StatusBar:SetValue(value, interpolation)` nimmt geheime Werte an.
+
+#### Offen / im Spiel prüfen
+Nach Risiko, das Gefährlichste zuerst. Mit `/console scriptErrors 1`, und je einmal mit `/console addonCombatRestrictionsForced 1`.
+1. Schurke im Kampf: Die Reihe an der Plakette des Ziels füllt sich mit jedem Punkt und leert sich nach dem Finisher, ohne Lua-Fehler und ohne „Aktion blockiert“.
+2. Zielwechsel im Kampf, auch schnell und auf ein Ziel, dessen Plakette erst später erscheint: Es gibt nur eine Reihe, sie steht am neuen Ziel und zeigt die richtige Zahl (bleiben die Punkte am Spieler oder am alten Ziel?).
+3. „Reihe am Ziel“: unter dem Zielfenster in allen Designs, unter der Zauberleiste, die Auren darunter. Im Kampf ein- und ausblenden lassen (Ziel wählen, abwählen). Kein Fehler. Eigene Aura-Elemente aus dem Designer stehen fest und können sich mit der Reihe überdecken.
+4. Eigene Energie gleitet und folgt jedem Schritt (`UNIT_POWER_FREQUENT`); nach einem Zauber kein Nachhinken, das stört. Mana, Wut und Gestaltwechsel des Druiden ebenso.
+5. Leben gleitet bei Spieler, Ziel, Gruppe und Raid; ein neues Ziel steht sofort richtig und läuft nicht vom alten Wert herüber.
+6. Funke: sitzt an der Füllkante und wandert weich mit, bei leerem und vollem Balken steht nichts über. In „Plakat“ folgt er der Schräge, in „Rund“ der Rundung. Zu hell oder zu schwach?
+7. Die Reihe an der Plakette in allen vier Designs bei UI-Skalierung 0,67: Striche scharf, Gold klar vom leeren Punkt zu trennen, schräg wie der Balken. Zauberleiste des Ziels: Die Reihe springt darunter und zurück; stört der Sprung?
+8. Druide: nur in Katzengestalt. Magier: nichts. Freundliches Ziel: nichts.
+9. Designer: Teil „Combopunkte“ greifen, ziehen, Mausrad, Breite, Abstand; Zustand „Ziel“ zeigt drei von fünf.
+10. Die alte Reihe unter dem Spielerfenster ist nur 6 px hoch, leere Punkte sind fast schwarz. Ist sie gut genug zu sehen?

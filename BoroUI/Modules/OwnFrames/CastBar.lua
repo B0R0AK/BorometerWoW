@@ -368,11 +368,7 @@ local function place(c)
         veilCaps(c, 1, false, false)
         CL.Apply(c, lay, w, c.unit == "player", CL.Mirror(k))
     end
-    -- Auras of target and focus move below a bar hanging under the frame.
-    if f.auraHolder then
-        f.auraHolder:ClearAllPoints()
-        f.auraHolder:SetPoint("TOPLEFT", M.BelowFrame(c.key) or f, "BOTTOMLEFT", 0, -3)
-    end
+    M.PlaceAuras(c.key)
 end
 
 -- The bar hanging under a unit frame, or nil.
@@ -382,6 +378,15 @@ function M.BelowFrame(key)
     local p = CL.Place(key)
     if p.mode == "free" or p.side == "above" or p.side == "veil" then return nil end
     return c
+end
+
+-- Auras of target and focus stand below a bar hanging under the frame, and below the combo points there.
+function M.PlaceAuras(key)
+    local OF = ns.OwnFramesModule
+    local f = OF.GetFrame(key)
+    if not (f and f.auraHolder) then return end
+    f.auraHolder:ClearAllPoints()
+    f.auraHolder:SetPoint("TOPLEFT", M.BelowFrame(key) or f, "BOTTOMLEFT", 0, -3 - (key == "target" and OF.ClassPower.TargetRoom() or 0))
 end
 
 -- Extra room a boss row needs for its bar.

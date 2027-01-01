@@ -4,7 +4,7 @@ local _, ns = ...
 -- each plate and makes Blizzard's invisible; the click area stays Blizzard's. Off until switched on.
 -- In a fight most values of a unit are "secret values" (hidden from addons): they go to widgets unread.
 -- Frame.lua builds a plate, Designs.lua lays out the four designs, Unit.lua fills it, Cast.lua is its cast
--- bar, Highlight.lua marks target, pointer and focus, Signs.lua holds the small signs and numbers,
+-- bar, Highlight.lua marks target, pointer and focus, Signs.lua holds the small signs and numbers, Combo.lua the combo points,
 -- Extras.lua follows the pointer, Risky.lua has the parts that are still in test.
 local M = {}
 ns.Nameplates = M
@@ -34,8 +34,8 @@ local function auras(size, max, more)
     return p
 end
 -- One design: the size of its health bar, the sizes of its parts { name, level, kind, percent, cast,
--- cast's height } and the form of the arrows beside a marked plate.
-local function design(width, height, s, arrow)
+-- cast's height }, the form of the arrows beside a marked plate, and height and width of a combo point.
+local function design(width, height, s, arrow, pip)
     return { width = width, height = height, parts = {
         health = part(0), name = part(s[1]), level = part(s[2]), kind = part(s[3]), percent = part(s[4]),
         mark = part(16), cast = part(s[5], { height = s[6], icon = true, shield = true, target = true }),
@@ -49,6 +49,7 @@ local function design(width, height, s, arrow)
         arrows = part(10, { form = arrow, gap = 6 }),  -- beside the bar; which plates get them: `highlight`
         loot = part(14),  -- the game's sign on the unit the player would interact with (a bag on loot)
         threatValue = part(9, { show = false }), threatPercent = part(9, { show = false }),
+        combo = part(pip[1], { width = pip[2], gap = 3 }),  -- the player's combo points, on the target's plate only
     } }
 end
 
@@ -79,10 +80,10 @@ ns.Config:Register("nameplates", {
     -- Still in test, off at first: a click area of BoroUI's own, and two of Blizzard's extras made
     -- visible again: its widgets and its own soft target icon.
     hitArea = false, widgets = false, softIcon = false,
-    boro = design(120, 13, { 11, 11, 8, 11, 9, 11 }, "triangle"),
-    bar = design(110, 10, { 11, 10, 8, 13, 9, 8 }, "triangle"),
-    blade = design(120, 7, { 12, 9, 9, 24, 9, 3 }, "chevron"),
-    slant = design(130, 4, { 12, 8, 8, 24, 9, 3 }, "chevron"),
+    boro = design(120, 13, { 11, 11, 8, 11, 9, 11 }, "triangle", { 6, 10 }),
+    bar = design(110, 10, { 11, 10, 8, 13, 9, 8 }, "triangle", { 5, 10 }),
+    blade = design(120, 7, { 12, 9, 9, 24, 9, 3 }, "chevron", { 5, 16 }),
+    slant = design(130, 4, { 12, 8, 8, 24, 9, 3 }, "chevron", { 5, 16 }),
 })
 
 local function cfg() return ns.Config:Get("nameplates") end
@@ -143,6 +144,7 @@ local function reset(f)
     f:ClearAllPoints()
     f.unit, f.plate = nil, nil
     f.fade:Stop()
+    M.ComboDrop(f)
     M.CastHide(f)
     M.HoverDrop(f)
     M.AurasDrop(f)
