@@ -161,16 +161,19 @@ function P.Build()
 
     ns.NameplatesPage.More(s, f, { o = o, d = d, own = own, apply = apply, step = step, part = "friendly" })
 
+    -- Built but not yet proven in the game: only under "Alles".
     s.section("Im Test")
     s.needs(own, OWN)
-    s.check("Eigene Klickfläche (im Test)", g("hitArea"), st("hitArea"), apply)
+    s.more(true)
+    s.check("Eigene Klickfläche", g("hitArea"), st("hitArea"), apply)
     s.note("Die Fläche, auf die die Maus reagiert, folgt BoroUIs Plakette statt Blizzards unsichtbarer. Das Spiel "
         .. "erlaubt die Änderung im Kampf nur in dem Moment, in dem eine Plakette erscheint.")
-    s.check("Blizzards Zusatzanzeigen zeigen (im Test)", g("widgets"), st("widgets"), apply)
+    s.check("Blizzards Zusatzanzeigen zeigen", g("widgets"), st("widgets"), apply)
     s.note("Questbalken und ähnliche Anzeigen, die Blizzard an manche Gegner hängt, bleiben sichtbar; sie stehen "
         .. "dort, wo Blizzards eigene Plakette sie hinsetzt.")
-    s.check("Blizzards eigenes Zeichen am weichen Ziel (im Test)", g("softIcon"), st("softIcon"), apply)
+    s.check("Blizzards eigenes Zeichen am weichen Ziel", g("softIcon"), st("softIcon"), apply)
     s.note("Statt BoroUIs Beutezeichen: Blizzards Zeichen bleibt sichtbar, an seinem Platz an Blizzards Plakette.")
+    s.more(false)
 
     ns.FlatHead.Attach(s, f, {
         title = "Namensplaketten",

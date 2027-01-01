@@ -417,7 +417,7 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 
 **Stapeln der Plaketten:** Ob sich Plaketten übereinander stapeln oder überlappen, stellt das Spiel ein, getrennt für Gegner und Freunde: Spielmenü → Optionen → Namensplaketten, Auswahl zum Stapeln (der Knopf „Blizzards Plaketten-Optionen …“ im Abschnitt Design führt dorthin). BoroUI ändert diese Einstellung nicht. Gestapelt wird nach Blizzards unsichtbarer Plakette, nicht nach BoroUIs Bild; eine eigene Stapelfläche setzt BoroUI nicht, weil das Spiel keinen Weg zeigt, sie wieder zurückzunehmen.
 
-**Im Test** (Namensplaketten → Im Test; alle drei am Anfang aus). Diese Teile sind gebaut, aber im Spiel noch nicht erprobt:
+**Im Test** (Namensplaketten → Im Test, nur in der Ansicht „Alles“; alle drei am Anfang aus). Diese Teile sind gebaut, aber im Spiel noch nicht erprobt:
 - **Eigene Klickfläche:** Die Fläche, auf die die Maus reagiert, folgt BoroUIs Plakette. Im Kampf erlaubt das Spiel die Änderung nur in dem Moment, in dem eine Plakette erscheint; sonst bleibt Blizzards Fläche.
 - **Blizzards Zusatzanzeigen zeigen:** Questbalken und ähnliche Anzeigen, die Blizzard an manche Gegner hängt, bleiben sichtbar. Sie stehen dort, wo Blizzards eigene Plakette sie hinsetzt.
 - **Blizzards eigenes Zeichen am weichen Ziel:** statt BoroUIs Beutezeichen bleibt Blizzards Zeichen sichtbar, an seinem Platz an Blizzards Plakette. (Früher hing es am Schalter für die Zusatzanzeigen; wer den an hatte, behält nur die Zusatzanzeigen.)
