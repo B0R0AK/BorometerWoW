@@ -43766,7 +43766,7 @@ test("nameplates: design Leiste: level in a box at the left whose edge tells the
         -- The target: a gold edge with a soft light, and arrows as in every design.
         S.plateWorld.target = "nameplate1"
         NP.Sweep()
-        assert(sameColor(f.rim.vcolor, C.gold) and f.halo.shown and sameColor(f.halo.vcolor, C.gold) and f.arrows[1].shown, "target")
+        assert(sameColor(f.rim.vcolor, C.gold) and not f.halo.shown and f.arrows[1].shown, "target: gold edge and arrows, no light by default")
         S.plateWorld.target = nil
         NP.Sweep()
         assert(not f.halo.shown and sameColor(f.rim.vcolor, C.pitch), "at rest")
@@ -44914,7 +44914,7 @@ test("nameplates: stored places from before the redesign go back to the new desi
     local cfg = ns.Config:Get("nameplates")
     local saved = ns.Copy(cfg)
     local std = ns.Config:Defaults("nameplates")
-    assert(std.layout == nil and NP.LAYOUT == 3, "the mark is no default: a stored profile without it is an old one")
+    assert(std.layout == nil and NP.LAYOUT == 4, "the mark is no default: a stored profile without it is an old one")
     -- A profile of the first version: two designs, moved parts, own sizes and switches.
     cfg.layout = nil
     cfg.enabled, cfg.design, cfg.target, cfg.threatStyle, cfg.dim = true, "slant", false, "bar", 0.4
@@ -44926,7 +44926,7 @@ test("nameplates: stored places from before the redesign go back to the new desi
     cfg.slant.parts.kind.show = false
     local restore = S.plateApi()
     NP:Apply()
-    assert(cfg.layout == 3, "marked")
+    assert(cfg.layout == 4, "marked")
     assert(cfg.enabled and cfg.design == "slant" and cfg.target == false and cfg.threatStyle == "bar" and cfg.dim == 0.4, "switches and choices stay")
     local n, p = cfg.boro.parts.name, cfg.boro.parts.percent
     assert(n.x == 0 and n.y == 0 and n.point == nil and n.size == std.boro.parts.name.size, "moved parts: back to the new place and size")
@@ -45327,7 +45327,9 @@ test("nameplates: highlight: target, pointer and focus each have their own means
     for _, design in ipairs(NP.OWN) do
         plates({ design = design }, function(cfg)
             local h = cfg.highlight
-            assert(h.target.arrows and h.mouse.edge and h.mouse.glow and h.mouse.text and not h.mouse.arrows and not h.focus.glow, "the defaults")
+            assert(h.target.arrows and not h.target.glow and h.mouse.edge and h.mouse.glow and h.mouse.text and not h.mouse.arrows
+                and not h.focus.glow, "the defaults: the target has no light behind its bar until it is chosen")
+            h.target.glow = true
             S.plate("nameplate1")
             S.plate("nameplate2")
             S.plate("nameplate3")
@@ -45375,15 +45377,15 @@ end)
 test("nameplates: arrows are a part: form, size, gap and place; they lean in the slanted designs; off hides them", function()
     plates({ design = "boro" }, function(cfg)
         local p = cfg.boro.parts.arrows
-        assert(p.show and p.form == "triangle" and p.gap == 4 and cfg.slant.parts.arrows.form == "chevron", "the defaults")
+        assert(p.show and p.form == "triangle" and p.gap == 6 and p.size == 10 and cfg.slant.parts.arrows.form == "chevron", "the defaults")
         S.plate("nameplate1")
         S.plateWorld.target = "nameplate1"
         NP.Sweep()
         local f = NP.byUnit.nameplate1
         local l, r = f.arrows[1], f.arrows[2]
         assert(l.texture:find("plate-arrow-triangle", 1, true) and l.w == p.size and l.shown, "the triangle")
-        assert(l.points[1][1] == "RIGHT" and l.points[1][3] == "LEFT" and l.points[1][4] == -4, "left of the bar")
-        assert(r.points[1][1] == "LEFT" and r.points[1][3] == "RIGHT" and r.points[1][4] == 4, "right of the bar")
+        assert(l.points[1][1] == "RIGHT" and l.points[1][3] == "LEFT" and l.points[1][4] == -6, "left of the bar")
+        assert(r.points[1][1] == "LEFT" and r.points[1][3] == "RIGHT" and r.points[1][4] == 6, "right of the bar")
         assert(l.texCoord[1] == 0 and r.texCoord[1] == 1, "the right one is the mirror; upright in a square design")
         p.form, p.size, p.gap, p.x, p.y = "double", 12, 10, 3, 2
         NP:Apply()
@@ -45401,6 +45403,7 @@ test("nameplates: arrows are a part: form, size, gap and place; they lean in the
         f = NP.byUnit.nameplate1
         assert(f.arrows[1].shown and f.arrows[1].texture:find("plate-arrow-chevron", 1, true), "Plakat: chevrons")
         assert(f.arrows[1].texCoord[1] ~= f.arrows[1].texCoord[3], "leaning like the line")
+        assert(f.arrows[1].points[1][5] == 2, "at the ends of the line, not up beside the texts")
         for _, key in ipairs({ "triangle", "chevron", "double" }) do
             local fh = io.open(root .. "/BoroUI/Media/plate-arrow-" .. key .. ".tga", "rb")
             assert(fh, key .. ": the picture is in the addon")
@@ -45811,8 +45814,8 @@ test("nameplates page: highlight per state, aura groups with filters, friendly n
         choose("Hervorhebung für", "mouse")
         cell("Stärke von Rand oder Linie").control.Commit(3)
         assert(cfg.highlight.mouse.edgeSize == 3 and cfg.highlight.target.edgeSize == 1, "then the pointer's")
-        cell("Größe der Pfeile").control.Commit(10)
-        assert(cfg.slant.parts.arrows.size == 10 and cfg.boro.parts.arrows.size ~= 10, "the arrows belong to the design")
+        cell("Größe der Pfeile").control.Commit(14)
+        assert(cfg.slant.parts.arrows.size == 14 and cfg.boro.parts.arrows.size ~= 14, "the arrows belong to the design")
         -- Aura groups: the rows write the picked group.
         cell("Größe der Symbole").control.Commit(25)
         assert(cfg.slant.parts.auras.size == 25, "the debuffs first")
@@ -45841,7 +45844,7 @@ test("nameplate designer: highlight and friendly cards, arrows, loot, threat num
         assert(not F.lightEdge.shown, "at rest: no highlight fields")
         click(state("target"))
         assert(F.lightEdge.shown and F.lightArrows.shown and not F.friendFont.shown and B.title.text == Theme.Upper(ns.L("Hervorhebung")), "the card of the state")
-        assert(stage.arrows[1].shown and stage.halo.shown and boxes.arrows.shown, "the stage shows the means")
+        assert(stage.arrows[1].shown and not stage.halo.shown and boxes.arrows.shown, "the stage shows the means: arrows, no light by default")
         click(F.lightArrows)
         assert(cfg.highlight.target.arrows == false and not stage.arrows[1].shown, "arrows off for the target, at once")
         D.Undo()
@@ -45858,7 +45861,7 @@ test("nameplate designer: highlight and friendly cards, arrows, loot, threat num
         assert(stage.arrows[1].shown and boxes.arrows.shown and F.arrowForm.shown and F.arrowGap.shown and not F.point.shown and not F.lightEdge.shown, "picked")
         F.arrowGap.Commit(9)
         D.Step(1)
-        assert(cfg.slant.parts.arrows.gap == 9 and cfg.slant.parts.arrows.size == 8 and stage.arrows[1].w == 8, "gap and size")
+        assert(cfg.slant.parts.arrows.gap == 9 and cfg.slant.parts.arrows.size == 11 and stage.arrows[1].w == 11, "gap and size")
         assert(D.Nudge(0, 3) and cfg.slant.parts.arrows.y == 3, "moved")
         -- State "Freundlich": the name alone, its fields, and the guild line.
         D.Pick(nil)

@@ -129,8 +129,8 @@ local function poster(f, d, o)
     f.under:SetPoint("TOPLEFT", f, "BOTTOMLEFT", -3, -1)
     f.under:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", -1, -1)
     local high = math.max(p.percent.size * big, nameHigh + p.level.size + GAP)
-    -- The arrows stand beside the block of number and texts, not beside the thin line.
-    local at = { nameFile = Theme.caps, arrowY = math.floor(GAP + high / 2), namePoint = "BOTTOMLEFT", nameTo = "TOPLEFT",
+    -- The arrows point at the ends of the line, a little over it: the loot sign hangs under its left end.
+    local at = { nameFile = Theme.caps, arrowY = 2, namePoint = "BOTTOMLEFT", nameTo = "TOPLEFT",
         nameX = number, nameY = GAP + 2, reserve = number, shiftX = 0,
         cast = { mode = "line", x = -2, y = -(GAP + 2), inset = 0, caps = true },
         auras = { "BOTTOMLEFT", "TOPLEFT", number, math.ceil(high) + GAP + PAD + 2 },

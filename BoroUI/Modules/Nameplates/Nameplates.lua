@@ -13,7 +13,7 @@ local plain = ns.IsPlain
 -- "blizzard": Blizzard's own plates. Block and Leiste are the look "BoroUI", Klinge and Plakat "BoroStyle".
 M.DESIGNS = { { "blizzard", "Standard" }, { "boro", "Block" }, { "bar", "Leiste" }, { "blade", "Klinge" }, { "slant", "Plakat" } }
 M.OWN = { "boro", "bar", "blade", "slant" }  -- the designs BoroUI draws, each with its own settings
-M.LAYOUT = 3  -- grows when the designs put their parts at new places
+M.LAYOUT = 4  -- grows when the designs put their parts at new places
 M.MAX = 40  -- the game has the unit names nameplate1 to nameplate40
 -- Other addons that draw nameplates: BoroUI stands back for them.
 M.OTHERS = { "Platynator", "Plater", "Kui_Nameplates", "TidyPlates_ThreatPlates", "NeatPlates" }
@@ -46,7 +46,7 @@ local function design(width, height, s, arrow)
         buffs = auras(18, 3, { show = false, filter = "important", grow = "left" }),  -- the unit's own buffs
         cc = auras(28, 2, { show = false }),         -- crowd control on the unit, from anybody
         defensive = auras(20, 2, { show = false, grow = "left" }),  -- the unit's big defensives
-        arrows = part(7, { form = arrow, gap = 4 }),  -- beside the bar; which plates get them: `highlight`
+        arrows = part(10, { form = arrow, gap = 6 }),  -- beside the bar; which plates get them: `highlight`
         loot = part(14),  -- the game's sign on the unit the player would interact with (a bag on loot)
         threatValue = part(9, { show = false }), threatPercent = part(9, { show = false }),
     } }
@@ -69,7 +69,7 @@ ns.Config:Register("nameplates", {
     -- What marks a plate, per state: a gold (target) or light edge or line, a soft light behind the
     -- bar, a lighter name or a gold number, arrows beside the bar. The switches above turn a state off.
     highlight = {
-        target = { edge = true, edgeSize = 1, glow = true, glowAlpha = 0.5, text = true, arrows = true },
+        target = { edge = true, edgeSize = 1, glow = false, glowAlpha = 0.5, text = true, arrows = true },
         mouse = { edge = true, edgeSize = 1, glow = true, glowAlpha = 0.45, text = true, arrows = false },
         focus = { edge = true, edgeSize = 1, glow = false, glowAlpha = 0.4, text = false, arrows = false },
     },
@@ -105,6 +105,8 @@ function M.Migrate()
         end
         o[key] = new
     end
+    -- The gold light behind the target's bar looked like a brown box in the game: off until chosen.
+    if type(o.highlight) == "table" and type(o.highlight.target) == "table" then o.highlight.target.glow = false end
     o.layout = M.LAYOUT
 end
 
