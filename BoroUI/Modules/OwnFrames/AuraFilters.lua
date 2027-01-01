@@ -40,6 +40,7 @@ local function spellSet(list)
     end
     return next(set) and set or nil
 end
+OF.AuraSpellSet = spellSet  -- the nameplates' aura groups use the same lists
 
 -- Is the unit friendly now? A secret or missing answer falls back to the frame's usual side.
 local function friendlyNow(frameKey, unit)

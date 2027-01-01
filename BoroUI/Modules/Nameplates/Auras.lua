@@ -4,12 +4,11 @@ local ADDON, ns = ...
 -- their own place: the player's debuffs, the enemy's buffs, crowd control and big defensives.
 -- In a fight aura data is hidden from addons ("secret values"): Blizzard's AuraContainer reads it
 -- and fills the icons, BoroUI only says which auras (filter words of the game) and gives the look.
--- Each switched-on group is one container per plate. A failed bind switches the groups off for the
--- session; it never costs a plate.
+-- Each switched-on group is one container per plate. A failed bind switches that one group off for
+-- the session; it never costs a plate. The look of the icons is in AuraLook.lua.
 local M = ns.Nameplates
-local Theme = ns.Theme
-local C = Theme.color
 local L = ns.L
+local OF = ns.OwnFramesModule
 
 M.AURA_GROUPS = { "auras", "buffs", "cc", "defensive" }
 M.AURA_FILTERS = {
@@ -17,15 +16,18 @@ M.AURA_FILTERS = {
         { "all", "Alle" } },
     buffs = { { "important", "Wichtige" }, { "purge", "Bannbare oder stehlbare" }, { "all", "Alle" } },
 }
-M.AURA_GROW = ns.OwnFramesModule.AURA_GROW  -- to the right | to the left
+M.AURA_GROW = { { "right", "Nach rechts" }, { "left", "Nach links" }, { "center", "Aus der Mitte" } }
+M.AURA_LABEL = { auras = "Debuffs", buffs = "Buffs", cc = "Kontrollverlust", defensive = "Schutzzauber" }
+local HELPFUL = { buffs = true, defensive = true }  -- groups of buffs; the others hold debuffs
+function M.AuraHelpful(key) return HELPFUL[key] == true end
 M.AURA_FORMS = { { "design", "Wie das Design" }, { "square", "Gerade" }, { "slant", "Schräg" } }
 M.AURA_SORTS = { { "time", "Nach Restzeit" }, { "name", "Nach Name" }, { "blizzard", "Wie Blizzard" } }
 local NAMES = { "mine", "more" }  -- the groups inside one container
 local LINE = 2                    -- px between two rows
 
 local function cfg() return M.Config() end
-local broken = false   -- a failure in this session: no more tries until the next reload
-local binding = false  -- a bind is running; a "blocked action" of the game right now is its failure
+local broken = {}  -- group -> true after a failed bind: no more tries until the next reload
+local binding      -- the group whose bind is running; a "blocked action" of the game right now is its failure
 
 -- Is the group switched on. The player's debuffs also have the switch `auras` on the page.
 local function on(key, d)
@@ -42,9 +44,43 @@ local function known(s)
     return ok(s) and s or nil
 end
 
+-- Does the group have a spell list of the player's own.
+local function hasLists(p) return type(p.only) == "table" and #p.only > 0 or type(p.without) == "table" and #p.without > 0 end
+-- The player's spell lists of a group ("only these", "never these") added to the candidate marks.
+-- The game tests single spells only for debuffs on enemies and buffs on friends; on the other side
+-- an "only" list would hide everything, so the lists are left out there.
+local function listed(key, p, marks, friendly)
+    if not hasLists(p) or (HELPFUL[key] or false) ~= friendly then return marks end
+    local c = {}
+    for k, v in pairs(marks or {}) do c[k] = v end
+    c.includeSpellIDs, c.excludeSpellIDs = OF.AuraSpellSet(p.only), OF.AuraSpellSet(p.without)
+    return c
+end
+
+-- "12, 34, Name" as a spell list { { spell = id }, ... }; also the first part that is no spell, or nil.
+function M.AuraListRead(text)
+    local list, seen, bad = {}, {}, nil
+    for part in (type(text) == "string" and text or ""):gmatch("[^,]+") do
+        local id = OF.ResolveSpell(part)
+        if id and id > 0 then
+            if not seen[id] then list[#list + 1] = { spell = id } end
+            seen[id] = true
+        elseif part:find("%S") then
+            bad = bad or (part:gsub("^%s+", ""):gsub("%s+$", ""))
+        end
+    end
+    return list, bad
+end
+function M.AuraListText(list)
+    local out = {}
+    for _, it in ipairs(type(list) == "table" and list or {}) do out[#out + 1] = tostring(it.spell) end
+    return table.concat(out, ", ")
+end
+
 -- Which auras a group shows: up to two { filter string, candidate marks } (one OR the other). A kind
 -- that has a group of its own (crowd control, big defensives) is left out of the general group.
-function M.AuraPlans(key, d)
+-- friendly (true | false): the side of the unit; given, the player's spell lists are added.
+function M.AuraPlans(key, d, friendly)
     local p = d.parts[key]
     local list
     if key == "auras" then
@@ -78,7 +114,9 @@ function M.AuraPlans(key, d)
     for _, plan in ipairs(list) do
         local s = known(plan[1])
         -- Without its "not" word the second plan would repeat the first: it is dropped then.
-        if s and (s == plan[1] or #out == 0) then out[#out + 1] = { s, plan[2] } end
+        if s and (s == plan[1] or #out == 0) then
+            out[#out + 1] = { s, friendly ~= nil and listed(key, p, plan[2], friendly) or plan[2] }
+        end
     end
     return out
 end
@@ -96,14 +134,15 @@ M.AuraSlanted, M.AuraHigh, M.AuraPerRow = slanted, high, perRow
 -- Where a group stands when the designer gave it no place: point, point on the bar, x, y.
 function M.AuraPlace(f, key, d)
     local at, p = f.at.auras, d.parts
-    local left = p[key].grow == "left"
+    local grow = p[key].grow
+    local left = grow == "left"
     local side = left and "RIGHT" or "LEFT"
     local y = at[4]
     if key == "cc" or key == "defensive" then  -- one row higher than debuffs and buffs
         y = y + math.max(on("auras", d) and high(p.auras.size, slanted(f, p.auras)) or 0,
             on("buffs", d) and high(p.buffs.size, slanted(f, p.buffs)) or 0) + M.PAD
     end
-    if key == "cc" then return "BOTTOM", "TOP", 0, y end
+    if key == "cc" or grow == "center" then return "BOTTOM", "TOP", 0, y end
     return "BOTTOM" .. side, "TOP" .. side, left and 0 or at[3], y
 end
 
@@ -113,64 +152,12 @@ local function sortOf(p)
     return p.sort == "name" and S.Name or p.sort == "blizzard" and S.Default or S.Expiration or 0
 end
 
+-- The game only leaves room of this size per icon; the button itself gets its size in AuraLook.lua.
 local function layoutOf(h, index)
     local p = h.p
     return { elementSpacing = p.gap or 3, lineSpacing = LINE, groupSpacing = p.gap or 3, layoutIndex = index,
         elementWidth = p.size, elementHeight = high(p.size, h.slant) }
 end
-
--- The look of one icon, after the settings of its group (h.p).
-local function style(b, h)
-    -- The game can hand out a forbidden button (one an addon may not touch): it keeps the game's look.
-    if type(b.IsForbidden) == "function" and b:IsForbidden() then return end
-    local s, size, slant = h.p, h.p.size, h.slant
-    b:SetSize(size, high(size, slant))
-    local p = b.boro
-    if not p then
-        p = { plate = Theme:Plate(b, { fill = C.pitch, ring = C.hairStrong, inset = -1 }) }
-        p.icon = b:CreateTexture(nil, "ARTWORK")
-        p.icon:SetPoint("TOPLEFT", 1, -1)
-        p.icon:SetPoint("BOTTOMRIGHT", -1, 1)
-        b:SetIcon(p.icon)
-        p.top = CreateFrame("Frame", nil, b)  -- the texts lie over the sweep
-        p.top:SetAllPoints(b)
-        p.time = p.top:CreateFontString(nil, "OVERLAY")
-        p.time:SetPoint("BOTTOM", b, "BOTTOM", 0, -3)  -- on the lower edge of the icon
-        p.time:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
-        p.time:SetFont(Theme.display, 8, Theme:Flags("OUTLINE"))  -- a font first: the game writes into it at once
-        p.count = p.top:CreateFontString(nil, "OVERLAY")
-        p.count:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, 0)
-        p.count:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3])
-        p.count:SetFont(Theme.display, 8, Theme:Flags("OUTLINE"))
-        b:EnableMouse(false)  -- clicks and the pointer go through to the plate
-        b.boro = p
-    end
-    local auto = math.max(8, math.floor(size * 0.5))
-    p.time:SetFont(Theme.display, (s.timeSize or 0) > 0 and s.timeSize or auto, Theme:Flags("OUTLINE"))
-    p.count:SetFont(Theme.display, math.max(7, auto), Theme:Flags("OUTLINE"))
-    -- Time left and stacks: the game writes them into the texts BoroUI hands over, or into none.
-    if s.time ~= false then b:SetDurationText(p.time) else b:ClearDurationText() end
-    p.time:SetShown(s.time ~= false)
-    if s.count ~= false then b:SetApplicationCount(p.count) else b:ClearApplicationCount() end
-    p.count:SetShown(s.count ~= false)
-    -- The sweep: a dark wedge over the icon that the game turns with the time left.
-    if s.swipe and not p.cooldown then
-        p.cooldown = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
-        p.cooldown:SetAllPoints(p.icon)
-        p.cooldown:SetDrawEdge(false)
-        p.cooldown:SetHideCountdownNumbers(true)
-        p.cooldown:SetReverse(true)
-        p.cooldown:SetSwipeColor(0, 0, 0, 0.6)
-        p.top:SetFrameLevel(p.cooldown:GetFrameLevel() + 2)
-    end
-    if p.cooldown then
-        if s.swipe then b:SetDurationCooldown(p.cooldown) else b:ClearDurationCooldown() end
-        p.cooldown:SetShown(s.swipe and true or false)
-    end
-    ns.SlantIcon.Apply(b, p, size, slant, C.hairStrong, true)
-    if not slant then ns.TexCoord(p.icon, 0.08, 0.92, 0.2, 0.8) end
-end
-M._AuraStyle = style  -- tests
 
 -- One group of the container; added once, then only changed.
 local function group(h, i, plan)
@@ -182,10 +169,7 @@ local function group(h, i, plan)
     if not h.has[name] then
         h.has[name] = true
         c:AddAuraGroup(name, plan[1], {
-            initializeFrame = function(b)
-                h.buttons[#h.buttons + 1] = b
-                ns.Debug.Guard("Nameplates", style, b, h)
-            end,
+            initializeFrame = function(b) M.AuraInit(h, b) end,
             sortMethod = sortOf(p), candidateFilters = plan[2], maxFrameCount = p.max, layout = layoutOf(h, i),
         })
         return
@@ -203,19 +187,23 @@ local function bind(f, unit, key)
     local p = d.parts[key]
     local h = f[key]
     if not h then
-        h = CreateFrame("Frame", nil, f)
-        h.buttons, h.has, h.key = {}, {}, key
+        h = M.AuraChild("Frame", f)
+        h.buttons, h.has, h.key, h.helpful = {}, {}, key, HELPFUL[key]
         h.container = CreateFrame("AuraContainer", nil, h, "CustomAuraContainerTemplate")
         f[key] = h
     end
     local c = h.container
-    if h.stamp ~= f.stamp then
-        h.stamp, h.p, h.slant = f.stamp, p, slanted(f, p)
+    -- The spell lists depend on the unit's side; without a list nothing is asked.
+    local side = hasLists(p) and OF.AuraFriendlyNow(nil, unit) or false
+    if h.stamp ~= f.stamp or h.side ~= side then
+        -- New settings: the icons get their look again. A new holder's icons get it as they are built.
+        h.dirty = h.dirty or h.stamp ~= nil and h.stamp ~= f.stamp
+        h.stamp, h.side, h.p, h.slant = f.stamp, side, p, slanted(f, p)
         local per, left = perRow(p), p.grow == "left"
         local wide, tall = p.size + (p.gap or 3), high(p.size, h.slant)
         h:SetSize(per * wide, math.max(1, p.rows or 1) * (tall + LINE) - LINE)
         M.Place(f, h, p, M.AuraPlace(f, key, d))
-        local plans = M.AuraPlans(key, d)
+        local plans = M.AuraPlans(key, d, side)
         group(h, 1, plans[1] or { key == "buffs" and "HELPFUL" or "HARMFUL" })
         group(h, 2, plans[2])
         -- The icons fill the holder from its lower corner, to the right or to the left, rows upwards.
@@ -223,12 +211,15 @@ local function bind(f, unit, key)
         if c.SetFlowLayoutAnchorPoint then c:SetFlowLayoutAnchorPoint(pt) end
         if F and c.SetFlowLayoutGrowthDirection then c:SetFlowLayoutGrowthDirection(left and F.Left or F.Right, F.Up) end
         if c.SetFlowLayoutMaximumLineSize then c:SetFlowLayoutMaximumLineSize(per * wide + 0.5) end
+        -- From the middle: the game makes the container as wide as its icons, so a container that
+        -- hangs by its middle keeps the row centred without BoroUI counting icons.
+        if p.grow == "center" then pt = "BOTTOM" end
         c:ClearAllPoints()
         c:SetPoint(pt, h, pt, 0, 0)
-        for _, b in ipairs(h.buttons) do style(b, h) end
     end
+    M.AuraRestyle(h)
     c:SetUnit(unit)
-    if broken then return end  -- the game blocked the bind without an error (see `blocked`)
+    if broken[key] then return end  -- the game blocked the bind without an error (see `blocked`)
     if c.SetEnabled then c:SetEnabled(true) end
     h.bound = true
     h:SetShown(not f.nameOnly)
@@ -244,27 +235,26 @@ local function rest(h)
     end
 end
 
-local function fail(why)
-    if broken then return end
-    broken = true
-    for _, f in pairs(M.byUnit) do
-        for _, key in ipairs(M.AURA_GROUPS) do pcall(rest, f[key]) end
-    end
-    ns.Debug.Print(L("Namensplaketten: Die Auren ließen sich nicht an die Plakette binden und sind bis zum nächsten Neuladen aus.")
-        .. (why and (" (" .. tostring(why) .. ")") or ""))
+-- A group could not be bound: it rests on every plate, and the chat says so once.
+local function fail(key, why)
+    if broken[key] then return end
+    broken[key] = true
+    for _, f in pairs(M.byUnit) do pcall(rest, f[key]) end
+    ns.Debug.Print(L("Namensplaketten: Die Gruppe „%s“ ließ sich nicht an die Plakette binden und ist bis zum nächsten Neuladen aus.")
+        :format(L(M.AURA_LABEL[key])) .. (why and (" (" .. tostring(why) .. ")") or ""))
 end
 
 -- A plate got its unit: every switched-on group is bound to it, the others rest.
 function M.AurasBind(f, unit)
     local d = M.Design()
     for _, key in ipairs(M.AURA_GROUPS) do
-        if broken or not on(key, d) then
+        if broken[key] or not on(key, d) then
             rest(f[key])
         else
-            binding = true
+            binding = key
             local ok, err = pcall(bind, f, unit, key)
-            binding = false
-            if not ok then fail(err) end
+            binding = nil
+            if not ok then fail(key, err) end
         end
     end
 end
@@ -278,16 +268,15 @@ end
 function M.AurasMode(f)
     for _, key in ipairs(M.AURA_GROUPS) do
         local h = f[key]
-        if h and h.bound then h:SetShown(not f.nameOnly and not broken) end
+        if h and h.bound then h:SetShown(not f.nameOnly and not broken[key]) end
     end
 end
 
 -- The game blocks a call without an error and only sends this event: seen while binding, it counts.
 local function blocked(_, _, addon)
-    if binding and addon == ADDON then fail("blocked") end
+    if binding and addon == ADDON then fail(binding, "blocked") end
 end
 function M.AurasWatch()
-    if broken then return end
     local d = M.Design()
     local any = d ~= nil and cfg().auras  -- the debuffs' switch counts even while their part is hidden
     for _, key in ipairs(M.AURA_GROUPS) do any = any or on(key, d) end
@@ -295,5 +284,12 @@ function M.AurasWatch()
     ns.Events:Register("ADDON_ACTION_BLOCKED", M, blocked)
     ns.Events:Register("ADDON_ACTION_FORBIDDEN", M, blocked)
 end
-function M.AurasBroken() return broken end
-function M._AurasReset() broken = false end  -- tests
+-- Is this group off after a failed bind; without a key: is any group.
+function M.AurasBroken(key)
+    if key then return broken[key] == true end
+    return next(broken) ~= nil
+end
+function M._AurasReset()  -- tests
+    wipe(broken)
+    M._AuraLateReset()
+end

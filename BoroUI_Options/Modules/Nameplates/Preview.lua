@@ -57,12 +57,18 @@ local function auras(f, key, on)
     h:SetSize(math.max(1, math.min(n, per)) * wide, high)
     N.Place(f, h, p, N.AuraPlace(f, key, d))
     local side = left and "BOTTOMRIGHT" or "BOTTOMLEFT"
+    -- From the middle: the row starts half its width left of the holder's middle.
+    local mid = p.grow == "center" and (math.min(n, per) * wide - (p.gap or 3)) / 2
     for i, cell in ipairs(h.cells) do
         local col, row = (i - 1) % per, math.floor((i - 1) / per)
         cell.t:SetShown(i <= n)
         cell.t:SetSize(p.size, high)
         cell.t:ClearAllPoints()
-        cell.t:SetPoint(side, h, side, (left and -1 or 1) * col * wide, row * (high + 2))
+        if mid then
+            cell.t:SetPoint("BOTTOMLEFT", h, "BOTTOM", col * wide - mid, row * (high + 2))
+        else
+            cell.t:SetPoint(side, h, side, (left and -1 or 1) * col * wide, row * (high + 2))
+        end
         ns.SlantIcon.Apply(cell.t, cell.look, p.size, slant, C.hairStrong, false)
         N.Font(cell.fs, Theme.display, (p.timeSize or 0) > 0 and p.timeSize or math.max(8, math.floor(p.size * 0.5)), C.gold)
         cell.fs:SetText(cell.text)

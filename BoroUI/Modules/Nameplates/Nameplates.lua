@@ -5,7 +5,8 @@ local _, ns = ...
 -- In a fight most values of a unit are "secret values" (hidden from addons): they go to widgets unread.
 -- Frame.lua builds a plate, Designs.lua lays out the four designs, Unit.lua fills it, Cast.lua is its cast
 -- bar, Highlight.lua marks target, pointer and focus, Signs.lua holds the small signs and numbers, Combo.lua the combo points,
--- Extras.lua follows the pointer, Risky.lua has the parts that are still in test.
+-- Extras.lua follows the pointer, Auras.lua binds the aura groups, AuraLook.lua styles their icons,
+-- Risky.lua has the parts that are still in test.
 local M = {}
 ns.Nameplates = M
 local plain = ns.IsPlain
@@ -26,10 +27,12 @@ local function part(size, more)
     return p
 end
 -- A group of auras (Auras.lua): size and number of its icons, which auras (filter), where it grows
--- (right | left), the gap between icons, rows, time left, stacks, the sweep, its form and order.
+-- (right | left | center), the gap between icons, rows, time left, stacks, the sweep, its form and order,
+-- how the time is written (fine | game), a rim by the aura's kind, and the player's own spell lists
+-- { { spell = id }, ... }: `only` these, and these never (`without`).
 local function auras(size, max, more)
     local p = part(size, { max = max, grow = "right", gap = 3, rows = 1, time = true, timeSize = 0, count = true,
-        swipe = false, form = "design", sort = "time" })
+        swipe = false, form = "design", sort = "time", timeFormat = "fine", rim = false, only = {}, without = {} })
     for k, v in pairs(more or {}) do p[k] = v end
     return p
 end
@@ -43,8 +46,8 @@ local function design(width, height, s, arrow, pip)
         quest = part(13, { style = "atlas" }),  -- atlas: the game's picture | text: a plain "!"
         focus = part(7), absorb = part(0),
         auras = auras(22, 4, { filter = "mine" }),  -- debuffs on the unit; also needs the switch `auras`
-        buffs = auras(18, 3, { show = false, filter = "important", grow = "left" }),  -- the unit's own buffs
-        cc = auras(28, 2, { show = false }),         -- crowd control on the unit, from anybody
+        buffs = auras(18, 3, { show = false, filter = "important", grow = "left", rim = true }),  -- the unit's own buffs
+        cc = auras(28, 2, { show = false, grow = "center" }),  -- crowd control on the unit, from anybody
         defensive = auras(20, 2, { show = false, grow = "left" }),  -- the unit's big defensives
         arrows = part(10, { form = arrow, gap = 6 }),  -- beside the bar; which plates get them: `highlight`
         loot = part(14),  -- the game's sign on the unit the player would interact with (a bag on loot)

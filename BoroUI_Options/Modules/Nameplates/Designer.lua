@@ -341,6 +341,9 @@ local function build()
             yMin = -100, yMax = 100, onChange = D.Change } })
     win = bench.win
     D.win, D.bench = win, bench
+    -- A fight starts or ends: the card of an aura group changes (DesignerFields.lua).
+    ns.Events:Register("PLAYER_REGEN_DISABLED", D, function() D.Refresh() end)
+    ns.Events:Register("PLAYER_REGEN_ENABLED", D, function() D.Refresh() end)
     local reset = UI.Button(win, "Design zurücksetzen", 150, D.Reset)
     reset:SetPoint("RIGHT", bench.undo, "LEFT", -10, 0)
     D.reset = reset

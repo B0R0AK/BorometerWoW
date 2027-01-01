@@ -316,6 +316,7 @@ Modules\Nameplates\Friendly.lua
 Modules\Nameplates\Designs.lua
 Modules\Nameplates\Unit.lua
 Modules\Nameplates\Extras.lua
+Modules\Nameplates\AuraLook.lua
 Modules\Nameplates\Auras.lua
 Modules\Nameplates\Risky.lua
 Modules\Minimap\Zone.lua

@@ -45051,7 +45051,7 @@ test("nameplates in test: a failed bind of the debuffs switches only that part o
         CreateFrame = make
         local f = NP.byUnit.nameplate2
         assert(f and f.shown and p.UnitFrame.alpha == 0 and issecretvalue(f.health.value), "the plate itself stands")
-        assert(NP.AurasBroken() and #lines == 1 and lines[1]:find(ns.L("Namensplaketten: Die Auren ließen sich nicht an die Plakette binden und sind bis zum nächsten Neuladen aus."), 1, true),
+        assert(NP.AurasBroken() and #lines == 1 and lines[1]:find(ns.L("Namensplaketten: Die Gruppe „%s“ ließ sich nicht an die Plakette binden und ist bis zum nächsten Neuladen aus."):format(ns.L("Debuffs")), 1, true),
             "said once: " .. tostring(lines[1]))
         assert(not f.auras.shown and not first.auras.shown and NP.byUnit.nameplate1 == first and good.UnitFrame.alpha == 0, "debuffs gone everywhere, plates stay")
         assert(#ns.Debug.errors == errors, "no error reaches the log of a plate")
@@ -45575,17 +45575,17 @@ test("nameplates: aura groups: debuffs, buffs, crowd control and defensives, eac
         assert(f.cc.points[1][4] == 7 and f.buffs.points[1][1] == "TOPRIGHT" and f.buffs.points[1][3] == "TOPRIGHT", "own place")
         -- Time, stacks, sweep and form per group.
         local btn = f.auras.container.groups.mine.buttons[1]
-        assert(btn.display.durationText and btn.display.count and not btn.display.cooldown and not (btn.boro.slab and btn.boro.slab.shown), "time and stacks, square in Block")
+        assert(btn.display.durationText and btn.display.count and not btn.display.cooldown and not (NP.AuraLook(btn).slab and NP.AuraLook(btn).slab.shown), "time and stacks, square in Block")
         assert(btn.w == 20 and btn.h < btn.w, "a square icon is low")
         p.auras.time, p.auras.count, p.auras.swipe, p.auras.form, p.auras.timeSize = false, false, true, "slant", 11
         NP:Apply()
-        assert(not btn.display.durationText and not btn.display.count and btn.display.cooldown and btn.boro.cooldown.shown, "no texts, a sweep")
-        assert(btn.boro.slab.shown and btn.h == btn.w, "slanted by choice")
+        assert(not btn.display.durationText and not btn.display.count and btn.display.cooldown and NP.AuraLook(btn).cooldown.shown, "no texts, a sweep")
+        assert(NP.AuraLook(btn).slab.shown and btn.h == btn.w, "slanted by choice")
         p.auras.time = true
         NP:Apply()
-        assert(btn.display.durationText and btn.boro.time.font[2] == 11, "the time's own size")
+        assert(btn.display.durationText and NP.AuraLook(btn).time.font[2] == 11, "the time's own size")
         S.assignSecretAura(btn)
-        assert(issecretvalue(btn.boro.time.text), "the game fills it; BoroUI reads nothing")
+        assert(issecretvalue(NP.AuraLook(btn).time.text), "the game fills it; BoroUI reads nothing")
         -- Order.
         local SM = AuraContainerSortMethod
         assert(g.options.sortMethod == SM.Expiration, "by time left")
@@ -45670,7 +45670,7 @@ test("nameplates: aura icons: a forbidden button keeps the game's look; an error
         local f = NP.byUnit.nameplate1
         local h = f.auras
         local ok = h.container.groups.mine.buttons[1]
-        assert(ok.boro and ok.boro.slab.shown and ok.w == cfg.slant.parts.auras.size, "slanted as the design")
+        assert(NP.AuraLook(ok).slab.shown and ok.w == cfg.slant.parts.auras.size and rawget(ok, "boro") == nil, "slanted as the design; no field written on Blizzard's button")
         -- A button the game forbids: BoroUI must not call anything on it.
         local touched = 0
         local bad = setmetatable({}, { __index = function(_, k)
@@ -45679,23 +45679,25 @@ test("nameplates: aura icons: a forbidden button keeps the game's look; an error
         end })
         local errors = #ns.Debug.errors
         NP._AuraStyle(bad, h)
-        assert(touched == 0 and rawget(bad, "boro") == nil and #ns.Debug.errors == errors, "skipped untouched")
+        assert(touched == 0 and NP.AuraLook(bad) == nil and #ns.Debug.errors == errors, "skipped untouched")
         -- Restyling with a forbidden button in the list goes on to the others.
         table.insert(h.buttons, 1, bad)
         cfg.slant.parts.auras.size = 26
         NP:Apply()
         assert(touched == 0 and ok.w == 26 and not NP.AurasBroken() and NP.byUnit.nameplate1.auras.shown, "the others are restyled, the part stays")
         table.remove(h.buttons, 1)
-        -- A button that raises while it is styled (as seen in the game): caught, the auras go, the plate stays.
+        -- A button that raises while it is styled (as seen in the game): caught, it costs that button's
+        -- look only. The other buttons, the group and the plate stay.
         local lines, print0 = {}, ns.Debug.Print
         ns.Debug.Print = function(...) lines[#lines + 1] = table.concat({ ... }, " ") end
-        local size = ok.SetSize
+        local size, other = ok.SetSize, h.container.groups.mine.buttons[2]
         ok.SetSize = function() error("calling 'SetSize' on bad self") end
         cfg.slant.parts.auras.size = 24
         NP:Apply()
         ok.SetSize = size
         f = NP.byUnit.nameplate1
-        assert(NP.AurasBroken() and #lines == 1 and f.shown and not f.auras.shown and not f.buffs.shown, "said once, auras off, the plate stands")
+        assert(not NP.AurasBroken() and f.shown and f.auras.shown and f.buffs.shown, "no group is switched off")
+        assert(ok.w == 26 and other.w == 24 and #lines == 1 and lines[1]:find("SetSize", 1, true), "the one button keeps its old look, the next has the new; said once")
         assert(NP.ActiveCount() == 1 and f.health.shown, "the plate is whole")
         ns.Debug.Print = print0
         NP._AurasReset()
@@ -46075,6 +46077,530 @@ test("nameplate designer: combo points can be picked, moved and sized, with thre
         D.Pick(nil)
         D.Change()
         assert(not stage.combo.shown, "and gone at rest")
+    end)
+end)
+
+-- Aura buttons the way the client hands them out: open while they are built, closed to addons
+-- afterwards while auras are secret. Runs fn with that rule on.
+local function sealed(fn)
+    S.auraLock = true
+    local ok, err = pcall(fn)
+    S.auraLock, S.aurasSecret, S.inCombat = nil, nil, false
+    C_Secrets = nil
+    NP._AurasReset()
+    NP._AuraTimeReset()
+    if not ok then error(err, 0) end
+end
+local SAFE = "DisableUntrustedLayoutScriptsTemplate"
+
+test("nameplates: aura frames use Blizzard's template against layout scripts; a client without it gets plain frames", function()
+    NP._AurasReset()
+    plates({ design = "boro" }, function(cfg)
+        cfg.boro.parts.auras.swipe = true
+        NP:Apply()
+        S.plate("nameplate1")
+        local h = NP.byUnit.nameplate1.auras
+        local look = NP.AuraLook(h.container.groups.mine.buttons[1])
+        assert(h.template == SAFE and look.top.template == SAFE, "holder and the layer on the button")
+        assert(look.cooldown.template == "CooldownFrameTemplate, " .. SAFE, "the sweep keeps its own template too")
+        assert(h.container.template == "CustomAuraContainerTemplate", "the container is Blizzard's as it is")
+        -- A client that does not know the template: the same frames, plain.
+        local make = CreateFrame
+        CreateFrame = function(kind, name, parent, template)
+            if template and template:find(SAFE, 1, true) then error("Couldn't find inherited node: " .. SAFE) end
+            return make(kind, name, parent, template)
+        end
+        local ok, fr = pcall(NP.AuraChild, "Cooldown", h, "CooldownFrameTemplate")
+        local ok2, plain = pcall(NP.AuraChild, "Frame", h)
+        CreateFrame = make
+        assert(ok and fr.template == "CooldownFrameTemplate" and ok2 and plain.template == nil and plain.parent == h, "plain frames")
+    end)
+end)
+
+test("nameplates: aura buttons built in a fight get their look as they are built and are not touched again before the fight ends", function()
+    NP._AurasReset()
+    sealed(function()
+        plates({ design = "boro" }, function(cfg)
+            local p, errors = cfg.boro.parts.auras, #ns.Debug.errors
+            -- A frame that never had this group: its container and buttons are built in the fight.
+            S.plate("nameplate1")
+            local f = NP.byUnit.nameplate1
+            S.unplate("nameplate1")
+            f.auras = nil
+            S.inCombat = true
+            local n = containers()
+            S.plate("nameplate1")
+            assert(NP.byUnit.nameplate1 == f and containers() == n + 1, "built now")
+            local b = f.auras.container.groups.mine.buttons[1]
+            assert(b.w == p.size and b.display.icon and rawget(b, "sealed"), "styled inside the build call, then closed")
+            assert(#ns.Debug.errors == errors and not NP.AurasBroken() and not NP.AurasWaiting() and f.auras.shown, "no second touch, nothing waits")
+            assert(not pcall(function() b:SetSize(1, 1) end), "the stub refuses like the client")
+            -- New settings in the fight: the container follows at once, the buttons after the fight.
+            p.size, p.max = 30, 6
+            NP:Apply()
+            f = NP.byUnit.nameplate1
+            local g = f.auras.container.groups.mine
+            assert(g.options.layout.elementWidth == 30 and g.options.maxFrameCount == 6, "room and number at once")
+            assert(b.w == 22 and NP.AurasWaiting() and #ns.Debug.errors == errors and not NP.AurasBroken(), "the look waits, no error")
+            ns.Events:Flush()
+            assert(ns.Events._frame.events.PLAYER_REGEN_ENABLED, "listens for the end of the fight")
+            -- The fight ends, but aura data is still secret (a boss, a dungeon run): wait on.
+            C_Secrets = { ShouldAurasBeSecret = function() return S.aurasSecret == true end }
+            S.inCombat, S.aurasSecret = false, true
+            S.fire("PLAYER_REGEN_ENABLED")
+            assert(b.w == 22 and NP.AurasWaiting() and not NP.AurasOpen(), "still secret: hands off")
+            S.aurasSecret = nil
+            S.fire("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
+            assert(b.w == 30 and g.buttons[10].w == 30 and not NP.AurasWaiting() and #ns.Debug.errors == errors, "open again: every button restyled")
+            -- A secret answer to the question counts as "closed".
+            C_Secrets.ShouldAurasBeSecret = function() return S.secret(false, "boolean") end
+            assert(NP.AurasOpen() == false, "a hidden answer: hands off")
+            C_Secrets = nil
+            assert(NP.AurasOpen() == true, "a client without the question: only the fight counts")
+        end)
+    end)
+end)
+
+test("nameplates: a button whose first look fails in a fight is tried once more after it; only that button is affected", function()
+    NP._AurasReset()
+    sealed(function()
+        plates({ design = "boro" }, function(cfg)
+            local lines, print0, add = {}, ns.Debug.Print, nil
+            ns.Debug.Print = function(...) lines[#lines + 1] = table.concat({ ... }, " ") end
+            -- The game hands the first button of each new container out already closed.
+            local make, first = CreateFrame, {}
+            CreateFrame = function(kind, ...)
+                local fr = make(kind, ...)
+                if kind == "AuraContainer" then
+                    add = fr.AddAuraGroup
+                    fr.AddAuraGroup = function(self, key, filter, options)
+                        local init, n = options.initializeFrame, 0
+                        options.initializeFrame = function(b)
+                            n = n + 1
+                            if n == 1 then
+                                first[#first + 1] = b
+                                b.sealed = true
+                            end
+                            init(b)
+                        end
+                        return add(self, key, filter, options)
+                    end
+                end
+                return fr
+            end
+            -- A frame that never had this group: its container is built now, in the fight.
+            S.inCombat = false
+            S.plate("nameplate1")
+            local f = NP.byUnit.nameplate1
+            S.unplate("nameplate1")
+            f.auras = nil
+            S.inCombat = true
+            S.plate("nameplate1")
+            CreateFrame = make
+            ns.Debug.Print = print0
+            local g = f.auras.container.groups.mine
+            local bad = first[#first]
+            assert(bad == g.buttons[1] and rawget(bad, "w") == nil and g.buttons[2].w == cfg.boro.parts.auras.size, "one button without a look, its neighbours have theirs")
+            assert(not NP.AurasBroken() and f.auras.shown and f.shown and NP.AurasWaiting(), "the group and the plate stay; the button waits")
+            assert(#lines == 1 and lines[1]:find("forbidden", 1, true), "said in the chat, once")
+            S.inCombat = false
+            S.fire("PLAYER_REGEN_ENABLED")
+            assert(bad.w == cfg.boro.parts.auras.size and g.buttons[2].w == bad.w and not NP.AurasWaiting(), "after the fight it has its look")
+        end)
+    end)
+end)
+
+test("nameplates: a failed bind switches only its own aura group off, with one chat line per group", function()
+    NP._AurasReset()
+    plates({ design = "bar" }, function(cfg)
+        local p = cfg.bar.parts
+        p.buffs.show, p.cc.show = true, true
+        NP:Apply()
+        local lines, print0, errors = {}, ns.Debug.Print, #ns.Debug.errors
+        ns.Debug.Print = function(...) lines[#lines + 1] = table.concat({ ... }, " ") end
+        S.plate("nameplate1")
+        local first = NP.byUnit.nameplate1
+        assert(first.auras.shown and first.buffs.shown and first.cc.shown, "three groups stand")
+        -- The game refuses the bind of the buff containers only.
+        local refused = {}
+        local function refuse(fr)
+            refused[fr] = fr.SetUnit
+            fr.SetUnit = function() error("SetUnit refused") end
+        end
+        local make = CreateFrame
+        CreateFrame = function(kind, name, parent, ...)
+            local fr = make(kind, name, parent, ...)
+            if kind == "AuraContainer" and parent and parent.key == "buffs" then refuse(fr) end
+            return fr
+        end
+        for _, fr in ipairs(S.frames) do
+            if fr.kind == "AuraContainer" and fr.parent and fr.parent.key == "buffs" then refuse(fr) end
+        end
+        S.inCombat = true
+        S.plate("nameplate2")
+        local f = NP.byUnit.nameplate2
+        assert(NP.AurasBroken("buffs") and not NP.AurasBroken("auras") and not NP.AurasBroken("cc") and NP.AurasBroken(), "the buffs alone")
+        assert(f.auras.shown and f.cc.shown and not f.buffs.shown and not first.buffs.shown and first.auras.shown and first.cc.shown, "the other groups stay on every plate")
+        assert(#lines == 1 and lines[1]:find(ns.L("Namensplaketten: Die Gruppe „%s“ ließ sich nicht an die Plakette binden und ist bis zum nächsten Neuladen aus."):format(ns.L("Buffs")), 1, true), "names the group: " .. tostring(lines[1]))
+        assert(f.shown and #ns.Debug.errors == errors, "the plate stands, no error in the log")
+        S.plate("nameplate3")
+        assert(#lines == 1 and NP.byUnit.nameplate3.auras.shown and NP.byUnit.nameplate3.cc.shown, "once; new plates keep the other groups")
+        -- A second group fails later: its own line.
+        for _, fr in ipairs(S.frames) do
+            if fr.kind == "AuraContainer" and fr.parent and fr.parent.key == "cc" then refuse(fr) end
+        end
+        S.unplate("nameplate3")
+        S.plate("nameplate3")
+        assert(#lines == 2 and lines[2]:find(ns.L("Kontrollverlust"), 1, true) and NP.AurasBroken("cc") and NP.byUnit.nameplate3.auras.shown, "one line per group")
+        S.inCombat = false
+        NP:Apply()
+        assert(NP.byUnit.nameplate1.auras.shown and not NP.byUnit.nameplate1.buffs.shown, "stays off after a settings change")
+        CreateFrame = make
+        for fr, fn in pairs(refused) do fr.SetUnit = fn end
+        ns.Debug.Print = print0
+        NP._AurasReset()
+    end)
+end)
+
+test("nameplates: aura groups grow from the middle: the container hangs by its middle, nothing is counted", function()
+    NP._AurasReset()
+    plates({ design = "boro" }, function(cfg)
+        local std = ns.Config:Defaults("nameplates").boro.parts
+        assert(std.cc.grow == "center" and std.auras.grow == "right" and std.buffs.grow == "left", "crowd control from the middle in a new profile")
+        local keys = {}
+        for _, e in ipairs(NP.AURA_GROW) do keys[e[1]] = ns.L(e[2]) end
+        assert(keys.right and keys.left and keys.center, "three directions")
+        local p = cfg.boro.parts
+        p.auras.grow, p.auras.max, p.auras.rows = "center", 6, 2
+        NP:Apply()
+        S.plate("nameplate1")
+        local f = NP.byUnit.nameplate1
+        local h = f.auras
+        local c = h.container
+        assert(h.points[1][1] == "BOTTOM" and h.points[1][2] == f and h.points[1][3] == "TOP" and h.points[1][4] == 0, "the holder stands in the middle over the bar")
+        assert(#c.points == 1 and c.points[1][1] == "BOTTOM" and c.points[1][2] == h and c.points[1][3] == "BOTTOM", "the container hangs by its middle")
+        assert(c.flowAnchor == "BOTTOMLEFT" and c.growth[1] == AnchorUtil.FlowDirection.Right and c.growth[2] == AnchorUtil.FlowDirection.Up, "the game fills it from its own corner")
+        assert(math.abs(c.maxLine - (3 * 25 + 0.5)) < 0.01, "two rows of three")
+        assert(h.scripts.OnUpdate == nil and h.scripts.OnSizeChanged == nil and c.scripts.OnSizeChanged == nil, "no script watches the size")
+        -- A stored direction stays; back to a corner.
+        p.auras.grow = "left"
+        NP:Apply()
+        h = NP.byUnit.nameplate1.auras
+        assert(h.container.points[1][1] == "BOTTOMRIGHT" and h.points[1][1] == "BOTTOMRIGHT", "to the left again")
+        p.auras.point, p.auras.grow = "TOPLEFT", "center"
+        NP:Apply()
+        h = NP.byUnit.nameplate1.auras
+        assert(h.points[1][1] == "TOPLEFT" and h.container.points[1][1] == "BOTTOM", "with a place of its own the row is centred on that place")
+    end)
+end)
+
+test("nameplates: time left of auras: the fine format is a rule set for the game, per group; without the API the game's own", function()
+    NP._AurasReset()
+    NP._AuraTimeReset()
+    plates({ design = "boro" }, function(cfg)
+        local p = cfg.boro.parts
+        assert(p.auras.timeFormat == "fine" and #NP.AURA_TIMES == 2, "fine by default")
+        p.buffs.show, p.buffs.timeFormat = true, "game"
+        NP:Apply()
+        S.plate("nameplate1")
+        local f = NP.byUnit.nameplate1
+        local a, b = f.auras.container.groups.mine.buttons[1], f.buffs.container.groups.mine.buttons[1]
+        local fmt = a.displayOptions.durationText and a.displayOptions.durationText.textFormatter
+        assert(fmt and fmt == NP.AuraTimeFormatter(), "one formatter for all buttons")
+        local r = fmt.breakpoints
+        assert(#r == 4 and r[1].threshold == 0 and r[1].step == 0.1 and r[1].format == "%.1f", "tenths first")
+        assert(r[2].threshold == 3 and r[2].step == 1 and not r[2].format:find("s", 1, true), "whole seconds from 3 on, no unit")
+        assert(r[3].threshold == 60 and r[3].format:find("m", 1, true) and r[3].components[1].div == 60, "minutes from 60 on")
+        assert(r[4].threshold == 3600 and r[4].components[1].div == 3600, "hours")
+        assert(b.display.durationText and b.displayOptions.durationText == nil, "the buffs as the game writes it")
+        S.assignSecretAura(a)
+        assert(issecretvalue(NP.AuraLook(a).time.text), "the game writes the text; BoroUI reads nothing")
+        -- Per group, both ways.
+        p.auras.timeFormat, p.buffs.timeFormat = "game", "fine"
+        NP:Apply()
+        assert(a.displayOptions.durationText == nil and b.displayOptions.durationText.textFormatter == fmt, "swapped")
+        -- A client without the formatter, and one whose formatter refuses the rules: the game's own text, no error.
+        local make, errors = C_StringUtil.CreateNumericRuleFormatter, #ns.Debug.errors
+        for _, broken in ipairs({ false, function() return { SetBreakpoints = function() error("bad breakpoint") end } end }) do
+            C_StringUtil.CreateNumericRuleFormatter = broken or nil
+            NP._AuraTimeReset()
+            NP:Apply()
+            assert(NP.AuraTimeFormatter() == nil and b.display.durationText and b.displayOptions.durationText == nil and #ns.Debug.errors == errors, "falls back")
+        end
+        C_StringUtil.CreateNumericRuleFormatter = make
+        NP._AuraTimeReset()
+        -- A button that refuses the formatter keeps the game's text.
+        local set = b.SetDurationText
+        b.SetDurationText = function(self, fs, options)
+            if options then error("textFormatter refused") end
+            return set(self, fs, options)
+        end
+        NP:Apply()
+        b.SetDurationText = set
+        assert(b.display.durationText and b.displayOptions.durationText == nil and #ns.Debug.errors == errors, "the time stays readable")
+    end)
+    NP._AuraTimeReset()
+end)
+
+test("nameplates: a rim by the aura's kind per group: off for debuffs, on for buffs; the game colours and shows it", function()
+    NP._AurasReset()
+    plates({ design = "boro" }, function(cfg)
+        local p = cfg.boro.parts
+        assert(p.auras.rim == false and p.buffs.rim == true and p.cc.rim == false and p.defensive.rim == false, "defaults")
+        p.buffs.show = true
+        NP:Apply()
+        S.plate("nameplate1")
+        local f = NP.byUnit.nameplate1
+        local a, b = f.auras.container.groups.mine.buttons[1], f.buffs.container.groups.mine.buttons[1]
+        assert(a.display.dispel == nil and NP.AuraLook(a).rim == nil, "debuffs: none, not even a texture")
+        local rim, o = NP.AuraLook(b).rim, b.displayOptions.dispel
+        assert(b.display.dispel == rim and rim.parent == b, "buffs: a texture of the button handed to the game")
+        local E = Enum.CustomAuraButtonDispelTypeTextureStyle
+        assert(o.style == E.PreserveAsset and o.showWhenHelpful == true and o.showWhenHarmful == false, "shown on buffs")
+        assert(o.stealableFilter == Enum.CustomAuraButtonDispelTypeStealableFilter.Stealable, "only what the player can steal or dispel")
+        assert(o.customDispelColorMap.Magic and sameColor({ o.customDispelColorMap.Magic:GetRGBA() }, Theme.dispel.Magic), "BoroUI's colours per kind")
+        assert(rim.color == nil or not issecretvalue(rim.color), "BoroUI sets no colour itself")
+        -- Debuffs on: by kind, whoever could remove it. Buffs off: taken back from the game.
+        p.auras.rim, p.buffs.rim = true, false
+        NP:Apply()
+        local ao = a.displayOptions.dispel
+        assert(a.display.dispel == NP.AuraLook(a).rim and ao.stealableFilter == nil and ao.showWhenHelpful == nil, "debuffs: every kind")
+        assert(b.display.dispel == nil and not rim.shown, "buffs: gone")
+        -- Slanted icons get a slanted rim; a restyle never adds the texture twice.
+        p.auras.form = "slant"
+        NP:Apply()
+        NP:Apply()
+        assert(a.display.dispel == NP.AuraLook(a).rim and NP.AuraLook(a).rim.texture ~= Theme.bar, "slanted picture")
+        -- A client without the call: no rim, no error.
+        local errors, add = #ns.Debug.errors, a.AddDispelTypeTexture
+        a.AddDispelTypeTexture = false
+        p.auras.size = 24
+        NP:Apply()
+        a.AddDispelTypeTexture = add
+        assert(a.w == 24 and #ns.Debug.errors == errors, "styled without it")
+    end)
+end)
+
+test("nameplates: own spell lists per aura group: only these, never these; empty is no filter; odd input is named", function()
+    NP._AurasReset()
+    AuraUtil = S.AuraUtil()
+    plates({ design = "boro" }, function(cfg)
+        local d, p = cfg.boro, cfg.boro.parts
+        assert(type(p.auras.only) == "table" and #p.auras.only == 0 and #p.cc.without == 0, "empty lists in a new profile")
+        -- Reading the field.
+        local list, bad = NP.AuraListRead(" 589, 34914 ,589,, 17 ")
+        assert(#list == 3 and list[1].spell == 589 and list[2].spell == 34914 and list[3].spell == 17 and bad == nil, "IDs, doubles dropped")
+        assert(NP.AuraListText(list) == "589, 34914, 17", "and back")
+        list, bad = NP.AuraListRead("589, Kein Zauber, -4, 0, 12.7")
+        assert(#list == 2 and list[2].spell == 12 and bad == "Kein Zauber", "what is no spell is named, not stored")
+        list, bad = NP.AuraListRead("")
+        assert(#list == 0 and bad == nil and #NP.AuraListRead(nil) == 0 and NP.AuraListText(nil) == "", "empty")
+        -- Empty lists: the plans are what they were.
+        assert(NP.AuraPlans("auras", d, false)[1][2] == nil and NP.AuraPlans("buffs", d, false)[1][2] == nil, "no list, no marks")
+        -- Debuffs on an enemy: both lists go to the game.
+        p.auras.only, p.auras.without = NP.AuraListRead("589, 34914"), NP.AuraListRead("17")
+        local marks = NP.AuraPlans("auras", d, false)[1][2]
+        assert(marks.includeSpellIDs[589] and marks.includeSpellIDs[34914] and not marks.includeSpellIDs[17] and marks.excludeSpellIDs[17], "as ID sets")
+        assert(NP.AuraPlans("auras", d)[1][2] == nil, "without a side nothing is added")
+        assert(NP.AuraPlans("auras", d, true)[1][2] == nil, "on a friend the game would hide everything: left out")
+        -- Other marks of a plan stay beside the lists, and the plan's own table is not changed.
+        p.auras.filter = "plate"
+        local two = NP.AuraPlans("auras", d, false)
+        assert(two[1][2].nameplateShowAll == true and two[1][2].includeSpellIDs[589] and two[2][2].nameplateShowPersonal == true and two[2][2].excludeSpellIDs[17], "both plans")
+        assert(NP.AuraPlans("auras", d)[1][2].includeSpellIDs == nil, "a fresh table per plan")
+        p.auras.filter = "mine"
+        -- Only "never": no include set.
+        p.auras.only = {}
+        marks = NP.AuraPlans("auras", d, false)[1][2]
+        assert(marks.includeSpellIDs == nil and marks.excludeSpellIDs[17], "only the exclusion")
+        -- Buffs of an enemy: the game tests no single spell there; on a friend it does.
+        p.buffs.only = NP.AuraListRead("1044")
+        assert(NP.AuraPlans("buffs", d, false)[1][2] == nil and NP.AuraPlans("buffs", d, true)[1][2].includeSpellIDs[1044], "buffs follow the other side")
+        assert(NP.AuraHelpful("buffs") and NP.AuraHelpful("defensive") and not NP.AuraHelpful("auras") and not NP.AuraHelpful("cc"), "which groups hold buffs")
+        -- At the plate: the container gets the marks; a friendly unit gets none.
+        p.buffs.show, p.auras.only = true, NP.AuraListRead("589")
+        NP:Apply()
+        S.plate("nameplate1")
+        local f = NP.byUnit.nameplate1
+        local g = f.auras.container.groups.mine
+        assert(g.options.candidateFilters.includeSpellIDs[589] and g.options.candidateFilters.excludeSpellIDs[17], "bound with the lists")
+        assert(f.buffs.container.groups.mine.options.candidateFilters == nil, "the enemy's buffs without")
+        local friend = UnitIsFriend
+        UnitIsFriend = function() return true end
+        S.unplate("nameplate1")
+        S.plate("nameplate1")
+        f = NP.byUnit.nameplate1
+        assert(f.auras.container.groups.mine.options.candidateFilters == nil, "a friend: the debuff list is left out")
+        assert(f.buffs.container.groups.mine.options.candidateFilters.includeSpellIDs[1044], "and the buff list counts")
+        UnitIsFriend = function() return S.secret(true, "boolean") end
+        S.unplate("nameplate1")
+        S.plate("nameplate1")
+        assert(NP.byUnit.nameplate1.auras.container.groups.mine.options.candidateFilters.includeSpellIDs[589], "a hidden answer counts as an enemy")
+        UnitIsFriend = friend
+        -- Lists cleared: the marks go.
+        p.auras.only, p.auras.without = {}, {}
+        NP:Apply()
+        assert(NP.byUnit.nameplate1.auras.container.groups.mine.options.candidateFilters == nil and not NP.AurasBroken(), "no list: no filter")
+    end)
+    AuraUtil = nil
+end)
+
+test("nameplates: a profile from before keeps its aura values and gets the new keys filled in", function()
+    local std = ns.Config:Defaults("nameplates")
+    for _, key in ipairs(NP.OWN) do
+        for _, group in ipairs(NP.AURA_GROUPS) do
+            local p = std[key].parts[group]
+            assert(p.timeFormat == "fine" and type(p.rim) == "boolean" and type(p.only) == "table" and type(p.without) == "table", key .. "." .. group)
+            assert(p.max and p.gap and p.rows and p.form and p.sort and p.grow, "no older key is gone")
+        end
+    end
+    assert(NP.LAYOUT == 4, "no new layout version: stored places stay")
+    -- A stored group without the new keys is styled like one with the defaults "game" and no rim.
+    plates({ design = "boro" }, function(cfg)
+        local p = cfg.boro.parts.auras
+        p.timeFormat, p.rim, p.only, p.without, p.grow = nil, nil, nil, nil, "right"
+        local errors = #ns.Debug.errors
+        NP:Apply()
+        S.plate("nameplate1")
+        local b = NP.byUnit.nameplate1.auras.container.groups.mine.buttons[1]
+        assert(#ns.Debug.errors == errors and b.w == p.size and b.display.durationText and b.display.dispel == nil, "no error on missing keys")
+        assert(NP.byUnit.nameplate1.auras.container.groups.mine.options.candidateFilters == nil, "no list")
+    end)
+end)
+
+test("nameplates: forty plates in a fight with all four aura groups, lists, rims and closed buttons: no error, nothing waits", function()
+    NP._AurasReset()
+    AuraUtil = S.AuraUtil()
+    sealed(function()
+        plates({ design = "slant" }, function(cfg)
+            local p = cfg.slant.parts
+            for _, key in ipairs(NP.AURA_GROUPS) do
+                p[key].show, p[key].rim, p[key].swipe, p[key].grow = true, true, true, "center"
+                p[key].only, p[key].without = NP.AuraListRead("589, 34914"), NP.AuraListRead("17")
+            end
+            NP:Apply()
+            local errors = #ns.Debug.errors
+            -- Frames from the pool still carry the look of older settings: in a fight they keep it and wait.
+            S.inCombat = true
+            for i = 1, NP.MAX do S.plate("nameplate" .. i, { name = S.SECRET }) end
+            assert(NP.ActiveCount() == NP.MAX and #ns.Debug.errors == errors and not NP.AurasBroken(), "forty plates")
+            assert(NP.AurasWaiting(), "older looks wait for the end of the fight")
+            S.inCombat = false
+            S.fire("PLAYER_REGEN_ENABLED")
+            assert(not NP.AurasWaiting() and #ns.Debug.errors == errors, "caught up in one go")
+            -- The next fight: every button has its look, none is touched.
+            for i = 1, NP.MAX do S.unplate("nameplate" .. i) end
+            S.inCombat = true
+            for i = 1, NP.MAX do S.plate("nameplate" .. i, { name = S.SECRET }) end
+            assert(NP.ActiveCount() == NP.MAX and #ns.Debug.errors == errors and not NP.AurasBroken() and not NP.AurasWaiting(), "forty plates again")
+            local made = #S.frames
+            for i = 1, NP.MAX do
+                local f = NP.byUnit["nameplate" .. i]
+                for _, key in ipairs(NP.AURA_GROUPS) do
+                    local h = f[key]
+                    assert(h.bound and h.shown and h.container.unit == f.unit and h.scripts.OnUpdate == nil, key)
+                    local b = h.container.groups.mine.buttons[1]
+                    assert(b.w == p[key].size and b.display.dispel and rawget(b, "sealed"), key .. ": styled once, then closed")
+                    S.assignSecretAura(b)
+                end
+                assert(f.auras.container.groups.mine.options.candidateFilters.includeSpellIDs[589], "the debuffs' list")
+                assert(f.buffs.container.groups.mine.options.candidateFilters == nil, "none for an enemy's buffs")
+            end
+            -- A second wave in the same fight: every frame and container comes from the pool.
+            for i = 1, NP.MAX do S.unplate("nameplate" .. i) end
+            for i = 1, NP.MAX do S.plate("nameplate" .. i, { name = S.SECRET }) end
+            assert(#S.frames - made <= NP.MAX * STUB_FRAMES and #ns.Debug.errors == errors and not NP.AurasWaiting(), "nothing new of BoroUI's, no touch of a closed button")
+            ns.Events:Flush()
+            assert(not ns.Events._frame.events.ADDON_RESTRICTION_STATE_CHANGED, "no listener while nothing waits")
+        end)
+    end)
+    AuraUtil = nil
+end)
+
+test("nameplates page: time format, rim and spell lists per aura group; the lists only for debuffs and crowd control", function()
+    plates({ design = "boro" }, function(cfg)
+        local L = ns.L
+        ns.NameplatesPage._pick("group", "auras")
+        St:Open("nameplates")
+        local f = St.Page("nameplates")
+        f.Refresh()
+        local function cell(label)
+            for _, c in ipairs(f.cells) do if c.name == L(label) then return c end end
+            error("no row " .. label)
+        end
+        local function choose(label, key)
+            local ctl = cell(label).control
+            for _, it in ipairs(ctl.items) do if it.key == key or it.value == key then return it.scripts.OnClick(it) end end
+            error(label .. ": no choice " .. tostring(key))
+        end
+        local p = cfg.boro.parts
+        choose("Wächst", "center")
+        choose("Restzeit schreiben", "game")
+        assert(p.auras.grow == "center" and p.auras.timeFormat == "game" and p.buffs.timeFormat == "fine", "the picked group's")
+        click(cell("Rand nach Art der Aura").control)
+        assert(p.auras.rim == true, "rim on")
+        -- The list fields: Enter stores IDs, names what it could not read, and shows the cleaned text.
+        local lines, print0 = {}, ns.Debug.Print
+        ns.Debug.Print = function(...) lines[#lines + 1] = table.concat({ ... }, " ") end
+        local only, without = f.auraOnly, f.auraWithout
+        assert(cell("Nur diese Zauber").control == only and cell("Diese Zauber nie").control == without, "two rows")
+        only:SetText("589, quatsch, 589")
+        fireHooks(only, "OnEnterPressed")
+        assert(#p.auras.only == 1 and p.auras.only[1].spell == 589 and only:GetText() == "589", "stored and cleaned")
+        assert(#lines == 1 and lines[1]:find("quatsch", 1, true), "the odd part is named")
+        without:SetText("17,34914")
+        fireHooks(without, "OnEnterPressed")
+        assert(#p.auras.without == 2 and #p.cc.without == 0 and #cfg.bar.parts.auras.without == 0, "this group of this design only")
+        only:SetText("")
+        fireHooks(only, "OnEnterPressed")
+        assert(#p.auras.only == 0, "an empty field clears the list")
+        ns.Debug.Print = print0
+        -- Another group shows its own lists; for buffs the fields are locked.
+        assert(S.inArea(f, cell("Nur diese Zauber"), f.area) ~= nil)
+        choose("Gruppe", "cc")
+        assert(without:GetText() == "" and cell("Nur diese Zauber").blocked ~= true, "crowd control: its own, open")
+        choose("Gruppe", "buffs")
+        f.Refresh()
+        local c = cell("Nur diese Zauber")
+        assert(c.pred and c.pred() == false, "buffs: the game tests no single spell there")
+        choose("Gruppe", "auras")
+        assert(c.pred() == true and without:GetText() == "17, 34914", "back at the debuffs")
+        for _, note in ipairs({ "Die Auswahl trifft das Spiel nach seinen eigenen Merkmalen. Eigene Listen einzelner Zauber stehen je Gruppe unter „Alles“." }) do
+            assert(L(note) ~= note or GetLocale() == "deDE", "translated")
+        end
+        ns.NameplatesPage._pick("group", "auras")
+        BorometerSettings:Hide()
+    end)
+end)
+
+test("nameplate designer: an aura group from the middle; in a fight a hint stands for the aura fields and changes wait", function()
+    designer({ design = "boro" }, function(cfg, boxes, stage, real)
+        local F = D.Fields
+        local p = cfg.boro.parts.auras
+        D.Pick("auras")
+        assert(F.auraGrow.shown and F.auraFilter.shown and F.show.shown and not F.auraFight.shown, "out of a fight: the fields")
+        -- From the middle: the sample row is centred on the holder.
+        p.grow, p.max = "center", 2
+        D.Change()
+        local cells = stage.auras.cells
+        local wide = p.size + p.gap
+        assert(cells[1].t.points[1][3] == "BOTTOM" and math.abs(cells[1].t.points[1][4] + (2 * wide - p.gap) / 2) < 0.01, "first sample left of the middle")
+        assert(math.abs(cells[2].t.points[1][4] + cells[1].t.points[1][4] + p.size) < 0.01, "the pair is centred")
+        assert(real().auras.container.points[1][1] == "BOTTOM", "and the real one hangs by its middle")
+        -- A fight starts while the designer is open.
+        S.inCombat = true
+        S.fire("PLAYER_REGEN_DISABLED")
+        assert(F.auraFight.shown and not F.auraGrow.shown and not F.auraFilter.shown and not F.auraMax.shown and not F.show.shown, "in a fight: the hint alone")
+        assert(D.bench.flow.Layout() > -D.bench.card.h, "fits the card")
+        D.Pick("name")
+        assert(not F.auraFight.shown and F.show.shown, "other parts keep their fields")
+        D.Pick("cc")
+        assert(F.auraFight.shown and not F.auraForm.shown, "every aura group")
+        D.Pick("auras")
+        S.inCombat = false
+        S.fire("PLAYER_REGEN_ENABLED")
+        assert(not F.auraFight.shown and F.auraGrow.shown, "back after the fight")
+        D.Pick(nil)
     end)
 end)
 end

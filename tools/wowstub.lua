@@ -396,7 +396,14 @@ end
 -- AuraContainer / AuraButton (12.1): the engine owns aura data. The stub records the
 -- configuration and enforces Blizzard's rule that display regions descend from the button.
 local auraButton = setmetatable({}, { __index = widget })
-auraButton.__index = function(t, k) return rawget(auraButton, k) or widget.__index(t, k) end
+-- S.auraLock (set by a test): like the client, a button the container has built refuses every call
+-- of an addon while auras are secret (here: in a fight, or S.aurasSecret). Off, buttons stay open.
+auraButton.__index = function(t, k)
+    if S.auraLock and rawget(t, "sealed") and (S.inCombat or S.aurasSecret) then
+        return function() error("Attempt to access forbidden object from code tainted by an AddOn", 2) end
+    end
+    return rawget(auraButton, k) or widget.__index(t, k)
+end
 local function adopt(slot)
     return function(self, region, options)
         assert(S.isDescendant(region, self), slot .. ": region must descend from the aura button")
@@ -411,6 +418,8 @@ auraButton.SetDurationBar = adopt("durationBar")
 auraButton.SetSpellName = adopt("spellName")
 auraButton.SetApplicationCount = adopt("count")
 auraButton.AddDispelTypeTexture = adopt("dispel")
+function auraButton:RemoveDispelTypeTexture(t) if self.display.dispel == t then self.display.dispel, self.displayOptions.dispel = nil, nil end end
+function auraButton:ClearDispelTypeTextures() self.display.dispel, self.displayOptions.dispel = nil, nil end
 function auraButton:ClearDurationText() self.display.durationText = nil end
 function auraButton:ClearApplicationCount() self.display.count = nil end
 function auraButton:ClearDurationCooldown() self.display.cooldown = nil end
@@ -446,6 +455,7 @@ function container:AddAuraGroup(key, filter, options)
         local b = setmetatable(S.newWidget(), auraButton)
         b.kind, b.parent, b.display, b.displayOptions = "AuraButton", self, {}, {}
         if options.initializeFrame then options.initializeFrame(b) end
+        b.sealed = true  -- the client restricts a button right after this callback
         group.buttons[i] = b
     end
     self.groups[key] = group
@@ -650,6 +660,7 @@ CurveConstants = { ScaleTo100 = {} }
 Enum = { StatusBarInterpolation = { Immediate = 0, ExponentialEaseOut = 1 },
     StatusBarTimerDirection = { ElapsedTime = 0, RemainingTime = 1 },
     CustomAuraButtonDispelTypeTextureStyle = { Border = 0, BorderWithIcon = 1, Icon = 2, PreserveAsset = 3, CustomAsset = 4 },
+    CustomAuraButtonDispelTypeStealableFilter = { Stealable = 0, NotStealable = 1 },
     EncounterTimelineViewType = { None = 0, Timeline = 1, Bars = 2 },
     EncounterTimelineEventState = { Active = 0, Paused = 1, Finished = 2, Canceled = 3 },
     EncounterTimelineEventSource = { Encounter = 0, Script = 1, EditMode = 2 },
@@ -675,6 +686,9 @@ C_StringUtil = {
         return { FormatNumber = function(_, v) assert(issecretvalue(v) or type(v) == "number"); return "1.2M" end }
     end,
     CreateSecondsFormatter = function() return S.newWidget() end,
+    CreateNumericRuleFormatter = function()
+        return { SetBreakpoints = function(self, list) self.breakpoints = list end }
+    end,
 }
 C_DurationUtil = {
     CreateDuration = function()

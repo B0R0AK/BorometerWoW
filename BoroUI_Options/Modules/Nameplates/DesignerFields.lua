@@ -34,6 +34,7 @@ function F.Build(bench)
         local fs = flow.Text(ink, role, K.INNER_W)
         fs:SetText(L(words))
         add(group, fs)
+        return fs
     end
     local function check(group, label, key)
         local c = UI.Check(card, K.INNER_W, label, function() return D.Part() and D.Part()[key] ~= false end,
@@ -102,7 +103,8 @@ function F.Build(bench)
     F.auraRows = step("aura", "Reihen", "rows", 1, 2, tostring)
     F.auraGrow = pick("aura", "Wächst", N.AURA_GROW, D.Part, "grow")
     F.auraForm = pick("aura", "Form", N.AURA_FORMS, D.Part, "form")
-    text("aura", C.dimmer, "hint", "Erfundene Symbole; im Spiel zeichnet sie Blizzard. Abstand, Restzeit, Stapel und Reihenfolge stehen auf der Seite.")
+    text("aura", C.dimmer, "hint", "Erfundene Symbole; im Spiel zeichnet sie Blizzard. Abstand, Restzeit, Stapel, Rand, Reihenfolge und eigene Zauberlisten stehen auf der Seite.")
+    F.auraFight = text("auraFight", C.dim, "label", "Im Kampf lässt das Spiel Addons nicht an die Aura-Symbole. Was du jetzt an den Auren änderst, gilt nach dem Kampf; darum fehlen die Felder solange.")
     F.lightEdge = flag("light", "Rand oder Linie", light, "edge")
     F.lightEdgeSize = field("light", "Stärke", UI.Stepper(card, function() return light().edgeSize end,
         function(v) light().edgeSize = v end, 1, 4, 1, px, change))
@@ -136,9 +138,12 @@ end
 function F.Refresh()
     local p = D.Picked()
     local has = p and D.Has(p)
+    -- An aura group in a fight: a hint stands for its fields.
+    local fight = has and D.AURAS[p] and not N.AurasOpen() or false
     for name, list in pairs(groups) do
         local on = name == "none" and not p or name == "word" and p and not has
-            or has and (name == "any" or name == p or name == "move" and D.Movable(p) and p ~= "arrows" or name == "aura" and D.AURAS[p])
+            or has and not fight and (name == "any" or name == p or name == "move" and D.Movable(p) and p ~= "arrows" or name == "aura" and D.AURAS[p])
+            or fight and name == "auraFight"
             or not p and (name == "light" and D.LIGHT[D.State()] ~= nil or name == "friendly" and D.State() == "friendly")
         for _, c in ipairs(list) do
             c:SetShown(on and true or false)

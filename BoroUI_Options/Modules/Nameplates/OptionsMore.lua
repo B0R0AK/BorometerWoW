@@ -53,12 +53,12 @@ function P.More(s, f, x)
         s.section("Debuffs und Buffs")
         s.needs(x.own, OWN)
         s.check("Deine Debuffs an der Plakette", function() return o().auras end, function(v) o().auras = v end, apply)
-        s.note("Die Symbole zeichnet Blizzard, BoroUI gibt Auswahl, Form und Platz vor. Lässt das Spiel das im Kampf "
-            .. "nicht zu, schalten sich die Auren bis zum nächsten Neuladen selbst ab und sagen es im Chat.")
+        s.note("Die Symbole zeichnet Blizzard, BoroUI gibt Auswahl, Form und Platz vor. Lässt das Spiel eine Gruppe im "
+            .. "Kampf nicht zu, schaltet sie sich bis zum nächsten Neuladen selbst ab und sagt es im Chat; die anderen bleiben.")
         s.row("Welche Debuffs", filter("auras"))
         s.row("Welche Buffs", filter("buffs"))
-        s.note("Die Auswahl trifft das Spiel nach seinen eigenen Merkmalen. Eigene Listen einzelner Zauber sind nicht "
-            .. "möglich: Welcher Zauber es ist, bleibt Addons im Kampf verborgen.")
+        s.note("Die Auswahl trifft das Spiel nach seinen eigenen Merkmalen. Eigene Listen einzelner Zauber stehen je "
+            .. "Gruppe unter „Alles“.")
         s.row("Gruppe", UI.Choice(f, P.GROUPS, function() return picked.group end, function(v) picked.group = v end, show))
         s.note("Jede Gruppe hat ihren eigenen Platz (im Designer ziehen). Kontrollverlust und Schutzzauber mit eigener "
             .. "Gruppe fehlen in Debuffs und Buffs, wenn das Spiel das Ausschließen erlaubt; sonst stehen sie doppelt.")
@@ -75,6 +75,36 @@ function P.More(s, f, x)
         s.check("Stapelzahl zeigen", g("count"), st("count"), apply)
         s.check("Ablaufschatten über dem Symbol", g("swipe"), st("swipe"), apply)
         s.row("Reihenfolge", UI.Choice(f, N.AURA_SORTS, g("sort"), st("sort"), apply))
+        s.row("Restzeit schreiben", UI.Choice(f, N.AURA_TIMES, g("timeFormat"), st("timeFormat"), apply))
+        s.note("Fein: Zehntel unter 3 Sekunden, darüber ganze Sekunden ohne „s“, ab einer Minute „2m“")
+        s.check("Rand nach Art der Aura", g("rim"), st("rim"), apply)
+        s.note("Farbe nach Magie, Fluch, Gift und so weiter; bei Buffs nur, wenn du sie bannen oder stehlen kannst")
+        -- The player's own spell lists. The game tests single spells only for debuffs on enemies.
+        local function list(label, key)
+            local box = UI.Input(f, 230, "IDs oder Namen, Komma, Enter")
+            box:SetMaxLetters(400)
+            local function read()
+                local ids, bad = N.AuraListRead(box:GetText())
+                p()[key] = ids
+                box:SetText(N.AuraListText(ids))
+                box.bad = bad
+                if bad then ns.Debug.Print(ns.L("Unbekannt: ") .. bad) end
+                apply()
+            end
+            local function save() UI.Edit(box, read) end
+            box:HookScript("OnEnterPressed", save)
+            box:HookScript("OnEditFocusLost", save)
+            function box:Refresh() if not self:HasFocus() then self:SetText(N.AuraListText(p()[key])) end end
+            s.row(label, box)
+            return box
+        end
+        s.needs(function() return x.own() and not N.AuraHelpful(picked.group) end, "Gruppe")
+        f.auraOnly = list("Nur diese Zauber", "only")
+        f.auraWithout = list("Diese Zauber nie", "without")
+        s.needs(x.own, OWN)
+        s.note("Für Debuffs und Kontrollverlust. Leer: keine Liste. Bei Buffs und Schutzzaubern von Gegnern prüft das "
+            .. "Spiel einzelne Zauber nicht; dort bleibt es bei der Auswahl oben. Die ID steht im Tooltip des Zaubers "
+            .. "(Seite „Tooltips“, „IDs in Tooltips zeigen“).")
         s.more(false)
     else
         local function m() return o().friendly end

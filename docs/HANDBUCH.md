@@ -397,11 +397,15 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 - **Buffs** des Gegners (am Anfang aus): wichtige, solche, die du bannen oder stehlen kannst, oder alle.
 - **Kontrollverlust** (am Anfang aus): Betäubungen, Verwandlungen und Ähnliches von allen Spielern, größer und mittig über der Plakette.
 - **Schutzzauber** (am Anfang aus): die großen Schutzzauber des Gegners.
-- Für jede Gruppe („Gruppe“ wählen): zeigen, Größe, Höchstzahl, Richtung (nach rechts oder links), Form (wie das Design, gerade, schräg). Unter „Mehr“: Reihen (1 oder 2), Abstand, Restzeit und ihre Größe, Stapelzahl, Ablaufschatten über dem Symbol, Reihenfolge (nach Restzeit, nach Name, wie Blizzard).
+- Für jede Gruppe („Gruppe“ wählen): zeigen, Größe, Höchstzahl, Richtung (nach rechts, nach links oder **aus der Mitte**: die Reihe bleibt mittig, egal wie viele Symbole stehen; Kontrollverlust wächst in einem neuen Profil aus der Mitte), Form (wie das Design, gerade, schräg). Unter „Mehr“: Reihen (1 oder 2), Abstand, Restzeit und ihre Größe, Stapelzahl, Ablaufschatten über dem Symbol, Reihenfolge (nach Restzeit, nach Name, wie Blizzard).
+- **Restzeit schreiben** (unter „Alles“, je Gruppe): „Fein“ (Vorgabe) zeigt unter 3 Sekunden Zehntel, unter einer Minute ganze Sekunden ohne „s“, darüber Minuten („2m“). „Wie das Spiel“ lässt Blizzards Schreibweise.
+- **Rand nach Art der Aura** (unter „Alles“, je Gruppe): ein Rand in der Farbe der Art (Magie, Fluch, Gift, Krankheit). Bei Buffs am Anfang an und nur an dem, was du bannen oder stehlen kannst; bei den anderen Gruppen am Anfang aus.
+- **Nur diese Zauber / Diese Zauber nie** (unter „Alles“, für Debuffs und Kontrollverlust): Zauber-IDs oder Namen, mit Komma getrennt, Enter speichert. Ein leeres Feld filtert nichts. Was BoroUI nicht als Zauber erkennt, nennt es im Chat und speichert es nicht. Für Buffs und Schutzzauber eines Gegners gibt es die Listen nicht: Dort vergleicht das Spiel keine einzelnen Zauber. Auch bei Debuffs greift eine Liste nur, wo das Spiel den Vergleich erlaubt; ist „Nur diese“ gesetzt, fällt alles andere weg.
 - Den Platz jeder Gruppe ziehst du im Designer.
 - Hat Kontrollverlust oder Schutzzauber eine eigene Gruppe, fehlt er in Debuffs oder Buffs. Kennt das Spiel das Ausschließen nicht, steht er doppelt.
-- **Was nicht geht:** eigene Listen einzelner Zauber. Welcher Zauber auf einem Gegner liegt, verrät das Spiel Addons im Kampf nicht; die Auswahl trifft das Spiel nach seinen eigenen Merkmalen.
-- Die Symbole zeichnet Blizzard, BoroUI gibt Auswahl, Form und Platz vor. Erlaubt das Spiel das im Kampf nicht, schalten sich die Auren bis zum nächsten Neuladen selbst ab und sagen es einmal im Chat. Die Plaketten bleiben.
+- Die Auswahl trifft das Spiel nach seinen eigenen Merkmalen; BoroUI liest nicht mit, welcher Zauber auf einem Gegner liegt.
+- Die Symbole zeichnet Blizzard, BoroUI gibt Auswahl, Form und Platz vor. Lässt sich eine Gruppe nicht an die Plakette binden, schaltet sich nur diese Gruppe bis zum nächsten Neuladen ab und sagt es einmal im Chat, mit ihrem Namen. Die anderen Gruppen und die Plaketten bleiben. Ein Fehler an einem einzelnen Symbol kostet nur dessen Aussehen.
+- Änderst du Aura-Einstellungen im Kampf, bekommen Platz und Auswahl sie sofort, das Aussehen der Symbole (Größe, Form, Schrift, Rand) erst nach dem Kampf: Im Kampf lässt das Spiel Addons an fertige Symbole nicht heran.
 
 **Im Test** (Namensplaketten → Im Test; alle drei am Anfang aus). Diese Teile sind gebaut, aber im Spiel noch nicht erprobt:
 - **Eigene Klickfläche:** Die Fläche, auf die die Maus reagiert, folgt BoroUIs Plakette. Im Kampf erlaubt das Spiel die Änderung nur in dem Moment, in dem eine Plakette erscheint; sonst bleibt Blizzards Fläche.
@@ -415,7 +419,8 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 - **Ankerpunkt** (Anchor): die Stelle des Lebensbalkens, an der ein Teil hängt. Machst du den Balken breiter, wandert ein Teil an der rechten Ecke mit. „Platz im Design“ ist die Vorgabe.
 - **Zustand zeigen:** Normal, Ziel, Zaubert, Aggro (mit Beispielzahlen für die Bedrohung), Elite, Boss (mit einem Zauber, der sich nicht unterbrechen lässt), Quest (mit Quest- und Beutezeichen), Fokus, Maus darüber, Freundlich. Das ändert nur das Beispiel, nicht deine Einstellungen.
 - **Karte des Zustands:** Ist kein Teil gewählt, zeigt die Karte rechts bei „Ziel“, „Maus darüber“ und „Fokus“ die Mittel der Hervorhebung (Rand, Stärke, Schein, Text, Pfeile) und bei „Freundlich“ Schrift, Größe, Farbe, Textrand, Höhe und Gilde des Namens.
-- Die Symbole der Aura-Gruppen sind auf der Bühne erfunden; sie stehen in der gewählten Form (in Klinge und Plakat schräg).
+- Die Symbole der Aura-Gruppen sind auf der Bühne erfunden; sie stehen in der gewählten Form (in Klinge und Plakat schräg) und bei „aus der Mitte“ mittig.
+- **Im Kampf** zeigt der Designer für die vier Aura-Gruppen keine Felder, nur einen Hinweis; nach dem Kampf stehen sie wieder da. Alle anderen Teile bleiben einstellbar.
 - **Block / Leiste / Klinge / Plakat** oben wechselt das Design, auch im Spiel.
 - Das Elite-Wort ist nur im Block ein eigenes Teil. In der Leiste zeigt es der Rand des Stufenfelds, in Klinge und Plakat steht es bei der Stufe.
 - **Zurück:** „Teil zurücksetzen“ und „Design zurücksetzen“ holen die Vorgabe; „Rückgängig“ und „Wiederholen“ (auch Strg+Z, Strg+Y) gehen Schritt für Schritt, solange das Fenster offen ist.
@@ -436,7 +441,7 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 - Geht bei einer Plakette etwas schief, zeigt BoroUI für sie wieder Blizzards Plakette.
 - `/boro perf` führt die Plaketten als eigenen Bereich „Nameplates“.
 
-<sub>**Für Claude:** `BoroUI/Modules/Nameplates/` (`Nameplates.lua`, `Frame.lua`, `Designs.lua`, `Cast.lua`, `Unit.lua`, `Extras.lua`, `Highlight.lua`, `Signs.lua`, `Combo.lua`, `Friendly.lua`, `Auras.lua`, `Risky.lua`); Seite `BoroUI_Options/Modules/Nameplates/Options.lua` und `OptionsMore.lua`, Vorschau `Preview.lua`, Designer `Designer.lua` und `DesignerFields.lua` (`ns.NameplateDesigner`). Config `nameplates` (`design`, je Design `boro`, `bar`, `blade`, `slant` mit `parts`; `highlight`, `friendly`, `texture`, `textEdge`, `animate`, `auras`, `softIcon`; Marke `layout`). Regeln in `docs/ARCHITEKTUR.md`, Abschnitt Namensplaketten; das Redesign und die neuen Teile sind im Spiel noch nicht geprüft, Liste in `docs/RECHERCHE.md`.</sub>
+<sub>**Für Claude:** `BoroUI/Modules/Nameplates/` (`Nameplates.lua`, `Frame.lua`, `Designs.lua`, `Cast.lua`, `Unit.lua`, `Extras.lua`, `Highlight.lua`, `Signs.lua`, `Combo.lua`, `Friendly.lua`, `Auras.lua`, `AuraLook.lua`, `Risky.lua`); Seite `BoroUI_Options/Modules/Nameplates/Options.lua` und `OptionsMore.lua`, Vorschau `Preview.lua`, Designer `Designer.lua` und `DesignerFields.lua` (`ns.NameplateDesigner`). Config `nameplates` (`design`, je Design `boro`, `bar`, `blade`, `slant` mit `parts`; `highlight`, `friendly`, `texture`, `textEdge`, `animate`, `auras`, `softIcon`; Marke `layout`). Regeln in `docs/ARCHITEKTUR.md`, Abschnitt Namensplaketten; das Redesign und die neuen Teile sind im Spiel noch nicht geprüft, Liste in `docs/RECHERCHE.md`.</sub>
 
 ### Gruppen-Knopf (Raid-Werkzeuge)
 
