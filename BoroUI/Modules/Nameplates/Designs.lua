@@ -83,6 +83,14 @@ local function bar(f, d)
     return at
 end
 
+-- The cast bar of the slanted designs: as wide as the health bar, CAST_GAP under it and so far to
+-- the left that its slanted ends go on where those of the health bar stop.
+local CAST_GAP = 4
+local function under(d)
+    local high = math.max(2, d.parts.cast.height)
+    return { mode = "line", x = -math.floor((CAST_GAP + high) * M.SLANT_PX / d.height + 0.5), y = -CAST_GAP, inset = 0, caps = true }
+end
+
 -- "Klinge" (BoroStyle): a large number left of a strong slanted bar, the name in capitals over the
 -- bar, level and kind at its right end.
 local function blade(f, d)
@@ -97,11 +105,8 @@ local function blade(f, d)
     place(f, f.mark, p.mark, "BOTTOM", "TOPLEFT", -(PAD + 2) - number / 2 + PAD, math.ceil(p.percent.size * CAP) - h + GAP)
     place(f, f.focus, p.focus, "LEFT", "RIGHT", PAD + 2 + arrowRoom(p), GAP + 6)
     place(f, f.quest, p.quest, "RIGHT", "LEFT", -(PAD + 2) - number - PAD - 4 - arrowRoom(p), GAP + 2)  -- left of the number, with air
-    f.under:ClearAllPoints()
-    f.under:SetPoint("TOPLEFT", f, "BOTTOMLEFT", -3, -1)
-    f.under:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", -1, -1)
     local at = { arrowOut = { number, 0 }, nameFile = Theme.caps, namePoint = "BOTTOMLEFT", nameTo = "TOPLEFT", nameX = PAD, nameY = GAP + 1, reserve = PAD + levelRoom,
-        shiftX = math.floor(number / 2), cast = { mode = "line", x = -2, y = -(GAP + 2), inset = 0, caps = true },
+        shiftX = math.floor(number / 2), cast = under(d),
         auras = { "BOTTOMLEFT", "TOPLEFT", PAD, GAP + p.name.size + PAD + 1 },
         hit = { number + 6, math.max(p.name.size + GAP, p.percent.size - h), 10, 6 } }
     M.CastLayout(f, d, at.cast)
@@ -125,14 +130,11 @@ local function poster(f, d, o)
     place(f, f.mark, p.mark, "BOTTOMRIGHT", "TOPRIGHT", 0, GAP + 2 + nameHigh)
     place(f, f.focus, p.focus, "LEFT", "RIGHT", PAD + 2, GAP + 6)
     place(f, f.quest, p.quest, "RIGHT", "TOPLEFT", -(PAD + 6), GAP + 1 + math.ceil(p.percent.size * CAP / 2))  -- left of the number, with air
-    f.under:ClearAllPoints()
-    f.under:SetPoint("TOPLEFT", f, "BOTTOMLEFT", -3, -1)
-    f.under:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", -1, -1)
     local high = math.max(p.percent.size * big, nameHigh + p.level.size + GAP)
     -- The arrows point at the ends of the line, a little over it: the loot sign hangs under its left end.
     local at = { nameFile = Theme.caps, arrowY = 2, comboLeft = -2, namePoint = "BOTTOMLEFT", nameTo = "TOPLEFT",
         nameX = number, nameY = GAP + 2, reserve = number, shiftX = 0,
-        cast = { mode = "line", x = -2, y = -(GAP + 2), inset = 0, caps = true },
+        cast = under(d),
         auras = { "BOTTOMLEFT", "TOPLEFT", number, math.ceil(high) + GAP + PAD + 2 },
         hit = { 6, math.ceil(high), 6, 6 } }
     M.CastLayout(f, d, at.cast)

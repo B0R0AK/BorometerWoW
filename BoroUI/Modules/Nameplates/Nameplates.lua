@@ -75,8 +75,8 @@ ns.Config:Register("nameplates", {
     -- What marks a plate, per state: a gold (target) or light edge or line, a soft light behind the
     -- bar, a lighter name or a gold number, arrows beside the bar. The switches above turn a state off.
     highlight = {
-        target = { edge = true, edgeSize = 1, glow = true, glowAlpha = 0.5, text = true, arrows = true },
-        mouse = { edge = true, edgeSize = 1, glow = true, glowAlpha = 0.45, text = true, arrows = false },
+        target = { edge = true, edgeSize = 1, glow = false, glowAlpha = 0.5, text = true, arrows = true },
+        mouse = { edge = true, edgeSize = 1, glow = false, glowAlpha = 0.45, text = true, arrows = false },
         focus = { edge = true, edgeSize = 1, glow = false, glowAlpha = 0.4, text = false, arrows = false },
     },
     -- The name of a unit that shows no bar. font: body | caps | display; color: class | reaction | white.
@@ -91,7 +91,7 @@ ns.Config:Register("nameplates", {
     boro = design(120, 13, { 11, 11, 8, 11, 9, 11 }, "triangle", { 6, 10 }),
     bar = design(110, 10, { 11, 10, 8, 13, 9, 8 }, "triangle", { 5, 10 }),
     blade = design(120, 7, { 12, 9, 9, 24, 9, 8 }, "chevron", { 5, 16 }),
-    slant = design(130, 4, { 12, 8, 8, 24, 9, 8 }, "chevron", { 5, 16 }),
+    slant = design(130, 6, { 12, 8, 8, 24, 9, 8 }, "chevron", { 5, 16 }),
 })
 
 -- The rim by the aura's kind was off for debuffs at first: on once, as on the unit frames.
@@ -110,6 +110,15 @@ M.Config = cfg
 -- the parts go back to the design's own, once. What is switched on or off stays.
 function M.Migrate()
     local o = cfg()
+    -- The soft light behind a marked plate is off since the bars have a case; "Plakat" was a 4 px line.
+    if o.caseMark ~= 1 then
+        o.caseMark = 1
+        local h = o.highlight
+        for _, key in ipairs({ "target", "mouse" }) do
+            if type(h) == "table" and type(h[key]) == "table" then h[key].glow = false end
+        end
+        if type(o.slant) == "table" and o.slant.height == 4 then o.slant.height = 6 end
+    end
     -- The cast bar of the slanted designs was a 3 px line, hard to see: a real bar once, unless changed.
     if o.castMark ~= 1 then
         o.castMark = 1
@@ -119,11 +128,6 @@ function M.Migrate()
         end
     end
     rimOnce(o)
-    -- The target's light was switched off for profiles while it looked like a box: on again, once.
-    if o.haloMark ~= 1 then
-        o.haloMark = 1
-        if type(o.highlight) == "table" and type(o.highlight.target) == "table" then o.highlight.target.glow = true end
-    end
     if o.layout == M.LAYOUT then return end
     local std = ns.Config:Defaults("nameplates")
     for _, key in ipairs(M.OWN) do

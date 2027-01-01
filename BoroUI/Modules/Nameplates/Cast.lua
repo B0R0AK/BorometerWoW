@@ -22,6 +22,8 @@ function M.CastNew(f)
     c.rim = M.Block(c, "BACKGROUND", -1)
     c.rim:SetVertexColor(C.pitch[1], C.pitch[2], C.pitch[3], 1)
     M.Around(c.rim, c, 1)
+    c.case = M.Block(c, "BACKGROUND", -2)  -- BoroStyle: a dark slanted case around the bar (cut by Frame.lua)
+    c.case:SetVertexColor(0, 0, 0, 1)
     c.bar = CreateFrame("StatusBar", nil, c)
     c.bar:SetStatusBarTexture(Theme.bar)
     c.track = M.Block(c.bar, "BACKGROUND", 0)
@@ -38,6 +40,10 @@ function M.CastNew(f)
         fs:SetFont(Theme.body, 10, "")
         fs:SetWordWrap(false)
     end
+    c.gloss = M.Block(c.top, "ARTWORK", -1)  -- BoroStyle: a fine light along the top of the fill
+    c.gloss:SetVertexColor(C.inkHi[1], C.inkHi[2], C.inkHi[3], 0.22)
+    c.gloss:SetPoint("TOPLEFT", c.bar:GetStatusBarTexture(), "TOPLEFT", 0, 0)
+    c.gloss:SetPoint("TOPRIGHT", c.bar:GetStatusBarTexture(), "TOPRIGHT", 0, 0)
     c.cut = M.Block(c.top, "ARTWORK", 0)  -- lies over the bar while an interrupted cast stays
     c.cut:SetAllPoints(c.bar)
     c.cut:Hide()
@@ -58,7 +64,7 @@ end
 
 -- at: where the design puts the bar under the health bar { mode, x, y, inset, side, caps }.
 -- mode "inside": icon, name and time inside the bar. "sides": icon left of the bar, time right of it,
--- name under it. "line": a thin line, icon, name and time under it.
+-- name under it. "line": a slanted bar in a dark case, icon, name and time under it.
 function M.CastLayout(f, d, at)
     local c, p, o = f.cast, d.parts.cast, M.Config()
     local mode = at.mode
@@ -79,6 +85,9 @@ function M.CastLayout(f, d, at)
     local side = mode == "inside" and c.h or mode == "sides" and at.side or p.size + 4
     c.side = side
     c.rim:SetShown(mode ~= "line")
+    c.case:SetShown(mode == "line")
+    c.gloss:SetShown(mode == "line")
+    c.track:SetVertexColor(C.pitch[1], C.pitch[2], C.pitch[3], mode == "line" and 0.9 or 0.62)
     c.icon:SetShown(p.icon)
     c.icon:SetSize(side, side)
     c.icon:ClearAllPoints()

@@ -368,11 +368,12 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 
 **Ziel, Maus und Fokus hervorheben** (Namensplaketten → Hervorhebung): In allen vier Designs gibt es dieselben Mittel, und du stellst sie für jeden der drei Zustände einzeln ein. Oben wählst du mit „Hervorhebung für“ zwischen Ziel, Maus und Fokus.
 - **Rand oder Linie:** Block und Leiste bekommen einen Rand um den Balken, Klinge und Plakat eine Linie darunter. Die Stärke stellst du in Pixeln ein (1 bis 4).
-- **Schein hinter dem Balken:** ein weiches Licht, Stärke in Prozent.
+- **Schein hinter dem Balken:** ein weiches Licht, Stärke in Prozent. Ab Werk aus (seit 01.01.2027), weil es aufgesetzt wirkte.
 - **Text heller, am Ziel Zahl in Gold:** Am Ziel wird die Lebenszahl golden (in Klinge und Plakat auch größer). Bei Maus und Fokus wird der Name heller.
 - **Pfeile neben dem Balken:** zwei Pfeile, die von links und rechts auf den Balken zeigen. Form (Dreieck, Winkel, Doppelt), Größe und Abstand stehen unter „Mehr“ und im Designer; in Klinge und Plakat lehnen sie schräg wie der Balken.
 - Gold trägt nur das Ziel. Maus und Fokus leuchten hell und neutral, damit du sie nie mit dem Ziel verwechselst.
 - Vorgabe: Das Ziel hat Rand, Schein, goldene Zahl und Pfeile. Der Schein ist ein eigenes weiches Bild, das sich in „Klinge“ und „Plakat“ wie der Strich neigt. In „Plakat“ zeigen die Pfeile auf die Enden des Strichs. Die Maus hat Rand, Schein und helleren Namen. Der Fokus hat nur den Rand.
+- **„Klinge“ und „Plakat“ seit 01.01.2027:** Lebensbalken und Zauberleiste sitzen in einer dunklen schrägen Fassung und tragen oben eine feine Glanzkante; der weiche Schatten entfällt dort. Ziel, Maus und Fokus färben eine schmale Kante in der Fassung (Ziel gold, sonst hell) statt eines Strichs darunter; „Randstärke“ macht sie dicker. Der Balken von „Plakat“ ist 6 statt 4 Pixel hoch und wächst am Ziel nicht mehr. Die Zauberleiste ist so breit wie der Lebensbalken, liegt direkt darunter und setzt dessen Schräge fort. Fundstelle: `BoroUI/Modules/Nameplates/Frame.lua` (`M.Cut`), `Highlight.lua`, `Designs.lua` (`under`).
 - Die Hauptschalter „Ziel hervorheben“, „Fokus hervorheben“ und „Unter der Maus hervorheben“ stehen unter „Ziel“.
 
 **Lange Namen:** Die Plakette wächst mit dem Namen, bis zur „Höchstbreite bei langen Namen“ (Namensplaketten → Größe). Erst danach kürzt das Spiel den Namen. Im Kampf verrät das Spiel Addons die Namen von Gegnern nicht; BoroUI kann sie dann nicht messen. Eine Plakette, die erst im Kampf erscheint, behält darum ihre normale Breite, und ein langer Name ragt über den Balken hinaus, statt abgeschnitten zu werden.

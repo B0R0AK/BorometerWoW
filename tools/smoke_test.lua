@@ -43704,7 +43704,7 @@ test("nameplates: design Block: all as wide as the bar, level and kind before th
         S.plate("nameplate1", { level = 62, kind = "elite", name = "Scarlet Commander" })
         local f, d = NP.byUnit.nameplate1, cfg.boro
         assert(f.w == d.width and f.h == d.height and d.height == 13 and not f.slant and f.design == "boro", "the bar's size")
-        assert(f.rim.shown and not f.band.shown and not f.glow.shown and not f.under.shown and not f.box.shown, "edge, no slant, no box; the bar's picture has its own light, so no band")
+        assert(f.rim.shown and not f.band.shown and not f.glow.shown and not f.edge.shown and not f.box.shown, "edge, no slant, no box; the bar's picture has its own light, so no band")
         assert(count(f.health:GetStatusBarTexture().masks) == 0, "square ends")
         assert(f.name.text == "Scarlet Commander" and f.name.shown and f.level.text == "62" and f.kind.text == "ELITE", "name, level, kind")
         assert(sameColor(f.level.tc, Theme.difficulty.fair) and sameColor(f.kind.tc, Theme.difficulty.fair), "level and kind in the level's colour")
@@ -43782,7 +43782,7 @@ test("nameplates: design Leiste: level in a box at the left whose edge tells the
         -- The target: a gold edge with a soft light, and arrows as in every design.
         S.plateWorld.target = "nameplate1"
         NP.Sweep()
-        assert(sameColor(f.rim.vcolor, C.gold) and f.halo.shown and sameColor(f.halo.vcolor, C.gold) and f.arrows[1].shown, "target")
+        assert(sameColor(f.rim.vcolor, C.gold) and not f.halo.shown and f.arrows[1].shown, "target: gold edge and arrows, no soft light")
         S.plateWorld.target = nil
         NP.Sweep()
         assert(not f.halo.shown and sameColor(f.rim.vcolor, C.pitch), "at rest")
@@ -43817,7 +43817,7 @@ test("nameplates: design Klinge: large number left of a slanted bar, name in cap
         -- The target: a larger gold number and a gold line under the blade; the blade keeps its height.
         S.plateWorld.target = "nameplate1"
         NP.Sweep()
-        assert(sameColor(f.percent.tc, C.gold) and f.percent.font[2] > d.parts.percent.size and f.under.shown and f.h == d.height, "target")
+        assert(sameColor(f.percent.tc, C.gold) and f.percent.font[2] > d.parts.percent.size and f.edge.shown and f.h == d.height, "target")
         -- Threat colours the blade.
         S.plateUnits.nameplate1.threat = 3
         cfg.threatRole = "other"
@@ -43833,11 +43833,11 @@ test("nameplates: design Klinge: large number left of a slanted bar, name in cap
     end)
 end)
 
-test("nameplates: design Plakat: no box, large number, a block of level line and name, health as a fine slanted line", function()
+test("nameplates: design Plakat: no box, large number, a block of level line and name, health as a slanted bar in a dark case", function()
     plates({ design = "slant" }, function(cfg)
         S.plate("nameplate1", { level = 62, kind = "elite" })
         local f, d = NP.byUnit.nameplate1, cfg.slant
-        assert(f.slant and f.w == d.width and f.h == d.height and d.height == 4, "a thin line")
+        assert(f.slant and f.w == d.width and f.h == d.height and d.height == 6 and f.case.shown and count(f.case.masks) == 2 and f.gloss.shown and not f.edge.shown and not f.shade.shown, "a slim bar in a dark slanted case, a fine light on top, no soft shadow")
         assert(not f.rim.shown and not f.glow.shown and not f.kind.shown and not f.arrows[1].shown and not f.box.shown, "no box, no signs beside it")
         assert(count(f.health:GetStatusBarTexture().masks) == 2 and count(f.track.masks) == 2, "slanted ends")
         assert(count(f.cast.bar:GetStatusBarTexture().masks) == 2, "the cast bar is a slanted line too")
@@ -43927,7 +43927,7 @@ test("nameplates: every value secret: no error, nothing read, a neutral plate", 
             assert(not f.nameOnly and f.health.shown and sameColor(f.health.color, C.dim), "a full plate in a quiet colour")
             assert(issecretvalue(f.level.formatted[design == "slant" and 3 or 2]) and sameColor(f.level.tc, C.dim), "the level only formatted")
             assert(f.threatLast == nil and not f.glow.shown, "no threat colour")
-            assert(f.scale == 1 and f.alpha == 1 and not f.isTarget and not f.under.shown, "not marked, not dimmed, not larger")
+            assert(f.scale == 1 and f.alpha == 1 and not f.isTarget and not f.edge.shown, "not marked, not dimmed, not larger")
             assert(design ~= "boro" and design ~= "bar" or sameColor(f.rim.vcolor, C.pitch), "no gold edge")
             assert(not f.quest.shown and not f.focus.shown and not f.hover.shown and not f.halo.shown, "no sign from a hidden answer")
             assert(issecretvalue(f.absorb.value) and f.w == ns.Config:Get("nameplates")[design].width, "the shield unread; the width is the design's")
@@ -43971,14 +43971,14 @@ test("nameplates: target and focus are marked, the others dimmed, the target lar
         NP:Apply()
         a, b, c = NP.byUnit.nameplate1, NP.byUnit.nameplate2, NP.byUnit.nameplate3
         local d = cfg.slant
-        assert(a.under.shown and sameColor(a.under.vcolor, C.gold) and sameColor(a.percent.tc, C.gold), "target: gold line and number")
-        assert(a.percent.font[2] > d.parts.percent.size and a.h == d.height + 2, "larger number, thicker line")
-        assert(b.under.shown and sameColor(b.under.vcolor, C.ctlEdgeHi) and sameColor(b.percent.tc, C.text), "focus: light line")
-        assert(not c.under.shown and c.h == d.height and c.percent.font[2] == d.parts.percent.size, "the others at rest")
+        assert(a.edge.shown and sameColor(a.edge.vcolor, C.gold) and sameColor(a.percent.tc, C.gold), "target: gold line and number")
+        assert(a.percent.font[2] > d.parts.percent.size and a.h == d.height and count(a.edge.masks) == 2, "larger number; the bar keeps its height, the edge is slanted like it")
+        assert(b.edge.shown and sameColor(b.edge.vcolor, C.ctlEdgeHi) and sameColor(b.percent.tc, C.text), "focus: light line")
+        assert(not c.edge.shown and c.h == d.height and c.percent.font[2] == d.parts.percent.size, "the others at rest")
         S.plateWorld.target = nil
         S.fire("PLAYER_TARGET_CHANGED")
         S.runTimers(true)
-        assert(not a.under.shown and a.h == d.height and sameColor(a.percent.tc, C.text), "target gone: at rest again")
+        assert(not a.edge.shown and a.h == d.height and sameColor(a.percent.tc, C.text), "target gone: at rest again")
     end)
 end)
 
@@ -45343,15 +45343,16 @@ test("nameplates: highlight: target, pointer and focus each have their own means
     for _, design in ipairs(NP.OWN) do
         plates({ design = design }, function(cfg)
             local h = cfg.highlight
-            assert(h.target.arrows and h.target.glow and h.mouse.edge and h.mouse.glow and h.mouse.text and not h.mouse.arrows
+            assert(h.target.arrows and not h.target.glow and h.mouse.edge and not h.mouse.glow and h.mouse.text and not h.mouse.arrows
                 and not h.focus.glow, "the defaults")
+            h.target.glow, h.mouse.glow = true, true  -- the soft light is a choice now: on for this test
             S.plate("nameplate1")
             S.plate("nameplate2")
             S.plate("nameplate3")
             local a, b, c = NP.byUnit.nameplate1, NP.byUnit.nameplate2, NP.byUnit.nameplate3
-            local function edge(f) return f.slant and f.under or f.rim end
-            local function lit(f, tone) return (not f.slant or f.under.shown) and sameColor(edge(f).vcolor, tone) end
-            assert(not a.halo.shown and not a.arrows[1].shown and not (a.slant and a.under.shown), design .. ": at rest")
+            local function edge(f) return f.slant and f.edge or f.rim end
+            local function lit(f, tone) return (not f.slant or f.edge.shown) and sameColor(edge(f).vcolor, tone) end
+            assert(not a.halo.shown and not a.arrows[1].shown and not (a.slant and a.edge.shown), design .. ": at rest")
             S.plateWorld.target, S.plateWorld.focus, S.plateWorld.mouseover = "nameplate1", "nameplate2", "nameplate3"
             S.fire("PLAYER_TARGET_CHANGED")
             S.fire("UPDATE_MOUSEOVER_UNIT")
@@ -45372,14 +45373,14 @@ test("nameplates: highlight: target, pointer and focus each have their own means
             S.runTimers(true)
             a, c = NP.byUnit.nameplate1, NP.byUnit.nameplate3
             assert(not a.arrows[1].shown and not a.halo.shown and lit(a, C.gold), design .. ": target without arrows and light")
-            if a.slant then assert(a.under.h == 4, design .. ": a thicker line") end
+            if a.slant then assert(a.edgeOut == 3, design .. ": a thicker edge") end
             assert(c.arrows[1].shown and sameColor(c.arrows[1].vcolor, C.ctlEdgeHi) and c.arrows[1].vcolor[4] < 1, design .. ": pointer arrows, paler and not gold")
             assert(c.halo.vcolor[4] == 0.8 and not sameColor(c.name.tc, C.inkHi), design .. ": stronger light, name as it was")
             h.target.edge = false
             NP:Apply()
             S.runTimers(true)
             a = NP.byUnit.nameplate1
-            assert(not lit(a, C.gold) or (a.slant and not a.under.shown), design .. ": no edge")
+            assert(not lit(a, C.gold) or (a.slant and not a.edge.shown), design .. ": no edge")
             -- The pointer leaves: everything of it goes.
             S.plateWorld.mouseover = nil
             tick()
@@ -45818,6 +45819,32 @@ test("nameplates in test: Blizzard's widgets and its soft target icon have a swi
     end)
 end)
 
+test("nameplates: slanted designs: cast bar as wide as the health bar and in line with its slanted ends; stored profiles get the new look once", function()
+    plates({ design = "slant" }, function(cfg)
+        local d = cfg.slant
+        S.plate("nameplate1")
+        local f = NP.byUnit.nameplate1
+        local c, ch = f.cast, d.parts.cast.height
+        assert(c.w == f.w and c.case.shown and count(c.case.masks) == 2 and c.gloss.shown and not c.rim.shown, "same width, a dark slanted case, a fine light")
+        local x = -math.floor((4 + ch) * NP.SLANT_PX / d.height + 0.5)
+        assert(c.points[1][4] == x and c.points[1][5] == -4 and x < 0, "right under the bar, moved left along the slant")
+        assert(f.track.vcolor[4] == 0.9 and c.track.vcolor[4] == 0.9, "the empty part is dark, the world does not shine through")
+        -- An old profile: the 4 px line becomes the bar, the soft light goes off; a height of the player's own stays.
+        cfg.caseMark, d.height, cfg.highlight.target.glow, cfg.highlight.mouse.glow = nil, 4, true, true
+        NP:Apply()
+        assert(d.height == 6 and cfg.highlight.target.glow == false and cfg.highlight.mouse.glow == false and cfg.caseMark == 1, "once")
+        d.height, cfg.highlight.target.glow = 9, true
+        NP:Apply()
+        assert(d.height == 9 and cfg.highlight.target.glow == true, "not again: the player's choice stays")
+        d.height, cfg.highlight.target.glow = 6, false
+        cfg.design = "boro"
+        NP:Apply()
+        S.plate("nameplate1")
+        f = NP.byUnit.nameplate1
+        assert(not f.case.shown and not f.gloss.shown and not f.cast.case.shown and f.track.vcolor[4] == 0.62, "a square design has its box, no case")
+    end)
+end)
+
 test("nameplates: a friendly NPC shows its trade under the name: the tooltip's second line, never the level, never hidden text", function()
     plates({ design = "slant" }, function(cfg)
         assert(cfg.friendly.title == true, "on by default")
@@ -45908,12 +45935,13 @@ test("nameplate designer: highlight and friendly cards, arrows, loot, threat num
         assert(not F.lightEdge.shown, "at rest: no highlight fields")
         click(state("target"))
         assert(F.lightEdge.shown and F.lightArrows.shown and not F.friendFont.shown and B.title.text == Theme.Upper(ns.L("Hervorhebung")), "the card of the state")
-        assert(stage.arrows[1].shown and stage.halo.shown and boxes.arrows.shown, "the stage shows the means")
+        assert(stage.arrows[1].shown and not stage.halo.shown and boxes.arrows.shown, "the stage shows the means")
         click(F.lightArrows)
         assert(cfg.highlight.target.arrows == false and not stage.arrows[1].shown, "arrows off for the target, at once")
         D.Undo()
         assert(cfg.highlight.target.arrows == true and stage.arrows[1].shown, "undo brings it back")
         click(state("hover"))
+        click(F.lightGlow)  -- the soft light is off at first
         F.lightGlowAlpha.Commit(0.9)
         assert(cfg.highlight.mouse.glowAlpha == 0.9 and cfg.highlight.target.glowAlpha == 0.5 and stage.halo.shown and stage.hover.shown, "the pointer's own strength")
         click(state("focus"))

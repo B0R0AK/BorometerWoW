@@ -2,7 +2,7 @@ local _, ns = ...
 
 -- What marks a nameplate (the small frame over a unit): the player's target, the unit under the
 -- pointer and the focus. Each state has its own means in the settings (`highlight`): an edge or
--- line, a soft light behind the bar, a lighter name or a gold number, arrows beside the bar.
+-- line, a soft light behind the bar (off at first), a lighter name or a gold number, arrows beside the bar.
 -- Gold is the target's alone (it is the selection); pointer and focus get a light neutral tone.
 local M = ns.Nameplates
 local Theme = ns.Theme
@@ -55,15 +55,14 @@ function M.PaintTarget(f, target, focus, dimmed)
     local gold = picked and m.text
     local p = d.parts.percent
     if f.slant then
-        -- The line of the design "Plakat" is thin: the target's is thicker.
-        local h = d.height + (picked and edge and f.design == "slant" and 2 or 0)
-        if h ~= f.cutH then
-            f:SetHeight(h)
-            M.Cut(f, h)
+        -- The edge lies inside the dark case, which grows with it.
+        local e = edge and m.edgeSize or 0
+        if e ~= f.edgeOut or d.height ~= f.cutH then
+            f.edgeOut = e
+            M.Cut(f, d.height)
         end
-        f.under:SetShown(bars and edge)
-        f.under:SetHeight(edge and m.edgeSize + 1 or 2)
-        tint(f.under, c)
+        f.edge:SetShown(bars and edge)
+        tint(f.edge, c)
         font(f.percent, Theme.display, p.size * (gold and 1.25 or 1), gold and C.gold or C.text)
     else
         -- The edge is counted in pixels of the screen, so it stays sharp at any scale.

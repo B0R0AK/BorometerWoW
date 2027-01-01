@@ -11,7 +11,8 @@ local C = Theme.color
 local Sign = Theme.plateSign
 local Slant = ns.OwnFramesModule.Slant
 local plain = ns.IsPlain
-local SLANT_PX = 5    -- how far the end of a slanted line leans
+local SLANT_PX = 5    -- how far the end of a slanted bar leans
+M.SLANT_PX = SLANT_PX
 
 -- A strong unit: its word, and the colour of the level box's edge in the design "Leiste".
 M.KINDS = { elite = { "Elite", Sign.elite }, rare = { "Selten", Sign.rare }, rareelite = { "Selten, Elite", Sign.rare },
@@ -73,6 +74,9 @@ function M.New(parent)
     f.halo:SetBlendMode("ADD")
     f.halo:SetPoint("TOPLEFT", f, "TOPLEFT", -SOFT, SOFT_UP)
     f.halo:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", SOFT, -SOFT_UP)
+    -- BoroStyle: a dark slanted case around the bar, inside it an edge in the colour of a marked plate.
+    f.case, f.edge = block(f, "BACKGROUND", -6), block(f, "BACKGROUND", -5)
+    tint(f.case, { 0, 0, 0 })
     f.glow = block(f, "BACKGROUND", -2)  -- threat as an edge
     f.rim = block(f, "BACKGROUND", -1)   -- the fine edge; gold on the target
     f.health = CreateFrame("StatusBar", nil, f)
@@ -80,7 +84,6 @@ function M.New(parent)
     f.health:SetAllPoints(f)
     f.track = block(f.health, "BACKGROUND", 0)
     f.track:SetAllPoints(f.health)
-    tint(f.track, C.pitch, 0.62)  -- the empty part of the bar lets the world shine through a little
     -- The absorb shield begins where the health ends; what runs past the bar's end is cut off.
     f.clip = CreateFrame("Frame", nil, f)
     f.clip:SetAllPoints(f)
@@ -97,6 +100,10 @@ function M.New(parent)
     f.over:SetFrameLevel(f.health:GetFrameLevel() + 3)
     f.band = block(f.over, "ARTWORK", 0)     -- a lighter upper band on the health bar
     tint(f.band, C.inkHi, 0.14)
+    f.gloss = block(f.over, "ARTWORK", 0)    -- BoroStyle: a fine light along the top of the fill
+    tint(f.gloss, C.inkHi, 0.22)
+    f.gloss:SetPoint("TOPLEFT", fill, "TOPLEFT", 0, 0)
+    f.gloss:SetPoint("TOPRIGHT", fill, "TOPRIGHT", 0, 0)
     f.hover = block(f.over, "ARTWORK", 1)    -- the light under the pointer
     tint(f.hover, Sign.hover, 0.22)
     f.hover:SetAllPoints(f)
@@ -129,25 +136,43 @@ function M.New(parent)
     f.fadeStep = f.fade:CreateAnimation("Alpha")
     f.fadeStep:SetFromAlpha(0)
     f.fadeStep:SetDuration(0.15)
-    f.under = Theme:SlantLine(f, 2, C.gold, "ARTWORK")
     f.kit = Slant.Kit(f)
     f.kindW = 0
     M.CastNew(f)
     return f
 end
 
--- The slanted ends of health bar, shield and cast bar (BoroStyle); h: height of the health bar right now.
+-- Lays a slanted texture `out` px around a bar h high whose ends lean k px per px of height; returns
+-- its masks (pictures whose alpha cuts a texture). A slanted end needs more sideways to look as thick.
+local function rim(kit, name, t, bar, h, out, k)
+    local side = out * (k + math.sqrt(1 + k * k))
+    t:ClearAllPoints()
+    t:SetPoint("TOPLEFT", bar, "TOPLEFT", -side, out)
+    t:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", side, -out)
+    return { Slant.Ends(kit, name, t, h + out * 2, false) }
+end
+
+-- The slanted ends of health bar, shield and cast bar (BoroStyle), all at the same angle, and the
+-- cases around them; h: height of the health bar. f.edgeOut: how thick a marked plate's edge is.
 function M.Cut(f, h)
     local kit, c = f.kit, f.cast
-    kit.slope = SLANT_PX / (Slant.LEAN * h)
+    local k, px, e = SLANT_PX / h, Theme.PixelSize(f), f.edgeOut or 0
+    kit.slope = k / Slant.LEAN
     local left, right = Slant.Ends(kit, "health", f.health, h, false)
-    local plan = { [f.track] = { left, right }, [f.health:GetStatusBarTexture()] = { left, Slant.Tip(kit, "tip", f.health, h, false) },
+    local fill = { left, Slant.Tip(kit, "tip", f.health, h, false) }
+    local plan = { [f.track] = { left, right }, [f.health:GetStatusBarTexture()] = fill, [f.gloss] = fill,
         [f.absorb:GetStatusBarTexture()] = { right } }
-    kit.slope = SLANT_PX / (Slant.LEAN * c.h)
+    plan[f.case] = rim(kit, "case", f.case, f, h, px * (e + 1), k)
+    plan[f.edge] = rim(kit, "edge", f.edge, f, h, px * math.max(e, 1), k)
+    f.gloss:SetHeight(math.max(1, math.floor(h * 0.3)))
     local cl, cr = Slant.Ends(kit, "cast", c.bar, c.h, false)
+    local castFill = { cl, Slant.Tip(kit, "castTip", c.bar, c.h, false) }
     plan[c.track] = { cl, cr }
     plan[c.cut] = { cl, cr }
-    plan[c.bar:GetStatusBarTexture()] = { cl, Slant.Tip(kit, "castTip", c.bar, c.h, false) }
+    plan[c.bar:GetStatusBarTexture()] = castFill
+    plan[c.gloss] = castFill
+    plan[c.case] = rim(kit, "castCase", c.case, c.bar, c.h, px, k)
+    c.gloss:SetHeight(math.max(1, math.floor(c.h * 0.3)))
     kit.slope = SLANT_PX / (Slant.LEAN * c.side)
     plan[c.icon] = { Slant.Ends(kit, "icon", c.icon, c.side, false) }
     Slant.Cut(kit, plan)
@@ -166,7 +191,9 @@ function M.Layout(f)
     f.fitted, f.kindW = nil, 0
     f:SetSize(d.width, d.height)
     f.isHover = false
-    for _, t in ipairs({ f.halo, f.glow, f.rim, f.band, f.box, f.boxRim, f.under, f.arrows[1], f.arrows[2] }) do t:Hide() end
+    for _, t in ipairs({ f.halo, f.glow, f.rim, f.band, f.box, f.boxRim, f.edge, f.arrows[1], f.arrows[2] }) do t:Hide() end
+    tint(f.track, C.pitch, f.slant and 0.9 or 0.62)  -- in a box the empty part lets the world shine through
+    f.edgeOut = 0
     -- The bars' picture; a thin bar takes the quiet copy of BoroUI's own (Look:BarFile).
     local file = ns.Look:BarFile(f, o.texture, d.height)
     if file ~= f.barFile then
@@ -248,7 +275,9 @@ function M.SetMode(f, nameOnly)
     f.nameOnly = nameOnly
     local bars = not nameOnly and p.health.show
     f.health:SetShown(bars)
-    f.shade:SetShown(bars)
+    f.shade:SetShown(bars and f.boxed)
+    f.case:SetShown(bars and f.slant)
+    f.gloss:SetShown(bars and f.slant)
     f.rim:SetShown(bars and f.boxed)
     f.band:SetShown(bars and f.boxed and f.sheen)
     f.clip:SetShown(bars and p.absorb.show)
@@ -260,7 +289,7 @@ function M.SetMode(f, nameOnly)
     f.kind:SetShown(not nameOnly and p.kind.show and f.design == "boro")
     f.name:SetShown(p.name.show)
     if nameOnly then
-        for _, t in ipairs({ f.glow, f.halo, f.under, f.arrows[1], f.arrows[2], f.focus, f.quest, f.questIcon, f.hover,
+        for _, t in ipairs({ f.glow, f.halo, f.edge, f.arrows[1], f.arrows[2], f.focus, f.quest, f.questIcon, f.hover,
             f.threatValue, f.threatPercent, f.questText }) do t:Hide() end
         M.CastHide(f)
     else
