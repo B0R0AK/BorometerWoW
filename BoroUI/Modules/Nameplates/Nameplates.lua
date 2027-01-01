@@ -4,7 +4,8 @@ local _, ns = ...
 -- each plate and makes Blizzard's invisible; the click area stays Blizzard's. Off until switched on.
 -- In a fight most values of a unit are "secret values" (hidden from addons): they go to widgets unread.
 -- Frame.lua builds a plate, Designs.lua lays out the four designs, Unit.lua fills it, Cast.lua is its cast
--- bar, Highlight.lua marks target, pointer and focus, Signs.lua holds the small signs and numbers, Combo.lua the combo points,
+-- bar (Kick.lua: is the player's interrupt ready), Highlight.lua marks target, pointer and focus, Signs.lua holds the
+-- small signs and numbers, Quest.lua reads how far a quest is, Combo.lua the combo points,
 -- Extras.lua follows the pointer, Auras.lua binds the aura groups, AuraLook.lua styles their icons,
 -- Risky.lua has the parts that are still in test.
 local M = {}
@@ -53,6 +54,7 @@ local function design(width, height, s, arrow, pip)
         loot = part(14),  -- the game's sign on the unit the player would interact with (a bag on loot)
         threatValue = part(9, { show = false }), threatPercent = part(9, { show = false }),
         combo = part(pip[1], { width = pip[2], gap = 3 }),  -- the player's combo points, on the target's plate only
+        questText = part(9, { show = false }),  -- how far the player's quest is with this unit ("3/8")
     } }
 end
 
@@ -80,6 +82,9 @@ ns.Config:Register("nameplates", {
     -- The name of a unit that shows no bar. font: body | caps | display; color: class | reaction | white.
     friendly = { font = "body", size = 12, color = "class", edge = "outlineshadow", y = 0, guild = false },
     auras = true,  -- the player's debuffs on the plate (the other aura groups: their part's `show`)
+    -- The cast bar: seconds an interrupted cast stays (0: not at all), a quieter colour while the player's own
+    -- interrupt is not ready, the spell's target in its class colour, a mark on a cast aimed at the player.
+    castHold = 1, castKick = true, castAimClass = true, castAimMe = true,
     -- Still in test, off at first: a click area of BoroUI's own, and two of Blizzard's extras made
     -- visible again: its widgets and its own soft target icon.
     hitArea = false, widgets = false, softIcon = false,
@@ -145,7 +150,7 @@ local function reset(f)
     f:UnregisterAllEvents()
     f:Hide()
     f:ClearAllPoints()
-    f.unit, f.plate = nil, nil
+    f.unit, f.plate, f.questOn = nil, nil, nil
     f.fade:Stop()
     M.ComboDrop(f)
     M.CastHide(f)
@@ -288,6 +293,7 @@ function M:Apply()
     M.MouseoverStop()
     for unit in pairs(byUnit) do release(unit) end
     M.Migrate()
+    M.QuestWatch()  -- before the way out: it also stops listening
     if not M.Active() then return end
     pool = pool or ns.Pool:New(function()
         local f = M.New(UIParent)
@@ -305,6 +311,7 @@ function M:Apply()
     end
     if cfg().mouseover then ns.Events:Register("UPDATE_MOUSEOVER_UNIT", M, M.Mouseover) end
     M.AurasWatch()
+    M.CastWatch()
     for i = 1, M.MAX do
         local unit = "nameplate" .. i
         if UnitExists(unit) then added(nil, nil, unit) end

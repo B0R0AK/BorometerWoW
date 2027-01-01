@@ -106,7 +106,9 @@ end
 -- Does the unit belong to a quest of the player. A hidden answer shows nothing.
 local function quest(f)
     local ask = C_QuestLog and C_QuestLog.UnitIsRelatedToActiveQuest
-    M.PaintQuest(f, ask ~= nil and yes(ask(f.unit)))
+    f.questOn = ask ~= nil and yes(ask(f.unit))
+    M.PaintQuest(f, f.questOn)
+    if not f.questOn then M.PaintQuestText(f, nil) end
 end
 
 -- Colour and form of the plate: friendly units, and neutral ones at peace, show their name alone.
@@ -123,6 +125,7 @@ local function stand(f, target)
             health(f)
             absorb(f)
             M.CastUpdate(f)
+            M.QuestRead(f)
         end
         M.PaintTarget(f, f.isTarget, f.isFocus, f.isDim)
     end
@@ -216,14 +219,15 @@ function M.Update(f)
     absorb(f)
     M.Glance(f)
     M.CastUpdate(f)
+    M.QuestRead(f)
 end
 
-local function handle(f, event)
+local function handle(f, event, a4, a5)
     if HEALTH[event] then
         if not f.nameOnly then health(f, true) end
     elseif event == "UNIT_ABSORB_AMOUNT_CHANGED" then absorb(f)
     elseif THREAT[event] then threat(f)
-    elseif CAST[event] then M.CastUpdate(f)
+    elseif CAST[event] then M.CastEvent(f, event, a4, a5)
     elseif event == "UNIT_NAME_UPDATE" then name(f)
     else
         level(f)
@@ -232,9 +236,10 @@ local function handle(f, event)
     end
 end
 -- An error in one plate must not reach the game: the plate goes back to Blizzard.
-local function onEvent(f, event)
+-- a4, a5: what a cast event carries after unit, cast id and spell id (who interrupted it).
+local function onEvent(f, event, _, _, _, a4, a5)
     if not f.unit then return end
-    if not ns.Debug.Guard("Nameplates", handle, f, event) then pcall(M.Drop, f.unit) end
+    if not ns.Debug.Guard("Nameplates", handle, f, event, a4, a5) then pcall(M.Drop, f.unit) end
 end
 
 -- Unit events come only for this plate's unit; nothing runs per frame.

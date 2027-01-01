@@ -13,10 +13,14 @@ V.SAMPLES = {
     { name = "Scarlet Commander", level = 62, tone = "hard", health = 70, kind = "elite", cast = true, auras = true },
 }
 
--- An invented cast on the plate. locked: one that cannot be interrupted, aimed at somebody.
-function V.Cast(f, locked)
-    if locked then return ns.Nameplates.CastSample(f, "Holy Fire", "1.2", 0.6, true, "Mira") end
-    ns.Nameplates.CastSample(f, "Flash Heal", "1.2", 0.6, false)
+-- An invented cast on the plate. kind "locked": one that cannot be interrupted, aimed at somebody;
+-- "aimed": aimed at the player; "cut": it was just interrupted.
+function V.Cast(f, kind)
+    local N = ns.Nameplates
+    if kind == "cut" then return N.CastSampleCut(f, "Thrall", "SHAMAN") end
+    if kind == "locked" then return N.CastSample(f, "Holy Fire", "1.2", 0.6, true, "Mira", "PRIEST") end
+    if kind == "aimed" then return N.CastSample(f, "Flash Heal", "1.2", 0.6, false, "Mira", "PRIEST", true) end
+    N.CastSample(f, "Flash Heal", "1.2", 0.6, false)
 end
 
 -- The health text for an invented share of health, as the setting "Lebenstext" asks.
@@ -80,7 +84,7 @@ end
 -- Lays the plate out after the settings and fills it. sample: name, level, tone (of the level), health, and
 -- if wanted kind, target, focus, threat, cast ("locked": cannot be interrupted), mark (number of a raid
 -- symbol), quest, hover, absorb (share of the bar), friendly (the name alone, guild: its second line),
--- combo (number of points), arrows, loot and threatText (these parts show whatever the state).
+-- combo (number of points), arrows, loot, threatText and questText (these parts show whatever the state).
 -- groups: the aura groups to draw, by key.
 function V.Paint(f, sample, dimmed, groups)
     local N = ns.Nameplates
@@ -106,6 +110,7 @@ function V.Paint(f, sample, dimmed, groups)
     N.PaintThreat(f, threat)
     N.PaintThreatText(f, threat, sample.threatText and 87 or nil, sample.threatText and "12.4K" or nil)
     N.PaintQuest(f, sample.quest == true)
+    N.PaintQuestText(f, sample.questText and "3/8" or nil)
     N.PaintHover(f, sample.hover == true)
     if sample.arrows then
         for _, a in ipairs(f.arrows) do
@@ -116,7 +121,7 @@ function V.Paint(f, sample, dimmed, groups)
     f.loot:SetTexture("Interface\\Icons\\INV_Misc_Bag_08")
     f.loot:SetShown(sample.loot == true and d.parts.loot.show)
     for _, key in ipairs(N.AURA_GROUPS) do auras(f, key, groups and groups[key] or false) end
-    if sample.cast then V.Cast(f, sample.cast == "locked") else N.CastHide(f) end
+    if sample.cast then V.Cast(f, sample.cast) else N.CastHide(f) end
     f.combo = f.combo or N.ComboNew(f)
     N.ComboLay(f.combo, f, 5)
     N.ComboFill(f.combo, sample.combo or 3)

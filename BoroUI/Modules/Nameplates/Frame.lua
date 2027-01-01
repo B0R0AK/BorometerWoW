@@ -106,7 +106,7 @@ function M.New(parent)
     f.box = block(f.over, "BACKGROUND", 1)   -- the level's box (design "Leiste") and its edge
     tint(f.box, C.pitch, 0.9)
     f.boxRim = block(f.over, "BACKGROUND", 0)
-    for _, key in ipairs({ "name", "level", "percent", "kind", "quest", "sub", "threatValue", "threatPercent" }) do
+    for _, key in ipairs({ "name", "level", "percent", "kind", "quest", "sub", "threatValue", "threatPercent", "questText" }) do
         local fs = f.over:CreateFontString(nil, "OVERLAY")
         fs:SetFont(Theme.body, 11, "")
         fs:SetWordWrap(false)
@@ -146,6 +146,7 @@ function M.Cut(f, h)
     kit.slope = SLANT_PX / (Slant.LEAN * c.h)
     local cl, cr = Slant.Ends(kit, "cast", c.bar, c.h, false)
     plan[c.track] = { cl, cr }
+    plan[c.cut] = { cl, cr }
     plan[c.bar:GetStatusBarTexture()] = { cl, Slant.Tip(kit, "castTip", c.bar, c.h, false) }
     kit.slope = SLANT_PX / (Slant.LEAN * c.side)
     plan[c.icon] = { Slant.Ends(kit, "icon", c.icon, c.side, false) }
@@ -260,7 +261,7 @@ function M.SetMode(f, nameOnly)
     f.name:SetShown(p.name.show)
     if nameOnly then
         for _, t in ipairs({ f.glow, f.halo, f.under, f.arrows[1], f.arrows[2], f.focus, f.quest, f.questIcon, f.hover,
-            f.threatValue, f.threatPercent }) do t:Hide() end
+            f.threatValue, f.threatPercent, f.questText }) do t:Hide() end
         M.CastHide(f)
     else
         f.sub:Hide()

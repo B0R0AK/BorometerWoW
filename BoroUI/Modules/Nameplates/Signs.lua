@@ -25,6 +25,15 @@ function M.SignsLayout(f, d)
     f.questIcon:ClearAllPoints()
     f.questIcon:SetPoint("CENTER", f.quest, "CENTER", 0, 0)
     f.questIcon:Hide()
+    -- The quest's progress stands under the quest sign, or at a place of its own.
+    font(f.questText, Theme.display, p.questText.size, Sign.quest)
+    f.questText:ClearAllPoints()
+    if p.questText.point then
+        place(f, f.questText, p.questText)
+    else
+        f.questText:SetPoint("TOP", f.quest, "BOTTOM", p.questText.x or 0, (p.questText.y or 0) - 1)
+    end
+    f.questText:Hide()
     f.loot:SetSize(p.loot.size, p.loot.size)
     place(f, f.loot, p.loot, "TOPRIGHT", "BOTTOMLEFT", -M.PAD, -M.GAP)
     f.loot:Hide()

@@ -3,9 +3,9 @@ local L = ns.L
 
 -- Nameplate designer: the settings it edits, picking, dragging, undo and redo. The window is the
 -- workbench of all designers (Options/DesignBench.lua); the plate on it is built and painted by the
--- code of the real ones (Modules/Nameplates/Frame.lua) with invented values. Fields: DesignerFields.lua.
-local D = {}
-ns.NameplateDesigner = D
+-- code of the real ones (Modules/Nameplates/Frame.lua) with invented values. Its parts and states:
+-- DesignerParts.lua, the fields: DesignerFields.lua.
+local D = ns.NameplateDesigner
 local N, K, V = ns.Nameplates, ns.DesignKit, ns.NameplatesPreview
 local Theme = ns.Theme
 
@@ -14,27 +14,6 @@ local GRID, SNAP = 2, 3  -- plate px between grid lines; px within which a part 
 local bench, win, plate
 local boxes = {}
 local picked, state = nil, "normal"
-D.ELEMENTS = { { key = "health", label = "Lebensbalken" }, { key = "name", label = "Name" }, { key = "level", label = "Stufe" },
-    { key = "percent", label = "Lebenstext" }, { key = "kind", label = "Elite-Wort" }, { key = "mark", label = "Raid-Symbol" },
-    { key = "cast", label = "Zauberleiste" }, { key = "quest", label = "Quest-Zeichen" }, { key = "focus", label = "Fokus-Zeichen" },
-    { key = "execute", label = "Hinrichten-Marke" }, { key = "absorb", label = "Absorbschild" },
-    { key = "arrows", label = "Pfeile" }, { key = "loot", label = "Beutezeichen" },
-    { key = "threatValue", label = "Aggro-Wert" }, { key = "threatPercent", label = "Aggro in Prozent" }, { key = "combo", label = "Combopunkte" },
-    { key = "auras", label = "Debuffs" }, { key = "buffs", label = "Buffs" }, { key = "cc", label = "Kontrollverlust" },
-    { key = "defensive", label = "Schutzzauber" } }
-D.STATES = { { "normal", "Normal" }, { "target", "Ziel" }, { "cast", "Zaubert" }, { "threat", "Aggro" }, { "elite", "Elite" },
-    { "boss", "Boss" }, { "quest", "Quest" }, { "focus", "Fokus" }, { "hover", "Maus darüber" }, { "friendly", "Freundlich" } }
--- The states whose means of highlighting show on the card, with their key in the settings.
-D.LIGHT = { target = "target", hover = "mouse", focus = "focus" }
--- What "larger" and "smaller" change, with its limits (those of the settings page).
-D.STEP = { health = { "height", 2, 24 }, name = { "size", 7, 24 }, level = { "size", 6, 20 }, percent = { "size", 8, 40 },
-    kind = { "size", 6, 24 }, mark = { "size", 10, 40 }, cast = { "height", 2, 16 }, quest = { "size", 8, 24 },
-    focus = { "size", 4, 16 }, execute = { "at", 5, 50 }, arrows = { "size", 4, 24 }, loot = { "size", 8, 32 },
-    threatValue = { "size", 6, 20 }, threatPercent = { "size", 6, 20 }, combo = { "size", 2, 16 },
-    auras = { "size", 10, 40 }, buffs = { "size", 10, 40 }, cc = { "size", 10, 48 }, defensive = { "size", 10, 40 } }
-D.TEXT = { name = true, level = true, percent = true, kind = true, quest = true, threatValue = true, threatPercent = true }
-D.AURAS = {}
-for _, key in ipairs(N.AURA_GROUPS) do D.AURAS[key] = true end
 -- Parts that lie in the health bar and cannot be dragged.
 local FIXED = { health = true, execute = true, absorb = true }
 -- The widget of the plate a part's box lies on, where it is not named like the part.
@@ -214,6 +193,7 @@ local function near(key) return key == picked or key == bench.HoverKey() end
 local SAMPLE = {
     elite = { name = "Scarlet Commander", level = 62, tone = "hard", kind = "elite" },
     boss = { name = "High Inquisitor", level = "??", tone = "impossible", kind = "worldboss", cast = "locked" },
+    cast = { cast = "aimed" }, cut = { cast = "cut" },
 }
 local sample, groups = {}, {}
 local function paint()
@@ -227,10 +207,11 @@ local function paint()
     sample.arrows, sample.loot = near("arrows"), state == "quest" or near("loot")
     sample.combo = (state == "target" or near("combo")) and 3 or nil
     sample.threatText = state == "threat" or near("threatValue") or near("threatPercent")
+    sample.questText = state == "quest" or near("questText")
     local d = N.Design()
     for key in pairs(D.AURAS) do groups[key] = N.AuraOn(key, d) or near(key) end
     sample.kind = from.kind or near("kind") and "elite" or nil
-    sample.cast = from.cast or (state == "cast" or near("cast")) and true or nil
+    sample.cast = from.cast or near("cast") and true or nil
     V.Paint(plate, sample, false, groups)
     -- A switched-off part that is near stands there faintly.
     for key in pairs(boxes) do
@@ -245,6 +226,7 @@ local function paint()
             region(key):Show()
             if key == "threatPercent" then plate.threatPercent:SetText("87%") end
             if key == "threatValue" then plate.threatValue:SetText("12.4K") end
+            if key == "questText" then plate.questText:SetText("3/8") end
         end
         if key == "arrows" then plate.arrows[2]:SetAlpha(ghost and 0.4 or 1) end
         region(key):SetAlpha(ghost and 0.4 or 1)
@@ -268,6 +250,7 @@ local function note(o)
     if state == "focus" and not o.focus then return "„Fokus hervorheben“ ist auf der Seite „Namensplaketten“ aus." end
     if state == "hover" and not o.mouseover then return "„Unter der Maus hervorheben“ ist auf der Seite „Namensplaketten“ aus." end
     if picked == "auras" and not o.auras then return "„Deine Debuffs an der Plakette“ ist auf der Seite „Namensplaketten“ aus." end
+    if state == "cut" and o.castHold <= 0 then return "„Unterbrochene Zauber stehen lassen“ steht auf der Seite „Namensplaketten“ auf 0." end
     if state == "friendly" then return "Freundliche Plaketten in Dungeons und Raids bleiben immer Blizzards." end
     if o.hitArea then return "Die Klickfläche im Spiel folgt dem Balken und dem Namen, nicht verschobenen Teilen." end
     return "Die Klickfläche im Spiel bleibt Blizzards und wandert nicht mit."
@@ -359,7 +342,7 @@ local function build()
     over:SetFrameLevel(plate.over:GetFrameLevel() + 5)
     -- What lies over what: the bars at the bottom, small parts on top.
     for i, key in ipairs({ "health", "absorb", "execute", "cast", "auras", "buffs", "cc", "defensive", "name", "percent", "level",
-        "kind", "threatValue", "threatPercent", "combo", "arrows", "mark", "quest", "loot", "focus" }) do
+        "kind", "threatValue", "threatPercent", "combo", "arrows", "mark", "quest", "questText", "loot", "focus" }) do
         local b = bench.Box(key, over, function() return region(key) end, not FIXED[key] and function(self, far)
             if far then
                 drop(key, self)
