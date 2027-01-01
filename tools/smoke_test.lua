@@ -43810,7 +43810,7 @@ test("nameplates: design Klinge: large number left of a slanted bar, name in cap
         S.casts.nameplate1 = { kind = "cast", castBarID = 1 }
         S.fireUnit("UNIT_SPELLCAST_START", "nameplate1")
         local c = f.cast
-        assert(c.shown and c.h == 3 and not c.rim.shown and count(c.bar:GetStatusBarTexture().masks) == 2, "a slanted line")
+        assert(c.shown and c.h == 8 and not c.rim.shown and count(c.bar:GetStatusBarTexture().masks) == 2, "a slanted bar, high enough to read")
         assert(count(c.icon.masks) == 2 and c.icon.points[1][3] == "BOTTOMLEFT" and c.name.font[1] == Theme.caps, "slanted icon under it")
         assert(sameColor(c.time.tc, C.gold) and c.time.points[1][1] == "TOPRIGHT", "the time in gold at the right")
         S.casts.nameplate1 = nil
@@ -44056,7 +44056,7 @@ test("nameplates: cast bar: name, picture and time from the engine, another colo
         assert(c.shown and not other.cast.shown, "only the casting unit's bar")
         assert(issecretvalue(c.bar.timer[1]) and c.bar.timer[3] == Enum.StatusBarTimerDirection.ElapsedTime, "the engine runs the bar")
         local pick = c.bar:GetStatusBarTexture().colorBool
-        assert(sameColor({ pick[2]:GetRGBA() }, CL.Color("locked")) and sameColor({ pick[3]:GetRGBA() }, CL.Color("cast")), "two colours")
+        assert(sameColor({ pick[2]:GetRGBA() }, CL.Color("locked")) and sameColor({ pick[3]:GetRGBA() }, Theme.plateSign.cast), "two colours")
         assert(c.binding and c.binding.enabled and issecretvalue(c.binding.duration), "the time left: Blizzard's text binding")
         assert(c.icon.shown and c.w == cfg.boro.width and c.points[1][1] == "TOPLEFT" and c.points[1][3] == "BOTTOMLEFT", "under the health bar")
         S.casts.nameplate1 = { kind = "channel", castBarID = 2 }
@@ -46770,9 +46770,9 @@ test("nameplates: the cast bar is quieter while the player's interrupt is not re
         assert(asked[1][1] == 72 and asked[1][2] == true, "the interrupt the player knows, without the pause after a spell")
         assert(issecretvalue(pick[1]) and sameColor({ pick[2]:GetRGBA() }, CL.Color("locked")), "cannot be interrupted: that colour wins")
         local m = pick[3].mixed
-        assert(issecretvalue(m[1]) and sameColor({ m[2]:GetRGBA() }, CL.Color("cast")) and sameColor({ m[3]:GetRGBA() }, Sign.kickAway),
+        assert(issecretvalue(m[1]) and sameColor({ m[2]:GetRGBA() }, Theme.plateSign.cast) and sameColor({ m[3]:GetRGBA() }, Sign.kickAway),
             "ready: the cast's colour, not ready: the quiet one")
-        assert(not sameColor(Sign.kickAway, CL.Color("cast")) and not sameColor(Sign.kickAway, CL.Color("locked")), "a colour of its own")
+        assert(not sameColor(Sign.kickAway, Theme.plateSign.cast) and not sameColor(Sign.kickAway, CL.Color("locked")), "a colour of its own")
         -- The cooldown changed: only running casts take their colour again, once per burst.
         fill.colorBool = nil
         local other = NP.byUnit.nameplate2.cast.bar:GetStatusBarTexture()
@@ -46798,7 +46798,7 @@ test("nameplates: the cast bar is quieter while the player's interrupt is not re
         S.fire("SPELLS_CHANGED")
         asked = {}
         S.fireUnit("UNIT_SPELLCAST_DELAYED", "nameplate1")
-        assert(#asked == 0 and fill.colorBool[3].mixed == nil and sameColor({ fill.colorBool[3]:GetRGBA() }, CL.Color("cast")), "no interrupt: the colours as before")
+        assert(#asked == 0 and fill.colorBool[3].mixed == nil and sameColor({ fill.colorBool[3]:GetRGBA() }, Theme.plateSign.cast), "no interrupt: the colours as before")
         -- The game's functions fail or are missing: the colours as before, no error.
         known = { [6552] = true }
         S.fire("SPELLS_CHANGED")
@@ -47059,7 +47059,7 @@ test("nameplate designer: the states Zaubert and Unterbrochen, and the quest pro
         local c = stage.cast
         click(state("cast"))
         assert(c.shown and not c.cut.shown and c.me.shown and c.me.alphaBool[1] == true, "casting: the mark for a cast aimed at you")
-        assert(c.name.text == "Flash Heal \194\187 Mira" and sameColor(c.bar:GetStatusBarTexture().colorBool[3] and { c.bar:GetStatusBarTexture().colorBool[3]:GetRGBA() } or {}, ns.CastLayout.Color("cast")),
+        assert(c.name.text == "Flash Heal \194\187 Mira" and sameColor(c.bar:GetStatusBarTexture().colorBool[3] and { c.bar:GetStatusBarTexture().colorBool[3]:GetRGBA() } or {}, Theme.plateSign.cast),
             "the invented cast names its target and has the plain colour, whatever the player's cooldown: " .. tostring(c.name.text))
         cfg.castAimMe = false
         D.Refresh()

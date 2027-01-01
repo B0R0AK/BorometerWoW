@@ -90,8 +90,8 @@ ns.Config:Register("nameplates", {
     hitArea = false, widgets = false, softIcon = false,
     boro = design(120, 13, { 11, 11, 8, 11, 9, 11 }, "triangle", { 6, 10 }),
     bar = design(110, 10, { 11, 10, 8, 13, 9, 8 }, "triangle", { 5, 10 }),
-    blade = design(120, 7, { 12, 9, 9, 24, 9, 3 }, "chevron", { 5, 16 }),
-    slant = design(130, 4, { 12, 8, 8, 24, 9, 3 }, "chevron", { 5, 16 }),
+    blade = design(120, 7, { 12, 9, 9, 24, 9, 8 }, "chevron", { 5, 16 }),
+    slant = design(130, 4, { 12, 8, 8, 24, 9, 8 }, "chevron", { 5, 16 }),
 })
 
 -- The rim by the aura's kind was off for debuffs at first: on once, as on the unit frames.
@@ -110,6 +110,14 @@ M.Config = cfg
 -- the parts go back to the design's own, once. What is switched on or off stays.
 function M.Migrate()
     local o = cfg()
+    -- The cast bar of the slanted designs was a 3 px line, hard to see: a real bar once, unless changed.
+    if o.castMark ~= 1 then
+        o.castMark = 1
+        for _, key in ipairs({ "blade", "slant" }) do
+            local p = type(o[key]) == "table" and type(o[key].parts) == "table" and o[key].parts.cast
+            if type(p) == "table" and p.height == 3 then p.height = 8 end
+        end
+    end
     rimOnce(o)
     -- The target's light was switched off for profiles while it looked like a box: on again, once.
     if o.haloMark ~= 1 then

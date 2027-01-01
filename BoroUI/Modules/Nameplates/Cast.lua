@@ -144,7 +144,7 @@ end
 local colors = {}
 local function colorOf(state, c)
     if not CreateColor then return nil end
-    c = c or CL.Color(state)
+    c = c or (state == "cast" and Sign.cast) or CL.Color(state)
     local o = colors[state] or CreateColor(c[1], c[2], c[3], 1)
     colors[state] = o
     o:SetRGBA(c[1], c[2], c[3], 1)
@@ -167,7 +167,7 @@ local function paint(c)
     elseif mixed then
         fill:SetVertexColorFromBoolean(true, normal, normal)
     else
-        local col = CL.Color(c.base)
+        local col = c.base == "cast" and Sign.cast or CL.Color(c.base)
         fill:SetVertexColor(col[1], col[2], col[3], 1)
     end
     -- The shield: the game shows or hides it from the same hidden yes or no.
