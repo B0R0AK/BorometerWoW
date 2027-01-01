@@ -26,6 +26,8 @@ ns.Config:Register("settingsopen", {})
 
 -- Pages in groups; the keys are what slash commands and movers open. part: what the page sets up, when
 -- that is not its module (ModulesPage.lua); while it is off the page's line in the sidebar says so.
+-- under: the page has no line of its own but a tab at the page it names (FamilyTabs.lua), which stands before it.
+-- nav: the family's name in the sidebar; tab: a name for the tab where the page's own is too long.
 PAGES = {
     { header = "Start" },
     { "overview", "Übersicht", "Alle Teile von BoroUI mit Stand und Schalter, und was auf dich wartet",
@@ -40,39 +42,50 @@ PAGES = {
     { header = "Auf dem Bildschirm" },
     { "ownframes", "Spieler, Ziel, Fokus", "BoroUIs Einheitenfenster: Spieler, Ziel, Fokus, Begleiter, Boss",
         function() return ns.OwnFramesPage and ns.OwnFramesPage.Build() end,
-        module = "OwnFrames", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" },
+        nav = "Einheitenfenster", module = "OwnFrames", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" },
         -- gateLink: a page worth opening while the module is off.
         gateLink = { "Blizzards Fenster einstellen", "unitframes" },
         moved = { party = { "groupframes", "party" }, raid = { "groupframes", "raid" }, cast = { "castbars" } },
         areaOf = function(id) return ns.OwnFramesPage and ns.OwnFramesPage.AreaOf(id) end },
+    { "castbars", "Zauberleisten", "Zauberleisten an BoroUIs Einheitenfenstern: zeigen, Platz und Aussehen",
+        function() return ns.OwnFramesPage and ns.OwnFramesPage.BuildCast() end,
+        under = "ownframes", module = "CastBar", addons = {},
+        areaOf = function(id) return ns.OwnFramesPage and ns.OwnFramesPage.CastAreaOf(id) end },
+    -- Blizzard's own unit frames. headSwitch: no gate when the module is off, the holders work anyway.
+    { "unitframes", "Blizzard-Einheitenfenster", "Spieler, Ziel und Fokus von Blizzard, wenn BoroUIs eigene aus sind",
+        function() return ns.UnitFrameOptions and ns.UnitFrameOptions.Build() end,
+        module = "UnitFrames", headSwitch = true, under = "ownframes", tab = "Blizzards Fenster", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" },
+        areaOf = function(id) return ns.UnitFrameOptions and ns.UnitFrameOptions.AreaOf(id) end },
     { "groupframes", "Gruppe und Raid", "Gruppenfenster, Raidfenster je Raidgröße, ihre Auren und die Raid-Steuerung",
         function() return ns.OwnFramesPage and ns.OwnFramesPage.BuildGroup() end,
         module = "OwnFrames", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" },
         areaOf = function(id) return ns.OwnFramesPage and ns.OwnFramesPage.AreaOf(id) end },
-    { "castbars", "Zauberleisten", "Zauberleisten an BoroUIs Einheitenfenstern: zeigen, Platz und Aussehen",
-        function() return ns.OwnFramesPage and ns.OwnFramesPage.BuildCast() end,
-        module = "CastBar", addons = {},
-        areaOf = function(id) return ns.OwnFramesPage and ns.OwnFramesPage.CastAreaOf(id) end },
     { "actionbars", "Aktionsleisten", "Aussehen der Knöpfe, Texte, Raster, Sichtbarkeit",
         function() return ns.ActionBarsPage and ns.ActionBarsPage.Build() end,
         -- headSwitch: "Leisten von BoroUI anordnen" is the module's switch; the skin parts work without it.
-        module = "ActionBars", headSwitch = true, addons = { "Bartender4", "Dominos", "ElvUI" },
+        nav = "Leisten", module = "ActionBars", headSwitch = true, addons = { "Bartender4", "Dominos", "ElvUI" },
         moved = { special = { "actionbars", "buttons" }, micro = { "micromenu" } },
         areaOf = function(id) return ns.ActionBarsPage and ns.ActionBarsPage.AreaOf(id) end },
     -- headSwitch: the bag bar works without BoroUI's own menu.
     { "micromenu", "Mikromenü und Taschen", "BoroUIs Menüknöpfe und Blizzards Taschenleiste",
         function() return ns.MicroPage and ns.MicroPage.Build() end,
-        module = "Skins", headSwitch = true, part = "MicroMenu", addons = {} },
+        under = "actionbars", module = "Skins", headSwitch = true, part = "MicroMenu", addons = {} },
+    { "xpbar", "Erfahrungsbalken", "Balken, Text, Inhalt und Verhalten", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end,
+        under = "actionbars", module = "XPBar", addons = {} },
+    { "hud", "Infoleiste", "Gold, Taschen, Uhr und mehr in einer Leiste, die überall stehen kann",
+        function() return ns.HudPage and ns.HudPage.Build() end, moved = { layout = { "general", "Layout-Vorlagen" }, rest = { "comfort", "Ruhemodus" } },
+        under = "actionbars", part = "InfoBar",
+        areaOf = function(id) return ns.HudPage and ns.HudPage.AreaOf(id) end },
     { "auras", "Buffs und Debuffs", "Eigene Fenster: Raster, Zeit, Sortierung, Filter",
         function() return ns.AurasPage and ns.AurasPage.Build() end,
         -- headSwitch: border and colours style Blizzard's icons as well.
-        module = "PlayerAuras", headSwitch = true, addons = { "ElvUI" }, areaOf = function(id) return ns.AurasPage and ns.AurasPage.AreaOf(id) end },
+        nav = "Auren und Abklingzeiten", module = "PlayerAuras", headSwitch = true, addons = { "ElvUI" }, areaOf = function(id) return ns.AurasPage and ns.AurasPage.AreaOf(id) end },
     { "cooldowns", "Abklingzeiten", "Blizzards Cooldown Manager: Symbole, Balken, Schrift",
-        function() return ns.CooldownsPage and ns.CooldownsPage.Build() end, module = "Skins", part = "CooldownManager", addons = {},
+        function() return ns.CooldownsPage and ns.CooldownsPage.Build() end, under = "auras", module = "Skins", part = "CooldownManager", addons = {},
         moved = { swing = { "swing" } } },
-    -- hide: no line in the sidebar where the client has no swing timer (it exists in WoW Forever only).
+    -- hide: no tab where the client has no swing timer (it exists in WoW Forever only).
     { "swing", "Swingtimer", "Blizzards Schlagbalken: Haupthand, Nebenhand, Distanz",
-        function() return ns.CooldownsPage and ns.CooldownsPage.BuildSwing() end, module = "Skins", part = "SwingTimer", addons = {},
+        function() return ns.CooldownsPage and ns.CooldownsPage.BuildSwing() end, under = "auras", module = "Skins", part = "SwingTimer", addons = {},
         hide = function() return not (ns.SwingSkin and ns.SwingSkin.Available()) end },
     { "meter", "Damage Meter", "Darstellung des Blizzard-Meters, Fenster koppeln",
         function() return ns.MeterOptions and ns.MeterOptions:Frame() end ,
@@ -80,46 +93,33 @@ PAGES = {
         areaOf = function(id) return ns.MeterOptions and ns.MeterOptions.AreaOf(id) end },
     { "minimap", "Minimap", "Form und Größe, Kopfleiste, Knöpfe, Infofelder, Zoom, Verhalten",
         function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end,
-        module = "Minimap", addons = { "SexyMap", "BasicMinimap", "ElvUI" },
+        nav = "Karte und Quests", module = "Minimap", addons = { "SexyMap", "BasicMinimap", "ElvUI" },
         -- The module stands back for these addons; "Trotzdem anzeigen" starts it.
         takenBy = function() local m = ns:GetModule("Minimap") return m and m.OtherAddon and m.OtherAddon() end,
         anyway = function() local m = ns:GetModule("Minimap") if m and m.ShowBeside then m.ShowBeside() end end,
         areaOf = function(id) return ns.MinimapOptions and ns.MinimapOptions.AreaOf(id) end },
+    { "worldmap", "Weltkarte", "Dungeon-Eingänge und Wege in andere Gebiete",
+        function() return ns.WorldMapPage and ns.WorldMapPage.Build() end, under = "minimap", module = "MapExtras", addons = {} },
     { "questtracker", "Quest-Tracker", "Eigener Tracker und Blizzards Tracker",
         function() return ns.QuestTrackerPage and ns.QuestTrackerPage.Build() end,
-        module = "QuestTracker", addons = { "Questie", "!KalielsTracker", "KalielsTracker" },
+        under = "minimap", module = "QuestTracker", addons = { "Questie", "!KalielsTracker", "KalielsTracker" },
         areaOf = function(id) return ns.QuestTrackerPage and ns.QuestTrackerPage.AreaOf(id) end },
-    { "hud", "Infoleiste", "Gold, Taschen, Uhr und mehr in einer Leiste, die überall stehen kann",
-        function() return ns.HudPage and ns.HudPage.Build() end, moved = { layout = { "general", "Layout-Vorlagen" }, rest = { "comfort", "Ruhemodus" } },
-        part = "InfoBar",
-        areaOf = function(id) return ns.HudPage and ns.HudPage.AreaOf(id) end },
     -- takenBy: BoroUI draws no plates beside another nameplate addon.
     { "nameplates", "Namensplaketten", "Plaketten über Gegnern: vier Designs, Texte, Ziel, Zauberleiste, Bedrohung",
         function() return ns.NameplatesPage and ns.NameplatesPage.Build() end, part = "Nameplates",
         takenBy = function() return ns.Nameplates.Other() end },
-    { "xpbar", "Erfahrungsbalken", "Balken, Text, Inhalt und Verhalten", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end,
-        module = "XPBar", addons = {} },
-    { "tooltips", "Tooltips", "Fläche, Schrift, Lebensbalken, Platz an der Maus oder an fester Stelle",
-        function() return ns.TooltipsPage and ns.TooltipsPage.Build() end, module = "Skins", part = "Tooltips", addons = {},
-        areaOf = function(id) return ns.TooltipsPage and ns.TooltipsPage.AreaOf(id) end },
     { "chat", "Chat", "Fläche, Schrift, Teile ein- und ausblenden, Eingabe",
-        function() return ns.ChatPage and ns.ChatPage.Build() end, module = "Skins", part = "Chat", addons = {},
+        function() return ns.ChatPage and ns.ChatPage.Build() end, nav = "Chat und Tooltips", module = "Skins", part = "Chat", addons = {},
         areaOf = function(id) return ns.ChatPage and ns.ChatPage.AreaOf(id) end },
-    -- Blizzard's own unit frames: no line in the sidebar, opened from the page "Spieler, Ziel, Fokus"
-    -- (under). headSwitch: no gate when the module is off, the holders work anyway.
-    { "unitframes", "Blizzard-Einheitenfenster", "Spieler, Ziel und Fokus von Blizzard, wenn BoroUIs eigene aus sind",
-        function() return ns.UnitFrameOptions and ns.UnitFrameOptions.Build() end,
-        module = "UnitFrames", headSwitch = true, under = "ownframes", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" },
-        areaOf = function(id) return ns.UnitFrameOptions and ns.UnitFrameOptions.AreaOf(id) end },
-    { header = "Fenster und Karte" },
+    { "tooltips", "Tooltips", "Fläche, Schrift, Lebensbalken, Platz an der Maus oder an fester Stelle",
+        function() return ns.TooltipsPage and ns.TooltipsPage.Build() end, under = "chat", module = "Skins", part = "Tooltips", addons = {},
+        areaOf = function(id) return ns.TooltipsPage and ns.TooltipsPage.AreaOf(id) end },
+    { header = "System" },
     { "windows", "Blizzards Fenster", "Blizzards Fenster und die anderer Addons mit BoroUI-Skin",
         function() return ns.WindowsPage and ns.WindowsPage.Build() end, module = "Skins", addons = {},
         moved = { look = { "look", "Blizzards Fenster" } } },
     { "character", "Charakter und Talente", "Charakterfenster, Betrachten-Fenster und Talentfenster",
-        function() return ns.CharacterOptions and ns.CharacterOptions.Page() end, module = "Skins", addons = {} },
-    { "worldmap", "Weltkarte", "Dungeon-Eingänge und Wege in andere Gebiete",
-        function() return ns.WorldMapPage and ns.WorldMapPage.Build() end, module = "MapExtras", addons = {} },
-    { header = "System" },
+        function() return ns.CharacterOptions and ns.CharacterOptions.Page() end, under = "windows", module = "Skins", addons = {} },
     -- No module gate: the helpers at merchants and NPCs have none.
     { "comfort", "Komfort", "Händler, Beute, Lehrer, Gespräch mit NPCs und der Ruhemodus",
         function() return ns.ComfortPage and ns.ComfortPage.Build() end },
@@ -309,15 +309,21 @@ local function showGate(p, reason, addon, free)
     return gh
 end
 
--- The lines of the sidebar: a part that is off or taken over by another addon in quiet ink.
+-- The lines of the sidebar and the tabs.
+local function eachLink(fn)
+    for key, nav in pairs(navs) do fn(key, nav) end
+    for key, tab in pairs(ns.FamilyTabs.tabs) do fn(key, tab) end
+end
+
+-- Their state: a part that is off or taken over by another addon in quiet ink.
 local reloadButton  -- in the title bar
 local function refreshNav()
-    for key, nav in pairs(navs) do
+    eachLink(function(key, b)
         local p = page(key)
-        nav.off = partOff(p)
-        nav.muted = nav.off or gateReason(p) ~= nil
-        nav:Paint()
-    end
+        b.off = partOff(p)
+        b.muted = b.off or gateReason(p) ~= nil
+        b:Paint()
+    end)
     -- Hot while a switch waits for the reload.
     if reloadButton then reloadButton:SetHot(Settings.Waits()) end
 end
@@ -326,10 +332,10 @@ Settings.RefreshNav = refreshNav  -- after a switch in a page's head or on the o
 
 -- The dot at a page with changed settings, of the pages built so far (ChangedList.lua).
 function Settings.PaintCounts()
-    for key, nav in pairs(navs) do
-        nav.changed = ns.ChangedList.counts[key] or 0
-        nav:Paint()
-    end
+    eachLink(function(key, b)
+        b.changed = ns.ChangedList.counts[key] or 0
+        b:Paint()
+    end)
 end
 
 local layoutBar  -- below, with the sidebar
@@ -350,14 +356,15 @@ function Settings.Fit(sizing)
     Settings.surface:SetPoint("TOPLEFT", frame, "TOPLEFT", left, -TITLE)
     Settings.surface:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -GAP, STATUS)
     local room = Win.w - left - GAP - pad * 2
-    local headH, side = HEAD + 12, 0
+    local tabsH = ns.FamilyTabs.Fit(room, pad, flat and 44 or HEAD)
+    local headH, side = HEAD + 12 + tabsH, 0
     title:SetShown(not flat)
     titleBox:SetShown(not flat)
     hint:SetShown(not flat)
     if flat then
         flat.head:ClearAllPoints()
         flat.head:SetPoint("TOPLEFT", Settings.surface, "TOPLEFT", pad, 0)
-        headH = flat.head:Fit(room, small)
+        headH = flat.head:Fit(room, small, tabsH)
         side = small and 0 or flat.head.side
     end
     scroll:ClearAllPoints()
@@ -398,6 +405,7 @@ local function showPage(key)
     if current ~= p[1] then Motion.FadeIn(body) end
     current = p[1]
     for k, nav in pairs(navs) do nav.active = k == (p.under or current) end
+    ns.FamilyTabs.Show(p)
     refreshNav()
     title:SetText(Theme.Upper(L(p[2])))
     hint:SetText(L(p[3]))
@@ -606,12 +614,31 @@ function Settings:GoTo(e)
     if bt and ot then Settings.ScrollTo(bt - ot - 40, obj) else Motion.Flash(body, obj) end
 end
 
+-- The grey dot of a page with changed settings.
+function Settings.Dot(parent)
+    local dot = parent:CreateTexture(nil, "ARTWORK")
+    dot:SetTexture("Interface\\AddOns\\BoroUI\\Media\\micro-dot.tga")
+    dot:SetSize(6, 6)
+    dot:SetVertexColor(C.dim[1], C.dim[2], C.dim[3], 1)
+    return dot
+end
+-- Tooltip of a line or a tab: name, off or taken over, number of changed settings. Nothing to say: none.
+function Settings.StateTip(b, p, name)
+    local addon = Settings.TakenBy(p)
+    if b.changed == 0 and not b.off and not addon and not b.fs:IsTruncated() then return end
+    GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+    GameTooltip:SetText(name)
+    if b.off then Theme:TipLine(GameTooltip, L("aus"), true)
+    elseif addon then Theme:TipLine(GameTooltip, L("%s übernimmt"):format(addonTitle(addon)), true) end
+    if b.changed > 0 then Theme:TipLine(GameTooltip, L("%d geändert"):format(b.changed), true) end
+    GameTooltip:Show()
+end
+
 -- Sidebar row of a page: sign, name, at the right a dot (it has changed settings) or "aus". It only
 -- leads to the page; the switches are on the overview and in the page's head.
-local NAV_W, NAV_H, NAV_MAX, GROUP_GAP = RAIL - GAP * 2 - 12, 19, 23, 12
-local DOT = "Interface\\AddOns\\BoroUI\\Media\\micro-dot.tga"
+local NAV_W, NAV_H, NAV_MAX, GROUP_GAP = RAIL - GAP * 2 - 12, 19, 26, 12
 local function navButton(parent, p)
-    local name, b = L(p[2]), CreateFrame("Button", nil, parent)
+    local name, b = L(p.nav or p[2]), CreateFrame("Button", nil, parent)
     b:SetWidth(NAV_W)
     -- The open page: a quiet gold field with a short stroke at its left.
     b.on = Theme:Plate(b, { radius = R.control, fill = C.tint, ring = false })
@@ -630,11 +657,8 @@ local function navButton(parent, p)
     b.fs:SetJustifyH("LEFT")
     b.fs:SetWordWrap(false)
     b.fs:SetText(name)
-    b.dot = b:CreateTexture(nil, "ARTWORK")
-    b.dot:SetTexture(DOT)
-    b.dot:SetSize(6, 6)
+    b.dot = Settings.Dot(b)
     b.dot:SetPoint("RIGHT", -9, 0)
-    b.dot:SetVertexColor(C.dim[1], C.dim[2], C.dim[3], 1)
     b.state = Theme:Text(b, nil, C.dimmer, "hint")
     b.state:SetPoint("RIGHT", -8, 0)
     b.state:SetText(L("aus"))
@@ -652,21 +676,15 @@ local function navButton(parent, p)
     b:SetScript("OnEnter", function(self)
         self.hover = true
         self:Paint()
-        local addon = Settings.TakenBy(p)
-        if self.changed == 0 and not self.off and not addon and not self.fs:IsTruncated() then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(name)
-        if self.off then Theme:TipLine(GameTooltip, L("aus"), true)
-        elseif addon then Theme:TipLine(GameTooltip, L("%s übernimmt"):format(addonTitle(addon)), true) end
-        if self.changed > 0 then Theme:TipLine(GameTooltip, L("%d geändert"):format(self.changed), true) end
-        GameTooltip:Show()
+        Settings.StateTip(self, p, name)
     end)
     b:SetScript("OnLeave", function(self)
         self.hover = false
         self:Paint()
         GameTooltip:Hide()
     end)
-    b:SetScript("OnClick", function() showPage(p[1]) end)
+    -- Back to the tab that was open last.
+    b:SetScript("OnClick", function() showPage(ns.FamilyTabs.last[p[1]] or p[1]) end)
     b:Paint()
     return b
 end
@@ -733,7 +751,7 @@ local function build()
         heads[g.name] = Theme:Text(bar, Theme.fs.micro, C.dimmer, "labelBold")
         heads[g.name]:SetText(Theme.Upper(L(g.name)))
         for _, p in ipairs(g.pages) do
-            -- A page under another has no line.
+            -- A page under another has a tab there instead.
             if not p.under and not (p.hide and p.hide()) then
                 navs[p[1]], lines = navButton(bar, p), lines + 1
             end

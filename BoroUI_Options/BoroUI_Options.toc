@@ -46,6 +46,7 @@ Modules\UnitFrames\Options.lua
 Modules\Options\SettingsMotion.lua
 Modules\Options\Signs.lua
 Modules\Options\Settings.lua
+Modules\Options\FamilyTabs.lua
 Modules\Options\SettingsWindow.lua
 Modules\Options\SearchList.lua
 Modules\Options\HeadBar.lua

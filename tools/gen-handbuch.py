@@ -789,12 +789,9 @@ def menu():
     s.rect(32, 68, 226, 30, fill=PITCH, outline=HAIR, r=5)
     s.text(44, 83, "Einstellung suchen", "body", 13, DIM)
     groups = (("Start", ["Übersicht", "Profile", "Aussehen für alles"]),
-              ("Auf dem Bildschirm", ["Spieler, Ziel, Fokus", "Gruppe und Raid", "Zauberleisten", "Aktionsleisten",
-                                      "Mikromenü und Taschen", "Buffs und Debuffs", "Abklingzeiten",
-                                      "Swingtimer (nur Forever)", "Damage Meter", "Minimap", "Quest-Tracker",
-                                      "Infoleiste", "Erfahrungsbalken", "Tooltips", "Chat"]),
-              ("Fenster und Karte", ["Blizzards Fenster", "Charakter und Talente", "Weltkarte"]),
-              ("System", ["Komfort", "Allgemein"]))
+              ("Auf dem Bildschirm", ["Einheitenfenster", "Gruppe und Raid", "Leisten", "Auren und Abklingzeiten",
+                                      "Damage Meter", "Karte und Quests", "Namensplaketten", "Chat und Tooltips"]),
+              ("System", ["Blizzards Fenster", "Komfort", "Allgemein"]))
     y = 116
     for head, pages in groups:
         s.text(36, y, head.upper(), "anton", 12, GOLD)

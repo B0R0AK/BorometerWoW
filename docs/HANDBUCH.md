@@ -1,6 +1,6 @@
 # BoroUI Handbuch
 
-Stand: 29.12.2026
+Stand: 01.01.2027
 
 > **So bleibt dieses Handbuch aktuell**
 > Jede Änderung, die der Spieler sieht (neue Funktion, neue Einstellung, geändertes Verhalten, neuer Menüweg), wird im selben Commit hier nachgetragen. Commit heißt: ein gespeicherter Stand im Projekt. Dabei auch das Datum bei „Stand“ anpassen.
@@ -69,9 +69,10 @@ Dieselben neun Kacheln findest du später unter **Profile**, siehe [Profile](#pr
 Öffne es mit `/boro`, mit dem Knopf an der Minimap (Linksklick) oder über das Addon-Fach an der Minimap.
 
 ![Seitenleiste und Übersicht der Einstellungen](handbuch/bilder/menue.png)
-*Links die Seiten in vier Gruppen, rechts die Übersicht mit Kacheln.*
+*Links die Seiten in drei Gruppen, rechts die Übersicht mit Kacheln.*
 
 - **Übersicht** (Overview): jedes Teil als Kachel mit kleinem Bild, Stand und Schalter. Sie zeigt auch, was auf ein Neuladen wartet.
+- **Reiter:** Was zusammengehört, teilt sich einen Eintrag in der Seitenleiste. Unter dem Seitentitel stehen dann Reiter, zum Beispiel bei **Einheitenfenster**: „Spieler, Ziel, Fokus“, „Zauberleisten“ und „Blizzards Fenster“. Der goldene Strich zeigt den offenen Reiter, ein blasser Reiter gehört zu einem Teil, der aus ist, und ein grauer Punkt heißt, dass du dort etwas geändert hast. Der Eintrag öffnet den Reiter, auf dem du zuletzt warst. In diesem Handbuch steht so ein Weg als „Einheitenfenster → Zauberleisten“.
 - **Suchen:** Das Feld „Einstellung suchen“ (Search settings) findet Einstellungen nach Namen, auch nach verwandten Wörtern („Unit frames“ findet Einheitenfenster).
 - **Oben im Fenster** kannst du zwischen „Einfach“ (die wichtigen Einstellungen), „Alles“ und „Geändert“ (nur was du anders hast) wechseln.
 - Die **Designer** sind eigene Fenster, in denen du Teile mit der Maus zurechtziehst.
@@ -80,7 +81,7 @@ Dieselben neun Kacheln findest du später unter **Profile**, siehe [Profile](#pr
 
 In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englische Name, wie ihn ein englisches Spiel zeigt. Die Sprache von BoroUI stellst du unter **Allgemein** (General) ein.
 
-*Für Claude:* `BoroUI_Options/Modules/Options/` (`Settings.lua` hat die Liste `PAGES`, `OverviewPage.lua`, `FlatSheet.lua`, `SearchList.lua`). Lade-Weg: `ns.LoadOptions`/`ns.WithOptions` in `BoroUI/Core/OptionsLoader.lua`. Übersetzung: `BoroUI/Locale/enUS.lua`.
+*Für Claude:* `BoroUI_Options/Modules/Options/` (`Settings.lua` hat die Liste `PAGES`, `FamilyTabs.lua` die Reiter, `OverviewPage.lua`, `FlatSheet.lua`, `SearchList.lua`). Lade-Weg: `ns.LoadOptions`/`ns.WithOptions` in `BoroUI/Core/OptionsLoader.lua`. Übersetzung: `BoroUI/Locale/enUS.lua`.
 
 ## Die Teile
 
@@ -88,7 +89,7 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 
 **Was es macht:** BoroUI zeigt eigene Fenster mit Leben, Kraft (Mana, Wut und so weiter), Name und Stufe. Es gibt sie für dich, dein Ziel, das Ziel deines Ziels, den Fokus, deinen Begleiter und Bosse. Blizzards Fenster sind dann aus. Linksklick wählt das Ziel, Rechtsklick öffnet das Menü.
 
-**Wo du es einstellst:** Spieler, Ziel, Fokus (Player, target, focus). Dort gibt es auch den Designer.
+**Wo du es einstellst:** Einheitenfenster (Unit frames) → Spieler, Ziel, Fokus (Player, target, focus). Dort gibt es auch den Designer.
 
 **Die wichtigsten Einstellungen:**
 - **Design:** eines von fünf (unten).
@@ -110,7 +111,7 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 **Gut zu wissen:**
 - Im Kampf sind manche Werte „geheim“: Das Spiel zeigt sie an, BoroUI darf sie aber nicht lesen oder ausrechnen. Die Balken laufen trotzdem.
 - Manche Änderungen wirken erst nach dem Kampf.
-- Sind BoroUIs Fenster aus, stellst du Blizzards Fenster über den Knopf „Blizzards Fenster einstellen“ ein (Seite **Blizzard-Einheitenfenster**, Blizzard unit frames).
+- Sind BoroUIs Fenster aus, stellst du Blizzards Fenster unter Einheitenfenster → Blizzards Fenster (Blizzard's windows) ein. Auch der Knopf „Blizzards Fenster einstellen“ führt dorthin.
 
 <sub>**Für Claude:** `BoroUI/Modules/OwnFrames/` (`OwnFrames.lua`, Zeichner `Styles.lua` = Rund, `Slant.lua` und `SlantNumber.lua` = Plakat, `FrameCopy.lua` = `OF.DESIGNS`), Combopunkte `ClassPower.lua`, Funke `PowerSpark.lua`, Designer `BoroUI_Options/Modules/OwnFrames/`. Config `ownframes`: `comboAt`, `smoothFill`, `powerSpark`, `style` (`flat`, `portrait`, `round`, `poster`), `posterForm` (`blade` = Plakat 1, `number` = Plakat 2), `frames[...]`, `allScale`, `auraShape`. Blizzards Fenster: Modul `UnitFrames`, Config `unitframes`.</sub>
 
@@ -141,7 +142,7 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 
 **Was es macht:** Zeigt, welcher Zauber gerade gewirkt wird, für dich, Ziel, Fokus, Begleiter und Bosse. Eine Leiste hängt am Fenster oder steht frei an eigenem Platz.
 
-**Wo du es einstellst:** Zauberleisten (Cast bars), mit eigenem Designer.
+**Wo du es einstellst:** Einheitenfenster (Unit frames) → Zauberleisten (Cast bars), mit eigenem Designer.
 
 **Die wichtigsten Einstellungen:** Zauberleiste je Fenster an oder aus; Platz (unter, über, im Fenster, eigenständig), Breite, Höhe; Symbol, Name, Restzeit, Funke, Latenz (Verzögerung zum Server); Farben je Zustand; Striche bei kanalisierten Zaubern; Blizzards Zauberleiste ausblenden.
 
@@ -156,7 +157,7 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 
 **Was es macht:** Eigene Fenster für deine Buffs (gute Effekte) und Debuffs (schlechte Effekte). Dazu ein Fenster „Hervorgehobene“ für kurze eigene Effekte, das du einschalten kannst.
 
-**Wo du es einstellst:** Buffs und Debuffs (Buffs and debuffs).
+**Wo du es einstellst:** Auren und Abklingzeiten (Auras and cooldowns) → Buffs und Debuffs (Buffs and debuffs).
 
 **Die wichtigsten Einstellungen:** Symbolgröße, Reihen, Wachstumsrichtung; Restzeit und Stapelzahl; Sortieren nach Restzeit oder Name; nur eigene, dauerhafte ausblenden; Form gerade oder schräg (Slanted); Rand in der Farbe der Debuff-Art; Ablauf-Spirale und Pulsieren kurz vor Ablauf.
 
@@ -168,7 +169,7 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 
 **Was es macht:** Gestaltet Blizzards „Cooldown Manager“ (Anzeige, wann eine Fähigkeit wieder bereit ist) und in Forever den Swingtimer (Balken bis zum nächsten Schlag).
 
-**Wo du es einstellst:** Abklingzeiten (Cooldowns) und Swingtimer (Swing timer). Swingtimer gibt es nur in Forever.
+**Wo du es einstellst:** Auren und Abklingzeiten (Auras and cooldowns) → Abklingzeiten (Cooldowns) und → Swingtimer (Swing timer). Swingtimer gibt es nur in Forever.
 
 **Die wichtigsten Einstellungen:** Form der Symbole (eckig, rund), Zahlengröße, Schrift, Balkenbild und Farben, Beschriftung.
 
@@ -180,7 +181,7 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 
 **Was es macht:** Ordnet Blizzards Aktionsknöpfe in BoroUIs Rahmen an und gibt ihnen ein ruhiges Aussehen. Deine Tastenbelegung und die Seitenwechsel bleiben wie bei Blizzard.
 
-**Wo du es einstellst:** Aktionsleisten (Action bars). Schalter „Leisten von BoroUI anordnen“ (Let BoroUI arrange the bars).
+**Wo du es einstellst:** Leisten (Bars) → Aktionsleisten (Action bars). Schalter „Leisten von BoroUI anordnen“ (Let BoroUI arrange the bars).
 
 **Die wichtigsten Einstellungen:** je Leiste Spalten, Knopfzahl (1 bis 12), Größe, Abstand, Deckkraft, erst bei Maus darüber; Form eckig oder schräg; Tastenkürzel, Anzahl, Abklingzeit-Zahlen; rot bei zu weit entferntem Ziel; Glühen bei nutzbaren Fähigkeiten; Greifen und Wyvern (die Figuren links und rechts) ausblenden.
 
@@ -255,7 +256,7 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 
 **Was es macht:** Die kleine Karte in BoroUIs Rahmen, mit Kopfzeile (Zone, Uhr, Knöpfe), Infofeldern und einer Tasche für die Knöpfe anderer Addons.
 
-**Wo du es einstellst:** Minimap.
+**Wo du es einstellst:** Karte und Quests (Map and quests) → Minimap.
 
 **Die wichtigsten Einstellungen:**
 - **Fertiger Look** (Ready look): Rund: Schlicht, Eckig: Platte, Eckig: Rahmenlos, Schräg: Plakat (und weitere). Ein Look stellt Form, Kopf, Knöpfe und Infofelder auf einmal um.
@@ -277,7 +278,7 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 
 **Was es macht:** Eine eigene Liste deiner verfolgten Quests mit Zielen. Blizzards Liste ist dann ausgeblendet.
 
-**Wo du es einstellst:** Quest-Tracker (Quest tracker).
+**Wo du es einstellst:** Karte und Quests (Map and quests) → Quest-Tracker (Quest tracker).
 
 **Die wichtigsten Einstellungen:** Aufbau Liste, Faden oder Plakat; Breite, Höhe, Schriftgrößen, Hintergrund; Sortieren und Gruppieren (z. B. nach Gebiet); Weltquests, Erfolge, Rezepte und mehr dazunehmen; im Kampf abdunkeln oder ausblenden; automatisch einklappen.
 
@@ -291,7 +292,7 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 
 **Was es macht:** BoroUI gestaltet ihn und zeigt auf Wunsch mehr Angaben (Ziel der Einheit, Reittier, Anzahl eines Gegenstands, passende Quest).
 
-**Wo du es einstellst:** Tooltips.
+**Wo du es einstellst:** Chat und Tooltips (Chat and tooltips) → Tooltips.
 
 **Die wichtigsten Einstellungen:** Design „Wie bisher“ oder „Plakat“; Platz wie Blizzard, an der Maus oder an fester Stelle; Schriftgröße; Lebensbalken; Spielernamen in Klassenfarbe; im Kampf ausblenden.
 
@@ -306,7 +307,7 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 
 **Was es macht:** Ein eigener Balken für Erfahrung, Ruf oder Ehre, mit Bonus aus der Rast. Blizzards Balken ist dann aus.
 
-**Wo du es einstellst:** Erfahrungsbalken (Experience bar).
+**Wo du es einstellst:** Leisten (Bars) → Erfahrungsbalken (Experience bar).
 
 **Die wichtigsten Einstellungen:** Design Balken oder feine Linie; Breite, Höhe, senkrecht; was er zeigt und was auf Höchststufe; Text (immer, bei Maus darüber, aus) und wo er steht; erwartete Quest-Erfahrung; im Kampf ausblenden.
 
@@ -318,7 +319,7 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 
 **Was es macht:** Das Mikromenü sind die kleinen Knöpfe für Charakter, Talente, Quests und so weiter. BoroUI kann sie selbst zeichnen. Die Taschenleiste ist die Reihe deiner Taschen unten rechts.
 
-**Wo du es einstellst:** Mikromenü und Taschen (Micro menu and bags).
+**Wo du es einstellst:** Leisten (Bars) → Mikromenü und Taschen (Micro menu and bags).
 
 **Die wichtigsten Einstellungen:** Stil „Eine Leiste“, „Kacheln“ oder „Nur Symbole“; waagerecht oder senkrecht; Porträt am Charakterknopf; Blizzards Symbole statt BoroUIs Zeichen; erst bei Maus darüber; Taschenleiste ausblenden (Taschen öffnest du weiter mit B).
 
@@ -330,7 +331,7 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 
 **Was es macht:** Gestaltet Blizzards Chatfenster und kann Teile davon ausblenden. Dazu ein Kopierfenster.
 
-**Wo du es einstellst:** Chat.
+**Wo du es einstellst:** Chat und Tooltips (Chat and tooltips) → Chat.
 
 **Die wichtigsten Einstellungen:** Hintergrund (Karte, nur Kopf, Verlauf); Knöpfe und Reiter zeigen oder ausblenden; Eingabezeile oben oder unten; Schriftgröße, Zeitstempel, Verblassen des Textes; Flüstern im Chat oder eigener Reiter.
 
@@ -342,7 +343,7 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 
 **Was es macht:** Eine Leiste mit Gold, freien Taschenplätzen, Haltbarkeit, Freunden, Gilde, Latenz und mehr. Sie ist am Anfang **aus**.
 
-**Wo du es einstellst:** Infoleiste (Info bar), Schalter „Infoleiste zeigen“.
+**Wo du es einstellst:** Leisten (Bars) → Infoleiste (Info bar), Schalter „Infoleiste zeigen“.
 
 **Die wichtigsten Einstellungen:** welche Felder; Schrift und Größe; waagerecht oder senkrecht; Hintergrund; Uhr 12 oder 24 Stunden.
 
@@ -472,8 +473,8 @@ Skin heißt: nur ein anderes Aussehen, die Funktion bleibt gleich.
 **Was es macht:** Fast alle Fenster von Blizzard bekommen das BoroUI-Aussehen: Charakter, Talente, Zauberbuch, Taschen, Bank, Händler, Post, Quests, Gespräche, Weltkarte, Gruppensuche, Gilde, Kalender, Berufe, Auktionshaus, Einstellungen, Dialoge, Beute und mehr. Auch viele Addons: Questie, Details!, BigWigs, Baganator, Chattynator, Leatrix Maps, BugSack, RestedXP und weitere.
 
 **Wo du es einstellst:**
-- Blizzards Fenster (Blizzard's windows): jedes Fenster einzeln an oder aus, mit Filter. Befehl: `/boro skins`.
-- Charakter und Talente (Character and talents): neuer Aufbau des Charakterfensters, Design „Bühne“, Gegenstandsstufe und Qualitätsrand, Betrachten-Fenster, Talentfenster mit Übersicht.
+- Blizzards Fenster (Blizzard's windows) → Blizzards Fenster: jedes Fenster einzeln an oder aus, mit Filter. Befehl: `/boro skins`.
+- Blizzards Fenster → Charakter und Talente (Character and talents): neuer Aufbau des Charakterfensters, Design „Bühne“, Gegenstandsstufe und Qualitätsrand, Betrachten-Fenster, Talentfenster mit Übersicht.
 - Aussehen für alles (Look of everything): Schriften, Kontur, Akzentfarbe, Deckkraft, Ecken, „Stil der Fenster“ (Wie bisher oder Plakat), dunkle Questtexte.
 - `/boro skin add`: Das Fenster unter der Maus bekommt den Skin, auch aus fremden Addons.
 
@@ -503,7 +504,7 @@ Skin heißt: nur ein anderes Aussehen, die Funktion bleibt gleich.
 
 **Was es macht:** Zeigt auf der großen Karte Eingänge zu Dungeons und Raids, Namen der Nachbargebiete, Flugpunkte und Reisewege, deine Notizen und Koordinaten.
 
-**Wo du es einstellst:** Weltkarte (World map).
+**Wo du es einstellst:** Karte und Quests (Map and quests) → Weltkarte (World map).
 
 **Die wichtigsten Einstellungen:** was gezeigt wird, Größe der Schilder und der kleinen Karte, Notizen an oder aus.
 

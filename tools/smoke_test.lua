@@ -4248,7 +4248,7 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     -- Cast bars: a page of their own, one card for what all share and one per window.
     St:Open("ownframes", "cast")
     local cb = St.Page("castbars")
-    assert(cb and cb:IsShown() and cb.head.buttons.designer and cb.switch and St.navs.castbars, "the cast bars' page, with a line and a switch in its head")
+    assert(cb and cb:IsShown() and cb.head.buttons.designer and cb.switch and ns.FamilyTabs.tabs.castbars.active, "the cast bars' page, with a tab and a switch in its head")
     assert(#cb.head.chips.chips == 6 and cb.area == "player", "a pick per bar and one for all")
     for _, a in ipairs({ "player", "target", "focus", "pet", "boss" }) do
         cb.SetArea(a)
@@ -9899,10 +9899,10 @@ test("settings overhaul: groups, moved settings on their new pages, section card
             assert(p.group, "page in a group: " .. p[1])
         end
     end
-    assert(groups == 4, "four groups")
+    assert(groups == 3, "three groups")
     -- Design revision 02.12.2026: a rail of symbols, the group's pages as a row of switches.
     St:Open("minimap")
-    assert(#St.GROUPS == 4, "four groups")
+    assert(#St.GROUPS == 3, "three groups")
     for _, g in ipairs(St.GROUPS) do assert(St.navHeads[g.name].text == ns.Theme.Upper(ns.L(g.name)), "a heading per group") end
     assert(St.surface, "content on its own surface")
     St:Open("meter")
@@ -15360,10 +15360,9 @@ test("overview: a tile per part with sentence, state and a way to its page; the 
     for name in pairs(ns.modules) do assert(listed[name] or name == "Dummy", "a module without a tile: " .. name) end
     for _, b in ipairs(f.tiles) do assert(b.points[1][2] + b.w <= f.sheetW, "tile inside the page") end
     -- Every page that sets up a part has a tile with its switch.
-    for key, nav in pairs(St.navs) do
-        local p = St.PageEntry(key)
-        local part = p.part or p.module
-        if part and key ~= "groupframes" and key ~= "character" then assert(f.tiles[part].switch, "tile for " .. key) end
+    for _, p in ipairs(St.PAGES) do
+        local key, part = p[1], p.part or p.module
+        if part and not (p.hide and p.hide()) and key ~= "groupframes" and key ~= "character" and key ~= "unitframes" then assert(f.tiles[part].switch, "tile for " .. key) end
     end
     -- A switch: "after /reload" on the tile, a notice below, the reload in the title bar glows; back: nothing waits.
     -- Earlier tests switched parts and the look: the state at login is the one now.
@@ -15372,15 +15371,17 @@ test("overview: a tile per part with sentence, state and a way to its page; the 
     for k, v in pairs(Cfg:Get("look")) do ns.Look.inUse[k] = v end
     f:Refresh()
     assert(not (f.notices[1] and f.notices[1].shown), "nothing waits: no notice")
-    local xp = f.tiles.XPBar
+    St:Open("xpbar")  -- builds its tab
+    St:Open("overview")
+    local xp, tab = f.tiles.XPBar, ns.FamilyTabs.tabs.xpbar
     local ink = xp.name.tc[1]
     xp.switch.scripts.OnClick(xp.switch)
-    assert(not Cfg:IsModuleEnabled("XPBar") and St.reload.hot and St.navs.xpbar.off and St.navs.xpbar.state.shown, "off, one state with the sidebar")
+    assert(not Cfg:IsModuleEnabled("XPBar") and St.reload.hot and tab.off and tab.muted, "off, one state with its tab")
     assert(xp.word.text:find(L("aus"), 1, true) and xp.word.text:find(L("nach /reload"), 1, true), "the tile says it: " .. xp.word.text)
     assert(not xp.on and xp.name.tc[1] ~= ink, "a part that is off is quiet")
     assert(f.notices[1].shown and f.notices[1].onClick == ReloadUI, "the notice offers the reload")
     xp.switch.scripts.OnClick(xp.switch)
-    assert(Cfg:IsModuleEnabled("XPBar") and not St.reload.hot and not f.notices[1].shown and xp.word.text == L("an") and not St.navs.xpbar.off, "on again, nothing waits")
+    assert(Cfg:IsModuleEnabled("XPBar") and not St.reload.hot and not f.notices[1].shown and xp.word.text == L("an") and not tab.off, "on again, nothing waits")
     -- A skin without a line in the sidebar makes the reload glow too.
     local micro = f.tiles.MicroMenu.switch
     micro.scripts.OnClick(micro)
@@ -19953,7 +19954,7 @@ test("Charakterfenster: the page names every switch, the search finds them", fun
     local St = ns.Settings
     St:Open("character")
     local f = St.Page("character")
-    assert(f.head.buttons.open and St.navs.character, "a page of its own with the button that opens the window")
+    assert(f.head.buttons.open and ns.FamilyTabs.tabs.character.active, "a page of its own with the button that opens the window")
     flatCheck("character", { "Aufbau", "Ausrüstungsplätze", "Kopf und Sets", "Bisheriger Aufbau", "Betrachten-Fenster", "Talentfenster" },
         { character = "Aufbau" })
     assert(hitOn("character", "Durability") and hitOn("character", "Tabs of the window"), "found by name")
@@ -30919,12 +30920,12 @@ test("Paket C: sidebar groups and pages, Komfort, /boro <page> [area], help in o
         for _, p in ipairs(g.pages) do keys[#keys + 1] = p[1] end
         names[g.name] = table.concat(keys, ",")
     end
-    -- Four groups; every element on the screen has one line.
+    -- Three groups; pages that belong together stand one after the other, the parent first.
     assert(names.Start == "overview,profiles,look", "Start: " .. tostring(names.Start))
-    assert(names["Auf dem Bildschirm"] == "ownframes,groupframes,castbars,actionbars,micromenu,auras,cooldowns,swing,meter,minimap,questtracker,hud,nameplates,xpbar,tooltips,chat,unitframes",
+    assert(names["Auf dem Bildschirm"] == "ownframes,castbars,unitframes,groupframes,actionbars,micromenu,xpbar,hud,auras,cooldowns,swing,meter,minimap,worldmap,questtracker,nameplates,chat,tooltips",
         "Auf dem Bildschirm: " .. tostring(names["Auf dem Bildschirm"]))
-    assert(names["Fenster und Karte"] == "windows,character,worldmap", "Fenster: " .. tostring(names["Fenster und Karte"]))
-    assert(names.System == "comfort,general", "System: " .. tostring(names.System))
+    assert(not names["Fenster und Karte"], "its pages went to the map and to System")
+    assert(names.System == "windows,character,comfort,general", "System: " .. tostring(names.System))
     assert(not names.Kampf and not names["Oberfläche"], "the old groups are gone")
     -- Old links to the areas find the new pages.
     local page, area = St.Resolve("look", "general")
@@ -32816,13 +32817,14 @@ test("settings: the switch of a part stands in the head of its page, not in the 
     for _, key in ipairs({ "ownframes", "castbars", "actionbars", "micromenu", "auras", "cooldowns", "swing", "meter", "minimap",
         "questtracker", "hud", "xpbar", "tooltips", "chat", "windows", "worldmap" }) do
         local p = St.PageEntry(key)
-        local part, nav, c = p.part or p.module, St.navs[key], St.EnsurePage(p).switch
+        if p.under then St:Open(key) end  -- builds its tab
+        local part, nav, c = p.part or p.module, St.navs[key] or ns.FamilyTabs.tabs[key], St.EnsurePage(p).switch
         assert(c and (not nav or not nav.toggle and not nav.count), key .. ": the switch in the head only")
         if nav and MP.Known(part) then
             local was = MP.FeatureOn(part)
             c.scripts.OnClick(c)
-            assert(MP.FeatureOn(part) == not was and nav.off == was and nav.state.shown == was, key .. ": the head turns it, the line follows")
-            assert(not was or nav.muted and nav.state.text == L("aus") and not nav.dot.shown, key .. ": pale, with its word")
+            assert(MP.FeatureOn(part) == not was and nav.off == was and (p.under or nav.state.shown == was), key .. ": the head turns it, line or tab follows")
+            assert(not was or nav.muted and (p.under or nav.state.text == L("aus")) and not nav.dot.shown, key .. ": pale, with its word")
             if MP.started[part] ~= nil then assert(St.Waits() and St.reload.hot, key .. ": waits for a reload") end
             c.scripts.OnClick(c)
             assert(MP.FeatureOn(part) == was and nav.off == not was, key .. ": and back")
@@ -32837,7 +32839,7 @@ test("settings: the switch of a part stands in the head of its page, not in the 
     local one = Cfg:Get("skins").enabled.Chat
     Cfg:SetModuleEnabled("Skins", false)
     St.RefreshNav()
-    assert(St.navs.chat.off and St.navs.character.off, "off with the module")
+    assert(St.navs.chat.off and St.navs.windows.off, "off with the module")
     MP.SetFeature("Chat", true)
     assert(Cfg:IsModuleEnabled("Skins") and Cfg:Get("skins").enabled.Chat == true, "on turns the module on too")
     MP.SetFeature("Chat", false)
@@ -32858,13 +32860,13 @@ test("settings: the sidebar lists every page under small headings, whole names, 
         for _, p in ipairs(g.pages) do
             local nav = St.navs[p[1]]
             if nav then
-                assert(nav.shown and nav.fs.text == ns.L(p[2]), "in sight with its name: " .. p[1])
+                assert(nav.shown and nav.fs.text == ns.L(p.nav or p[2]), "in sight with its name: " .. p[1])
                 -- 132: "Mikromenü und Taschen", the longest, bold in BoroUI's font.
                 assert(nav.fs.w >= 132 and 26 + nav.fs.w < nav.w - 26, "room for the whole name, before dot and word")
             end
         end
     end
-    -- The whole list fits the sidebar, at the first size and at the smallest; larger windows give more room.
+    -- The whole list fits the sidebar, also on a low screen; more height gives the lines more room.
     local function low()
         local y = 0
         for _, b in pairs(St.navs) do y = math.min(y, b.points[1][5] - b.h) end
@@ -32873,12 +32875,16 @@ test("settings: the sidebar lists every page under small headings, whole names, 
     local W, o = ns.SettingsWindow, ns.Config:Get("settingsopen")
     local w, h = o.w, o.h
     local tall = {}
-    for _, size in ipairs({ W.MIN_H, 1000 }) do
+    local screenH = UIParent.GetHeight
+    for _, size in ipairs({ 440, W.MIN_H, 1000 }) do
         o.w, o.h = W.WIDTH, size
+        UIParent.GetHeight = function() return size * BorometerSettings:GetScale() end
         St.Fit()
+        assert(W.h == size, "the window's height: " .. W.h)
         assert(low() <= size - 38 - 26 - 4, "the last line is inside: " .. low() .. " of " .. size)
         tall[#tall + 1] = St.navs.look.h
     end
+    UIParent.GetHeight = screenH
     assert(tall[2] > tall[1], "more room, more air")
     o.w, o.h = w, h
     St.Fit()
@@ -32894,6 +32900,93 @@ test("settings: the sidebar lists every page under small headings, whole names, 
     nav.scripts.OnLeave(nav)
     GameTooltip.SetText = tips
     assert(tip == ns.L("Profile"))
+    BorometerSettings:Hide()
+end)
+
+-- Families (01.01.2027): pages that belong together share a line; tabs in the page's head lead on.
+test("settings: 14 lines in the sidebar, the pages of a family are tabs in the head", function()
+    local St, T, W = ns.Settings, ns.FamilyTabs, ns.SettingsWindow
+    -- The tabs in sight, in order; the open one in brackets.
+    local function row()
+        local out = {}
+        if not T.bar.shown then return "" end
+        for _, p in ipairs(St.PAGES) do
+            local b = T.tabs[p[1]]
+            if b and b.shown then
+                assert(b.active == b.mark.shown, p[1] .. ": gold stroke only at the open tab")
+                out[#out + 1] = b.active and "[" .. p[1] .. "]" or p[1]
+            end
+        end
+        return table.concat(out, " ")
+    end
+    local function click(b) b.scripts.OnClick(b) end
+    T.last = {}
+    St:Open("overview")
+    local n = 0
+    for key in pairs(St.navs) do
+        n = n + 1
+        assert(not St.PageEntry(key).under, key .. ": a parent or on its own")
+    end
+    assert(n == 14, "lines: " .. n)
+    assert(row() == "", "a page on its own has no tabs")
+    for _, p in ipairs(St.PAGES) do
+        if p.under then assert(St.navs[p.under] and not St.PageEntry(p.under).under, p[1] .. ": its parent has a line") end
+    end
+    -- A child: the tabs of the family, the parent's line and its own tab marked.
+    St:Open("castbars")
+    assert(St.Page("castbars").shown and St.navs.ownframes.active and row() == "ownframes [castbars] unitframes", row())
+    assert(St.navs.ownframes.fs.text == ns.L("Einheitenfenster") and T.tabs.ownframes.fs.text == ns.L("Spieler, Ziel, Fokus")
+        and T.tabs.unitframes.fs.text == ns.L("Blizzards Fenster"), "names")
+    -- The tabs have their own room between title and picker.
+    local head = St.Page("castbars").head
+    assert(-head.chips.points[1][3] >= 44 + T.bar.h, "the picker stands under the tabs")
+    -- A tab leads to its page; the line in the sidebar comes back to it.
+    click(T.tabs.unitframes)
+    assert(St.Page("unitframes").shown and not St.Page("castbars").shown and row() == "ownframes castbars [unitframes]", row())
+    click(St.navs.general)
+    assert(row() == "" and St.navs.general.active and not St.navs.ownframes.active)
+    click(St.navs.ownframes)
+    assert(St.Current()[1] == "unitframes", "the page open last")
+    click(St.navs.actionbars)
+    assert(St.Current()[1] == "actionbars" and row() == "[actionbars] micromenu xpbar hud", "never opened: the parent. " .. row())
+    -- Commands, old areas and the search open a child.
+    assert(St.OpenPage("tooltips") and row() == "chat [tooltips]", row())
+    St:Open("actionbars", "micro")
+    assert(row() == "actionbars [micromenu] xpbar hud", row())
+    local hit
+    for _, e in ipairs(St:Search(ns.L("Weltkarte"))) do if e.key == "worldmap" then hit = hit or e end end
+    assert(hit and hit.page:find(ns.L("Weltkarte"), 1, true) == 1, "the path names the page, not the family")
+    St:GoTo(hit)
+    assert(St.navs.minimap.active and row() == "minimap [worldmap] questtracker", row())
+    -- No tab for a page the client does not have, and its line does not come back to it.
+    local swing = St.PageEntry("swing")
+    local hide = swing.hide
+    swing.hide = function() return false end
+    St:Open("auras")
+    assert(row() == "[auras] cooldowns swing", row())
+    swing.hide = function() return true end
+    St:Open("auras")
+    assert(row() == "[auras] cooldowns", row())
+    St:Open("swing")
+    click(St.navs.auras)
+    assert(St.Current()[1] == "auras")
+    swing.hide = hide
+    -- A module that is off: the tabs stay above the gate's card, the tab is pale.
+    local XP = ns.ModulesPage
+    local on = XP.FeatureOn("XPBar")
+    XP.SetFeature("XPBar", false)
+    St:Open("xpbar")
+    assert(St.Gated() and row() == "actionbars micromenu [xpbar] hud" and T.tabs.xpbar.muted and not St.navs.actionbars.off, "gate")
+    XP.SetFeature("XPBar", on)
+    -- Too narrow for one line: the tabs wrap.
+    S.stringWidth = function() return 120 end
+    for _, b in pairs(T.tabs) do b:SetWidth(120) end
+    St:Open("hud")
+    local wide = T.Fit(700, 0, 44)
+    assert(T.Fit(320, 0, 44) > wide and T.tabs.xpbar.points[1][2] == 0, "two lines")
+    S.stringWidth = nil
+    T.last = {}
+    St:Open("overview")
     BorometerSettings:Hide()
 end)
 

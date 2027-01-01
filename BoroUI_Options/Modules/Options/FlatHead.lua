@@ -229,13 +229,14 @@ function H.Attach(s, f, o)
     end
 
     -- Places the parts for the width w (small: the strip); returns the height.
-    function head:Fit(w, small)
+    -- tabsH: room under the title for the tabs of the page's family (FamilyTabs.lua).
+    function head:Fit(w, small, tabsH)
         title:SetWidth(small and w or 0)  -- 0: as wide as its text
         for _, b in ipairs(list) do b:SetShown(not small) end
         head.part:SetShown(small)
         jump:SetShown(not small and head.side > 0)
         if head.preview then head.preview:SetShown(not small) end
-        local y = -46
+        local y = -46 - tabsH
         if head.chips then
             head.chips:SetShown(not small)
             head.pick:SetShown(small)
