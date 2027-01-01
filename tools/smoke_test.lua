@@ -44598,7 +44598,7 @@ test("nameplate designer: sample states show target, cast, threat and elite, sto
     designer({ design = "boro" }, function(cfg, boxes, stage)
         local B, before = D.bench, ns.Copy(cfg)
         local function state(k) return named(B.states, "state", k) end
-        assert(#B.states == 10 and state("normal").active and not stage.cast.shown and not stage.glow.shown and stage.mark.shown, "at rest")
+        assert(#B.states == 11 and state("normal").active and not stage.cast.shown and not stage.glow.shown and stage.mark.shown, "at rest")
         local rest = stage.scale
         click(state("target"))
         assert(stage.isTarget and stage.arrows[1].shown and sameColor(stage.rim.vcolor, C.gold), "target")
@@ -44629,7 +44629,7 @@ test("nameplate designer: sample states show target, cast, threat and elite, sto
         click(state("elite"))
         assert(D.State() == "normal" and stage.name.text == "Scarlet Guard" and B.note.text == hint, "the same button again: at rest")
         for k, v in pairs(before) do if type(v) ~= "table" then assert(cfg[k] == v, k) end end
-        assert(#D.bench.rows == 20 and #D.bench.pills == 4 and D.bench.undo.alpha == 0.4, "nothing stored")
+        assert(#D.bench.rows == 21 and #D.bench.pills == 4 and D.bench.undo.alpha == 0.4, "nothing stored")
         for _, design in ipairs(NP.OWN) do
             cfg.design = design
             for _, el in ipairs(D.ELEMENTS) do
@@ -44673,7 +44673,7 @@ test("nameplate designer: window style Plakat: line and large title like the oth
     -- The window is built once: a second copy of the file builds it in this style.
     local keep, stage, bench = ns.NameplateDesigner, nil, nil
     local ok, err = pcall(function()
-        for _, file in ipairs({ "Designer", "DesignerFields" }) do
+        for _, file in ipairs({ "DesignerParts", "Designer", "DesignerFields" }) do
             assert(loadfile(root .. "/BoroUI_Options/Modules/Nameplates/" .. file .. ".lua"))("BoroUI_Options", {})
         end
         local D2 = ns.NameplateDesigner
@@ -45235,7 +45235,7 @@ test("nameplate designer: knows the four designs and the new parts: fixed ones a
         local keys, pills = {}, {}
         for _, r in ipairs(B.rows) do keys[#keys + 1] = r.key end
         for _, b in ipairs(B.pills) do pills[#pills + 1] = b.key end
-        assert(table.concat(keys, ",") == "health,name,level,percent,kind,mark,cast,quest,focus,execute,absorb,arrows,loot,threatValue,threatPercent,combo,auras,buffs,cc,defensive", table.concat(keys, ","))
+        assert(table.concat(keys, ",") == "health,name,level,percent,kind,mark,cast,quest,questText,focus,execute,absorb,arrows,loot,threatValue,threatPercent,combo,auras,buffs,cc,defensive", table.concat(keys, ","))
         assert(table.concat(pills, ",") == "boro,bar,blade,slant", table.concat(pills, ","))
         for _, key in ipairs(keys) do assert(boxes[key], key .. ": a box on the stage") end
         -- Leiste shows the kind as the edge of the level's box: no part of its own, as in Klinge and Plakat.
@@ -46601,6 +46601,490 @@ test("nameplate designer: an aura group from the middle; in a fight a hint stand
         S.fire("PLAYER_REGEN_ENABLED")
         assert(not F.auraFight.shown and F.auraGrow.shown, "back after the fight")
         D.Pick(nil)
+    end)
+end)
+
+-- Cast bar: interrupted casts, the player's interrupt, the spell's target -------------------------
+local function cast(unit, kind, id)
+    S.casts[unit] = { kind = kind or "cast", castBarID = id or 1 }
+    S.fireUnit(kind == "channel" and "UNIT_SPELLCAST_CHANNEL_START" or "UNIT_SPELLCAST_START", unit)
+end
+-- Gives back the timers other tests left; what this test still has waiting goes behind them.
+local function rejoin(timers)
+    for _, t in ipairs(S.timers) do timers[#timers + 1] = t end
+    S.timers = timers
+end
+local function interrupt(unit, by)
+    S.casts[unit] = nil
+    S.fireUnit("UNIT_SPELLCAST_INTERRUPTED", unit, "cast-1", 123, by)
+    S.fireUnit("UNIT_SPELLCAST_STOP", unit, "cast-1", 123)  -- the game sends the stop after it
+end
+
+test("nameplates: an interrupted cast stays for the set time in the warning colour, with the word and who did it", function()
+    local classColors, timers = RAID_CLASS_COLORS, S.timers  -- other tests leave their own table and their timers here
+    S.timers = {}
+    RAID_CLASS_COLORS = { WARRIOR = { r = .78, g = .61, b = .43 } }
+    plates({ design = "slant" }, function(cfg)
+        assert(ns.Config:Defaults("nameplates").castHold == 1, "one second in a new profile")
+        UnitNameFromGUID = function(guid) if issecretvalue(guid) then return S.secret("who", "string") end return guid == "Player-1" and "Thrall" or "" end
+        UnitClassFromGUID = function() return "Warrior", "WARRIOR", 1 end
+        S.plate("nameplate1")
+        local f = NP.byUnit.nameplate1
+        local c, CL, L = f.cast, ns.CastLayout, ns.L
+        cast("nameplate1")
+        assert(c.shown and not c.cut.shown and c.live, "a running cast")
+        interrupt("nameplate1", "Player-1")
+        assert(c.shown and c.cut.shown and sameColor(c.cut.vcolor, CL.Color("failed")), "stays, full, in the warning colour")
+        assert(count(c.cut.masks) == count(c.track.masks) and count(c.cut.masks) > 0, "slanted like the bar under it")
+        assert(c.name.text == L("Unterbrochen von %s"):format("|cffc79c6eThrall|r"), "who did it, in the class colour: " .. tostring(c.name.text))
+        assert(c.time.text == "" and c.binding.enabled == false and not c.shield.shown and not c.me.shown, "no time, no signs")
+        assert(c.scripts.OnUpdate == nil and f.scripts.OnUpdate == nil, "a timer of the game, no OnUpdate")
+        S.runTimers(true)
+        assert(c.shown, "still there a frame later")
+        S.runTimers()
+        assert(not c.shown and not c.cut.shown and c.held == nil, "gone after the set time")
+        -- Who did it is hidden: the game formats the name unread. No name at all: the word alone.
+        cast("nameplate1")
+        c.name.formatted = nil
+        interrupt("nameplate1", S.secret("by", "string"))
+        assert(c.cut.shown and issecretvalue(c.name.formatted[2]), "a hidden name goes to the text unread")
+        cast("nameplate1")
+        interrupt("nameplate1", "Creature-9")
+        assert(c.cut.shown and c.name.text == INTERRUPTED, "an empty name: the word alone")
+        cast("nameplate1")
+        interrupt("nameplate1", nil)
+        assert(c.cut.shown and c.name.text == INTERRUPTED, "the unit stopped itself: the word alone")
+        -- The game's own sentence, when it has one.
+        SPELL_INTERRUPTED_BY = "Stopped by %s"
+        cast("nameplate1")
+        interrupt("nameplate1", "Player-1")
+        assert(c.name.text == "Stopped by |cffc79c6eThrall|r", tostring(c.name.text))
+        SPELL_INTERRUPTED_BY = nil
+        -- A new cast within the time takes the bar; the old timer does nothing to it.
+        cast("nameplate1", "cast", 2)
+        assert(c.shown and not c.cut.shown and c.live and c.binding.enabled, "the new cast shows")
+        S.runTimers()
+        assert(c.shown and c.live, "the old timer leaves it alone")
+        -- A channel tells who interrupted it with its stop; without anybody it just ended.
+        cast("nameplate1", "channel")
+        S.casts.nameplate1 = nil
+        S.fireUnit("UNIT_SPELLCAST_CHANNEL_STOP", "nameplate1", "cast-1", 123, nil)
+        assert(not c.shown, "a channel that ended is gone at once")
+        cast("nameplate1", "channel")
+        S.casts.nameplate1 = nil
+        S.fireUnit("UNIT_SPELLCAST_CHANNEL_STOP", "nameplate1", "cast-1", 123, S.secret("by", "string"))
+        assert(c.shown and c.cut.shown, "an interrupted channel stays")
+        S.runTimers()
+        S.casts.nameplate1 = { kind = "empower", castBarID = 3 }
+        S.fireUnit("UNIT_SPELLCAST_EMPOWER_START", "nameplate1")
+        S.casts.nameplate1 = nil
+        S.fireUnit("UNIT_SPELLCAST_EMPOWER_STOP", "nameplate1", "cast-1", 123, S.secret("complete", "boolean"), "Player-1")
+        assert(c.shown and c.cut.shown, "an interrupted empowered spell too")
+        -- The plate goes while the bar stays: hidden, and the timer finds nothing.
+        S.unplate("nameplate1")
+        assert(not c.shown and c.held == nil, "goes with the plate")
+        S.runTimers()
+        -- An interrupt without a cast shown before shows nothing.
+        S.plate("nameplate1")
+        f = NP.byUnit.nameplate1
+        interrupt("nameplate1", "Player-1")
+        assert(not f.cast.shown and not f.cast.cut.shown and f.cast.held == nil, "nothing to keep")
+        -- A client without the functions: the word alone. 0 seconds: off.
+        UnitNameFromGUID, UnitClassFromGUID = nil, nil
+        cast("nameplate1")
+        interrupt("nameplate1", "Player-1")
+        assert(f.cast.cut.shown and f.cast.name.text == INTERRUPTED, "no function: the word alone")
+        S.runTimers()
+        cfg.castHold = 0
+        NP:Apply()
+        f = NP.byUnit.nameplate1
+        cast("nameplate1")
+        interrupt("nameplate1", "Player-1")
+        assert(not f.cast.shown and not f.cast.cut.shown, "0: gone at once, as before")
+    end)
+    RAID_CLASS_COLORS = classColors
+    rejoin(timers)
+end)
+
+test("nameplates: the cast bar is quieter while the player's interrupt is not ready; the hidden answer is only mixed by the game", function()
+    plates({ design = "boro" }, function(cfg)
+        assert(cfg.castKick == true, "on in a new profile")
+        local asked, known, mixes, unitClass = {}, { [72] = true }, 0, UnitClass
+        function UnitClass(unit) if unit == "player" then return "Warrior", "WARRIOR" end return unitClass(unit) end
+        local zero = S.secret("zero", "boolean")
+        C_SpellBook = { IsSpellKnown = function(id) return known[id] == true end }
+        C_Spell = setmetatable({ GetSpellCooldownDuration = function(id, noPause)
+            asked[#asked + 1] = { id, noPause }
+            return { IsZero = function() return zero end }
+        end }, { __index = C_Spell })
+        C_CurveUtil = { EvaluateColorFromBoolean = function(v, a, b)
+            assert(type(v) == "boolean", "a yes or no")
+            mixes = mixes + 1
+            return { mixed = { v, a, b } }
+        end }
+        NP:Apply()
+        S.plate("nameplate1")
+        S.plate("nameplate2")
+        local f, CL, Sign = NP.byUnit.nameplate1, ns.CastLayout, Theme.plateSign
+        local fill = f.cast.bar:GetStatusBarTexture()
+        cast("nameplate1")
+        local pick = fill.colorBool
+        assert(asked[1][1] == 72 and asked[1][2] == true, "the interrupt the player knows, without the pause after a spell")
+        assert(issecretvalue(pick[1]) and sameColor({ pick[2]:GetRGBA() }, CL.Color("locked")), "cannot be interrupted: that colour wins")
+        local m = pick[3].mixed
+        assert(issecretvalue(m[1]) and sameColor({ m[2]:GetRGBA() }, CL.Color("cast")) and sameColor({ m[3]:GetRGBA() }, Sign.kickAway),
+            "ready: the cast's colour, not ready: the quiet one")
+        assert(not sameColor(Sign.kickAway, CL.Color("cast")) and not sameColor(Sign.kickAway, CL.Color("locked")), "a colour of its own")
+        -- The cooldown changed: only running casts take their colour again, once per burst.
+        fill.colorBool = nil
+        local other = NP.byUnit.nameplate2.cast.bar:GetStatusBarTexture()
+        other.colorBool = nil
+        local before = mixes
+        for _ = 1, 5 do S.fire("SPELL_UPDATE_COOLDOWN") end
+        assert(fill.colorBool == nil, "not in the event itself")
+        S.runTimers(true)
+        assert(fill.colorBool and mixes == before + 1 and other.colorBool == nil, "one pass, only the casting plate")
+        -- A plain answer works the same.
+        zero = true
+        S.fire("SPELL_UPDATE_COOLDOWN")
+        S.runTimers(true)
+        assert(fill.colorBool[3].mixed[1] == true, "plain yes")
+        -- No yes or no for "cannot be interrupted": the mixed colour alone.
+        local info = UnitCastingInfo
+        UnitCastingInfo = function(unit) local a, b, c2 = info(unit) return a, b, c2 end
+        S.fireUnit("UNIT_SPELLCAST_DELAYED", "nameplate1")
+        UnitCastingInfo = info
+        assert(fill.colorBool[1] == true and fill.colorBool[2].mixed and not f.cast.shield.shown, "mixed colour without the lock")
+        -- New spells: asked again. None known: no question about a cooldown.
+        known = {}
+        S.fire("SPELLS_CHANGED")
+        asked = {}
+        S.fireUnit("UNIT_SPELLCAST_DELAYED", "nameplate1")
+        assert(#asked == 0 and fill.colorBool[3].mixed == nil and sameColor({ fill.colorBool[3]:GetRGBA() }, CL.Color("cast")), "no interrupt: the colours as before")
+        -- The game's functions fail or are missing: the colours as before, no error.
+        known = { [6552] = true }
+        S.fire("SPELLS_CHANGED")
+        C_Spell.GetSpellCooldownDuration = function() error("no such spell") end
+        S.fireUnit("UNIT_SPELLCAST_DELAYED", "nameplate1")
+        assert(fill.colorBool[3].mixed == nil, "an error: as before")
+        C_Spell.GetSpellCooldownDuration = function() return S.secret("duration", "userdata") end
+        S.fireUnit("UNIT_SPELLCAST_DELAYED", "nameplate1")
+        assert(fill.colorBool[3].mixed == nil, "an answer that cannot be asked: as before")
+        C_CurveUtil = nil
+        C_Spell.GetSpellCooldownDuration = function() return { IsZero = function() return zero end } end
+        S.fireUnit("UNIT_SPELLCAST_DELAYED", "nameplate1")
+        assert(fill.colorBool[3].mixed == nil, "no mixing function: as before")
+        -- Switched off: nothing is asked.
+        C_Spell.GetSpellCooldownDuration = function(id) asked[#asked + 1] = { id } end
+        cfg.castKick = false
+        NP:Apply()
+        asked = {}
+        S.fire("SPELL_UPDATE_COOLDOWN")
+        S.runTimers(true)
+        assert(#asked == 0 and NP.KickReady() == nil, "off: not asked")
+        UnitClass = unitClass
+        S.casts.nameplate1 = nil
+    end)
+    -- Every class has a list; the ids are numbers.
+    for class, list in pairs(NP.KICKS) do
+        assert(#list > 0 and class == class:upper())
+        for _, id in ipairs(list) do assert(type(id) == "number" and id > 0) end
+    end
+end)
+
+test("nameplates: the spell's target in its class colour and a mark on a cast aimed at the player, both from hidden values", function()
+    plates({ design = "boro" }, function(cfg)
+        assert(cfg.castAimClass == true and cfg.castAimMe == true, "on in a new profile")
+        local color = S.secret("classColor", "table")
+        UnitSpellTargetClass = function(unit) return S.plateUnits[unit].castTarget and S.secret("class", "string") or nil end
+        C_ClassColor = { GetClassColor = function(class) assert(issecretvalue(class)) return color end }
+        PlayerIsSpellTarget = function() return S.secret("onMe", "boolean") end
+        NP:Apply()
+        S.plate("nameplate1", { castTarget = S.SECRET })
+        S.plate("nameplate2")
+        local c, g = NP.byUnit.nameplate1.cast, NP.byUnit.nameplate2.cast
+        c.name.formatted, g.name.formatted = nil, nil
+        cast("nameplate1")
+        cast("nameplate2")
+        assert(issecretvalue(c.name.text) and c.name.formatted == nil, "the spell's name alone in its text")
+        assert(issecretvalue(c.aimText.formatted[2]) and c.aimText.colorBool[2] == color and c.aimText.colorBool[1] == true,
+            "the target in a text of its own, coloured by the game from the hidden class")
+        assert(c.aimText.points[1][1] == "RIGHT" and c.aimText.points[1][2] == c.bar and c.name.points[2][2] == c.aimText
+            and c.name.points[2][3] == "LEFT", "the target at the end of the line, the spell's name ends before it")
+        assert(c.me.shown and issecretvalue(c.me.alphaBool[1]) and c.me.alphaBool[2] == 1 and c.me.alphaBool[3] == 0,
+            "the mark: shown or hidden by the game")
+        assert(sameColor(c.me.vcolor, Theme.plateSign.aimed) and c.me.points[1][2] == c.bar and c.me.points[1][3] == "LEFT", "at the bar's left end")
+        assert(g.aimText.text == "" and issecretvalue(g.name.text), "no target: no second text")
+        -- The colour cannot be made: the target stays in the plain colour.
+        C_ClassColor.GetClassColor = function() error("no such class") end
+        c.aimText.colorBool = nil
+        S.fireUnit("UNIT_SPELLCAST_DELAYED", "nameplate1")
+        assert(c.aimText.colorBool == nil and sameColor(c.aimText.tc, C.text) and issecretvalue(c.aimText.formatted[2]), "plain")
+        -- Plakat: everything under the fine line.
+        cfg.design = "slant"
+        NP:Apply()
+        c = NP.byUnit.nameplate1.cast
+        assert(c.aimText.points[1][1] == "TOPRIGHT" and c.name.points[2][2] == c.aimText and c.name.points[2][3] == "TOPLEFT", "under the line")
+        -- Both switches off: the target behind the spell's name as before, no mark.
+        cfg.castAimClass, cfg.castAimMe = false, false
+        NP:Apply()
+        c = NP.byUnit.nameplate1.cast
+        assert(issecretvalue(c.name.formatted[3]) and c.aimText.text == "" and c.name.points[2][2] == c and not c.me.shown, "off")
+        -- A client without the functions: the same, silently.
+        cfg.castAimClass, cfg.castAimMe = true, true
+        UnitSpellTargetClass, PlayerIsSpellTarget = nil, nil
+        NP:Apply()
+        c = NP.byUnit.nameplate1.cast
+        assert(c.shown and issecretvalue(c.name.formatted[3]) and c.aimText.text == "" and not c.me.shown, "no function: as before")
+        S.casts.nameplate1, S.casts.nameplate2 = nil, nil
+    end)
+end)
+
+-- Quest progress ------------------------------------------------------------------------------------
+test("nameplates: quest progress: off at first; read from the tooltip when a plate comes and once per burst of the quest log", function()
+    local T, reads, tips, timers = Enum.TooltipDataLineType, 0, {}, S.timers
+    S.timers = {}  -- the timers other tests left are not this test's to run
+    local typesBefore = { T.QuestObjective, T.QuestTitle, T.QuestPlayer }
+    T.QuestObjective, T.QuestTitle, T.QuestPlayer = 8, 17, 18
+    local function tip(...)
+        local lines = { { type = T.UnitName, leftText = "Scarlet Guard" }, { type = T.QuestTitle, leftText = "In the Name of the Light" } }
+        for _, text in ipairs({ ... }) do lines[#lines + 1] = type(text) == "table" and text or { type = T.QuestObjective, leftText = text } end
+        return lines
+    end
+    local function api()
+        C_TooltipInfo = { GetUnit = function(unit)
+            reads = reads + 1
+            return tips[unit] and { lines = tips[unit] } or nil
+        end }
+    end
+    assert(ns.Config:Defaults("nameplates").slant.parts.questText.show == false, "off in a new profile")
+    plates({ design = "slant" }, function()
+        api()
+        tips.nameplate1 = tip(" - Scarlet Guard slain: 3/8")
+        S.plate("nameplate1", { quest = true })
+        S.fire("QUEST_LOG_UPDATE")
+        S.runTimers()
+        assert(reads == 0 and not NP.byUnit.nameplate1.questText.shown, "off: no tooltip is read")
+    end)
+    plates({ design = "slant" }, function(cfg)
+        api()
+        cfg.slant.parts.questText.show = true
+        NP:Apply()
+        tips.nameplate1 = tip(" - Scarlet Guard slain: 3/8")
+        S.plate("nameplate1", { quest = true })
+        S.plate("nameplate2")
+        local f, other = NP.byUnit.nameplate1, NP.byUnit.nameplate2
+        local q = f.questText
+        assert(q.shown and q.text == "3/8" and reads == 1 and not other.questText.shown, "read once, only for the unit of a quest")
+        assert(q.font[1] == Theme.display and sameColor(q.tc, Theme.plateSign.quest) and q.points[1][1] == "TOP" and q.points[1][2] == f.quest
+            and q.points[1][3] == "BOTTOM", "a small number under the quest sign")
+        -- Target, focus and the other bursts do not read tooltips.
+        S.plateWorld.target = "nameplate1"
+        S.fire("PLAYER_TARGET_CHANGED")
+        S.fireUnit("UNIT_HEALTH", "nameplate1")
+        S.runTimers(true)
+        assert(reads == 1 and q.shown, "no reading in the plates' own passes")
+        -- The quest log changes many times: one reading a moment later.
+        tips.nameplate1 = tip(" - Scarlet Guard slain: 4/8")
+        for _ = 1, 6 do S.fire("QUEST_LOG_UPDATE") end
+        S.fire("UNIT_QUEST_LOG_CHANGED", "player")
+        S.runTimers(true)
+        assert(reads == 1 and q.text == "3/8", "not at once")
+        S.runTimers()
+        assert(reads == 2 and q.text == "4/8", "once per burst: " .. reads)
+        -- Percent; a finished step is skipped; the steps of another group member do not count.
+        local function again(lines)
+            tips.nameplate1 = lines
+            S.fire("QUEST_LOG_UPDATE")
+            S.runTimers()
+        end
+        again(tip("Scarlet Crusade weakened (45%)"))
+        assert(q.text == "45\194\160%", tostring(q.text))
+        again(tip(" - Guard slain: 8/8", " - Commander slain: 0/1"))
+        assert(q.text == "0/1", "the first open step")
+        again(tip({ type = T.QuestPlayer, leftText = "Mira" }, " - Guard slain: 1/8", { type = T.QuestPlayer, leftText = "Tester" }, " - Guard slain: 5/8"))
+        assert(q.text == "5/8", "the player's own step: " .. tostring(q.text))
+        again(tip(" - Guard slain: 8/8", "Crusade weakened (100%)"))
+        assert(not q.shown, "all done: nothing")
+        -- Hidden text, a hidden line type, a hidden table: nothing, no error.
+        again(tip({ type = T.QuestObjective, leftText = S.secret("line", "string") }))
+        assert(not q.shown, "a hidden line is not read")
+        again(tip({ type = S.secret("kind", "number"), leftText = " - Guard slain: 1/8" }))
+        assert(not q.shown, "a hidden kind of line")
+        again({ S.secret("line", "table") })
+        assert(not q.shown, "a hidden line")
+        C_TooltipInfo.GetUnit = function() reads = reads + 1 return S.secret("tip", "table") end
+        again(nil)
+        assert(not q.shown, "a hidden tooltip")
+        C_TooltipInfo.GetUnit = function() error("no tooltip for this unit") end
+        again(nil)
+        assert(not q.shown and NP.byUnit.nameplate1 == f, "an error of the game costs no plate")
+        api()
+        again(tip(" - Guard slain: 2/8"))
+        assert(q.shown and q.text == "2/8")
+        -- Not in an instance, and not while the game hides who the unit is: the tooltip is not even asked.
+        local n = reads
+        S.instance = { name = "Scarlet Monastery", kind = "party" }
+        again(tip(" - Guard slain: 3/8"))
+        assert(not q.shown and reads == n, "in an instance: nothing, not asked")
+        S.instance = nil
+        C_Secrets = { ShouldUnitIdentityBeSecret = function() return true end }
+        again(tip(" - Guard slain: 3/8"))
+        assert(not q.shown and reads == n, "the unit's identity is hidden: not asked")
+        C_Secrets.ShouldUnitIdentityBeSecret = function() return S.secret("hidden", "boolean") end
+        again(tip(" - Guard slain: 3/8"))
+        assert(not q.shown and reads == n, "a hidden answer counts as hidden")
+        C_Secrets.ShouldUnitIdentityBeSecret = function() return false end
+        again(tip(" - Guard slain: 3/8"))
+        assert(q.shown and q.text == "3/8" and reads == n + 1, "back outside")
+        -- The unit leaves the quest; a unit that shows its name alone has no number.
+        S.plateUnits.nameplate1.quest = false
+        S.fire("QUEST_LOG_UPDATE")
+        S.runTimers(true)
+        assert(not q.shown, "no quest, no number")
+        S.plateUnits.nameplate1.quest = S.SECRET
+        S.fire("QUEST_LOG_UPDATE")
+        S.runTimers()
+        assert(not q.shown, "a hidden answer about the quest: nothing")
+        -- A client without the tooltip function or the line types: silently off.
+        S.plateUnits.nameplate1.quest = true
+        C_TooltipInfo = nil
+        again(tip(" - Guard slain: 3/8"))
+        assert(not q.shown, "no function")
+        api()
+        T.QuestObjective = nil
+        again(tip(" - Guard slain: 3/8"))
+        assert(not q.shown, "no line types")
+        T.QuestObjective = 8
+        tips.nameplate1 = tip(" - Guard slain: 3/8")
+        -- A place of its own from the designer.
+        cfg.slant.parts.questText.point, cfg.slant.parts.questText.x = "TOPRIGHT", 4
+        NP:Apply()
+        f = NP.byUnit.nameplate1
+        assert(f.questText.points[1][1] == "TOPRIGHT" and f.questText.points[1][2] == f and f.questText.points[1][4] == 4, "its own place")
+        assert(f.questText.shown and f.questText.text == "3/8", "read again with the new plate")
+    end)
+    T.QuestObjective, T.QuestTitle, T.QuestPlayer = typesBefore[1], typesBefore[2], typesBefore[3]
+    -- Switched off again: the quest log is not listened to for it.
+    local n = reads
+    S.fire("QUEST_LOG_UPDATE")
+    S.runTimers()
+    assert(reads == n, "switched off: no reading")
+    rejoin(timers)
+end)
+
+test("nameplates: 40 plates with casts, interrupts and quest numbers: no error, one tooltip per plate and burst, nothing left behind", function()
+    local T, reads, timers = Enum.TooltipDataLineType, 0, S.timers
+    S.timers = {}
+    local typesBefore = { T.QuestObjective, T.QuestTitle, T.QuestPlayer }
+    T.QuestObjective, T.QuestTitle, T.QuestPlayer = 8, 17, 18
+    plates({ design = "slant", hitArea = true }, function(cfg)
+        C_TooltipInfo = { GetUnit = function()
+            reads = reads + 1
+            return { lines = { { type = T.QuestTitle, leftText = "Quest" }, { type = T.QuestObjective, leftText = "Slain: 3/8" } } }
+        end }
+        UnitNameFromGUID = function() return S.secret("who", "string") end
+        UnitClassFromGUID = function() return S.secret("class", "string"), S.secret("classKey", "string") end
+        PlayerIsSpellTarget = function() return S.secret("onMe", "boolean") end
+        cfg.slant.parts.questText.show = true
+        NP:Apply()
+        for i = 1, NP.MAX do S.plate("nameplate" .. i, { quest = true, castTarget = S.SECRET }) end
+        assert(NP.ActiveCount() == NP.MAX and reads == NP.MAX, "one tooltip per new plate")
+        for _ = 1, 10 do S.fire("QUEST_LOG_UPDATE") end
+        S.runTimers()
+        assert(reads == 2 * NP.MAX, "one more per plate for the whole burst: " .. reads)
+        S.inCombat = true
+        for i = 1, NP.MAX do cast("nameplate" .. i) end
+        for i = 1, NP.MAX do interrupt("nameplate" .. i, S.secret("by", "string")) end
+        for i = 1, NP.MAX do
+            local f = NP.byUnit["nameplate" .. i]
+            assert(f and f.cast.cut.shown and f.questText.text == "3/8", "plate " .. i)
+        end
+        S.runTimers()
+        for i = 1, NP.MAX do assert(not NP.byUnit["nameplate" .. i].cast.shown, "bar " .. i .. " gone") end
+        S.inCombat = false
+        for i = 1, NP.MAX do S.unplate("nameplate" .. i) end
+        assert(NP.ActiveCount() == 0, "all given back")
+        -- The stub's plate raises on SetStackingBoundsFrame: BoroUI never sets stacking bounds.
+        assert(ns.Config:Defaults("nameplates").stackArea == nil, "no switch for a stacking area")
+    end)
+    T.QuestObjective, T.QuestTitle, T.QuestPlayer = typesBefore[1], typesBefore[2], typesBefore[3]
+    rejoin(timers)
+end)
+
+test("nameplate designer: the states Zaubert and Unterbrochen, and the quest progress as a part", function()
+    local classColors = RAID_CLASS_COLORS
+    RAID_CLASS_COLORS = { SHAMAN = { r = 0, g = 0.44, b = 0.87 } }
+    designer({ design = "slant" }, function(cfg, boxes, stage)
+        local B, F = D.bench, D.Fields
+        local function state(k) return named(B.states, "state", k) end
+        local c = stage.cast
+        click(state("cast"))
+        assert(c.shown and not c.cut.shown and c.me.shown and c.me.alphaBool[1] == true, "casting: the mark for a cast aimed at you")
+        assert(c.name.text == "Flash Heal \194\187 Mira" and sameColor(c.bar:GetStatusBarTexture().colorBool[3] and { c.bar:GetStatusBarTexture().colorBool[3]:GetRGBA() } or {}, ns.CastLayout.Color("cast")),
+            "the invented cast names its target and has the plain colour, whatever the player's cooldown: " .. tostring(c.name.text))
+        cfg.castAimMe = false
+        D.Refresh()
+        assert(not c.me.shown, "the mark follows its switch")
+        cfg.castAimMe = true
+        click(state("cut"))
+        assert(D.State() == "cut" and c.shown and c.cut.shown and sameColor(c.cut.vcolor, ns.CastLayout.Color("failed")), "interrupted: the warning colour")
+        assert(c.name.text == ns.L("Unterbrochen von %s"):format("|cff0070deThrall|r") and not c.me.shown and boxes.cast.shown, "with the word and a name in its class colour: " .. tostring(c.name.text))
+        local hint = B.note.text
+        cfg.castHold = 0
+        D.Refresh()
+        assert(B.note.text ~= hint, "switched off on the page: said so")
+        cfg.castHold = 1
+        click(state("cut"))
+        assert(D.State() == "normal" and not c.shown and not c.cut.shown, "the same button again: at rest")
+        -- The quest progress: off at first, so it stands there faintly when picked; switched on it shows in the state Quest.
+        assert(not stage.questText.shown and not boxes.questText.shown, "off")
+        D.Pick("questText")
+        assert(stage.questText.shown and stage.questText.text == "3/8" and stage.questText.alpha == 0.4 and boxes.questText.shown, "picked: faintly")
+        assert(F.show.shown and F.size.questText.shown and F.point.shown, "show, size and place")
+        click(F.show)
+        assert(cfg.slant.parts.questText.show == true and stage.questText.alpha == 1, "switched on")
+        D.Step(1)
+        assert(cfg.slant.parts.questText.size == 10, "larger")
+        D.Nudge(3, -2)
+        assert(cfg.slant.parts.questText.x == 3 and cfg.slant.parts.questText.y == -2 and stage.questText.points[1][4] == 3, "moved")
+        D.Pick(nil)
+        assert(not stage.questText.shown, "at rest: no number")
+        click(state("quest"))
+        assert(stage.questText.shown and stage.questText.text == "3/8" and stage.quest.shown, "the state Quest shows the number")
+        click(state("quest"))
+        assert(ns.Config:Defaults("nameplates").slant.parts.questText.show == false and ns.NameplatesPreview.SAMPLES[3].cast == true, "the page's picture is as before")
+    end)
+    RAID_CLASS_COLORS = classColors
+end)
+
+test("nameplates page: the new rows of the cast bar and the quest progress write their settings; the stacking hint sets nothing", function()
+    plates({ design = "slant" }, function(cfg)
+        local L = ns.L
+        St:Open("nameplates")
+        local f = St.Page("nameplates")
+        f.Refresh()
+        local function cell(label)
+            for _, c in ipairs(f.cells) do if c.name == L(label) then return c end end
+            error("no row " .. label)
+        end
+        local function toggle(label) local ctl = cell(label).control ctl.scripts.OnClick(ctl) end
+        cell("Unterbrochene Zauber stehen lassen").control.Commit(2.5)
+        assert(cfg.castHold == 2.5, "seconds an interrupted cast stays")
+        cell("Unterbrochene Zauber stehen lassen").control.Commit(0)
+        assert(cfg.castHold == 0, "0: off")
+        toggle("Farbe nach deinem Unterbrecher")
+        toggle("Ziel des Zaubers in Klassenfarbe")
+        toggle("Marke, wenn der Zauber auf dich zielt")
+        assert(cfg.castKick == false and cfg.castAimClass == false and cfg.castAimMe == false, "the three switches of the cast bar")
+        toggle("Quest-Fortschritt als Zahl")
+        assert(cfg.slant.parts.questText.show == true and cfg.boro.parts.questText.show == false, "the quest number belongs to the design")
+        assert(S.finds("nameplates", L("Unterbrochene Zauber stehen lassen")) and S.finds("nameplates", L("Quest-Fortschritt als Zahl")), "the search finds them")
+        -- Stacking stays the game's setting: the page only says where it is.
+        local text = L("Ob sich Plaketten stapeln oder überlappen, für Gegner und für Freunde getrennt, steht dort in der Auswahl zum Stapeln.")
+        assert(S.finds("nameplates", text), "the hint stands on the page")
+        assert(cfg.stackArea == nil and ns.Config:Defaults("nameplates").stackArea == nil, "no switch for a stacking area")
+        BorometerSettings:Hide()
     end)
 end)
 end

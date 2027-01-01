@@ -309,8 +309,10 @@ Modules\FightReport\History.lua
 Modules\Nameplates\Nameplates.lua
 Modules\Nameplates\Frame.lua
 Modules\Nameplates\Cast.lua
+Modules\Nameplates\Kick.lua
 Modules\Nameplates\Highlight.lua
 Modules\Nameplates\Signs.lua
+Modules\Nameplates\Quest.lua
 Modules\Nameplates\Combo.lua
 Modules\Nameplates\Friendly.lua
 Modules\Nameplates\Designs.lua

@@ -3783,7 +3783,10 @@ function S.plateApi()
     local names = { "UnitExists", "UnitIsUnit", "UnitName", "UnitEffectiveLevel", "UnitClassification", "UnitReaction",
         "UnitIsPlayer", "UnitThreatSituation", "UnitAffectingCombat", "UnitIsTapDenied", "GetRaidTargetIndex",
         "UnitGroupRolesAssigned", "UnitClass", "UnitSpellTargetName", "UnitDetailedThreatSituation", "SetUnitCursorTexture",
-        "GetGuildInfo", "C_CVar" }
+        "GetGuildInfo", "C_CVar",
+        -- Not answered here: a test sets them itself, the restore takes them away again.
+        "UnitSpellTargetClass", "PlayerIsSpellTarget", "UnitNameFromGUID", "UnitClassFromGUID", "C_ClassColor", "C_Spell",
+        "C_SpellBook", "C_CurveUtil", "C_TooltipInfo", "C_Secrets", "SPELL_INTERRUPTED_BY" }
     local old = {}
     for _, n in ipairs(names) do old[n] = _G[n] end
     local questLog = C_QuestLog
