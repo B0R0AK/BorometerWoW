@@ -32936,7 +32936,7 @@ test("settings: 14 lines in the sidebar, the pages of a family are tabs in the h
     St:Open("castbars")
     assert(St.Page("castbars").shown and St.navs.ownframes.active and row() == "ownframes [castbars] unitframes", row())
     assert(St.navs.ownframes.fs.text == ns.L("Einheitenfenster") and T.tabs.ownframes.fs.text == ns.L("Spieler, Ziel, Fokus")
-        and T.tabs.unitframes.fs.text == ns.L("Blizzards Fenster"), "names")
+        and T.tabs.unitframes.fs.text == ns.L("Blizzard-Einheitenfenster"), "names: not the same words as the page of the skins")
     -- The tabs have their own room between title and picker.
     local head = St.Page("castbars").head
     assert(-head.chips.points[1][3] >= 44 + T.bar.h, "the picker stands under the tabs")

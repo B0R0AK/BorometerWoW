@@ -54,7 +54,7 @@ PAGES = {
     -- Blizzard's own unit frames. headSwitch: no gate when the module is off, the holders work anyway.
     { "unitframes", "Blizzard-Einheitenfenster", "Spieler, Ziel und Fokus von Blizzard, wenn BoroUIs eigene aus sind",
         function() return ns.UnitFrameOptions and ns.UnitFrameOptions.Build() end,
-        module = "UnitFrames", headSwitch = true, under = "ownframes", tab = "Blizzards Fenster", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" },
+        module = "UnitFrames", headSwitch = true, under = "ownframes", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" },
         areaOf = function(id) return ns.UnitFrameOptions and ns.UnitFrameOptions.AreaOf(id) end },
     { "groupframes", "Gruppe und Raid", "Gruppenfenster, Raidfenster je Raidgröße, ihre Auren und die Raid-Steuerung",
         function() return ns.OwnFramesPage and ns.OwnFramesPage.BuildGroup() end,

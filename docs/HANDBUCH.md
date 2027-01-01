@@ -72,7 +72,7 @@ Dieselben neun Kacheln findest du später unter **Profile**, siehe [Profile](#pr
 *Links die Seiten in drei Gruppen, rechts die Übersicht mit Kacheln.*
 
 - **Übersicht** (Overview): jedes Teil als Kachel mit kleinem Bild, Stand und Schalter. Sie zeigt auch, was auf ein Neuladen wartet.
-- **Reiter:** Was zusammengehört, teilt sich einen Eintrag in der Seitenleiste. Unter dem Seitentitel stehen dann Reiter, zum Beispiel bei **Einheitenfenster**: „Spieler, Ziel, Fokus“, „Zauberleisten“ und „Blizzards Fenster“. Der goldene Strich zeigt den offenen Reiter, ein blasser Reiter gehört zu einem Teil, der aus ist, und ein grauer Punkt heißt, dass du dort etwas geändert hast. Der Eintrag öffnet den Reiter, auf dem du zuletzt warst. In diesem Handbuch steht so ein Weg als „Einheitenfenster → Zauberleisten“.
+- **Reiter:** Was zusammengehört, teilt sich einen Eintrag in der Seitenleiste. Unter dem Seitentitel stehen dann Reiter, zum Beispiel bei **Einheitenfenster**: „Spieler, Ziel, Fokus“, „Zauberleisten“ und „Blizzard-Einheitenfenster“. Der goldene Strich zeigt den offenen Reiter, ein blasser Reiter gehört zu einem Teil, der aus ist, und ein grauer Punkt heißt, dass du dort etwas geändert hast. Der Eintrag öffnet den Reiter, auf dem du zuletzt warst. In diesem Handbuch steht so ein Weg als „Einheitenfenster → Zauberleisten“.
 - **Suchen:** Das Feld „Einstellung suchen“ (Search settings) findet Einstellungen nach Namen, auch nach verwandten Wörtern („Unit frames“ findet Einheitenfenster).
 - **Oben im Fenster** kannst du zwischen „Einfach“ (die wichtigen Einstellungen), „Alles“ und „Geändert“ (nur was du anders hast) wechseln.
 - Die **Designer** sind eigene Fenster, in denen du Teile mit der Maus zurechtziehst.
@@ -111,7 +111,7 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 **Gut zu wissen:**
 - Im Kampf sind manche Werte „geheim“: Das Spiel zeigt sie an, BoroUI darf sie aber nicht lesen oder ausrechnen. Die Balken laufen trotzdem.
 - Manche Änderungen wirken erst nach dem Kampf.
-- Sind BoroUIs Fenster aus, stellst du Blizzards Fenster unter Einheitenfenster → Blizzards Fenster (Blizzard's windows) ein. Auch der Knopf „Blizzards Fenster einstellen“ führt dorthin.
+- Sind BoroUIs Fenster aus, stellst du Blizzards Fenster unter Einheitenfenster → Blizzard-Einheitenfenster (Blizzard unit frames) ein. Auch der Knopf „Blizzards Fenster einstellen“ führt dorthin.
 
 <sub>**Für Claude:** `BoroUI/Modules/OwnFrames/` (`OwnFrames.lua`, Zeichner `Styles.lua` = Rund, `Slant.lua` und `SlantNumber.lua` = Plakat, `FrameCopy.lua` = `OF.DESIGNS`), Combopunkte `ClassPower.lua`, Funke `PowerSpark.lua`, Designer `BoroUI_Options/Modules/OwnFrames/`. Config `ownframes`: `comboAt`, `smoothFill`, `powerSpark`, `style` (`flat`, `portrait`, `round`, `poster`), `posterForm` (`blade` = Plakat 1, `number` = Plakat 2), `frames[...]`, `allScale`, `auraShape`. Blizzards Fenster: Modul `UnitFrames`, Config `unitframes`.</sub>
 
