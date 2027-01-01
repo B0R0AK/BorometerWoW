@@ -47,8 +47,8 @@ function M.PaintQuest(f, on)
 end
 
 -- The units the game can point at without a click ("soft target"), each with Blizzard's own switch.
-local SOFT = { { "softinteract", "SoftTargetIconInteract" }, { "softenemy", "SoftTargetIconEnemy" },
-    { "softfriend", "SoftTargetIconFriend" } }
+-- Only the interaction counts (loot, a quest object): the sword on an enemy says nothing new.
+local SOFT = { { "softinteract", "SoftTargetIconInteract" } }
 local function switched(cvar)
     local v = C_CVar and C_CVar.GetCVarBool and C_CVar.GetCVarBool(cvar)
     return plain(v) and v == true
