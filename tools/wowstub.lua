@@ -441,7 +441,11 @@ function container:SetAuraGroupCandidateFilters(key, f) self.groups[key].options
 function container:SetAuraGroupLayout(key, l) self.groups[key].options.layout = l end
 function container:SetAuraGroupFilterString(key, f) self.groups[key].filter = f end
 function container:SetAuraGroupMaxFrameCount(key, n) self.groups[key].options.maxFrameCount = n end
-function container:SetAuraGroupSortMethod(key, m, d) self.groups[key].options.sortMethod, self.groups[key].options.sortDirection = m, d end
+function container:SetAuraGroupSortMethod(key, m, d)
+    -- As the game: both must be valid, the direction is not optional here.
+    assert(d == 0 or d == 1, "sortDirection must be a valid AuraContainerSortDirection.")
+    self.groups[key].options.sortMethod, self.groups[key].options.sortDirection = m, d
+end
 function container:SetAuraGroupEnabled(key, on) self.groups[key].enabled = on end
 function container:SetFlowLayoutAnchorPoint(p) self.flowAnchor = p end
 function container:SetFlowLayoutGrowthDirection(h, v) self.growth = { h, v } end

@@ -46,9 +46,9 @@ local function around(t, f, out)
     t:SetPoint("TOPLEFT", f, "TOPLEFT", -out, out)
     t:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", out, -out)
 end
--- A long soft bar (tools/gen-plate-arrows.py): a shadow in black, a light in a colour. Its fade is
--- SOFT pixels wide, so it reaches that far past the bar on every side.
-local SOFT = 12
+-- A long soft bar (tools/gen-plate-arrows.py): a shadow in black, a light in a colour. It reaches
+-- SOFT pixels past the ends of the bar and SOFT_UP over and under it: a thin rim of light, no cloud.
+local SOFT, SOFT_UP = 10, 4
 M.SOFT = SOFT
 local function soft(f, sub)
     local t = f:CreateTexture(nil, "BACKGROUND", nil, sub)
@@ -66,12 +66,13 @@ function M.New(parent)
     local f = CreateFrame("Frame", nil, parent)
     f:Hide()
     f.shade = soft(f, -4)  -- a soft dark shadow under the bar: it lifts the plate off the world
-    f.shade:SetVertexColor(0, 0, 0, 0.45)
-    f.shade:SetPoint("TOPLEFT", f, "TOPLEFT", -SOFT, SOFT - 2)
-    f.shade:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", SOFT, -SOFT - 2)
+    f.shade:SetVertexColor(0, 0, 0, 0.3)
+    f.shade:SetPoint("TOPLEFT", f, "TOPLEFT", -6, 2)
+    f.shade:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 6, -4)
     f.halo = soft(f, -3)   -- a soft light behind the bar of a marked plate
     f.halo:SetBlendMode("ADD")
-    around(f.halo, f, SOFT)
+    f.halo:SetPoint("TOPLEFT", f, "TOPLEFT", -SOFT, SOFT_UP)
+    f.halo:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", SOFT, -SOFT_UP)
     f.glow = block(f, "BACKGROUND", -2)  -- threat as an edge
     f.rim = block(f, "BACKGROUND", -1)   -- the fine edge; gold on the target
     f.health = CreateFrame("StatusBar", nil, f)

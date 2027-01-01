@@ -178,7 +178,8 @@ local function group(h, i, plan)
     c:SetAuraGroupFilterString(name, plan[1])
     c:SetAuraGroupCandidateFilters(name, plan[2])
     c:SetAuraGroupMaxFrameCount(name, p.max)
-    c:SetAuraGroupSortMethod(name, sortOf(p))
+    -- The game wants the direction too, or it refuses the call.
+    c:SetAuraGroupSortMethod(name, sortOf(p), AuraContainerSortDirection and AuraContainerSortDirection.Normal or 0)
     c:SetAuraGroupLayout(name, layoutOf(h, i))
 end
 
