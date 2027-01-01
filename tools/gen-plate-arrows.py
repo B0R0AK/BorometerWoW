@@ -39,4 +39,18 @@ for name, shape in SHAPES.items():
     bgra[..., 3] = np.round(alpha * 255)
     header = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, SIZE, SIZE, 32, 8 | 0x20)
     (root / f"plate-arrow-{name}.tga").write_bytes(header + bgra.tobytes())
+
+# The light behind a marked plate and the shadow under every plate: a long soft bar, 256 x 32. Its core
+# is solid, the 12 pixels around it fade out; the outermost pixel is clear, so a leaning copy has clean ends.
+W, H, FADE = 256, 32, 12
+gy, gx = np.mgrid[0:H, 0:W] + 0.5
+edge = np.minimum(np.minimum(gx, W - gx), np.minimum(gy, H - gy)) - 1
+corner = np.hypot(np.clip(FADE + 1 - np.minimum(gx, W - gx), 0, None), np.clip(FADE + 1 - np.minimum(gy, H - gy), 0, None))
+t = np.clip(np.minimum(edge, FADE - corner) / FADE, 0, 1)
+glow = (t * t * (3 - 2 * t)) ** 1.6
+bgra = np.full((H, W, 4), 255, dtype=np.uint8)
+bgra[..., 3] = np.round(glow * 255)
+header = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, W, H, 32, 8 | 0x20)
+(root / "plate-glow.tga").write_bytes(header + bgra.tobytes())
+print("wrote plate-glow.tga")
 print("wrote plate-arrow-triangle.tga, plate-arrow-chevron.tga, plate-arrow-double.tga")

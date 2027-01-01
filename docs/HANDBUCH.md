@@ -369,7 +369,7 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 - **Text heller, am Ziel Zahl in Gold:** Am Ziel wird die Lebenszahl golden (in Klinge und Plakat auch größer). Bei Maus und Fokus wird der Name heller.
 - **Pfeile neben dem Balken:** zwei Pfeile, die von links und rechts auf den Balken zeigen. Form (Dreieck, Winkel, Doppelt), Größe und Abstand stehen unter „Mehr“ und im Designer; in Klinge und Plakat lehnen sie schräg wie der Balken.
 - Gold trägt nur das Ziel. Maus und Fokus leuchten hell und neutral, damit du sie nie mit dem Ziel verwechselst.
-- Vorgabe: Das Ziel hat Rand, goldene Zahl und Pfeile; der Schein ist dort aus und lässt sich zuschalten. In „Plakat“ zeigen die Pfeile auf die Enden des Strichs. Die Maus hat Rand, Schein und helleren Namen. Der Fokus hat nur den Rand.
+- Vorgabe: Das Ziel hat Rand, Schein, goldene Zahl und Pfeile. Der Schein ist ein eigenes weiches Bild, das sich in „Klinge“ und „Plakat“ wie der Strich neigt. In „Plakat“ zeigen die Pfeile auf die Enden des Strichs. Die Maus hat Rand, Schein und helleren Namen. Der Fokus hat nur den Rand.
 - Die Hauptschalter „Ziel hervorheben“, „Fokus hervorheben“ und „Unter der Maus hervorheben“ stehen unter „Ziel“.
 
 **Lange Namen:** Die Plakette wächst mit dem Namen, bis zur „Höchstbreite bei langen Namen“ (Namensplaketten → Größe). Erst danach kürzt das Spiel den Namen. Im Kampf verrät das Spiel Addons die Namen von Gegnern nicht; BoroUI kann sie dann nicht messen. Eine Plakette, die erst im Kampf erscheint, behält darum ihre normale Breite, und ein langer Name ragt über den Balken hinaus, statt abgeschnitten zu werden.

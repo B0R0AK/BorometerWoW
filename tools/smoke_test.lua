@@ -43766,7 +43766,7 @@ test("nameplates: design Leiste: level in a box at the left whose edge tells the
         -- The target: a gold edge with a soft light, and arrows as in every design.
         S.plateWorld.target = "nameplate1"
         NP.Sweep()
-        assert(sameColor(f.rim.vcolor, C.gold) and not f.halo.shown and f.arrows[1].shown, "target: gold edge and arrows, no light by default")
+        assert(sameColor(f.rim.vcolor, C.gold) and f.halo.shown and sameColor(f.halo.vcolor, C.gold) and f.arrows[1].shown, "target")
         S.plateWorld.target = nil
         NP.Sweep()
         assert(not f.halo.shown and sameColor(f.rim.vcolor, C.pitch), "at rest")
@@ -45327,9 +45327,8 @@ test("nameplates: highlight: target, pointer and focus each have their own means
     for _, design in ipairs(NP.OWN) do
         plates({ design = design }, function(cfg)
             local h = cfg.highlight
-            assert(h.target.arrows and not h.target.glow and h.mouse.edge and h.mouse.glow and h.mouse.text and not h.mouse.arrows
-                and not h.focus.glow, "the defaults: the target has no light behind its bar until it is chosen")
-            h.target.glow = true
+            assert(h.target.arrows and h.target.glow and h.mouse.edge and h.mouse.glow and h.mouse.text and not h.mouse.arrows
+                and not h.focus.glow, "the defaults")
             S.plate("nameplate1")
             S.plate("nameplate2")
             S.plate("nameplate3")
@@ -45404,6 +45403,17 @@ test("nameplates: arrows are a part: form, size, gap and place; they lean in the
         assert(f.arrows[1].shown and f.arrows[1].texture:find("plate-arrow-chevron", 1, true), "Plakat: chevrons")
         assert(f.arrows[1].texCoord[1] ~= f.arrows[1].texCoord[3], "leaning like the line")
         assert(f.arrows[1].points[1][5] == 2, "at the ends of the line, not up beside the texts")
+        -- Light and shadow are BoroUI's own long soft bar and lean like the line; upright in a square design.
+        assert(f.halo.texture:find("plate-glow", 1, true) and f.shade.texture:find("plate-glow", 1, true), "the soft bar")
+        assert(f.halo.texCoord[1] < 0 and f.halo.texCoord[3] > 0 and f.shade.texCoord[1] == f.halo.texCoord[1], "leaning")
+        assert(f.halo.points[1][4] == -NP.SOFT, "as far past the line as the fade is wide")
+        cfg.design = "boro"
+        NP:Apply()
+        NP.Sweep()
+        assert(NP.byUnit.nameplate1.halo.texCoord[1] == 0, "upright")
+        local glow = io.open(root .. "/BoroUI/Media/plate-glow.tga", "rb")
+        assert(glow, "the picture is in the addon")
+        glow:close()
         for _, key in ipairs({ "triangle", "chevron", "double" }) do
             local fh = io.open(root .. "/BoroUI/Media/plate-arrow-" .. key .. ".tga", "rb")
             assert(fh, key .. ": the picture is in the addon")
@@ -45844,7 +45854,7 @@ test("nameplate designer: highlight and friendly cards, arrows, loot, threat num
         assert(not F.lightEdge.shown, "at rest: no highlight fields")
         click(state("target"))
         assert(F.lightEdge.shown and F.lightArrows.shown and not F.friendFont.shown and B.title.text == Theme.Upper(ns.L("Hervorhebung")), "the card of the state")
-        assert(stage.arrows[1].shown and not stage.halo.shown and boxes.arrows.shown, "the stage shows the means: arrows, no light by default")
+        assert(stage.arrows[1].shown and stage.halo.shown and boxes.arrows.shown, "the stage shows the means")
         click(F.lightArrows)
         assert(cfg.highlight.target.arrows == false and not stage.arrows[1].shown, "arrows off for the target, at once")
         D.Undo()

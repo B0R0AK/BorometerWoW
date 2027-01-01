@@ -69,7 +69,7 @@ ns.Config:Register("nameplates", {
     -- What marks a plate, per state: a gold (target) or light edge or line, a soft light behind the
     -- bar, a lighter name or a gold number, arrows beside the bar. The switches above turn a state off.
     highlight = {
-        target = { edge = true, edgeSize = 1, glow = false, glowAlpha = 0.5, text = true, arrows = true },
+        target = { edge = true, edgeSize = 1, glow = true, glowAlpha = 0.5, text = true, arrows = true },
         mouse = { edge = true, edgeSize = 1, glow = true, glowAlpha = 0.45, text = true, arrows = false },
         focus = { edge = true, edgeSize = 1, glow = false, glowAlpha = 0.4, text = false, arrows = false },
     },
@@ -91,6 +91,11 @@ M.Config = cfg
 -- the parts go back to the design's own, once. What is switched on or off stays.
 function M.Migrate()
     local o = cfg()
+    -- The target's light was switched off for profiles while it looked like a box: on again, once.
+    if o.haloMark ~= 1 then
+        o.haloMark = 1
+        if type(o.highlight) == "table" and type(o.highlight.target) == "table" then o.highlight.target.glow = true end
+    end
     if o.layout == M.LAYOUT then return end
     local std = ns.Config:Defaults("nameplates")
     for _, key in ipairs(M.OWN) do
@@ -105,8 +110,6 @@ function M.Migrate()
         end
         o[key] = new
     end
-    -- The gold light behind the target's bar looked like a brown box in the game: off until chosen.
-    if type(o.highlight) == "table" and type(o.highlight.target) == "table" then o.highlight.target.glow = false end
     o.layout = M.LAYOUT
 end
 

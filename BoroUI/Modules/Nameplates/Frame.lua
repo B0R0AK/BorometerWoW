@@ -46,14 +46,19 @@ local function around(t, f, out)
     t:SetPoint("TOPLEFT", f, "TOPLEFT", -out, out)
     t:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", out, -out)
 end
--- A soft-edged block (the picture of BoroUI's drop shadow): a shadow in black, a light in a colour.
-local SLICE = Enum.UITextureSliceMode and Enum.UITextureSliceMode.Stretched or 0
+-- A long soft bar (tools/gen-plate-arrows.py): a shadow in black, a light in a colour. Its fade is
+-- SOFT pixels wide, so it reaches that far past the bar on every side.
+local SOFT = 12
+M.SOFT = SOFT
 local function soft(f, sub)
-    local t, m = f:CreateTexture(nil, "BACKGROUND", nil, sub), Theme.shadow.margin
-    t:SetTexture(Theme.shadow.file)
-    t:SetTextureSliceMargins(m, m, m, m)
-    t:SetTextureSliceMode(SLICE)
+    local t = f:CreateTexture(nil, "BACKGROUND", nil, sub)
+    t:SetTexture("Interface\\AddOns\\BoroUI\\Media\\plate-glow.tga")
     return t
+end
+-- Light and shadow lean like the bar of the slanted designs; w: width of the bar.
+function M.SoftLean(f, w)
+    local k = f.slant and SLANT_PX / (w + 2 * SOFT) or 0
+    for _, t in ipairs({ f.halo, f.shade }) do t:SetTexCoord(-k, 0, k, 1, 1 - k, 0, 1 + k, 1) end
 end
 M.Place, M.Font, M.Block, M.Tint, M.Around, M.Ink, M.Soft = place, font, block, tint, around, ink, soft
 
@@ -62,11 +67,11 @@ function M.New(parent)
     f:Hide()
     f.shade = soft(f, -4)  -- a soft dark shadow under the bar: it lifts the plate off the world
     f.shade:SetVertexColor(0, 0, 0, 0.45)
-    f.shade:SetPoint("TOPLEFT", f, "TOPLEFT", -4, 2)
-    f.shade:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 4, -5)
+    f.shade:SetPoint("TOPLEFT", f, "TOPLEFT", -SOFT, SOFT - 2)
+    f.shade:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", SOFT, -SOFT - 2)
     f.halo = soft(f, -3)   -- a soft light behind the bar of a marked plate
     f.halo:SetBlendMode("ADD")
-    around(f.halo, f, 8)
+    around(f.halo, f, SOFT)
     f.glow = block(f, "BACKGROUND", -2)  -- threat as an edge
     f.rim = block(f, "BACKGROUND", -1)   -- the fine edge; gold on the target
     f.health = CreateFrame("StatusBar", nil, f)
@@ -154,6 +159,7 @@ function M.Layout(f)
     local p = d.parts
     f.design = o.design
     f.slant = M.SLANTED[o.design] or false
+    M.SoftLean(f, d.width)
     f.boxed = not f.slant
     f.fitted, f.kindW = nil, 0
     f:SetSize(d.width, d.height)
