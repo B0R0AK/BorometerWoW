@@ -96,7 +96,7 @@ local function blade(f, d)
     place(f, f.level, p.level, "BOTTOMRIGHT", "TOPRIGHT", 0, GAP + 1)
     place(f, f.mark, p.mark, "BOTTOM", "TOPLEFT", -(PAD + 2) - number / 2 + PAD, math.ceil(p.percent.size * CAP) - h + GAP)
     place(f, f.focus, p.focus, "LEFT", "RIGHT", PAD + 2, GAP + 6)
-    place(f, f.quest, p.quest, "RIGHT", "LEFT", -(PAD + 2) - number - 2, GAP + 2)  -- left of the number
+    place(f, f.quest, p.quest, "RIGHT", "LEFT", -(PAD + 2) - number - PAD - 4, GAP + 2)  -- left of the number, with air
     f.under:ClearAllPoints()
     f.under:SetPoint("TOPLEFT", f, "BOTTOMLEFT", -3, -1)
     f.under:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", -1, -1)
@@ -124,7 +124,7 @@ local function poster(f, d, o)
     -- The raid mark stands at the height of the short level line: a long name cannot reach it there.
     place(f, f.mark, p.mark, "BOTTOMRIGHT", "TOPRIGHT", 0, GAP + 2 + nameHigh)
     place(f, f.focus, p.focus, "LEFT", "RIGHT", PAD + 2, GAP + 6)
-    place(f, f.quest, p.quest, "RIGHT", "TOPLEFT", -PAD, GAP + 1 + math.ceil(p.percent.size * CAP / 2))  -- left of the number
+    place(f, f.quest, p.quest, "RIGHT", "TOPLEFT", -(PAD + 6), GAP + 1 + math.ceil(p.percent.size * CAP / 2))  -- left of the number, with air
     f.under:ClearAllPoints()
     f.under:SetPoint("TOPLEFT", f, "BOTTOMLEFT", -3, -1)
     f.under:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", -1, -1)

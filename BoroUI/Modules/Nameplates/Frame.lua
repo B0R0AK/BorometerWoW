@@ -93,8 +93,11 @@ function M.New(parent)
         fs:SetWordWrap(false)
         f[key] = fs
     end
-    f.questDisc = f.over:CreateTexture(nil, "ARTWORK", nil, 3)  -- the disc behind the quest sign
-    f.questDisc:SetTexture(Theme.shape.round.fill)
+    -- The quest sign is the game's own yellow "!" (an atlas: a named picture of the game).
+    f.questIcon = f.over:CreateTexture(nil, "OVERLAY")
+    local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("QuestNormal")
+    if info then f.questIcon:SetAtlas("QuestNormal") end
+    f.questArt = info and true or false
     f.mark = f.over:CreateTexture(nil, "OVERLAY")
     f.mark:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
     f.focus = block(f.over, "OVERLAY", 1)    -- the focus sign: a small light diamond
@@ -149,15 +152,15 @@ function M.Layout(f)
     f.at = M.DESIGN_LAYOUT[o.design](f, d, o)
     f.mark:SetSize(p.mark.size, p.mark.size)
     f.focus:SetSize(p.focus.size, p.focus.size)
-    -- The quest sign is a small badge: a dark "!" on a disc in the quest colour.
-    font(f.quest, Theme.display, p.quest.size, C.pitch)
+    -- The text "!" keeps the sign's place (the designer moves it); it only shows when the game's picture is missing.
+    font(f.quest, Theme.display, p.quest.size, Sign.quest)
     f.quest:SetText("!")
+    f.quest:SetAlpha(f.questArt and 0 or 1)
     f.quest:Hide()
-    f.questDisc:SetSize(p.quest.size + 3, p.quest.size + 3)
-    f.questDisc:ClearAllPoints()
-    f.questDisc:SetPoint("CENTER", f.quest, "CENTER", 0, 0)
-    f.questDisc:SetVertexColor(Sign.quest[1], Sign.quest[2], Sign.quest[3])
-    f.questDisc:Hide()
+    f.questIcon:SetSize(p.quest.size + 6, p.quest.size + 6)
+    f.questIcon:ClearAllPoints()
+    f.questIcon:SetPoint("CENTER", f.quest, "CENTER", 0, 0)
+    f.questIcon:Hide()
     f.execute:SetWidth(1)
     M.Fit(f, nil)
     if f.slant then M.Cut(f, d.height) end
@@ -236,7 +239,7 @@ function M.SetMode(f, nameOnly)
     f.kind:SetShown(not nameOnly and p.kind.show and f.design == "boro")
     f.name:SetShown(p.name.show)
     if nameOnly then
-        for _, t in ipairs({ f.glow, f.halo, f.under, f.arrows[1], f.arrows[2], f.focus, f.quest, f.questDisc, f.hover }) do t:Hide() end
+        for _, t in ipairs({ f.glow, f.halo, f.under, f.arrows[1], f.arrows[2], f.focus, f.quest, f.questIcon, f.hover }) do t:Hide() end
         M.CastHide(f)
     end
     nameAt(f)
@@ -352,7 +355,7 @@ function M.PaintQuest(f, on)
     local d = M.Design()
     local show = on and d ~= nil and d.parts.quest.show and not f.nameOnly
     f.quest:SetShown(show)
-    f.questDisc:SetShown(show)
+    f.questIcon:SetShown(show and f.questArt)
 end
 
 -- The light under the pointer.

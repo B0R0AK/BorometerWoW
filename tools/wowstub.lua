@@ -3700,6 +3700,10 @@ end
 -- S.plateUnits[unit] = { name, level, kind, reaction, player, class, threat, combat, mark, tapped, quest,
 -- castTarget }; a value that is S.SECRET answers with a secret value, like most of them in an instance fight.
 S.plates, S.plateUnits, S.SECRET = {}, {}, {}
+-- Atlas: a named picture of the game. The stub knows every name but the ones set to false in S.atlases.
+S.atlases = {}
+C_Texture = C_Texture or {}
+C_Texture.GetAtlasInfo = C_Texture.GetAtlasInfo or function(name) return S.atlases[name] ~= false and { width = 32, height = 32 } or nil end
 C_NamePlate = {
     GetNamePlateForUnit = function(unit)
         assert(not issecretvalue(unit), "secret unit token")

@@ -42,21 +42,23 @@ local function auras(f, on)
             local t = N.Block(h, "ARTWORK", 0)
             t:SetVertexColor(s[1], s[2], s[3], 1)
             local fs = h:CreateFontString(nil, "OVERLAY")
-            fs:SetPoint("TOP", t, "BOTTOM", 0, 3)
+            fs:SetPoint("BOTTOM", t, "BOTTOM", 0, -3)
             h.cells[i] = { t = t, fs = fs, text = s[4] }
         end
         f.auras = h
     end
     local n = math.min(#h.cells, p.max)
-    h:SetSize(math.max(1, n) * (p.size + 2), p.size)
+    -- As the real ones: wider than high, and square in the slanted designs (their lean is not drawn here).
+    local high = f.slant and p.size or math.floor(p.size * 0.72 + 0.5)
+    h:SetSize(math.max(1, n) * (p.size + 3), high)
     N.Place(f, h, p, at[1], at[2], at[3], at[4])
     for i, cell in ipairs(h.cells) do
         cell.t:SetShown(i <= n)
         cell.fs:SetShown(i <= n)
-        cell.t:SetSize(p.size, p.size)
+        cell.t:SetSize(p.size, high)
         cell.t:ClearAllPoints()
-        cell.t:SetPoint("BOTTOMLEFT", h, "BOTTOMLEFT", (i - 1) * (p.size + 2), 0)
-        N.Font(cell.fs, Theme.display, math.max(7, math.floor(p.size * 0.6)), C.gold)
+        cell.t:SetPoint("BOTTOMLEFT", h, "BOTTOMLEFT", (i - 1) * (p.size + 3), 0)
+        N.Font(cell.fs, Theme.display, math.max(8, math.floor(p.size * 0.5)), C.gold)
         cell.fs:SetText(cell.text)
     end
     h:SetShown(on and p.show)

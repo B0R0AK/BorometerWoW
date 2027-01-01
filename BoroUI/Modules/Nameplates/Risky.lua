@@ -22,48 +22,54 @@ local function wanted()
     return not broken and cfg().auras and d ~= nil and d.parts.auras.show
 end
 
--- A debuff icon is wider than high, so a row of them stays low over the plate.
-local function high(size) return math.floor(size * 0.72 + 0.5) end
+-- A debuff icon is wider than high, so a row of them stays low over the plate. The slanted one of
+-- the BoroStyle designs is a square: its picture is made for squares.
+local function high(size, slant) return slant and size or math.floor(size * 0.72 + 0.5) end
 
-local function style(b, size)
+local function style(b, size, slant)
     -- The game can hand out a forbidden button (one an addon may not touch): it keeps the game's look.
     if type(b.IsForbidden) == "function" and b:IsForbidden() then return end
-    b:SetSize(size, high(size))
-    if b.boroIcon then return end
-    Theme:Plate(b, { fill = C.pitch, ring = C.hairStrong, inset = -1 })
-    local icon = b:CreateTexture(nil, "ARTWORK")
-    icon:SetPoint("TOPLEFT", 1, -1)
-    icon:SetPoint("BOTTOMRIGHT", -1, 1)
-    icon:SetTexCoord(0.08, 0.92, 0.2, 0.8)
-    b:SetIcon(icon)
-    local time = b:CreateFontString(nil, "OVERLAY")
-    time:SetFont(Theme.display, math.max(8, math.floor(size * 0.5)), Theme:Flags("OUTLINE"))
-    time:SetPoint("BOTTOM", b, "BOTTOM", 0, -3)  -- on the lower edge of the icon
-    time:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
-    b:SetDurationText(time)
-    local count = b:CreateFontString(nil, "OVERLAY")
-    count:SetFont(Theme.display, math.max(7, math.floor(size * 0.5)), Theme:Flags("OUTLINE"))
-    count:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, 0)
-    count:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3])
-    b:SetApplicationCount(count)
-    b:EnableMouse(false)  -- clicks and the pointer go through to the plate
-    b.boroIcon = icon
+    b:SetSize(size, high(size, slant))
+    local p = b.boro
+    if not p then
+        p = { plate = Theme:Plate(b, { fill = C.pitch, ring = C.hairStrong, inset = -1 }) }
+        p.icon = b:CreateTexture(nil, "ARTWORK")
+        p.icon:SetPoint("TOPLEFT", 1, -1)
+        p.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+        b:SetIcon(p.icon)
+        p.time = b:CreateFontString(nil, "OVERLAY")
+        p.time:SetPoint("BOTTOM", b, "BOTTOM", 0, -3)  -- on the lower edge of the icon
+        p.time:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
+        p.time:SetFont(Theme.display, 8, Theme:Flags("OUTLINE"))  -- a font first: the game writes into it at once
+        b:SetDurationText(p.time)
+        p.count = b:CreateFontString(nil, "OVERLAY")
+        p.count:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, 0)
+        p.count:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3])
+        p.count:SetFont(Theme.display, 8, Theme:Flags("OUTLINE"))
+        b:SetApplicationCount(p.count)
+        b:EnableMouse(false)  -- clicks and the pointer go through to the plate
+        b.boro = p
+    end
+    p.time:SetFont(Theme.display, math.max(8, math.floor(size * 0.5)), Theme:Flags("OUTLINE"))
+    p.count:SetFont(Theme.display, math.max(7, math.floor(size * 0.5)), Theme:Flags("OUTLINE"))
+    ns.SlantIcon.Apply(b, p, size, slant, C.hairStrong, true)
+    if not slant then ns.TexCoord(p.icon, 0.08, 0.92, 0.2, 0.8) end
 end
 
 -- The holder and its container, once per frame of the pool.
 local function build(f, p)
     local h = CreateFrame("Frame", nil, f)
-    h.buttons, h.size = {}, p.size
+    h.buttons, h.size, h.slant = {}, p.size, f.slant
     local c = CreateFrame("AuraContainer", nil, h, "CustomAuraContainerTemplate")
     h.container = c
     local sort = AuraContainerSortMethod
     c:AddAuraGroup("mine", "HARMFUL|PLAYER", {
         initializeFrame = function(b)
             h.buttons[#h.buttons + 1] = b
-            ns.Debug.Guard("Nameplates", style, b, h.size)
+            ns.Debug.Guard("Nameplates", style, b, h.size, h.slant)
         end,
         sortMethod = sort and sort.Expiration or 0, maxFrameCount = p.max,
-        layout = { elementSpacing = 3, lineSpacing = 2, elementWidth = p.size, elementHeight = high(p.size) },
+        layout = { elementSpacing = 3, lineSpacing = 2, elementWidth = p.size, elementHeight = high(p.size, f.slant) },
     })
     c:SetPoint("BOTTOMLEFT", h, "BOTTOMLEFT", 0, 0)
     return h
@@ -79,12 +85,13 @@ local function bind(f, unit)
     end
     local c = h.container
     if h.stamp ~= f.stamp then
-        h.stamp, h.size = f.stamp, p.size
-        h:SetSize(p.max * (p.size + 3), high(p.size))
+        local slant = f.slant and true or false
+        h.stamp, h.size, h.slant = f.stamp, p.size, slant
+        h:SetSize(p.max * (p.size + 3), high(p.size, slant))
         M.Place(f, h, p, at[1], at[2], at[3], at[4])
         c:SetAuraGroupMaxFrameCount("mine", p.max)
-        c:SetAuraGroupLayout("mine", { elementSpacing = 3, lineSpacing = 2, elementWidth = p.size, elementHeight = high(p.size) })
-        for _, b in ipairs(h.buttons) do style(b, p.size) end
+        c:SetAuraGroupLayout("mine", { elementSpacing = 3, lineSpacing = 2, elementWidth = p.size, elementHeight = high(p.size, slant) })
+        for _, b in ipairs(h.buttons) do style(b, p.size, slant) end
     end
     c:SetUnit(unit)
     if c.SetEnabled then c:SetEnabled(true) end

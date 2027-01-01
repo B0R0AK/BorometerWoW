@@ -44759,8 +44759,8 @@ test("nameplates: quest sign on units of a quest, focus sign on the focus; hidde
         S.plate("nameplate2")
         S.plate("nameplate3", { quest = S.SECRET })
         local a, b, c = NP.byUnit.nameplate1, NP.byUnit.nameplate2, NP.byUnit.nameplate3
-        assert(a.quest.shown and a.quest.text == "!" and a.questDisc.shown and sameColor(a.questDisc.vcolor, Theme.plateSign.quest)
-            and sameColor(a.quest.tc, C.pitch), "a badge of BoroUI's own: dark sign on a disc in the quest colour")
+        assert(a.quest.shown and a.quest.text == "!" and a.questIcon.shown and a.questIcon.atlas == "QuestNormal"
+            and a.quest.alpha == 0, "the game's own quest sign; the text only keeps its place")
         assert(a.quest.font[1] == Theme.display and not b.quest.shown and not c.quest.shown, "only where the game says yes")
         S.plateUnits.nameplate2.quest = true
         S.fire("QUEST_LOG_UPDATE")
