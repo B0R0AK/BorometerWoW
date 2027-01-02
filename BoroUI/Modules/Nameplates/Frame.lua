@@ -74,8 +74,9 @@ function M.New(parent)
     f.halo:SetBlendMode("ADD")
     f.halo:SetPoint("TOPLEFT", f, "TOPLEFT", -SOFT, SOFT_UP)
     f.halo:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", SOFT, -SOFT_UP)
-    -- BoroStyle: a dark slanted case around the bar, inside it an edge in the colour of a marked plate.
-    f.case, f.edge = block(f, "BACKGROUND", -6), block(f, "BACKGROUND", -5)
+    -- BoroStyle: a dark slanted case around the bar as at the unit frames, around it a line in the
+    -- colour of a marked plate.
+    f.case, f.edge = block(f, "BACKGROUND", -5), block(f, "BACKGROUND", -6)
     tint(f.case, { 0, 0, 0 })
     f.glow = block(f, "BACKGROUND", -2)  -- threat as an edge
     f.rim = block(f, "BACKGROUND", -1)   -- the fine edge; gold on the target
@@ -144,6 +145,7 @@ end
 
 -- Lays a slanted texture `out` px around a bar h high whose ends lean k px per px of height; returns
 -- its masks (pictures whose alpha cuts a texture). A slanted end needs more sideways to look as thick.
+M.CASE = 2  -- as thick as the case of the unit frames' design "Plakat" (Slant.Rim)
 local function rim(kit, name, t, bar, h, out, k)
     local side = out * (k + math.sqrt(1 + k * k))
     t:ClearAllPoints()
@@ -156,15 +158,15 @@ end
 -- cases around them; h: height of the health bar. f.edgeOut: how thick a marked plate's edge is.
 function M.Cut(f, h)
     local kit, c = f.kit, f.cast
-    -- The case is 1 unit thick, not one pixel of the screen: a plate's scale is not settled while it appears.
-    local k, px, e = SLANT_PX / h, 1, f.edgeOut or 0
+    -- The case is CASE units thick, not pixels of the screen: a plate's scale is not settled while it appears.
+    local k, px, e = SLANT_PX / h, M.CASE, f.edgeOut or 0
     kit.slope = k / Slant.LEAN
     local left, right = Slant.Ends(kit, "health", f.health, h, false)
     local fill = { left, Slant.Tip(kit, "tip", f.health, h, false) }
     local plan = { [f.track] = { left, right }, [f.health:GetStatusBarTexture()] = fill, [f.gloss] = fill,
         [f.absorb:GetStatusBarTexture()] = { right } }
-    plan[f.case] = rim(kit, "case", f.case, f, h, px * (e + 1), k)
-    plan[f.edge] = rim(kit, "edge", f.edge, f, h, px * math.max(e, 1), k)
+    plan[f.case] = rim(kit, "case", f.case, f, h, px, k)
+    plan[f.edge] = rim(kit, "edge", f.edge, f, h, px + math.max(e, 1), k)
     f.gloss:SetHeight(math.max(1, math.floor(h * 0.3)))
     local cl, cr = Slant.Ends(kit, "cast", c.bar, c.h, false)
     local castFill = { cl, Slant.Tip(kit, "castTip", c.bar, c.h, false) }

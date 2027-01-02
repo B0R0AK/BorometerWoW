@@ -56,6 +56,13 @@ end)
 -- Kind, binding and item level in the quiet colour. The lines are found by Blizzard's line type,
 -- never by their text; Blizzard colours a line anew whenever it builds the tooltip.
 local QUIET = { "EquipSlot", "ItemBinding", "ItemLevel" }
+-- Blizzard writes in red what the character cannot use (a weapon kind not learned): that stays red.
+local function warns(color)
+    if not plain(color) or type(color) ~= "table" then return false end
+    local r, g, b = color.r, color.g, color.b
+    if not (plain(r) and plain(g) and plain(b)) or type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then return false end
+    return r > 0.9 and g < 0.3 and b < 0.3
+end
 Tips.Handle("Item", function(tooltip, data)
     local types = Enum and Enum.TooltipDataLineType
     if not Tips.On("quietLines") or not types or not Tips.Usable(tooltip) or type(data.lines) ~= "table" then return end
@@ -66,9 +73,11 @@ Tips.Handle("Item", function(tooltip, data)
             for _, name in ipairs(QUIET) do
                 if kind == types[name] then
                     local left, right = Tips.Font(tooltip, index), Tips.Font(tooltip, index, true)
-                    for _, fs in ipairs({ left, right }) do
+                    for i, fs in ipairs({ left, right }) do
                         if name == "EquipSlot" then Tips.Caps(tooltip, fs, 2) end
-                        fs:SetTextColor(c[1], c[2], c[3])
+                        if not warns(i == 1 and line.leftColor or i == 2 and line.rightColor) then
+                            fs:SetTextColor(c[1], c[2], c[3])
+                        end
                     end
                 end
             end

@@ -23405,6 +23405,14 @@ test("tooltip contents: an item's kind, binding and item level in the quiet colo
         S.tipBuild(tip, item())
         assert(tip:Color(2)[1] == nil, "switch off")
         info.quietLines = true
+        -- A weapon kind the character has not learned: Blizzard's red stays, the slot beside it is quiet.
+        local red = { r = 1, g = 0.125, b = 0.125 }
+        S.tipBuild(tip, { type = TT.Item, id = 2, lines = { { type = LT.None, leftText = "Flanged Mace" },
+            { type = LT.EquipSlot, leftText = "Main Hand", rightText = "Mace", rightColor = red },
+            { type = LT.EquipSlot, leftText = "Off Hand", rightText = "Shield", leftColor = S.secret("c", "table"), rightColor = { r = S.secret("r") } } } })
+        assert(sameRGB(tip:Color(2), C.dim[1], C.dim[2], C.dim[3]), "the slot is quiet")
+        assert(tip:Color(2, true)[1] == nil, "the kind that cannot be used keeps Blizzard's red")
+        assert(sameRGB(tip:Color(3, true), C.dim[1], C.dim[2], C.dim[3]), "a colour Lua may not read: quiet, no error")
     end)
 end)
 
@@ -47051,7 +47059,15 @@ test("nameplates: slanted designs: cast bar as wide as the health bar and in lin
         f.GetEffectiveScale = function() return 0.02 end
         NP.Cut(f, d.height)
         f.GetEffectiveScale = scale0
-        assert(f.case.points[1][5] == 1 and c.case.points[1][5] == 1, "one unit around the bars")
+        assert(NP.CASE == 2 and f.case.points[1][5] == 2 and c.case.points[1][5] == 2, "two units around the bars, as at the unit frames")
+        -- Health and cast bar stand in one dark block: the two cases meet.
+        assert(-c.points[1][5] == 2 * NP.CASE, "the cases of the two bars touch")
+        -- A marked plate: its colour is a line around the dark case, the case stays as thick.
+        f.edgeOut = 1
+        NP.Cut(f, d.height)
+        assert(f.case.points[1][5] == 2 and f.edge.points[1][5] == 3, "the line lies outside the case")
+        f.edgeOut = 0
+        NP.Cut(f, d.height)
         -- An old profile: the 4 px line becomes the bar, the soft light goes off; a height of the player's own stays.
         cfg.caseMark, d.height, cfg.highlight.target.glow, cfg.highlight.mouse.glow = nil, 4, true, true
         NP:Apply()

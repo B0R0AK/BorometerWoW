@@ -55,7 +55,7 @@ function M.PaintTarget(f, target, focus, dimmed)
     local gold = picked and m.text
     local p = d.parts.percent
     if f.slant then
-        -- The edge lies inside the dark case, which grows with it.
+        -- The line lies around the dark case.
         local e = edge and m.edgeSize or 0
         if e ~= f.edgeOut or d.height ~= f.cutH then
             f.edgeOut = e
