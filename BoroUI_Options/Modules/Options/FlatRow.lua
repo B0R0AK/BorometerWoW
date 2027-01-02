@@ -18,14 +18,14 @@ F.SLIDE = 122      -- a slider with its number gets at least this much
 function F.Allowed(cell, area) return cell.only == nil or cell.only[area] == true end
 
 -- Changed or not ----------------------------------------------------------------------------
--- A value counts as changed when the row shows something else than in a brand-new profile. To know
--- that, the row's own getter runs once while Config:Get hands out copies of the defaults.
+-- A value counts as changed when the row shows something else than at the start of the profile
+-- (ProfileStart.lua). To know that, the row's own getter runs once while Config:Get hands out other settings.
 local fresh = setmetatable({}, { __index = function(t, section)
     local copy = ns.Copy(ns.Config:Defaults(section) or {})
     rawset(t, section, copy)
     return copy
 end })
--- sections: other start values than those of a new profile (PartValues.lua).
+-- sections: the settings get reads; without them those of a brand-new profile.
 function F.Default(get, sections)
     sections = sections or fresh
     local Config = ns.Config
@@ -38,7 +38,7 @@ function F.Default(get, sections)
 end
 
 local function same(a, b)
-    if type(a) == "number" and type(b) == "number" then return math.abs(a - b) < 0.0001 end
+    if type(a) == "number" and type(b) == "number" then return math.abs(a - b) < 0.0051 end  -- an export rounds to hundredths
     if type(a) ~= "table" or type(b) ~= "table" then return a == b end
     for k, v in pairs(a) do if not same(v, b[k]) then return false end end
     for k in pairs(b) do if a[k] == nil then return false end end
@@ -50,9 +50,11 @@ F.Same = same
 -- its default itself (PartValues.lua).
 local function default(cell, area)
     if cell.fresh then return { ok = true, v = cell.fresh() } end
+    local now = ns.ProfileStart.Now()
+    if cell.defaults.of ~= now then cell.defaults = { of = now } end
     local d = cell.defaults[area or ""]
     if not d then
-        local ok, v = F.Default(cell.src.get)
+        local ok, v = ns.ProfileStart.Read(cell.src.get, cell.design ~= nil)
         -- A choice without a step for the default cannot be put back: no mark.
         d = { ok = ok and not (v == nil and cell.control.choices), v = v }
         cell.defaults[area or ""] = d
@@ -69,6 +71,7 @@ end
 -- Puts the default back; the caller runs UI.Edit and refreshes. Returns what redraws the part.
 function F.PutDefault(cell, area)
     cell.src.set(ns.Copy(default(cell, area).v))
+    if cell.design then cell.design() end
     return cell.redraw or cell.src.onChange
 end
 

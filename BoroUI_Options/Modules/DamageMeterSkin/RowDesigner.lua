@@ -146,7 +146,7 @@ end
 -- The design "Plakat", its forms ("blade", "line") and the way back from it ("own").
 function D.Lay(which)
     local form = which == "poster" and DMS.PosterForm() or which ~= "own" and which
-    -- Picked anew it comes as the design is, not as the base profile had it: the default follows (PartValues.lua).
+    -- Picked anew it comes as the design is, not as the base profile had it: the default follows (ProfileStart.lua).
     if form and not DMS.IsPoster() then ns.Config:Get("base").rows = true end
     DMS.SetPoster(form and true or false)
     if form then DMS.SetPosterForm(form) end
@@ -161,7 +161,7 @@ end
 -- Back to the layout of the design. v: "row" | "spellRow"
 function D.Reset(v)
     bench.Edit(function()
-        cfg()[v] = copy(ns.PartValues.Start("meter")[v])
+        cfg()[v] = copy(ns.ProfileStart.Section("meter")[v])
         apply()
     end)
 end

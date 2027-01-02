@@ -1331,7 +1331,7 @@ end
 
 -- What an element is reset to: what the design or the base profile gives it, mostly nothing. Its own switch of a text too.
 local function resetOne(key)
-    local o, start = settings(), ns.PartLists.UnitStart(current)
+    local o, start = settings(), ns.ProfileStart.Frame(current)
     local def = type(start.elements) == "table" and copy(start.elements[key]) or nil
     if def or type(o.elements) == "table" then
         if type(o.elements) ~= "table" then o.elements = {} end

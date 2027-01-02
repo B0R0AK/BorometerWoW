@@ -274,7 +274,7 @@ function Q.Open(o)
         -- Wide enough for the widest control beside a label.
         if label then w = math.max(w, LABEL + (control:GetWidth() or 0) + 14) end
         local ok, def = false, nil
-        if r.get and not plain then ok, def = Row.Default(r.get) end
+        if r.get and not plain then ok, def = ns.ProfileStart.Read(r.get, r == rows.design) end
         if ok and not (def == nil and r.choices) then
             local m = body:CreateTexture(nil, "ARTWORK")
             m:SetTexture(Theme.bar)

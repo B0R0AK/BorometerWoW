@@ -40860,6 +40860,145 @@ test("parts: what BoroUI's own changes at a login lay over a profile is no chang
     end
 end)
 
+-- Every changed value over all pages, as text.
+local function changedEverywhere()
+    for _, p in ipairs(St.PAGES) do
+        if not p.header and not (p.hide and p.hide()) then
+            St.EnsurePage(p)
+            local f = St.Page(p[1])
+            if f and f.flat then f.Refresh() end
+        end
+    end
+    S.runTimers()
+    local out = {}
+    for _, e in ipairs(X.Rows()) do out[#out + 1] = e.key .. " " .. tostring(e.area) .. ": " .. tostring(e.cell.name) .. " = " .. tostring(e.value) end
+    return out
+end
+local function nothing(what)
+    local list = changedEverywhere()
+    assert(#list == 0, what .. ": " .. table.concat(list, "; "))
+    for key, n in pairs(X.counts) do assert(n == 0, what .. ": the sidebar counts at " .. key) end
+end
+local function login()
+    ns.DamageMeterSkin.Migrate()
+    ns.Nameplates.Migrate()
+    ns.QuestTrackerModule.Migrate()
+    ns.MinimapLook.Migrate(ns.Config:Get("minimap"))
+end
+-- inBase takes the slanted shape of the auras away, because a later test needs buttons that were never cut. Here
+-- the base profile keeps its value (v); it is hidden only while the frames are drawn.
+local function shape(v, fn)
+    local OF, all = ns.OwnFramesModule, ns.Config:Get("ownframes")
+    local draw = OF.ApplyChanged
+    all.auraShape = v
+    OF.ApplyChanged = function(...)
+        local now = all.auraShape
+        all.auraShape = "square"
+        draw(...)
+        all.auraShape = now
+    end
+    local ok, err = pcall(fn)
+    OF.ApplyChanged = draw
+    if not ok then error(err, 0) end
+end
+local function rowOf(f, name)
+    for _, c in ipairs(f.cells) do if c.src and c.name == L(name) and Row.Allowed(c, f.area) then return c end end
+    error("no row " .. name)
+end
+
+test("rows: in a new base profile no page counts a changed value; a changed row counts and goes back to the base profile", function()
+    local W, Cfg = ns.Welcome, ns.Config
+    local roles = 0
+    for role in pairs(W.PRESETS) do
+        roles = roles + 1
+        inBase(role, function()
+            shape(W.StartSettings().ownframes.auraShape or "square", function()
+            nothing("before the login")
+            login()
+            nothing("after it")
+            for _, case in ipairs({ { "ownframes", "player", "Breite", function() return ns.OwnFramesModule.FrameConfig("player") end, "width" },
+                { "actionbars", nil, "Knopfgröße", function() return Cfg:Get("actionbars").bars[1] end, "size" },
+                { "meter", "1", "Füllung", function() return Cfg:Get("meter") end, "fill" } }) do
+                local key, area, name, where, field = unpack(case)
+                local f = open(key, area)
+                S.runTimers()
+                S.clock = S.clock + 5
+                local was = where()[field]
+                local cell = rowOf(f, name)
+                where()[field] = was * 1.2
+                f.Refresh()
+                S.runTimers()
+                assert(cell.changed and X.counts[key] == 1 and #changedEverywhere() == 1, name .. ": counted once")
+                cell.Reset()
+                assert(Row.Same(where()[field], was) and not cell.changed, name .. ": a right click, back to the base profile")
+                where()[field] = was * 1.2
+                f.Refresh()
+                S.clock = S.clock + 5
+                f.ResetRows(f.head.reset)
+                assert(Row.Same(where()[field], was), name .. ": the page's reset")
+                where()[field] = was * 1.2
+                X.PutBack(f.head.reset, X.Rows()[1])
+                assert(Row.Same(where()[field], was), name .. ": from the overview's list")
+            end
+            nothing("all back")
+            end)
+        end)
+    end
+    assert(roles == 9, "nine base profiles")
+end)
+
+test("rows: a new profile counts nothing after its first login; a picked design counts as one value and goes back with all it replaced", function()
+    local W, Cfg, DMS = ns.Welcome, ns.Config, ns.DamageMeterSkin
+    local saved = Cfg:ProfileName()
+    assert(Cfg:NewProfile("Frisch"), "a new profile")
+    Cfg._init()
+    local ok, err = pcall(function()
+        ns.OwnFramesModule.Raid.Tiers()  -- as after the reload: the raid sizes are made before the frames are laid out
+        ns.OwnFramesModule:ApplyChanged()
+        nothing("before the login")
+        login()
+        nothing("after it")
+        DMS.RowDesigner.Preset("line")
+        local list = changedEverywhere()
+        assert(#list == 1, "the design of the rows alone: " .. table.concat(list, "; "))
+    end)
+    if BorometerSettings then BorometerSettings:Hide() end
+    Cfg:UseProfile(saved)
+    BorometerDB.profiles.Frisch = nil
+    Cfg._init()
+    if not ok then error(err, 0) end
+    inBase("poster", function()
+        login()
+        shape("slant", function()
+        local m = Cfg:Get("meter")
+        local before = ns.Copy(m)
+        local f = open("meter", "1")
+        DMS.RowDesigner.Preset("own")
+        f.Refresh()
+        local list = changedEverywhere()
+        assert(#list == 1, "another design of the rows: " .. table.concat(list, "; "))
+        S.clock = S.clock + 5
+        f.ResetRows(f.head.reset)
+        assert(m.valueSize == before.valueSize and Row.Same(m.spellRow, before.spellRow) and DMS.IsPoster(), "all of the base profile is back")
+        nothing("after the reset")
+        end)
+    end)
+end)
+
+test("rows: what does not come from the profile keeps its own default, and 'Standard' of the ready sizes stays BoroUI's", function()
+    inBase("poster", function()
+        local out
+        ns.SizeSteps.VALUES.test = { width = { 1, 2 } }
+        local o = ns.SizeSteps.Of({ values = function() return ns.SizeSteps.VALUES.test end, apply = function() end,
+            parts = { { "width", { label = "Breite", get = function() return ns.OwnFramesModule.FrameConfig("player").width end, set = function(v) out = v end } } } })
+        o.set("standard")
+        ns.SizeSteps.VALUES.test = nil
+        assert(out == select(2, Row.Default(function() return ns.OwnFramesModule.FrameConfig("player").width end)), "the size of a new profile")
+        local ok, v = ns.ProfileStart.Read(function() return S.clock end)
+        assert(ok and v == S.clock, "a value from elsewhere is read as it is")
+    end)
+end)
+
 test("sidebar: a line sums up the pages of its family, a tab has its own number", function()
     keeping(function()
         open("ownframes", "player")
@@ -41013,7 +41152,8 @@ test("ready sizes: a click sets all values of the element, one undo brings them 
                 end
                 U.Clear()
             end
-            -- "Standard" is the default: no row under it is marked as changed.
+            -- "Standard" is BoroUI's size: no row under it is marked as changed. Only the meter's title is: a new
+            -- profile does not keep that size, its first login lays the look "Schmal" (title 12) over it.
             S.clock = S.clock + 5
             press(cell.control, "standard")
             assert(cell.control.get() == "standard", name .. ": standard")
@@ -41022,7 +41162,8 @@ test("ready sizes: a click sets all values of the element, one undo brings them 
                 for _, c in ipairs(cell.sec.cells) do
                     if c.name == L(label) and ns.FlatRow.Allowed(c, f.area) then
                         n = n + 1
-                        assert(c.src and not c.changed, name .. ": " .. c.name .. " counts as changed")
+                        local lean = e[1] == "meter" and label == "Schriftgröße des Titels"
+                        assert(c.src and c.changed == lean, name .. ": " .. c.name .. ", changed: " .. tostring(c.changed))
                     end
                 end
             end

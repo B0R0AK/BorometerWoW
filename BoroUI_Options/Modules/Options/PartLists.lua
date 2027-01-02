@@ -117,7 +117,7 @@ function P.Meter(area)
     local DMS, out = ns.DamageMeterSkin, {}
     if area ~= "1" then return out end
     local cfg = DMS.Config
-    local function all() return V.Start("meter") end
+    local function all() return ns.ProfileStart.Section("meter") end
     local redraw = DMS.RowDesigner.Changed
     for _, v in ipairs({ { "row", "%s" }, { "spellRow", "%s (Aufschlüsselung)" } }) do
         local view, where = v[1], v[2]

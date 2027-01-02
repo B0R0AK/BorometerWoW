@@ -280,6 +280,9 @@ function S.Sheet(opts)
     function api.wide() last.wide = true end
     -- What the mark "changed" of the row built last goes by ({ get, set }), nil: it has none.
     function api.mark(src) last.src = src end
+    -- The row built last picks a design: its default is the design the profile began with, while the other rows
+    -- are compared with what the picked design brings. back(): runs when it is put back.
+    function api.design(back) last.design = back or function() end end
     -- s.join(true): the cards of a shared builder become subheads of the open section.
     function api.join(on) join = on end
     -- The rows between s.fine() and s.fineEnd() show only under "Alles".

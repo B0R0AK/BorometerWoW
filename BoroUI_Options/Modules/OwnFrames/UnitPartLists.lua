@@ -3,7 +3,7 @@ local L = ns.L
 
 -- Which values the parts of a unit frame have (Options/PartValues.lua). They are stored in
 -- frames[<frame>].elements[<part>]; a part without an entry stands as in the design. The default of a value
--- is the one at the start (V.InStart), which "Element zurücksetzen" leaves behind too. A part the player
+-- is the one at the start (ProfileStart.lua), which "Element zurücksetzen" leaves behind too. A part the player
 -- added is one value: "Zeigen". Its fields have marks of their own against what it got when it was added.
 local OF, V = ns.OwnFramesModule, ns.PartValues
 local D, Theme = OF.Designer, ns.Theme
@@ -15,9 +15,6 @@ local SHOW_FIELD = D.SHOW_FIELD
 local LAYERS = {}
 for v = OF.Layers.MIN, OF.Layers.MAX do LAYERS[#LAYERS + 1] = { v, OF.Layers.NAMES[v] } end
 
--- The setting of a frame or raid tier as it was at the start.
-function ns.PartLists.UnitStart(key) return V.InStart(function() return OF.FrameConfig(key) end) end
-
 -- area: a frame, "raid": the raid tier picked in the head.
 function ns.PartLists.Unit(area)
     local out = {}
@@ -25,7 +22,7 @@ function ns.PartLists.Unit(area)
     local function key() return area == "raid" and OF.Raid.Picked() or area end
     local function frame() return OF.FrameConfig(key()) end
     local function entry(part) return type(frame().elements) == "table" and frame().elements[part] or nil end
-    local function start() return ns.PartLists.UnitStart(key()) end
+    local function start() return ns.ProfileStart.Frame(key()) end
     local function startEntry(part) return type(start().elements) == "table" and start().elements[part] or nil end
     local function make(part)
         local o = frame()

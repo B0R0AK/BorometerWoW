@@ -78,6 +78,7 @@ local function buildRows(s, f, onChange)
     s.section("Zeilen")
     s.row("Design der Zeilen", UI.SwatchPick(f, "plan", { { "own", "BoroUI" }, { "blade", "Klinge" }, { "line", "Feine Linie" } },
         function() return DMS.IsPoster() and DMS.PosterForm() or "own" end, DMS.RowDesigner.Preset, function() Options:Refresh() end, UI.PLANS.rows))
+    s.design(function() ns.Config:Get("base").rows = nil end)  -- the one of the start again, not one picked anew
     s.note("Klinge und Feine Linie sind das Design „Plakat“, ohne Kasten. „Klinge“: breite schräge Balken, die Zahl daneben. „Feine Linie“: Name und Zahl groß über einem dünnen Strich, am besten mit der größten Zeilenhöhe in Blizzards Edit Mode (40). „BoroUI“ bringt die Einstellungen von vorher zurück.")
     layoutRows(s, "row", onChange)
     ns.DesignKit.PartsRow(s, "Symbol, Balken, Name und Zahl: im großen Fenster im Bild anklicken")
