@@ -6116,10 +6116,7 @@ test("menu: /bm and the addon compartment open it; end caps fade", function()
 end)
 
 test("xpbar: text below the bar in the upper half of the screen, above it in the lower half", function()
-    local holder
-    for _, f in ipairs(S.frames) do
-        if f.kind == "Frame" and f.w == 520 and f.h == 16 then holder = f end
-    end
+    local holder = ns.XPBar.w.holder  -- not the one of the picture on the settings page
     local text = ns:GetModule("XPBar")._text
     ns.Config:Get("xpbar").textPos = "outside"
     ns.XPBar:Apply()
@@ -38509,7 +38506,7 @@ end)
 
 test("a page's preview stands in the head and does not scroll", function()
     fresh(function()
-        for _, key in ipairs({ "ownframes", "look", "castbars", "actionbars", "auras", "hud", "tooltips", "meter", "minimap" }) do
+        for _, key in ipairs({ "ownframes", "look", "castbars", "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "micromenu", "xpbar", "chat", "questtracker", "cooldowns", "swing", "worldmap", "unitframes" }) do
             -- A window, a bar and "Alle Fenster" of the meter show their stage instead.
             local f = open(key, (key == "ownframes" or key == "castbars") and "general" or key == "meter" and "2" or nil)
             local at = f.head.preview
@@ -38528,6 +38525,14 @@ local PICTURES = {
     { "ownframes", "ownframes" },  -- only under "Für alle": a window or a bar shows its stage
     { "castbars", "ownframes" }, { "actionbars", "actionbars" }, { "auras", "playerauras", "auralook", "dispellook" },
     { "hud", "infobar" }, { "tooltips", "tooltips", "tipinfo", "spellids" }, { "meter", "meter" }, { "minimap", "minimap" },
+    { "micromenu", "micromenu", "holders", "hide" },
+    { "xpbar", "xpbar" },
+    { "chat", "chatskin" },
+    { "questtracker", "questtracker" },
+    { "cooldowns", "cooldowns" },
+    { "swing", "swing" },
+    { "worldmap", "worldmap" },
+    { "unitframes", "unitframes" },
 }
 local function pictureAreas(f)
     if f == St.Page("meter") then return { f.areas[2], f.areas[3] } end  -- "Alle Fenster" has the stage
@@ -38585,7 +38590,7 @@ test("page previews: a click brings up a row that is hidden under 'Einfach' or '
         GameTooltip.SetText = function(_, text) lines = { text } end
         ns.Theme.TipLine = function(_, _, text) lines[#lines + 1] = text end
         local ok, err = pcall(function()
-            for _, key in ipairs({ "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "look" }) do
+            for _, key in ipairs({ "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "look", "micromenu", "xpbar", "chat", "questtracker", "cooldowns", "swing", "worldmap", "unitframes" }) do
                 for _, view in ipairs({ "simple", "changed" }) do
                     local f = open(key)
                     if f.bench then f.SetArea(f.areas[2].key) end
@@ -38620,7 +38625,7 @@ end)
 
 test("page previews: every scene draws and stores nothing; it is kept per page for the session", function()
     fresh(function()
-        local SCENES = { ownframes = 5, castbars = 0, actionbars = 5, auras = 4, tooltips = 4, meter = 2, hud = 0, minimap = 0 }
+        local SCENES = { ownframes = 5, castbars = 0, actionbars = 5, auras = 4, tooltips = 4, meter = 2, hud = 0, minimap = 0, micromenu = 0, xpbar = 2, chat = 3, questtracker = 0, cooldowns = 0, swing = 0, worldmap = 0, unitframes = 0 }
         local profile = BorometerDB.profiles[ns.Config:ProfileName()]
         for _, p in ipairs(PICTURES) do
             local f = open(p[1])
@@ -48405,5 +48410,280 @@ test("arrow keys: a frame built in combat does not listen until the fight is ove
     S.fire("PLAYER_REGEN_ENABLED")
     assert(calls[1] == "pass" and calls[2] == "keys", "afterwards: first pass keys on, then listen")
 end)
+
+-- Pictures of further settings pages (02.01.2027): one test each. Every picture stands in the head, follows its
+-- settings, and a click on a part leads to its row.
+do
+-- A fight report that an earlier test left waiting: nothing to read.
+if not C_DamageMeter then
+    C_DamageMeter = { IsDamageMeterAvailable = function() return false end }
+    S.runTimers()
+    C_DamageMeter = nil
+end
+local St = ns.Settings
+-- cases: { config section, set(o), look(v), what look shows then }
+-- parts: { part, "Abschnitt", "Zeile" or nil }
+local function picture(key, area, cases, parts)
+    local all = ns.SettingsWindow.All()
+    ns.SettingsWindow.SetAll(false)
+    St:Open(key, area)
+    local f = St.Page(key)
+    local v = f.head.preview
+    local function draw()
+        local errors = #ns.Debug.errors
+        f:Refresh()
+        S.runTimers()
+        local e = ns.Debug.errors[#ns.Debug.errors]
+        assert(#ns.Debug.errors == errors, key .. ": " .. tostring(e and e.text or e))
+    end
+    draw()
+    assert(v.shown and v.parent == f.head, key .. ": in the head")
+    for i, c in ipairs(cases) do
+        local o = ns.Config:Get(c[1])
+        local keep, before = ns.Copy(o), c[3](v)
+        c[2](o)
+        draw()
+        local now = c[3](v)
+        wipe(o)
+        for k, x in pairs(keep) do o[k] = x end
+        draw()
+        assert(now == c[4] and before ~= now, ("%s, case %d: %s, before %s"):format(key, i, tostring(now), tostring(before)))
+        assert(c[3](v) == before, key .. ": back, case " .. i)
+    end
+    for _, p in ipairs(parts) do
+        local b = assert(v.parts[p[1]], key .. ": no part " .. p[1])
+        b.scripts.OnClick(b)
+        assert(f.here.key == p[2], ("%s: %s leads to %s"):format(key, p[1], f.here.key))
+        local found = p[3] == nil
+        for _, c in ipairs(f.cells) do
+            if c.sec == f.here and c.shown and c.name == ns.L(p[3] or "") and b.link.rows[c.name] then found = true end
+        end
+        assert(found, key .. ": " .. p[1] .. " brings up " .. tostring(p[3]))
+    end
+    ns.SettingsWindow.SetAll(all)
+    return v, draw, f
+end
+
+test("picture of the micro menu: direction, style, own face, hidden bag bar; the parts lead to their rows", function()
+    local v, draw = picture("micromenu", nil, {
+        { "micromenu", function(o) o.orient = "vertical" end, function(v) return v.menu.h > v.menu.w end, true },
+        { "micromenu", function(o) o.style = "icons" end, function(v) return v.strip.fill.shown end, false },
+        { "micromenu", function(o) o.portrait = not o.portrait end, function(v) return v.buttons[1].face.shown end,
+            not ns.Config:Get("micromenu").portrait },
+        { "hide", function(o) o.bagBar = true end, function(v) return v.bags.alpha end, ns.HeadPreview.PALE },
+    }, { { "menu", "Größe und Platz" }, { "portrait", "Aussehen", "Porträt am Charakterknopf" },
+        { "look", "Aussehen", "Stil" }, { "bags", "Taschenleiste" } })
+    assert(tostring(v.buttons[1].face.texture):find("Dwarf"), "an invented face")
+    ns.ModulesPage.SetFeature("MicroMenu", false)
+    draw()
+    assert(v.stage.alpha == ns.HeadPreview.PALE and v.caption.text == ns.L("BoroUIs eigenes Mikromenü ist aus. Der Schalter steht oben neben dem Titel."), "off: pale, with a sentence")
+    ns.ModulesPage.SetFeature("MicroMenu", true)
+    draw()
+    assert(v.stage.alpha == 1, "on again")
+end)
+test("picture of the experience bar: size, line, rested, quests, second bar, text; the parts lead to their rows", function()
+    local o = ns.Config:Get("xpbar")
+    local keep = ns.Copy(o)
+    o.design, o.text, o.textPos, o.restedBar, o.questBar, o.questAll = "bar", "always", "inside", true, true, true
+    o.mode, o.secondBar, o.orientation, o.width, o.height = "xp", "none", "horizontal", 400, 16
+    local v, draw = picture("xpbar", nil, {
+        { "xpbar", function(o) o.width = 300 end, function(v) return v.stage.w end, 300 },
+        { "xpbar", function(o) o.restedBar = false end, function(v) return v.parts.rested.shown end, false },
+        { "xpbar", function(o) o.questBar = false end, function(v) return v.parts.quest.shown end, false },
+        { "xpbar", function(o) o.secondBar = "rep" end, function(v) return v.bar.second.shown end, true },
+        { "xpbar", function(o) o.design = "line" end, function(v) return v.bar.pct ~= nil and v.bar.pct.shown end, true },
+        { "xpbar", function(o) o.orientation = "vertical" end, function(v) return v.stage.h > 220 and v.stage.w < 200 end, true },
+        { "xpbar", function(o) o.text = "off" end, function(v) return v.parts.text.shown end, false },
+    }, { { "bar", "Größe und Platz" }, { "fill", "Aussehen", "Farbe" }, { "ground", "Aussehen", "Hintergrund und Rand" },
+        { "text", "Texte" }, { "quest", "Inhalt", "Quest-Erfahrung" }, { "rested", "Inhalt", "Erholte Erfahrung zeigen" },
+        { "second", "Inhalt", "Zweiter Balken" } })
+    assert(v.bar.holder ~= ns.XPBar.frame and v.bar.bar.value == 6240, "a bar of its own with invented values")
+    wipe(o)
+    for k, x in pairs(keep) do o[k] = x end
+    draw()
+end)
+
+test("picture of the chat: surface, tabs, buttons, input, size, time and class colour; the parts lead to their rows", function()
+    local o = ns.Config:Get("chatskin")
+    local keep = ns.Copy(o)
+    local cvars = { showTimestamps = "%H:%M:%S ", chatClassColorOverride = "0" }
+    local get = GetCVar
+    GetCVar = function(name) if cvars[name] ~= nil then return cvars[name] end return get(name) end
+    local ok, err = pcall(function()
+        o.surface, o.head, o.font, o.size, o.inputPos = "card", true, true, 13, "below"
+        o.parts = { tabs = "always", social = "always", thumb = "always", copy = "always" }
+        local v, draw = picture("chat", nil, {
+            { "chatskin", function(o) o.surface = "fade" end, function(v) return v.k.plate.fill.shown end, false },
+            { "chatskin", function(o) o.head = false end, function(v) return v.parts.band.shown end, false },
+            { "chatskin", function(o) o.parts.tabs = "never" end, function(v) return v.parts.tabs.shown end, false },
+            { "chatskin", function(o) o.parts.social = "hover" end, function(v) return v.column.alpha end, 0.4 },
+            { "chatskin", function(o) o.parts.copy = "never" end, function(v) return v.copy.shown end, false },
+            { "chatskin", function(o) o.size = 17 end, function(v) return v.lines[1].name.font[2] end, 17 },
+            { "chatskin", function(o) o.inputPos = "above" end, function(v) return v.edit.points[1][1] end, "BOTTOMLEFT" },
+        }, { { "ground", "Hintergrund" }, { "band", "Hintergrund", "Kopfband mit den Reitern" },
+            { "tabs", "Reiter und Knöpfe", "Reiter" }, { "buttons", "Reiter und Knöpfe", "Chat-Knöpfe" },
+            { "scroll", "Reiter und Knöpfe", "Scroll-Leiste" }, { "copy", "Reiter und Knöpfe", "Kopieren-Knopf" },
+            { "text", "Schrift" }, { "stamp", "Verhalten", "Zeitstempel" }, { "name", "Verhalten", "Namen in Klassenfarbe" },
+            { "whisper", "Verhalten", "Flüstern" }, { "input", "Eingabezeile" } })
+        assert(v.lines[1].stamp.text == "15:27:32 ", "the time in the game's format: " .. tostring(v.lines[1].stamp.text))
+        cvars.showTimestamps = "none"
+        draw()
+        assert(v.lines[1].stamp.text == "" and not v.parts.stamp.shown, "no time")
+        for _, k in pairs(ns.ChatCard.cards) do assert(k ~= v.k, "not one of the game's windows") end
+    end)
+    GetCVar = get
+    wipe(o)
+    for k, x in pairs(keep) do o[k] = x end
+    ns.Settings.Page("chat"):Refresh()
+    S.runTimers()
+    if not ok then error(err, 0) end
+end)
+
+test("picture of the quest tracker: own rows with invented quests; width, size, distance, hand-in, tracks; the real tracker keeps its rows", function()
+    local R, o = ns.QuestTrackerRows, ns.Config:Get("questtracker")
+    local keep, real, heads, thread = ns.Copy(o), R.rows, R.heads, R.thread
+    o.showWorld, o.showDistance, o.hideFinished, o.doneLast, o.group = true, false, true, true, "none"
+    o.progressBars, o.style, o.background, o.calm, o.showLevel, o.width = false, "list", "card", true, true, 270
+    local v, draw = picture("questtracker", nil, {
+        { "questtracker", function(o) o.width = 320 end, function(v) return v.stage.w end, 320 },
+        { "questtracker", function(o) o.titleSize = 17 end, function(v) return v.rows[-1].title.font[2] end, 17 },
+        { "questtracker", function(o) o.showDistance = true end, function(v) return v.rows[-1].note.shown end, true },
+        { "questtracker", function(o) o.progressBars = true end, function(v) return v.rows[-1].objs[1].lane.shown end, true },
+        { "questtracker", function(o) o.hideFinished = false end, function(v) return v.parts.finished.shown end, true },
+        { "questtracker", function(o) o.showWorld = false end, function(v) return v.rows[-4] == nil end, true },
+        { "questtracker", function(o) o.group = "zone" end, function(v) return v.parts.group.shown end, true },
+        { "questtracker", function(o) o.background = "none" end, function(v) return v.ui.card.shown end, false },
+        { "questtracker", function(o) o.style = "thread" end, function(v) return v.set.thread ~= nil and v.set.thread.shown end, true },
+    }, { { "ground", "Hintergrund" }, { "place", "Größe und Platz" }, { "title", "Je Quest", "Stufe und Titel" },
+        { "level", "Je Quest", "Stufe und Titel" }, { "distance", "Je Quest", "Entfernung zeigen" },
+        { "tag", "Je Quest", "Symbole für Dungeon, Raid, Gruppe" }, { "ready", "Je Quest", "Abgabebereite Quests am Ende" },
+        { "finished", "Je Quest", "Erledigte Ziele ausblenden" }, { "track", "Je Quest", "Fortschrittsspur je Ziel" },
+        { "text", "Schrift" }, { "world", "Abschnitte", "Weltquests" }, { "group", "Auswahl und Reihenfolge", "Gruppieren" } })
+    assert(R.rows == real and R.heads == heads and R.thread == thread and v.set.rows ~= real, "the tracker has its own rows back")
+    local quest = R.Quest
+    R.Quest = function() error("broken") end
+    assert(not pcall(R.With, v.set, R.Quest) and R.rows == real, "after an error too")
+    R.Quest = quest
+    wipe(o)
+    for k, x in pairs(keep) do o[k] = x end
+    draw()
+end)
+
+test("picture of the cooldowns: sizes, shape, a viewer without the skin; the parts lead to their rows", function()
+    local CD = ns.CooldownSkin
+    local o = ns.Config:Get("cooldowns")
+    local keep = ns.Copy(o)
+    o.shape, o.show.utility, o.numSize.essential, o.stackSize, o.barSize = "square", true, 20, 13, 12
+    local v, draw = picture("cooldowns", nil, {
+        { "cooldowns", function(o) o.numSize.essential = 24 end, function() return CD.Font("essential").font[2] end, 24 },
+        { "cooldowns", function(o) o.stackSize = 18 end, function(v) return v.rows.essential[2].stack.font[2] end, 18 },
+        { "cooldowns", function(o) o.barSize = 15 end, function(v) return v.rows.buffBars[1].Bar.Name.font[2] end, 15 },
+        { "cooldowns", function(o) o.shape = "round" end, function(v) return CD.Deco(v.rows.essential[1]).dark.texture end,
+            ns.Theme.minimapShape.round.fill },
+        { "cooldowns", function(o) o.show.utility = false end, function(v) return v.rows.utility.alpha end, ns.HeadPreview.PALE },
+    }, { { "essential", "Anzeigen", "Wichtige Abklingzeiten" }, { "utility", "Anzeigen", "Nützliche Abklingzeiten" },
+        { "buffIcons", "Anzeigen", "Verfolgte Buffs (Symbole)" }, { "buffBars", "Anzeigen", "Verfolgte Buffs (Balken)" },
+        { "shape", "Symbole", "Form" }, { "fill", "Buff-Balken" }, { "number", "Texte", "Größe der Abklingzahlen" },
+        { "stack", "Texte", "Größe der Stapelzahl" }, { "text", "Texte", "Schriftgröße der Balken" } })
+    local was = ns.Skin:IsEnabled("CooldownManager")
+    ns.Skin:SetEnabled("CooldownManager", false)
+    draw()
+    assert(v.stage.alpha == ns.HeadPreview.PALE and v.caption.text:find("Cooldown Manager"), "off: pale, with a sentence")
+    ns.Skin:SetEnabled("CooldownManager", was)
+    wipe(o)
+    for k, x in pairs(keep) do o[k] = x end
+    draw()
+end)
+
+test("picture of the swing timer: one bar per pick, all under 'Für alle'; colour, own label, time, size", function()
+    local o = ns.Config:Get("swing")
+    local keep = ns.Copy(o)
+    o.showLabel, o.showTime, o.size, o.colors.main, o.labels.main = true, true, 12, "amber", ""
+    local v, draw, f = picture("swing", "main", {
+        { "swing", function(o) o.size = 17 end, function(v) return v.bars.main.StatusBar.TimeLabel.font[2] end, 17 },
+        { "swing", function(o) o.showTime = false end, function(v) return v.parts.time.shown end, false },
+        { "swing", function(o) o.labels.main = "Axt" end, function(v) return v.bars.main.StatusBar.TypeLabel.alpha end, 0 },
+    }, { { "place", "Größe und Platz" }, { "look", "Aussehen" }, { "label", "Texte", "Beschriftung zeigen" },
+        { "time", "Texte", "Zeit zeigen" } })
+    f.SetArea("off")
+    S.runTimers()
+    assert(v.bars.off.shown and not v.bars.main.shown, "the picked bar alone")
+    local one = v.stage.h
+    f.SetArea("general")
+    S.runTimers()
+    assert(v.bars.main.shown and v.bars.off.shown and v.bars.ranged.shown and v.stage.h > one * 2, "all three")
+    wipe(o)
+    for k, x in pairs(keep) do o[k] = x end
+    f.SetArea("main")
+    draw()
+end)
+
+test("picture of the world map: each mark follows its switch, signs, size; the parts lead to their rows", function()
+    local o = ns.Config:Get("worldmap")
+    local keep = ns.Copy(o)
+    for _, k in ipairs({ "dungeons", "raids", "neighbors", "travel", "spirits", "notes", "points", "coords", "entranceNames" }) do o[k] = true end
+    o.signStyle, o.pinScale, o.smallScale, o.coordDecimals = "plate", 1, 1, 1
+    local function off(key, part)
+        return { "worldmap", function(o) o[key] = false end, function(v) return v.parts[part].shown end, false }
+    end
+    local v, draw = picture("worldmap", nil, { off("dungeons", "dungeon"), off("raids", "raid"), off("neighbors", "sign"),
+        off("travel", "flight"), off("travel", "boat"), off("spirits", "spirit"), off("notes", "note"), off("points", "point"),
+        off("coords", "coords"), off("entranceNames", "names"),
+        { "worldmap", function(o) o.signStyle = "text" end, function(v) return v.sign.plate.fill.shown end, false },
+        { "worldmap", function(o) o.coordDecimals = 0 end, function(v) return v.coords.text.text:find("45, 62", 1, true) ~= nil end, true },
+    }, { { "place", "Größe und Platz" }, { "dungeon", "Auf der Karte", "Eingänge" }, { "raid", "Auf der Karte", "Eingänge" },
+        { "flight", "Auf der Karte", "Flugpunkte und Reisewege" }, { "names", "Auf der Karte", "Namen der Eingänge" },
+        { "spirit", "Auf der Karte", "Geistheiler zeigen" }, { "sign", "Auf der Karte", "Schilder der Nachbargebiete" },
+        { "note", "Notizen und eigene Punkte", "Eigene Notizen zeigen" }, { "point", "Notizen und eigene Punkte", "Eigene Punkte zeigen" },
+        { "coords", "Koordinaten und Wegpunkte", "Koordinaten zeigen" } })
+    wipe(o)
+    for k, x in pairs(keep) do o[k] = x end
+    draw()
+end)
+
+test("picture of Blizzard's unit frames: portrait, name, text, fonts, ring; the real frames are not touched", function()
+    local o = ns.Config:Get("unitframes")
+    local keep = ns.Copy(o)
+    o.style, o.text, o.textSize, o.nameSize, o.nameColor, o.npcColor = true, "percent", 10, 12.5, "text", "reaction"
+    for _, k in ipairs({ "classColor", "portrait", "name", "level", "text" }) do o.player[k], o.target[k] = true, true end
+    local bar = function(v, i) return v.frames[i].health:GetStatusBarTexture().vcolor[1] end
+    local v, draw = picture("unitframes", nil, {
+        { "unitframes", function(o) o.player.portrait = false end, function(v) return v.frames[1].portrait.alpha end, 0 },
+        { "unitframes", function(o) o.player.name = false end, function(v) return v.parts.name.shown end, false },
+        { "unitframes", function(o) o.target.level = false end, function(v) return v.frames[2].level.shown end, false },
+        { "unitframes", function(o) o.player.text = false end, function(v) return v.frames[1].texts.CENTER.shown end, false },
+        { "unitframes", function(o) o.text = "both" end, function(v) return v.frames[1].texts.LEFT.text end, "80%" },
+        { "unitframes", function(o) o.textSize = 15 end, function(v) return v.frames[1].texts.CENTER.font[2] end, 15 },
+        { "unitframes", function(o) o.nameSize = 16 end, function(v) return v.frames[1].name.font[2] end, 16 },
+        { "unitframes", function(o) o.npcColor = "accent" end, function(v) return bar(v, 2) end, ns.Theme.color.amber[1] },
+    }, { { "player", "Fenster" }, { "target", "Fenster" }, { "tot", "Fenster" },
+        { "look", "Balken und Rand", "Textur" }, { "npc", "Balken und Rand", "Gegner und NPCs" },
+        { "power", "Balken und Rand", "Kraft" }, { "name", "Texte", "Farbe der Namen" }, { "text", "Texte", "Lebenstext" } })
+    assert(bar(v, 2) == ns.Theme.color.neg[1], "the invented target is hostile")
+    local sample, colors = v.frames[1].sample, RAID_CLASS_COLORS
+    local class = sample.class
+    RAID_CLASS_COLORS, sample.class = { EVOKER = { r = 0.2, g = 0.58, b = 0.5 } }, "EVOKER"
+    draw()
+    assert(bar(v, 1) == 0.2, "the class colour")
+    o.player.classColor = false
+    draw()
+    assert(bar(v, 1) == ns.Theme.color.pos[1], "without it the reaction")
+    RAID_CLASS_COLORS, sample.class = colors, class
+    local ownOn, on = ns.UnitFrameOptions.OwnOn, ns.Config:IsModuleEnabled("UnitFrames")
+    ns.Config:SetModuleEnabled("UnitFrames", true)
+    ns.UnitFrameOptions.OwnOn = function() return true end
+    draw()
+    assert(v.stage.alpha == ns.HeadPreview.PALE, "BoroUI's own frames are on: pale")
+    ns.UnitFrameOptions.OwnOn = function() return false end
+    o.style = false
+    draw()
+    assert(v.stage.alpha == 1 and v.caption.text == ns.L("„BoroUI-Rahmen“ ist aus: Im Spiel steht Blizzards Rahmen um die Balken."), "says so")
+    ns.UnitFrameOptions.OwnOn = ownOn
+    ns.Config:SetModuleEnabled("UnitFrames", on)
+    wipe(o)
+    for k, x in pairs(keep) do o[k] = x end
+    draw()
+end)
+end
 
 print(("OK %d tests"):format(passed))

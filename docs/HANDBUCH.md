@@ -124,7 +124,7 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 **Gut zu wissen:**
 - Im Kampf sind manche Werte „geheim“: Das Spiel zeigt sie an, BoroUI darf sie aber nicht lesen oder ausrechnen. Die Balken laufen trotzdem.
 - Manche Änderungen wirken erst nach dem Kampf.
-- Sind BoroUIs Fenster aus, stellst du Blizzards Fenster unter Einheitenfenster → Blizzard-Einheitenfenster (Blizzard unit frames) ein. Auch der Knopf „Blizzards Fenster einstellen“ führt dorthin.
+- Sind BoroUIs Fenster aus, stellst du Blizzards Fenster unter Einheitenfenster → Blizzard-Einheitenfenster (Blizzard unit frames) ein. Oben auf der Seite stehen Spieler, Ziel und Ziel des Ziels als Bild; ein Klick auf Fenster, Balken, Name oder Lebenstext führt zu den Einstellungen. Auch der Knopf „Blizzards Fenster einstellen“ führt dorthin.
 
 <sub>**Für Claude:** `BoroUI/Modules/OwnFrames/` (`OwnFrames.lua`, Zeichner `Styles.lua` = Rund, `Slant.lua` und `SlantNumber.lua` = Plakat, `FrameCopy.lua` = `OF.DESIGNS`), Combopunkte `ClassPower.lua`, Funke `PowerSpark.lua`, Seite `BoroUI_Options/Modules/Options/UnitPage.lua`, Bild und Karte `BoroUI_Options/Modules/OwnFrames/Designer*.lua` (`DesignerPage.lua` setzt sie in die Seite). Config `ownframes`: `comboAt`, `smoothFill`, `powerSpark`, `style` (`flat`, `portrait`, `round`, `poster`), `posterForm` (`blade` = Plakat 1, `number` = Plakat 2), `frames[...]`, `allScale`, `auraShape`. Blizzards Fenster: Modul `UnitFrames`, Config `unitframes`.</sub>
 
@@ -193,6 +193,8 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 **Wo du es einstellst:** Auren und Abklingzeiten (Auras and cooldowns) → Abklingzeiten (Cooldowns) und → Swingtimer (Swing timer). Swingtimer gibt es nur in Forever.
 
 **Die wichtigsten Einstellungen:** Form der Symbole (eckig, rund), Zahlengröße, Schrift, Balkenbild und Farben, Beschriftung.
+
+**Das Bild:** Oben auf der Seite „Abklingzeiten“ stehen die vier Anzeigen mit erfundenen Zaubern. Anzeige, Symbol, Zahlen, Balken und Balkenschrift lassen sich anklicken und führen zu ihren Einstellungen. Die Seite „Swingtimer“ zeigt ebenso den gewählten Balken, unter „Für alle“ alle drei.
 
 **Gut zu wissen:** Welche Zauber erscheinen, wo die Anzeigen stehen und wie groß sie sind, bestimmt Blizzard. BoroUI ändert nur das Aussehen. Ausschalten wirkt nach dem Neuladen.
 
@@ -304,6 +306,8 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 
 **Die wichtigsten Einstellungen:** Aufbau Liste, Faden oder Plakat; Breite, Höhe, Schriftgrößen, Hintergrund; Sortieren und Gruppieren (z. B. nach Gebiet); Weltquests, Erfolge, Rezepte und mehr dazunehmen; im Kampf abdunkeln oder ausblenden; automatisch einklappen.
 
+**Das Bild:** Oben auf der Seite steht ein kleiner Tracker mit erfundenen Quests. Titel, Stufe, Entfernung, Symbol, Ziele, Fortschritt, fertige Quest, Weltquest und Überschriften lassen sich anklicken und führen zu ihren Einstellungen.
+
 **Gut zu wissen:** Klick öffnet die Quest, Rechtsklick öffnet ein Menü, Umschalt+Klick lässt den Pfeil ihr folgen. Ist der Tracker von Questie an, weicht BoroUI aus (abschaltbar). Lange Zeilen umbrechen oder kürzen, wie du willst.
 
 <sub>**Für Claude:** `BoroUI/Modules/QuestTracker/` (`QuestTracker.lua`, `Rows.lua`, `Clicks.lua`, `Data.lua`), Seite `QuestTrackerPage.lua`, Skin für Blizzards Liste `Skins/ObjectiveTracker.lua`. Config `questtracker` (`style`, `width`, `maxHeight`, `titleSize`, `lineSize`, `yieldToQuestie`).</sub>
@@ -333,6 +337,8 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 
 **Die wichtigsten Einstellungen:** Design Balken oder feine Linie; Breite, Höhe, senkrecht; was er zeigt und was auf Höchststufe; Text (immer, bei Maus darüber, aus) und wo er steht; erwartete Quest-Erfahrung; im Kampf ausblenden.
 
+**Das Bild:** Oben auf der Seite steht ein Beispielbalken mit erfundenen Zahlen. Füllung, Quest-Anteil, erholte Erfahrung, Hintergrund, Text und zweiter Balken lassen sich anklicken und führen zu ihren Einstellungen. Erscheint der Text erst bei Maus darüber, zeigt ihn der Knopf „Maus darüber“ über dem Bild.
+
 **Gut zu wissen:** Beim Zeigen nennt der Tooltip Erfahrung pro Stunde und Zeit bis zur nächsten Stufe. Rechtsklick auf den Balken setzt die Sitzung zurück.
 
 <sub>**Für Claude:** `BoroUI/Modules/XPBar/` (`Line.lua` = Linie), Seite `BoroUI_Options/Modules/XPBar/Options.lua`. Config `xpbar` (`design`, `width`, `height`, `lineHeight`, `text`, `textPos`).</sub>
@@ -345,6 +351,8 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 
 **Die wichtigsten Einstellungen:** Stil „Eine Leiste“, „Kacheln“ oder „Nur Symbole“; waagerecht oder senkrecht; Porträt am Charakterknopf; Blizzards Symbole statt BoroUIs Zeichen; erst bei Maus darüber; Taschenleiste ausblenden (Taschen öffnest du weiter mit B).
 
+**Das Bild:** Oben auf der Seite stehen Menü und Taschen in klein. Klick auf die Leiste, den Charakterknopf, die Zeichen oder die Taschen, und die Seite springt zu den passenden Einstellungen.
+
 **Gut zu wissen:** Ein Klick läuft immer durch Blizzards eigenen Knopf. Das ist nötig, damit das Spiel nichts blockiert.
 
 <sub>**Für Claude:** `BoroUI/Modules/MicroMenu/MicroMenu.lua`, `BoroUI/Skins/BagBar.lua`; Seite `MicroPage.lua`. Config `micromenu` (`style` = `bar`/`buttons`/`icons`, `orient`, `portrait`, `blizzard`, `fade`), `hide.bagBar`.</sub>
@@ -356,6 +364,8 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 **Wo du es einstellst:** Chat und Tooltips (Chat and tooltips) → Chat.
 
 **Die wichtigsten Einstellungen:** Hintergrund (Karte, nur Kopf, Verlauf); Knöpfe und Reiter zeigen oder ausblenden; Eingabezeile oben oder unten; Schriftgröße, Zeitstempel, Verblassen des Textes; Flüstern im Chat oder eigener Reiter.
+
+**Das Bild:** Oben auf der Seite steht ein kleines Chatfenster mit erfundenen Nachrichten. Hintergrund, Kopfband, Reiter, Knöpfe, Scroll-Leiste, Kopieren-Knopf, Eingabezeile, Schrift, Zeitstempel, Namen und Flüstern lassen sich anklicken und führen zu ihren Einstellungen. Darüber schaltest du um: in Ruhe, mit der Maus darüber, beim Tippen.
 
 **Gut zu wissen:** `/boro copy` öffnet die letzten Zeilen zum Markieren und Kopieren. Ist Chattynator geladen, zeichnet dieses den Chat, BoroUI gestaltet nur sein Aussehen. Dann gibt es die Wahl „Reiter und Knöpfe von Chattynator“ (Chattynator's tabs and buttons): „Mit Platte“ (ruhige Kästchen, nur der gewählte Reiter mit Gold) oder „Plakat“ (keine Kästchen, Reiternamen in Großbuchstaben, der gewählte Reiter auf einer kleinen, schräg geschnittenen Fahne mit Goldkante, die Symbole stehen frei). Die Plakat-Vorlagen wählen „Plakat“ und dazu die Eingabezeile „Nur Linie“. Ein Reiter mit neuer Nachricht blinkt als dünne Linie am Fuß; deren Farbe stellst du in Chattynator ein. Hintergrund, Deckkraft und Stil der Eingabezeile kommen von der Chat-Seite. Wann Chattynators Reiter und Knöpfe zu sehen sind und wo seine Eingabezeile steht, bestimmt Chattynator selbst (Zahnrad am Chat). Auch Chattynators Einstellungen, sein Kopierfenster und seine kleinen Fragen (Suchen, Umbenennen) sehen aus wie BoroUI.
 
@@ -530,6 +540,8 @@ Skin heißt: nur ein anderes Aussehen, die Funktion bleibt gleich.
 **Wo du es einstellst:** Karte und Quests (Map and quests) → Weltkarte (World map).
 
 **Die wichtigsten Einstellungen:** was gezeigt wird, Größe der Schilder und der kleinen Karte, Notizen an oder aus.
+
+**Das Bild:** Oben auf der Seite steht eine erfundene Karte. Eingänge, Namen, Flugpunkt und Schiff, Geistheiler, Schild, Notiz, eigener Punkt und Koordinaten lassen sich anklicken und führen zu ihren Einstellungen.
 
 **Gut zu wissen:**
 - Alt+Klick auf die Karte setzt eine Notiz. `/boro note <Text>` setzt eine an deinem Standort. Notizen gelten für das ganze Konto.

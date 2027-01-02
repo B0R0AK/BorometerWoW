@@ -103,6 +103,7 @@ local function build()
 
     ns.FlatHead.Attach(s, f, {
         title = "Erfahrungsbalken",
+        preview = ns.XPPreview.Build,
         switch = { label = "Erfahrungsbalken von BoroUI", reload = true, onChange = ns.Settings.RefreshNav,
             get = function() return ns.Config:IsModuleEnabled("XPBar") end,
             set = function(v) ns.Config:SetModuleEnabled("XPBar", v) end,

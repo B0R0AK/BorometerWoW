@@ -195,6 +195,7 @@ function P.Build()
     blizzard(s, f)
     ns.FlatHead.Attach(s, f, {
         title = "Quest-Tracker",
+        preview = ns.QuestPreview.Build,
         -- One state with the switch on the overview (ModulesPage.FEATURES).
         switch = { label = "BoroUI-Quest-Tracker (statt Blizzards)", reload = true,
             get = function() return ns.ModulesPage.FeatureOn("QuestTracker") end,

@@ -35,6 +35,7 @@ function P.Build()
 
     ns.FlatHead.Attach(s, f, {
         title = "Mikromenü und Taschen",
+        preview = ns.MicroPreview.Build,
         switch = { label = OWN, reload = true, get = own, onChange = ns.Settings.RefreshNav,
             set = function(v) ns.ModulesPage.SetFeature("MicroMenu", v) end, hint = "Aus: Blizzards Mikromenü" },
         buttons = {

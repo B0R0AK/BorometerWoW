@@ -257,23 +257,19 @@ local function leave(o)
     GameTooltip:Hide()
 end
 
-local function makeButton(b, i)
-    local o = CreateFrame("Button", "BoroUIMicroButton" .. i, bar, "SecureActionButtonTemplate")
-    o.source = b
-    -- Both, so the click counts whatever the player's "cast on key down" setting is.
-    o:RegisterForClicks("AnyUp", "AnyDown")
-    o:SetAttribute("type", "click")
-    o:SetAttribute("clickbutton", b)
+-- What a button is drawn with. The picture on the settings page uses it too, on plain frames.
+-- face: the button can show a portrait.
+function M.Draw(o, name, face)
     o.tile = Theme:Plate(o, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true, inset = 1, base = 3 })
     -- The game shows the HIGHLIGHT layer only while the mouse is on the button.
     o.field = Theme:Plate(o, { layer = "HIGHLIGHT", radius = R.control, fill = C.text, alpha = 0.1, ring = false, inset = 3 })
     o.icon = o:CreateTexture(nil, "ARTWORK")
-    o.icon:SetTexture(M.Sign(b:GetName()))
+    o.icon:SetTexture(M.Sign(name))
     o.icon:SetSize(22, 22)
     o.icon:SetPoint("CENTER", 0, 1)
     o.art = o:CreateTexture(nil, "ARTWORK")  -- Blizzard's picture (option)
     o.art:SetAllPoints(o)
-    if isWidget(b.Portrait) then
+    if face then
         o.face = o:CreateTexture(nil, "ARTWORK")
         o.face:SetPoint("TOPLEFT", 7, -7)
         o.face:SetPoint("BOTTOMRIGHT", -7, 7)
@@ -312,6 +308,17 @@ local function makeButton(b, i)
     fade:SetToAlpha(0.25)
     fade:SetDuration(1.6)
     fade:SetSmoothing("IN_OUT")
+end
+M.Paint = paint  -- reads only o.source
+
+local function makeButton(b, i)
+    local o = CreateFrame("Button", "BoroUIMicroButton" .. i, bar, "SecureActionButtonTemplate")
+    o.source = b
+    -- Both, so the click counts whatever the player's "cast on key down" setting is.
+    o:RegisterForClicks("AnyUp", "AnyDown")
+    o:SetAttribute("type", "click")
+    o:SetAttribute("clickbutton", b)
+    M.Draw(o, b:GetName(), isWidget(b.Portrait))
     o:HookScript("OnEnter", enter)
     o:HookScript("OnLeave", leave)
     o:HookScript("PostClick", queue)

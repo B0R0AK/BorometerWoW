@@ -1,12 +1,12 @@
 local _, ns = ...
 
--- The look of the experience bar.
+-- The look of the experience bar. Functions that take `W` (the widgets of a bar) also draw the picture on the
+-- settings page, from widgets of its own.
 local M = ns.XPBar
 local Theme = ns.Theme
 local C = Theme.color
 local W = M.w
 local cfg, vertical, mark = M.cfg, M.Vertical, M.Mark
-local ticks = {}
 
 local INSIDE_MIN = 14  -- below this height the text goes beside the bar
 
@@ -14,6 +14,7 @@ local function inside()
     local o = cfg()
     return not vertical() and o.textPos == "inside" and o.height >= INSIDE_MIN
 end
+M.Inside = inside
 
 -- Colour of the fill: top and bottom of a vertical gradient.
 local CLASSIC = { 0.30, 0.52, 0.95 }
@@ -32,7 +33,7 @@ local function fillColors()
     return mix(base, 1, 0.25), mix(base, 0, 0.3)
 end
 
-local function paintFill()
+local function paintFill(W)
     local top, bottom = fillColors()
     local o = cfg()
     local tex = W.bar:GetStatusBarTexture()
@@ -104,8 +105,8 @@ local function showText(hover)
     if on and not inBar then placeLine() end
 end
 
-local function layoutTicks()
-    local o = cfg()
+local function layoutTicks(W)
+    local o, ticks = cfg(), W.ticks
     local n = M.IsLine() and 0 or o.ticks or 0
     for i = 1, math.max(#ticks, n) do
         local t = ticks[i]
@@ -115,7 +116,7 @@ local function layoutTicks()
                 t:SetTexture(Theme.bar)
                 ticks[i] = t
             end
-            mark(t, i, n)
+            mark(t, i, n, W)
             -- Quiet notches: dark on the fill, a hairline on the empty lane.
             t:SetVertexColor(0, 0, 0, 0.32)
             t:Show()
@@ -134,14 +135,12 @@ local function statusBar(parent, level)
     return sb
 end
 
-function M.Build()
-    local holder = CreateFrame("Frame", nil, UIParent)
-    W.holder = holder
-    holder:SetFrameStrata("LOW")
+-- Builds the parts of a bar on `holder` into W.
+function M.BuildParts(holder, W)
+    W.holder, W.ticks = holder, {}
     -- DESIGN.md: the lane shows where 100 % lies.
-    M.plate = Theme:Plate(holder, { radius = Theme.radius.control, grad = Theme.grad.bar, ring = C.hairStrong,
+    W.plate = Theme:Plate(holder, { radius = Theme.radius.control, grad = Theme.grad.bar, ring = C.hairStrong,
         keepRing = true })
-    holder:SetSize(cfg().width, M.Thick())
     local lip = holder:CreateTexture(nil, "BORDER")
     W.lip = lip
     lip:SetTexture(Theme.bar)
@@ -204,8 +203,23 @@ function M.Build()
     W.mid = Theme:Text(textLayer, nil, C.text, "label")
     W.mid:SetPoint("CENTER", 0, 0)
     W.line = Theme:Text(textLayer, nil, C.inkSoft, "hint")
+
+    -- Thin second bar (reputation or honour).
+    local sb = CreateFrame("StatusBar", nil, holder)
+    sb:SetStatusBarTexture(Theme.bar)
+    Theme:Plate(sb, { radius = 0, fill = C.comb, ring = C.hair, inset = -1 })
+    sb:Hide()
+    W.second = sb
+end
+
+function M.Build()
+    local holder = CreateFrame("Frame", nil, UIParent)
+    holder:SetFrameStrata("LOW")
+    M.BuildParts(holder, W)
+    M.plate, M.second = W.plate, W.second
+    holder:SetSize(cfg().width, M.Thick())
     M._text = W.line  -- for tests
-    if M.BuildGain then M.BuildGain(textLayer) end
+    if M.BuildGain then M.BuildGain(W.textLayer) end
 
     holder:SetClampedToScreen(true)
     holder:EnableMouse(true)
@@ -221,13 +235,6 @@ function M.Build()
         if button == "RightButton" then M.Menu(self) end
     end)
 
-    -- Thin second bar (reputation or honour).
-    local sb = CreateFrame("StatusBar", nil, holder)
-    sb:SetStatusBarTexture(Theme.bar)
-    Theme:Plate(sb, { radius = 0, fill = C.comb, ring = C.hair, inset = -1 })
-    sb:Hide()
-    M.second = sb
-
     ns.Mover:Register(holder, "XPBar", { "BOTTOM", "BOTTOM", 0, 6 }, "Erfahrungsbalken")
     -- After a move (Mover re-applies the point) the side of the line may change.
     hooksecurefunc(holder, "SetPoint", placeLine)
@@ -235,8 +242,8 @@ function M.Build()
     ns.Mover:OnDrag("XPBar", function() if M.LineSide() ~= M.lineSide then placeLine() end end)
 end
 
-local function layoutSecond(o, vert)
-    local sb, holder = M.second, W.holder
+local function layoutSecond(W, o, vert)
+    local sb, holder = W.second, W.holder
     sb:ClearAllPoints()
     local h = math.max(2, o.secondHeight or 5)
     if vert then
@@ -252,17 +259,15 @@ local function layoutSecond(o, vert)
     end
 end
 
--- Size, colours, ticks and text after a change in the options.
-function M:Apply()
-    local holder = W.holder
-    if not holder then return end
-    local o = cfg()
+-- Size, colours, ticks and type of a bar. Returns what the note on a gain wears too.
+function M.Dress(W)
+    local holder, o = W.holder, cfg()
     local vert = vertical()
-    local thick = M.Thick()
-    if vert then holder:SetSize(thick, o.width) else holder:SetSize(o.width, thick) end
+    local thick, length = M.Thick(), W.length or o.width
+    if vert then holder:SetSize(thick, length) else holder:SetSize(length, thick) end
     local orient = vert and "VERTICAL" or "HORIZONTAL"
     for _, b in ipairs({ W.bar, W.rested, W.quest, W.questAll }) do b:SetOrientation(orient) end
-    layoutSecond(o, vert)
+    layoutSecond(W, o, vert)
     local font = (o.textSize and o.textSize > 0) and o.textSize or math.max(10, math.min(Theme.fs.base, o.height - 3))
     local face = ns.Look and ns.Look:FontPath(o.textFont) or Theme.bodyBold
     -- Numbers in Anton (DESIGN.md: Anton for numbers) while the text font is BoroUI's own.
@@ -278,28 +283,34 @@ function M:Apply()
     Theme:ApplyOutline(W.mid, face, font, edge)
     Theme:ApplyOutline(W.right, numFace, font, edge)
     Theme:ApplyOutline(W.line, face, math.max(9, font - 1), edge)
-    if M.StyleGain then M.StyleGain(numFace, font, edge) end
-    if M.plate then
-        local bare = o.borderColor == "none"
-        M.plate:SetFill(Theme.grad.bar, bare and 0 or o.plateAlpha or 1)
-        local ring = C.hairStrong
-        if o.borderColor == "accent" then ring = C.gold
-        elseif o.borderColor == "class" then
-            local _, class = UnitClass("player")
-            local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
-            if c then ring = { c.r, c.g, c.b, 1 } end
-        end
-        M.plate:SetRing(ring, bare and 0 or nil)
-        W.lip:SetShown(not bare)
+    local bare = o.borderColor == "none"
+    W.plate:SetFill(Theme.grad.bar, bare and 0 or o.plateAlpha or 1)
+    local ring = C.hairStrong
+    if o.borderColor == "accent" then ring = C.gold
+    elseif o.borderColor == "class" then
+        local _, class = UnitClass("player")
+        local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+        if c then ring = { c.r, c.g, c.b, 1 } end
     end
-    paintFill()
+    W.plate:SetRing(ring, bare and 0 or nil)
+    W.lip:SetShown(not bare)
+    paintFill(W)
     if vert then
         W.sheen:Hide()
         W.glow:Hide()
         W.spark:Hide()
     end
-    M.StyleLine(numFace, pctInk, edge)
-    layoutTicks()
+    M.StyleLine(W, numFace, pctInk, edge)
+    layoutTicks(W)
+    return numFace, font, edge
+end
+
+-- Everything after a change in the options.
+function M:Apply()
+    local holder = W.holder
+    if not holder then return end
+    local face, size, edge = M.Dress(W)
+    if M.StyleGain then M.StyleGain(face, size, edge) end
     showText(holder:IsMouseOver() and true or false)
     M.Update()
 end

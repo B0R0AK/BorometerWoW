@@ -45,6 +45,7 @@ Modules\XPBar\Options.lua
 Modules\Minimap\TrayOptions.lua
 Modules\Minimap\Options.lua
 Modules\UnitFrames\Options.lua
+Modules\UnitFrames\Preview.lua
 Modules\Options\SettingsMotion.lua
 Modules\Options\Signs.lua
 Modules\Options\Settings.lua
@@ -68,6 +69,13 @@ Modules\Options\InfoBarPreview.lua
 Modules\Options\TooltipPreview.lua
 Modules\Options\MeterPreview.lua
 Modules\Options\MinimapPreview.lua
+Modules\Options\MicroPreview.lua
+Modules\Options\XPPreview.lua
+Modules\Options\ChatPreview.lua
+Modules\Options\QuestPreview.lua
+Modules\Options\CooldownPreview.lua
+Modules\Options\SwingPreview.lua
+Modules\Options\WorldMapPreview.lua
 Modules\Options\FieldTable.lua
 Modules\Options\RowTable.lua
 Modules\Options\GeneralPage.lua

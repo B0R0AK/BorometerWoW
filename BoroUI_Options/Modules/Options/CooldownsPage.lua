@@ -101,7 +101,7 @@ function P.Build()
         numSizeGet, numSizeSet, apply))
     sizeRow(s, f, "Größe der Stapelzahl", cd, "stackSize", 8, 24, apply)
     sizeRow(s, f, "Schriftgröße der Balken", cd, "barSize", 8, 24, apply)
-    ns.FlatHead.Attach(s, f, { title = "Abklingzeiten",
+    ns.FlatHead.Attach(s, f, { title = "Abklingzeiten", preview = ns.CooldownPreview.Build,
         switch = skinSwitch("CooldownManager", "Blizzards Cooldown Manager mit BoroUI-Skin",
             "Symbole und Balken von Blizzards Abklingzeiten-Anzeige") })
     return s.finish()
@@ -159,7 +159,7 @@ function P.BuildSwing()
     s.note(both)
     sizeRow(s, f, "Schriftgröße", sw, "size", 8, 28, apply)
 
-    ns.FlatHead.Attach(s, f, { title = "Swingtimer",
+    ns.FlatHead.Attach(s, f, { title = "Swingtimer", preview = ns.SwingPreview.Build,
         switch = skinSwitch("SwingTimer", "Blizzards Swingtimer mit BoroUI-Skin", "Blizzards Schlagbalken: Haupthand, Nebenhand, Distanz"),
         onArea = function(k)
             P.area = k

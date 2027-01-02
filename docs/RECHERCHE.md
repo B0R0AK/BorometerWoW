@@ -2031,3 +2031,14 @@ Nach Risiko, das Gefährlichste zuerst. Mit `/console scriptErrors 1`, und je ei
 6. `/dump UnitShouldDisplaySpellTargetName("target")` während eines Zaubers mit und ohne Ziel: Wann sagt die Funktion nein? Danach entscheiden, ob BoroUI sie fragen soll.
 7. **Stapelfläche, nur als Versuch von Hand, nicht in BoroUI:** außerhalb des Kampfs `/run local p=C_NamePlate.GetNamePlateForUnit("target") local f=CreateFrame("Frame",nil,p) f:SetSize(140,30) f:SetPoint("CENTER") p:SetStackingBoundsFrame(f)`: Fehler, „Aktion blockiert“, Taint? Stapeln die Plaketten danach nach diesem Rahmen? Dasselbe im Kampf. Gibt es einen Weg zurück (dieselbe Methode mit der Plakette selbst oder mit Blizzards `UnitFrame`)? Erst mit diesen Antworten lässt sich der Schalter bauen.
 8. Designer: Zustände „Zaubert“ (Raute, Ziel) und „Unterbrochen“ (rote Leiste, „Thrall“ in Klassenfarbe), Teil „Quest-Fortschritt“ ziehen und vergrößern; Seite: die vier neuen Zeilen der Zauberleiste, deutsch und englisch.
+
+### Bilder im Kopf weiterer Einstellungsseiten (02.01.2027): im Spiel prüfen
+Nichts davon im Spiel geprüft. Mit `/console scriptErrors 1`; jede Seite auch im kleinsten Fenster, deutsch und englisch.
+1. **Alle:** Bild neben das echte Teil halten, je einen Wert ändern (Größe, Schrift, Farbe, Schalter): beide folgen gleich. Jeden Teil anklicken: Er liegt genau über dem Gezeichneten (Textbreiten kennt erst das Spiel) und führt zur Zeile.
+2. **Chat:** Die Fläche liegt auf dem Bild, nicht dahinter (die echte Karte liegt in der Ebene `BACKGROUND`, im Bild wird sie umgesetzt). Reiter, Knöpfe und Kopieren-Knopf sind nachgezeichnet: Abstände vergleichen. Nachrichten mit Zeitstempel und langer Schrift bleiben in der Karte. Mit Chattynator: der Satz darunter.
+3. **Quest-Tracker:** Seite öffnen, Werte ändern, zurück ins Spiel: Der echte Tracker behält seine Zeilen, Klick und Mausrad gehen, auch wenn die Seite im Kampf offen ist. Lange Titel brechen um wie im Spiel. „Faden“ und „Plakat“ im Bild; „Plakat“ steht rechtsbündig, wenn der echte Tracker rechts steht.
+4. **Erfahrungsbalken:** senkrecht (im Bild höchstens 220 lang), Linie, zweiter Balken, „Maus darüber“. Der echte Balken ändert sich beim Öffnen der Seite nicht.
+5. **Mikromenü:** Reihenfolge und Zeichen wie im Spiel, auch mit „Blizzards Symbole“; das Porträt im Bild ist ein erfundenes.
+6. **Abklingzeiten:** runde Symbole; die Zahl liegt mittig; die Anzahl und Anordnung im Spiel bestimmt Blizzard. **Swingtimer** (nur Forever): Breite und Höhe aus Blizzards Layout.
+7. **Weltkarte:** Eingänge aus Blizzards Dungeonführer tragen im Spiel Blizzards Symbol, im Bild BoroUIs Marke der bekannten Orte.
+8. **Blizzard-Einheitenfenster** (eigene Fenster aus): Platz von Porträt, Name, Stufe und Balken gegen Spieler, Ziel und Ziel des Ziels halten; das echte Fenster bleibt beim Öffnen der Seite unverändert und frei von „Aktion blockiert“.

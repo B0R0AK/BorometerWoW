@@ -64,10 +64,12 @@ end
 
 M._session = D.session
 
--- A 1 px mark across the lane at `value` of `max` (plain numbers only).
-local function mark(t, value, max)
+-- A 1 px mark across the lane at `value` of `max` (plain numbers only). bar: the widgets of the picture on the
+-- settings page; without it the real bar.
+local function mark(t, value, max, bar)
+    bar = bar or W
     local gap = M.IsLine() and 0 or 2  -- the box is 2 px thick
-    local w, h = cfg().width - gap * 2, W.holder
+    local w, h = (bar.length or cfg().width) - gap * 2, bar.holder
     local at = gap + w * value / max
     t:ClearAllPoints()
     if vertical() then
@@ -91,10 +93,26 @@ function M.ClearExtras()
     W.questMark:Hide()
 end
 
+-- Rested XP, quest XP and their marks behind the fill.
+function M.ShowExtras(W, cur, max, exhaust, done, all)
+    local o = cfg()
+    local restTo = math.min(max, cur + exhaust)
+    W.rested:SetValue(o.restedBar and restTo or 0)
+    W.restMark:SetShown(o.restedBar and exhaust > 0 and max > 0 and restTo < max)
+    local qTo, aTo = math.min(max, cur + done), math.min(max, cur + all)
+    W.quest:SetValue(o.questBar and qTo or 0)
+    W.questAll:SetValue((o.questBar and o.questAll) and aTo or 0)
+    W.questMark:SetShown(o.questBar and done > 0 and max > 0 and qTo < max)
+    if max > 0 then
+        mark(W.restMark, restTo, max, W)
+        mark(W.questMark, qTo, max, W)
+    end
+end
+
 local vals = {}
 local NBSP = "\194\160"
 
-local function partsText(o, cur, max, level, exhaust, quest, fmt)
+local function partsText(W, o, cur, max, level, exhaust, quest, fmt)
     local pct = max > 0 and cur / max * 100 or 0
     local levelText = L("Stufe %d"):format(level)
     local numbers = ("%s / %s"):format(fmt(cur), fmt(max))
@@ -112,6 +130,18 @@ local function partsText(o, cur, max, level, exhaust, quest, fmt)
     W.left:SetText(o.show.level and levelText or "")
     W.mid:SetText(table.concat(centre, "  ·  "))
     W.right:SetText(o.show.percent and percent or "")
+end
+
+-- The texts for these values, by the chosen template.
+function M.ShowTexts(W, v)
+    local o, fmt = cfg(), M.Fmt()
+    local tpl = XT.Template(o)
+    if not tpl then return partsText(W, o, v.cur, v.max, v.level, v.rested, v.quest, fmt) end
+    local text = XT.Expand(tpl, v, fmt)
+    W.line:SetText(text)
+    W.left:SetText("")
+    W.mid:SetText(text)
+    W.right:SetText("")
 end
 
 local function update()
@@ -158,33 +188,13 @@ local function update()
     exhaust = D.Num(exhaust) or 0
     local level = D.Num(UnitLevel("player")) or 0
     local q = D.quest
-    local restTo = math.min(max, cur + exhaust)
-    W.rested:SetValue(o.restedBar and restTo or 0)
-    W.restMark:SetShown(o.restedBar and exhaust > 0 and max > 0 and restTo < max)
-    local qTo, aTo = math.min(max, cur + q.done), math.min(max, cur + q.all)
-    W.quest:SetValue(o.questBar and qTo or 0)
-    W.questAll:SetValue((o.questBar and o.questAll) and aTo or 0)
-    W.questMark:SetShown(o.questBar and q.done > 0 and max > 0 and qTo < max)
-    if max > 0 then
-        mark(W.restMark, restTo, max)
-        mark(W.questMark, qTo, max)
-    end
+    M.ShowExtras(W, cur, max, exhaust, q.done, q.all)
 
-    local fmt = M.Fmt()
-    local tpl = XT.Template(o)
-    if tpl then
-        vals.cur, vals.max, vals.level, vals.rested = cur, max, level, exhaust
-        vals.quest, vals.questAll, vals.session = q.done, q.all, D.session.gained
-        vals.perHour, vals.eta = D.PerHour(now), D.Duration(D.Eta(cur, max, now))
-        vals.after = D.After(cur, max, level, q.done)
-        local text = XT.Expand(tpl, vals, fmt)
-        W.line:SetText(text)
-        W.left:SetText("")
-        W.mid:SetText(text)
-        W.right:SetText("")
-    else
-        partsText(o, cur, max, level, exhaust, q.done, fmt)
-    end
+    vals.cur, vals.max, vals.level, vals.rested = cur, max, level, exhaust
+    vals.quest, vals.questAll, vals.session = q.done, q.all, D.session.gained
+    vals.perHour, vals.eta = D.PerHour(now), D.Duration(D.Eta(cur, max, now))
+    vals.after = D.After(cur, max, level, q.done)
+    M.ShowTexts(W, vals)
     if gain and gain > 0 and M.Gain then M.Gain(gain) end
 end
 M.Update = update

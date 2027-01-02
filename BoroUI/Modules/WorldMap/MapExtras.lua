@@ -104,15 +104,26 @@ local function paintSign(s, hover)
     s.text:SetTextColor(c[1], c[2], c[3], 1)
 end
 
+-- Also for the picture on the settings page, like M.DressSign.
+function M.MakeSign(parent)
+    local s = CreateFrame("Button", nil, parent)
+    s:SetSize(10, SIGN_H)
+    s.plate = Theme:Plate(s, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.82, ring = C.hairStrong,
+        keepRing = true })
+    s.text = Theme:Text(s, nil, C.inkSoft, "labelBold")
+    s.text:SetPoint("CENTER", 0, 0)
+    return s
+end
+function M.DressSign(s, name)
+    s.text:SetText("› " .. (name or ""))
+    paintSign(s, false)
+    s:SetSize((s.text:GetStringWidth() or 40) + 14, SIGN_H)
+end
+
 local function sign(i, parent)
     local s = signs[i]
     if not s then
-        s = CreateFrame("Button", nil, parent)
-        s:SetSize(10, SIGN_H)
-        s.plate = Theme:Plate(s, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.82, ring = C.hairStrong,
-            keepRing = true })
-        s.text = Theme:Text(s, nil, C.inkSoft, "labelBold")
-        s.text:SetPoint("CENTER", 0, 0)
+        s = M.MakeSign(parent)
         s:SetScript("OnEnter", function(self)
             paintSign(self, true)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -212,9 +223,7 @@ local function drawSigns(list, mapID0)
             i = i + 1
             local s = sign(i, o.clip)
             s.mapID, s.name = n.mapID, n.name
-            s.text:SetText("› " .. (n.name or ""))
-            paintSign(s, false)
-            s:SetSize((s.text:GetStringWidth() or 40) + 14, SIGN_H)
+            M.DressSign(s, n.name)
             place(s, o, i, n.x, n.y, w, h, level)
         end
     end
@@ -283,7 +292,7 @@ local function each(method)
         if p[method] then ns.Debug.Guard("MapExtras", p[method]) end
     end
 end
-M.LayerFor, M.ShownMap, M.AnchorAt, M.Place, M.Ink = layer, shownMap, anchorAt, place, ink
+M.LayerFor, M.ShownMap, M.AnchorAt, M.Place, M.Ink, M.Scale = layer, shownMap, anchorAt, place, ink, scale
 
 -- What the last drawing saw (map and canvas size, or nothing).
 local seenMap, seenW, seenH

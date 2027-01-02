@@ -213,6 +213,7 @@ function P.Build()
     behaviour(s)
     ns.FlatHead.Attach(s, f, {
         title = "Weltkarte",
+        preview = ns.WorldMapPreview.Build,
         switch = { label = "Zusätze auf der Weltkarte", reload = true,
             get = function() return ns.Config:IsModuleEnabled("MapExtras") end,
             set = function(v) ns.Config:SetModuleEnabled("MapExtras", v) end, onChange = ns.Settings.RefreshNav,

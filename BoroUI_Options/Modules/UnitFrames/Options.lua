@@ -118,6 +118,7 @@ function Options.Build()
     end
     ns.FlatHead.Attach(s, f, {
         title = "Blizzard-Einheitenfenster",
+        preview = ns.UnitFramesPreview.Build,
         switch = { label = "Blizzards Einheitenfenster mit BoroUI-Skin", reload = true,
             get = function() return ns.Config:IsModuleEnabled("UnitFrames") end,
             set = function(v) ns.Config:SetModuleEnabled("UnitFrames", v) end, onChange = ns.Settings.RefreshNav,

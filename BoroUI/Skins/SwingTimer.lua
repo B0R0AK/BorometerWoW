@@ -37,8 +37,8 @@ local function font(fs)
     Theme:ApplyOutline(fs, ns.CooldownSkin.Face(o.font), o.size, o.edge ~= "all" and o.edge or nil, "", 1)
 end
 
-local function paintBar(b)
-    local f = rawget(_G, b.frame)
+-- f: Blizzard's frame, or the one of the picture on the settings page.
+local function paintBar(f, b)
     if not isWidget(f) then return end
     local sb = f.StatusBar
     if not isWidget(sb) then return end
@@ -90,8 +90,9 @@ local function paintBar(b)
 end
 
 function SW.Paint()
-    for _, b in ipairs(SW.BARS) do paintBar(b) end
+    for _, b in ipairs(SW.BARS) do paintBar(rawget(_G, b.frame), b) end
 end
+SW.Dress = paintBar
 function SW.IsOn() return SW.on == true end
 function SW.Deco(f) return deco[f] end   -- tests
 

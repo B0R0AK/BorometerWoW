@@ -12,12 +12,13 @@ Card.HEAD = 28   -- height of the head band
 Card.PAD = 12    -- inner side padding: flush with the titles and counters (Rows.INSET + Rows.PAD)
 local HEAD, PAD = Card.HEAD, Card.PAD
 
--- Builds the tracker; returns its parts. onToggle: a click on the fold button.
-function Card.Build(o, onToggle)
+-- Builds the tracker; returns its parts. onToggle: a click on the fold button. parent: for the picture on the
+-- settings page, a tracker of its own.
+function Card.Build(o, onToggle, parent)
     local ui = {}
-    local frame = CreateFrame("Frame", "BorometerQuestTracker", UIParent)
+    local frame = CreateFrame("Frame", not parent and "BorometerQuestTracker" or nil, parent or UIParent)
     frame:SetSize(o.width, HEAD)
-    frame:SetClampedToScreen(true)
+    frame:SetClampedToScreen(not parent)
     -- The card behind everything.
     local card = CreateFrame("Frame", nil, frame)
     card:SetAllPoints(frame)

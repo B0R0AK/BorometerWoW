@@ -6,10 +6,9 @@ local M = ns.XPBar
 local Theme, W = ns.Theme, M.w
 local C = Theme.color
 local SLOPE = 2  -- a thin line leans more than a unit frame's bar, else the slant would not show
-local kit, lane  -- the masks (pictures that cut a texture) and the dark ground, made with the first line
 
 -- The real status bars lie `gap` inside the holder.
-local function fit(gap)
+local function fit(W, gap)
     for _, b in ipairs({ W.bar, W.rested, W.quest, W.questAll }) do
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", gap, -gap)
@@ -17,11 +16,12 @@ local function fit(gap)
     end
 end
 
--- After the bar's own layout (M:Apply): dress it as a line, or give everything back.
-function M.StyleLine(face, ink, edge)
+-- After the bar's own layout (M.Dress): dress it as a line, or give everything back.
+-- W.kit: the masks (pictures that cut a texture), W.lane: the dark ground, both made with the first line.
+function M.StyleLine(W, face, ink, edge)
     local on, Slant = M.IsLine(), ns.OwnFramesModule.Slant
-    if not on and not kit then return end
-    local holder = W.holder
+    if not on and not W.kit then return end
+    local holder, kit, lane = W.holder, W.kit, W.lane
     if not kit then
         kit = Slant.Kit(holder)
         kit.slope = SLOPE
@@ -29,12 +29,12 @@ function M.StyleLine(face, ink, edge)
         lane:SetTexture(Theme.bar)
         lane:SetVertexColor(C.pitch[1], C.pitch[2], C.pitch[3], 0.7)
         lane:SetAllPoints()
-        W.lane, W.pct = lane, Theme:Text(W.textLayer, nil, C.lite, "labelBold")
+        W.kit, W.lane, W.pct = kit, lane, Theme:Text(W.textLayer, nil, C.lite, "labelBold")
     end
-    fit(on and 0 or 2)
+    fit(W, on and 0 or 2)
     lane:SetShown(on)
     W.pct:SetShown(on)
-    M.plate:SetShown(not on)
+    W.plate:SetShown(not on)
     -- A few pixels are hard to hit: the mouse area is larger than the line.
     local slack = on and -6 or 0
     holder:SetHitRectInsets(0, 0, slack, slack)
@@ -55,19 +55,22 @@ function M.StyleLine(face, ink, edge)
 end
 
 -- The number at the end, whole per cent. Without values: empty.
-function M.Percent(cur, max)
+function M.Percent(cur, max, w)
+    local W = w or W
     if not W.pct then return end
     W.pct:SetText(cur and max > 0 and ("%d\194\160%%"):format(math.floor(cur / max * 100)) or "")
 end
 
 -- The number above (at the top of the screen: below) the left end, the hovered text beside it.
-function M.PlaceLineText()
-    local below = M.LineSide() == "below"
+-- side: for the picture on the settings page, which has no place on the screen.
+function M.PlaceLineText(w, side)
+    local W = w or W
+    local below = (side or M.LineSide()) == "below"
     W.pct:ClearAllPoints()
     W.pct:SetPoint(below and "TOPLEFT" or "BOTTOMLEFT", W.holder, below and "BOTTOMLEFT" or "TOPLEFT", 0, below and -3 or 3)
     W.line:ClearAllPoints()
     W.line:SetPoint("LEFT", W.pct, "RIGHT", 10, 0)
-    M.lineSide = below and "below" or "above"
+    if not w then M.lineSide = below and "below" or "above" end
 end
 
 function M.ShowLineText(hover)
