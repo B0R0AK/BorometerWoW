@@ -34,7 +34,7 @@ function E.Sync()
     local on = has() and CL.Config()[key()] == true
     -- The place is a quiet field; while the sample casts, or where the cast runs over the health
     -- bar ("Lichtkante"), only the edge of the picked bar is left.
-    local quiet = D.Stage.state ~= "cast" and not (on and CL.Place(key()).side == "veil")
+    local quiet = D.Stage.state ~= "cast" and not (on and not preview.cast.free and CL.Place(key()).side == "veil")
     preview.cast.plate:SetRing(E.picked and C.gold or C.hairStrong, (E.picked or quiet) and 1 or 0)
     preview.cast.plate:SetFill(C.comb, quiet and 0.5 or 0)
     preview.cast.text:SetShown(quiet)
@@ -44,7 +44,7 @@ function E.Sync()
     local replaced = key() == "player" and ns.CastBarModule.Replaced()
     parts.note:SetText(L(replaced and "Gerade ersetzt ein anderes Addon Blizzards Zauberleiste. BoroUIs Leiste für den Spieler ist deshalb aus."
         or not on and "Diese Zauberleiste ist ausgeschaltet."
-        or CL.PlaceChoice(key()) == "free" and "Eigenständig: die Leiste steht frei auf dem Bildschirm und wird im Bearbeitungsmodus an ihren Platz gezogen."
+        or CL.PlaceChoice(key()) == "free" and "Eigenständig: im Bild steht die Leiste unter dem Fenster. Auf dem Bildschirm steht sie frei und wird im Bearbeitungsmodus an ihren Platz gezogen."
         or "Ziehen im Bild setzt die Leiste über oder unter das Fenster."))
     D.Laid(parts.flow.Layout())
 end
@@ -79,6 +79,7 @@ D.builders[#D.builders + 1] = function()
     box:SetScript("OnMouseDown", function(self)
         -- Picked first: picking redraws the preview and would set the box back.
         E.Pick()
+        if self.free then return end  -- its place is on the screen, not at the frame
         self.downY = self:GetTop()
         self:StartMoving()
     end)

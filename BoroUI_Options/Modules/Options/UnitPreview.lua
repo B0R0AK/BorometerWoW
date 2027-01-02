@@ -39,22 +39,17 @@ end
 
 -- Lays the frame out and finds the room it takes (fig.left ... fig.bottom, in its units).
 local function measure(fig, key)
-    local OF, CL, D = ns.OwnFramesModule, ns.CastLayout, ns.OwnFramesModule.Designer
+    local OF, D = ns.OwnFramesModule, ns.OwnFramesModule.Designer
     local g = OF.Geometry(key)
-    fig.g, fig.castAt = g, nil
+    fig.g = g
     D.Stage.Layout(fig.holder)
-    local left, top, right, bottom, cx, cy, cw, ch = D.Bounds(g)
+    local left, top, right, bottom, cx, cy, cw, ch, free = D.Bounds(g)
     local ax, ay, aw, size = D.Stage.BlizzardAuras(key, g)
     fig.aurasAt = ax and { ax, ay, aw, size } or nil
-    if ax then right, bottom = math.max(right, ax + aw), math.min(bottom, ay - size) end
-    if cx and CL.Place(key).side == "veil" then
+    fig.castAt = free and { cx, cy, cw, ch } or nil
+    if cx and not free and ns.CastLayout.Place(key).side == "veil" then
         -- "Lichtkante" runs over the whole health bar: its button takes only the lower third.
         cx, cy, cw, ch = g.barX, g.barY - g.health * 2 / 3, g.barW, g.health / 3
-    elseif not cx and key ~= "tot" and ns.Config:IsModuleEnabled("CastBar") and ns.CastBarModule.IsOn(key) then
-        -- A bar with a place of its own: shown under the frame.
-        cx, cy, cw, ch = 0, bottom - 8, CL.Width(key), (CL.Height(CL.Layout(key)))
-        fig.castAt = { cx, cy, cw, ch }
-        right, bottom = math.max(right, cw), cy - ch
     end
     fig.cast = cx and { cx, cy, cw, ch } or nil
     fig.left, fig.top, fig.right, fig.bottom = left, top, right, bottom

@@ -98,6 +98,7 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 - **Ein Teil angeklickt** (Name, Lebenstext, Kraftbalken, Zauberleiste, Debuffs …): Die Karte zeigt nur die Werte dieses Teils. Ein Klick neben das Fenster im Bild führt zurück. Die Liste über der Karte wählt dasselbe, auch Teile, die gerade aus sind.
 - **Ziehen** verschiebt ein Teil, das **Mausrad** ändert seine Größe, die **Pfeiltasten** schieben es um einen Pixel (mit Umschalt um zehn). „+ Teil“ oder ein Rechtsklick fügt etwas hinzu. Unter dem Bild stehen die genauen Zahlen und das Ausrichten, im Bild „Raster“ und „Einrasten“.
 - **Die Knöpfe links im Bild** zeigen einen Zustand: wenig Leben, Aggro, tot, offline, zaubert. Gespeichert wird dabei nichts.
+- **Alles, was im Spiel am Fenster hängt, steht im Bild:** an Ziel und Fokus auch Blizzards Aurenreihe („Auren zeigen“, „Symbolgröße“). Eine eigenständige Zauberleiste steht im Bild unter dem Fenster; ein Klick wählt sie, ziehen lässt sie sich nur im Bearbeitungsmodus.
 - **Zurück und Vor** sind die zwei Zeichen oben im Einstellungsfenster, auch Strg+Z und Strg+Y. „Vorher zeigen“ im Bild zeigt den Stand beim Öffnen, solange du die Maustaste hältst.
 - „Kopieren von …“ (Copy from) oben holt die Teile oder alles von einem anderen Fenster. „Teile im Bild“ (Parts in the picture) am Ende der Karte setzt alle Teile zurück.
 - **„Für alle“** hat kein Bild zum Anklicken: Dort stehen Farben, Texturen, Färbung nach Debuffs und Bedrohung für alle Fenster, darüber eine kleine Vorschau mit Spieler und Ziel.

@@ -262,8 +262,14 @@ function D.CastPlace(key, g)
     return 0, p.side == "above" and (gap + h) or (-g.h - gap), g.w, h
 end
 
+-- Whether the frame's cast bar stands free on the screen; the pictures show it under the frame.
+function D.CastFree(key)
+    local CB, CL = ns.CastBarModule, ns.CastLayout
+    return CB ~= nil and CL ~= nil and key ~= "tot" and ns.Config:IsModuleEnabled("CastBar") and CB.IsOn(key) and CL.Place(key).mode == "free"
+end
+
 -- The room the frame takes with every shown element: left, top, right, bottom in its units; then
--- the place of its cast bar, nil without one.
+-- the place of its cast bar, nil without one, and whether that bar stands free.
 local function bounds(g)
     local left, top, right, bottom = 0, 0, g.w, -g.h
     for _, el in ipairs(ELEMENTS) do
@@ -279,7 +285,16 @@ local function bounds(g)
     -- The cast bar is shown too, so auras can be placed clear of it.
     local cx, cy, cw, ch = D.CastPlace(current, g)
     if cx then top, bottom = math.max(top, cy), math.min(bottom, cy - ch) end
-    return left, top, right, bottom, cx, cy, cw, ch
+    -- Blizzard's own aura row under target and focus.
+    local ax, ay, aw, size = D.Stage.BlizzardAuras(current, g)
+    if ax then right, bottom = math.max(right, ax + aw), math.min(bottom, ay - size) end
+    local free = D.CastFree(current)
+    if free then
+        local CL = ns.CastLayout
+        cx, cy, cw, ch = 0, bottom - 8, CL.Width(current), (CL.Height(CL.Layout(current)))
+        right, bottom = math.max(right, cw), cy - ch
+    end
+    return left, top, right, bottom, cx, cy, cw, ch, free
 end
 D.Bounds = bounds
 
@@ -297,7 +312,9 @@ local function drawPreview()
     local g = OF.Geometry(current, settings())
     ns.Debug.Guard("Designer", D.Stage.Layout, preview)
     -- Fit the frame and every shown element into the stage.
-    local left, top, right, bottom, cx, cy, cw, ch = bounds(g)
+    local left, top, right, bottom, cx, cy, cw, ch, free = bounds(g)
+    D.Stage.castAt = free and { cx, cy, cw, ch } or nil
+    preview.cast.free = free
     local bw, bh = right - left, top - bottom
     -- 44: the tool bar stands above the highest part.
     local roomX, roomY, above = canvas:GetWidth() - STATES_W - 20, canvas:GetHeight() - HINT_H, D.StageTop() + 44

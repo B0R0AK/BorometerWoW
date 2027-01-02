@@ -5327,7 +5327,7 @@ test("designer: the cast bar hanging at the frame is shown at its place", functi
     place.mode = "free"
     win:Hide()
     D.Open("target")
-    assert(not D.CastPlace("target", g) and not preview.cast.shown, "a free bar stands elsewhere: not shown")
+    assert(not D.CastPlace("target", g) and preview.cast.shown, "a free bar hangs at no frame; the picture shows it all the same")
     place.mode = "attached"
     cast.target = false
     win:Hide()
@@ -5351,10 +5351,10 @@ test("designer: the cast bar hanging at the frame is shown at its place", functi
     assert(place.mode == "attached" and place.side == "above" and place.gap == 7, "dropped above")
     E.Drop(-g.h - 9, h, g.h)
     assert(place.side == "below" and place.gap == 9, "dropped below")
-    -- Standalone or off: the bar leaves the preview, the card says why and leads to its page.
+    -- Standalone: under the frame in the picture. Off: it leaves the picture. The card says why and leads to its page.
     place.mode = "free"
     D.redraw()
-    assert(not preview.cast.shown and E.note.text:find("Standalone", 1, true), "standalone: " .. E.note.text)
+    assert(preview.cast.shown and E.note.text:find("Standalone", 1, true), "standalone: " .. E.note.text)
     place.mode = "attached"
     cast.target = false
     D.redraw()
@@ -5373,6 +5373,72 @@ test("designer: the cast bar hanging at the frame is shown at its place", functi
     ns.Config:SetModuleEnabled("CastBar", wasMod)
     D.Open("player")
     win:Hide()
+end)
+
+test("designer: a free cast bar and Blizzard's aura row stand in the picture of the target and focus", function()
+    local OF, CL = ns.OwnFramesModule, ns.CastLayout
+    local D, o = OF.Designer, ns.Config:Get("ownframes")
+    local keep, wasMod = ns.Copy(o), ns.Config:IsModuleEnabled("CastBar")
+    ns.Config:SetModuleEnabled("CastBar", true)
+    for _, key in ipairs({ "target", "focus" }) do
+        o.auras[key], o.auras.size = true, 20
+        o.frames[key].elements = nil
+        o.cast[key] = true
+        local place = CL.Place(key)
+        place.mode, place.width, place.gap = "free", 180, 3
+        D.Open(key)
+        local win, _, _, preview = D._state()
+        local function icons()
+            local n, first = 0, nil
+            for _, t in ipairs(D.Stage.Frame().tiles) do if t.shown then n, first = n + 1, first or t end end
+            return n, first
+        end
+        local n, first = icons()
+        assert(n == 6 and first.w == 20, key .. ": the row of icons: " .. n)
+        -- The bar stands under the icons, in its own width.
+        local s, g = D.Scale(), OF.Geometry(key)
+        local _, y, _, size = D.Stage.BlizzardAuras(key, g)
+        local p = preview.cast.points[1]
+        assert(math.abs(preview.cast.w - 180 * s) < 0.1 and p[5] < (y - size) * s, key .. ": the bar under them")
+        D.Stage.Set("cast")
+        assert(D.Stage.state == "cast" and D.Stage.Frame().sampleCast.shown, key .. ": it casts")
+        D.Stage.Set("full")
+        -- A click picks it; it cannot be dragged to the frame by accident.
+        local moved
+        preview.cast.StartMoving = function() moved = true end
+        preview.cast.scripts.OnMouseDown(preview.cast)
+        preview.cast.scripts.OnMouseUp(preview.cast)
+        preview.cast.StartMoving = nil
+        assert(D.Part() == "cast" and not moved and CL.Place(key).mode == "free", key .. ": picked, not moved")
+        D.PickPart("frame")
+        -- The rows of the page change the picture.
+        local f = ns.Settings.Page("ownframes")
+        local function row(german)
+            for _, c in ipairs(f.cells) do
+                if c.name == ns.L(german) and (not c.only or c.only[key]) and c.src then return c end
+            end
+            error("no row " .. german)
+        end
+        local switch = row("Auren zeigen")
+        local check = switch.control
+        check.scripts.OnClick(check)
+        S.runTimers()
+        assert(not o.auras[key] and icons() == 0, key .. ": switched off, gone")
+        check.scripts.OnClick(check)
+        S.runTimers()
+        assert(icons() == 6, key .. ": and back")
+        o.auras.size = 30
+        OF:ApplyChanged()
+        S.runTimers()
+        assert(select(2, icons()).w == 30, key .. ": its size")
+        win:Hide()
+    end
+    for k in pairs(o) do o[k] = nil end
+    for k, v in pairs(keep) do o[k] = v end
+    ns.Config:SetModuleEnabled("CastBar", wasMod)
+    OF:ApplyChanged()
+    D.Open("player")
+    D._state():Hide()
 end)
 
 -- Review of the designer (13.12.2026): gap between the icons and a side for every frame.
@@ -36456,7 +36522,8 @@ test("workbench: aura blocks, added bars and free texts stand on the stage as in
         D.Remove("debuffs")
         n = 0
         for _, t in ipairs(f.tiles) do if t.shown then n = n + 1 end end
-        assert(n == 0, "removed: no icons")
+        -- Without a block of its own Blizzard's row of six is back, as in the game.
+        assert(n == (ns.Config:Get("ownframes").auras.target and 6 or 0), "removed: its icons are gone: " .. n)
     end)
 end)
 

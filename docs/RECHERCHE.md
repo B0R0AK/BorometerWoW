@@ -1530,6 +1530,7 @@ Nichts davon im Spiel geprüft.
 2. Ein neues Profil zeigt an keinem Teil „geändert“. Besonders ansehen: Auren an Gruppe, Raid und Bossen, Kraftbalken, Symbole.
 3. Schrift oder Kontur eines Texts am Einheitenfenster ändern, danach das Design wechseln: Der Text folgt mit Platz und Größe dem neuen Design (vorher blieb er stehen).
 4. Abschnitt „Teile im Bild“: Liste passt in die schmale Karte neben dem Bild, Klick auf einen Namen wählt das Teil.
+5. Bild von Ziel und Fokus: Blizzards Aurenreihe steht darin so groß und an derselben Stelle wie am echten Fenster (Reihen und Abstände sind Beispiele: sechs Symbole). Mit freier Zauberleiste: sie steht unter den Symbolen, „Zaubert“ füllt sie, das Fenster wird nicht zu klein gezeichnet.
 
 ## Eigenes Beutefenster (`Modules/Loot/Loot.lua`, 24.12.2026): belegt und im Spiel prüfen
 Belegt am Forever-Quelltext (`Blizzard_UIPanels_Game/Mainline/LootFrame.lua`, in Retail derselbe Aufbau):

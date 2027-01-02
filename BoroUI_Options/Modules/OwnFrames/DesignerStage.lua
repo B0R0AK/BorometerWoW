@@ -50,8 +50,8 @@ local spots, spotsOf = {}, nil
 function S.Spot(key) return spotsOf == D.Current() and spots[key] or nil end
 
 -- The settings page (UnitPreview.lua) draws with the same functions, on its own frames. set:
--- frames, spots, name, state, castAt (the place of a cast bar that stands free). Afterwards the
--- designer has its own window, frames and state back.
+-- frames, spots, name, state, castAt (where the picture shows a cast bar that stands free; the stage's
+-- own: S.castAt). Afterwards the designer has its own window, frames and state back.
 local loan
 function S.Borrow(key, set, fn, ...)
     local f0, p0, of0, state0 = frames, spots, spotsOf, S.state
@@ -72,7 +72,7 @@ function S.Knows(state)
         local f = frames[key]
         return cfg().threat ~= false and ((f and f.threatSelf) or cfg().threatEnemy == true)
     elseif state == "cast" then
-        return D.CastPlace(key, OF.Geometry(key)) ~= nil
+        return D.CastFree(key) or D.CastPlace(key, OF.Geometry(key)) ~= nil
     elseif state == "offline" then
         return S.CanBeOffline(key)
     end
@@ -328,7 +328,9 @@ end
 local function paintCast(f, g)
     local key = CL.Norm(f.key)
     local x, y, w, h = D.CastPlace(f.key, g)
-    if loan and loan.castAt then x, y, w, h = unpack(loan.castAt) end
+    local at = S.castAt
+    if loan then at = loan.castAt end
+    if at then x, y, w, h = unpack(at) end
     local on = x ~= nil and (S.state == "cast" or loan ~= nil)
     if f.sampleCast then f.sampleCast:SetShown(on) end
     -- "Plakat" in the frame: the spell stands where the name stands.
@@ -413,7 +415,7 @@ function S.Draw(g, scale)
     for _, b in ipairs(OF.BAR_ELEMENTS) do ns.Debug.Guard("Designer", paintBar, f, b.key) end
     local n = 0
     for _, key in ipairs({ "debuffs", "buffs", "private" }) do n = paintAuras(f, key, n) end
-    if loan then n = paintBlizzardAuras(f, g, n) end
+    n = paintBlizzardAuras(f, g, n)
     for i = n + 1, #f.tiles do f.tiles[i]:Hide() end
     ns.Debug.Guard("Designer", paintCast, f, g)
 end
