@@ -419,12 +419,8 @@ function DMS.ApplyLean(keys)
     o.lookVersion = LOOK_VERSION
 end
 
-local registered = false
-
-function M:OnEnable()
-    if registered then return end
-    registered = true
-    -- Profiles from before this look take it once.
+-- At a login. Profiles from before this look take it once.
+function DMS.Migrate()
     local o = DMS.Config()
     if not o.lookVersion then
         DMS.ApplyLean()
@@ -436,6 +432,14 @@ function M:OnEnable()
         end
         o.lookVersion = LOOK_VERSION
     end
+end
+
+local registered = false
+
+function M:OnEnable()
+    if registered then return end
+    registered = true
+    DMS.Migrate()
     -- Runs once Blizzard_DamageMeter is loaded.
     Skin:Register("DamageMeter", BLIZZARD_ADDON, apply)
 end

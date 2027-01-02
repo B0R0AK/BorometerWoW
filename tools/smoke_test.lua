@@ -40805,6 +40805,61 @@ test("parts: a base profile is compared with the sizes it was made with, also on
     if not ok then error(err, 0) end
 end)
 
+test("parts: what BoroUI's own changes at a login lay over a profile is no change of the player", function()
+    local W, Cfg, DMS = ns.Welcome, ns.Config, ns.DamageMeterSkin
+    local function login()
+        DMS.Migrate()
+        ns.Nameplates.Migrate()
+        ns.QuestTrackerModule.Migrate()
+        ns.MinimapLook.Migrate(Cfg:Get("minimap"))
+    end
+    -- A new profile takes the meter's look "Schmal" at its first login.
+    local saved = Cfg:ProfileName()
+    assert(Cfg:NewProfile("Frisch"), "a new profile")
+    Cfg._init()
+    local ok, err = pcall(function()
+        ns.OwnFramesModule:ApplyChanged()
+        noPart("before the login")
+        login()
+        assert(Cfg:Get("meter").spellRow.name.x == DMS.LEAN.spellRow.name.x, "the look came")
+        noPart("a new profile after its login")
+    end)
+    BorometerSettings:Hide()
+    Cfg:UseProfile(saved)
+    BorometerDB.profiles.Frisch = nil
+    Cfg._init()
+    if not ok then error(err, 0) end
+    for role in pairs(W.PRESETS) do
+        inBase(role, function()
+            login()
+            noPart("made now")
+        end)
+        inBase(role, function(name)
+            -- A profile made before: it began with look version 2, a login laid the later parts over it.
+            local m = Cfg:Get("meter")
+            BorometerDB.profiles[name].base = nil
+            m.lookVersion = 2
+            login()
+            W.Recognize()
+            noPart("made before")
+            local before = ns.Copy(m)
+            if not W.PRESETS[role].design then return end
+            assert(m.spellRow.line == nil and Cfg:Get("base").look == 2, "the older look lies over it")
+            -- A change goes back to what the player had.
+            m.spellRow.bar.gap = m.spellRow.bar.gap + 2
+            assert(#changedOn("meter") == 1, "one change")
+            V.Put(open("meter", "1").parts.Changed("1"))
+            assert(Row.Same(m, before), "the look of before, nothing else")
+            -- The design picked anew brings its own breakdown: also no change.
+            DMS.RowDesigner.Preset("own")
+            noPart("own rows")
+            DMS.RowDesigner.Preset("blade")
+            assert(m.spellRow.line, "the design's breakdown")
+            noPart("the design picked anew")
+        end)
+    end
+end)
+
 test("sidebar: a line sums up the pages of its family, a tab has its own number", function()
     keeping(function()
         open("ownframes", "player")

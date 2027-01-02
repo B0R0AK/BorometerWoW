@@ -342,7 +342,9 @@ local function screen()
 end
 
 -- What a profile began as: profile.base = { role, w, h }, role false for a new one; w, h: the screen it was made
--- for. It goes along when the profile is renamed, copied, exported and imported.
+-- for. look: the meter's look it was made with, when a login has laid later parts over that (DMS.Migrate);
+-- rows: the player picked the meter's design "Plakat" anew (RowDesigner.Lay).
+-- It goes along when the profile is renamed, copied, exported and imported.
 function W.MarkNew(name) BorometerDB.profiles[name].base = { role = false } end
 -- Profiles from before this mark: told by their name, once, and taken as made for the screen of today.
 function W.Recognize()
@@ -351,6 +353,10 @@ function W.Recognize()
             p.base = { role = false }
             for role in pairs(W.PRESETS) do if W.IsProfile(role, name) then p.base.role = role end end
             if p.base.role then p.base.w, p.base.h = screen() end
+            -- "BoroLite" and "BoroStyle" were made with version 2 then; `line`: the breakdown is the design's own.
+            local m = type(p.meter) == "table" and p.meter or {}
+            local design = p.base.role and W.PRESETS[p.base.role].design
+            if design and not (type(m.spellRow) == "table" and m.spellRow.line) then p.base.look = 2 end
         end
     end
 end
@@ -367,8 +373,11 @@ end
 -- The settings this profile began with, without BoroUI's defaults; empty for a new profile.
 function W.StartSettings()
     local role, base = W.ProfileRole(), ns.Config:Get("base")
+    if not role then return {} end
     local w, h = screen()
-    return role and W.Settings(role, tonumber(base.w) or w, tonumber(base.h) or h) or {}
+    local data = W.Settings(role, tonumber(base.w) or w, tonumber(base.h) or h)
+    data.meter.lookVersion = tonumber(base.look) or data.meter.lookVersion
+    return data
 end
 
 -- Everything in this profile back to a new one, with a reload.

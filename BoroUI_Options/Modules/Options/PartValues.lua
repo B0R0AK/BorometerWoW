@@ -17,7 +17,9 @@ local function startNow()
     local Config, OF, DMS, W = ns.Config, ns.OwnFramesModule, ns.DamageMeterSkin, ns.Welcome
     local design, rows = OF.DesignName(), DMS.IsPoster() and DMS.PosterForm() or "own"
     local base = Config:Get("base")
-    local now, same = { Config:Get("movers"), design, rows, W.ProfileRole() or false, base.w, base.h }, start ~= nil
+    -- What BoroUI lays over a profile at a login is no change either, once that login was.
+    local now, same = { Config:Get("movers"), design, rows, W.ProfileRole() or false,
+        Config:Get("meter").lookVersion == DMS.LOOK_VERSION, base.look or false, base.rows or false, base.w, base.h }, start ~= nil
     for i, v in ipairs(now) do same = same and madeFor[i] == v end
     if same then return start end
     local data = W.StartSettings()
@@ -28,7 +30,9 @@ local function startNow()
         return s
     end }), now
     V.InStart(function()
+        if now[5] then DMS.Migrate() end
         OF.PickDesign(design)
+        if now[7] then DMS.RowDesigner.Lay("own") end  -- picked by the player, not by the base profile
         DMS.RowDesigner.Lay(rows)
     end)
     return start
