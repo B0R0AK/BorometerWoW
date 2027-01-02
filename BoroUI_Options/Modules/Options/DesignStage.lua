@@ -94,12 +94,14 @@ function K.Stage(f, D, o)
             end
             o.left()
         end)
+        -- Hidden and back with the whole interface (Alt+Z, a cutscene): the card of the part left is gone.
+        win:SetScript("OnShow", function() D.Refresh() end)
         o.build(B)
     end
 
     -- One step of the settings window's undo. merge: steps with the same word are one, until another pick.
     function B.Edit(fn, merge)
-        UI.Edit(card or f, fn, merge and ("%s:%d"):format(merge, picks) or {})
+        UI.Edit(card or f, fn, merge and ("%s:%s:%d"):format(f.key or "", merge, picks) or {})
     end
     function B.Picks() picks = picks + 1 end
     function B.IsOpen() return win ~= nil and win:IsVisible() end

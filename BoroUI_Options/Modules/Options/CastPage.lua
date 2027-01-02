@@ -49,7 +49,8 @@ function P.BuildCast()
             P.castArea = k
             if k ~= "general" and k ~= bar then
                 bar = k
-                D.SetLeaf(k)
+                -- The count of changed values walks through all bars silently: the stage stays as it is.
+                if not f.quiet then D.SetLeaf(k) end
             end
         end,
         preview = function(head) return ns.CastPreview.Build(head, f) end,

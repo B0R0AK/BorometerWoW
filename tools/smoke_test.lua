@@ -36874,6 +36874,19 @@ local function bench(key, fn)
     assert(ok, err)
 end
 
+test("cast workbench: the silent count of changed values leaves the picked part and the state alone", function()
+    bench("player", function(_, _, B)
+        D.Pick("name")
+        click(named(B.states, "state", "channel"))
+        CL.Layout("player").name.size = 15
+        D.Change()
+        S.runTimers()  -- the count walks through every bar 0.2 s later
+        assert(D.Picked() == "name", "still picked: " .. tostring(D.Picked()))
+        assert(D.Stage.state == "channel", "state kept: " .. tostring(D.Stage.state))
+        assert(St.Page("castbars").area == "player", "back on the player's bar")
+    end)
+end)
+
 test("cast workbench: the stage shows a real cast bar in the chosen look, without a unit", function()
     bench("player", function(c, boxes, B)
         local l = CL.Layout("player")
