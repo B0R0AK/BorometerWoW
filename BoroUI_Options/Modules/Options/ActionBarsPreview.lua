@@ -121,6 +121,8 @@ function PV.Build(head, page, key)
             local fs = v.buttons[1][text]
             ns.HeadPreview.Over(v.parts[name], fs:GetAlpha() > 0 and fs or nil)
         end
+        local number = v.buttons[6] and v.buttons[6]:IsShown() and v.buttons[6].Wait
+        ns.HeadPreview.Over(v.parts.number, number and (number:GetText() or "") ~= "" and number:GetAlpha() > 0 and number or nil)
         return cols * (size + gap) - gap, rows * (size + gap) - gap, nil,
             own and not o.enabled and "Diese Leiste steht an Blizzards Platz." or nil,
             scene == "proc" and ns.Config:Get("actionbars").procGlow ~= "ember" and "Bei Procs leuchtet Blizzards eigener Effekt; er fehlt in diesem Bild." or nil
@@ -135,6 +137,7 @@ function PV.Build(head, page, key)
     v.Part("far", "Reichweite und Procs", "Außer Reichweite", { "Rot, wenn das Ziel außer Reichweite ist" })
     v.Part("proc", "Reichweite und Procs", "Glühen bei Procs", { "Glühen bei Procs", "Goldener Rand, wenn eine Fähigkeit nutzbar wird" })
     v.Part("wait", "Abklingzeit")
+    v.Part("number", "Texte", "Abklingzeit-Zahlen", { "Abklingzeit-Zahlen" })
     v.Part("hotkey", "Texte", "Tastenbelegung", { "Tastenbelegung" })
     v.Part("count", "Texte", "Anzahl", { "Anzahl", "Anzahl und Ladungen" })
     v.Part("name", "Texte", "Makroname", { "Makroname", "Makronamen" })

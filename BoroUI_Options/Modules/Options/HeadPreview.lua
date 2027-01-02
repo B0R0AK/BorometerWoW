@@ -63,20 +63,27 @@ local function lightRows(page, link, on)
     end
 end
 
--- Scrolls to the section of a part and there to its first row that shows.
+-- Scrolls to the section of a part and there to its first row that shows. Is none of its rows in sight
+-- (only under "Alles", or another pick), they are brought up like a hit of the search.
 local function go(page, link)
     local sec = sectionOf(page, link.section)
     if not sec then return end
-    -- The section belongs to another pick ("Für alle"): that one first.
-    if not sec.exists and sec.cells[1] then page.RevealObj(sec.cells[1]) end
-    page.ShowSection(sec)
-    for _, cell in ipairs(sec.cells) do
-        if cell.wants and names(link, cell) then
-            local top, at = ns.Settings.Body():GetTop(), cell:GetTop()
-            if top and at then ns.Settings.ScrollTo(top - at - 40, cell) end
-            return
+    local function first(shown)
+        for _, cell in ipairs(sec.cells) do
+            if names(link, cell) and (not shown or cell.wants) and not cell.strip then return cell end
         end
     end
+    local row = first(true)
+    if not row then
+        local hidden = first()
+        if hidden then page.RevealObj(hidden)
+        -- The section belongs to another pick ("Für alle"): that one first.
+        elseif not sec.exists and sec.cells[1] then page.RevealObj(sec.cells[1]) end
+        row = first(true)
+    end
+    page.ShowSection(sec)
+    local top, at = ns.Settings.Body():GetTop(), row and row:GetTop()
+    if top and at then ns.Settings.ScrollTo(top - at - 40, row) end
 end
 
 -- Links the button b (with a clear plate) of the preview v to a section and to the rows or subheads named.
@@ -92,6 +99,7 @@ function P.Link(v, page, b, section, title, rows)
         lightRows(page, self.link, true)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(L(title or section))
+        if title then Theme:TipLine(GameTooltip, L(section), true) end
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function(self)

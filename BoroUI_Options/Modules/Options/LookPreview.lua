@@ -160,3 +160,23 @@ function LP.Build(parent, width, height)
     end
     return pv
 end
+
+-- Makes the parts of the sample lead to their rows. box: the preview in the head of `page`.
+function LP.Link(box, pv, page)
+    local HP, base = ns.HeadPreview, pv.variants.round
+    pv.parts = {}
+    local function part(key, over, section, title, rows)
+        local b = CreateFrame("Button", nil, pv)
+        b:SetFrameLevel(pv:GetFrameLevel() + (key == "card" and 7 or 8))
+        b.plate = Theme:Plate(b, { radius = R.control, fill = C.pitch, alpha = 0, ring = C.ctlEdge, keepRing = true, inset = -2 })
+        HP.Link(box, page, b, section, title, rows)
+        HP.Over(b, over)
+        pv.parts[key] = b
+    end
+    part("card", pv, "Flächen und Ecken", nil, { "Ecken", "Rand um Flächen", "Deckkraft" })
+    part("title", pv.title, "Schriften", "Überschriften und Zahlen", { "Überschriften und Zahlen" })
+    part("number", pv.number, "Schriften", "Überschriften und Zahlen", { "Überschriften und Zahlen" })
+    part("text", pv.text, "Schriften", "Text", { "Text" })
+    part("button", base.btn, "Farben", "Akzentfarbe", { "Akzentfarbe" })
+    part("chips", base.well, "Thema", nil, { "Farbthema", "Stil der Fenster" })
+end

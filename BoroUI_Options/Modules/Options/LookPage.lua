@@ -43,12 +43,13 @@ function P.TestData()
 end
 
 -- The sample, and beside it whether something waits for a reload.
-local function sample(head)
+local function sample(head, page)
     local Theme = ns.Theme
     local C = Theme.color
     local box = CreateFrame("Frame", nil, head)
     local pv = ns.LookPreview.Build(box, PREVIEW_W, PREVIEW_H)
     pv:SetPoint("TOPLEFT", 0, 0)
+    ns.LookPreview.Link(box, pv, page)
     local function text(ink, y)
         local fs = Theme:Text(box, nil, ink, "hint")
         fs:SetPoint("TOPLEFT", pv, "TOPRIGHT", 20, y)

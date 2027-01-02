@@ -38564,6 +38564,47 @@ test("page previews: every pick draws without an error and leaves the profile as
     end)
 end)
 
+test("page previews: a click brings up a row that is hidden under 'Einfach' or 'Geändert', the tooltip names the section", function()
+    fresh(function()
+        local W = ns.SettingsWindow
+        local lines
+        local setText, tipLine = GameTooltip.SetText, ns.Theme.TipLine
+        GameTooltip.SetText = function(_, text) lines = { text } end
+        ns.Theme.TipLine = function(_, _, text) lines[#lines + 1] = text end
+        local ok, err = pcall(function()
+            for _, key in ipairs({ "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "look" }) do
+                for _, view in ipairs({ "simple", "changed" }) do
+                    local f = open(key)
+                    if f.bench then f.SetArea(f.areas[2].key) end
+                    S.runTimers()
+                    for _, b in ipairs(f.head.preview.links) do
+                        W.SetAll(false)
+                        W.SetOnly(view == "changed")
+                        fire(b, "OnEnter")
+                        local all = table.concat(lines, "|")
+                        assert(all:find(ns.L(b.link.section), 1, true), key .. ": the tooltip: " .. all)
+                        fire(b, "OnLeave")
+                        fire(b, "OnClick")
+                        local sec, named, seen = sectionOf(f, b.link.section), next(b.link.rows) ~= nil, false
+                        for _, c in ipairs(sec.cells) do if c.shown and c.name and b.link.rows[c.name] then seen = true end end
+                        assert(f.marked == sec and sec.visible, key .. ": " .. b.link.section .. " shows")
+                        assert(seen or not named, key .. ": a row of its own shows in " .. b.link.section)
+                    end
+                end
+            end
+        end)
+        GameTooltip.SetText, ns.Theme.TipLine = setText, tipLine
+        W.SetOnly(false)
+        W.SetAll(false)
+        assert(ok, err)
+        -- The parts the pictures gained.
+        local v = open("minimap").head.preview
+        assert(v.parts.rim.link.section == "Hintergrund und Rand", "the rim")
+        open("actionbars")
+        assert(open("actionbars").head.preview.parts.number.link.section == "Texte", "the cooldown number")
+    end)
+end)
+
 test("page previews: every scene draws and stores nothing; it is kept per page for the session", function()
     fresh(function()
         local SCENES = { ownframes = 5, castbars = 0, actionbars = 5, auras = 4, tooltips = 4, meter = 2, hud = 0, minimap = 0 }
