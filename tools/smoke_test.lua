@@ -3434,8 +3434,9 @@ end)
 
 test("cast designer: opens, drag, arrow keys, undo and redo, reset, per bar or shared layout", function()
     local CL, D = ns.CastLayout, ns.CastDesigner
-    local o = CL.Config()
+    local o, U = CL.Config(), ns.MenuUndo
     D.Open("target")
+    U.Clear()
     local win, boxes, sample = D._state()
     assert(win.shown and D.Leaf() == "target", "designer open on the target's bar")
     for _, e in ipairs(D.ELEMENTS) do assert(boxes[e.key], "box " .. e.key) end
@@ -3448,12 +3449,12 @@ test("cast designer: opens, drag, arrow keys, undo and redo, reset, per bar or s
     win:GetScript("OnKeyDown")(win, "UP")
     S.shift = false
     assert(lay.name.y == 10, "Shift: 10 px")
-    D.Undo()
+    U.Undo()
     assert(CL.Layout("player").name.y == 0, "undo")
-    D.Undo()
+    U.Undo()
     assert(CL.Layout("player").name.x == 4, "undo again")
-    D.Redo()
-    assert(CL.Layout("player").name.x == 3, "redo")
+    U.Redo()
+    assert(CL.Layout("player").name.x == 3 and BorometerCast_player.name.points[1][4] == 3, "redo, on the real bar too")
     -- Dragged name: nearest anchor of the bar and the offset from it.
     local function at(r, l, rt, t, b)
         r.GetLeft = function() return l end
@@ -3486,7 +3487,13 @@ test("cast designer: opens, drag, arrow keys, undo and redo, reset, per bar or s
     assert(lay.time.point == "CENTER" and lay.time.x == 0, "time centred")
     D.ToggleShown("time")
     assert(lay.time.show == false and BorometerCast_player.time.shown == false, "time off on the real bar")
-    assert(D.Snap(2) == 0 and D.Snap(7) == 8, "snap to the anchor and the grid")
+    D.Pick("shield")
+    at(sample.icon, 0, 14, 14, 0)
+    at(boxes.shield, 0, 14, 14, 0)
+    at(boxes.shield, 7, 21, 16, 2)
+    lay.shield.on = "icon"
+    D.Drop("shield")
+    assert(lay.shield.x % 2 == 0 and lay.shield.y == 0, "snap to the anchor and the grid: " .. lay.shield.x .. ", " .. lay.shield.y)
     -- Per bar: the target gets its own copy.
     o.shared = false
     D.SetLeaf("target")
@@ -3502,11 +3509,12 @@ test("cast designer: opens, drag, arrow keys, undo and redo, reset, per bar or s
     D.Reset()
     o.layouts = {}
     D.Pick(nil)
-    for _, k in ipairs({ "player", "target", "focus", "pet", "boss" }) do D.SetProbe(CL.STATES[1][1]) D.SetLeaf(k) end
-    for _, st in ipairs(CL.STATES) do D.SetProbe(st[1]) end
+    for _, k in ipairs({ "player", "target", "focus", "pet", "boss" }) do D.Stage.Set("locked") D.SetLeaf(k) end
+    for _, st in ipairs(CL.STATES) do D.Stage.Set(st[1]) end
     for _, e in ipairs(D.ELEMENTS) do D.Pick(e.key) end
-    D.SetProbe("cast")
-    win:Hide()
+    ns.Settings.Page("castbars").SetArea("player")
+    D.bench.Hide()
+    BorometerSettings:Hide()
     ns.CastBarModule:Apply()
 end)
 
@@ -4270,7 +4278,7 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     -- Cast bars: a page of their own, one card for what all share and one per window.
     St:Open("ownframes", "cast")
     local cb = St.Page("castbars")
-    assert(cb and cb:IsShown() and cb.head.buttons.designer and cb.switch and ns.FamilyTabs.tabs.castbars.active, "the cast bars' page, with a tab and a switch in its head")
+    assert(cb and cb:IsShown() and not cb.head.buttons.designer and cb.switch and ns.FamilyTabs.tabs.castbars.active, "the cast bars' page, with a tab and a switch in its head")
     assert(#cb.head.chips.chips == 6 and cb.area == "player", "a pick per bar and one for all")
     for _, a in ipairs({ "player", "target", "focus", "pet", "boss" }) do
         cb.SetArea(a)
@@ -4294,7 +4302,7 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     assert(castPart(), "the target has one: its rows stand with the part")
     OF.Designer.PickPart("cast")
     local E = OF.Designer.Cast
-    assert(E.show.shown and E.place.shown and E.gap.shown and E.height.shown, "switch, place, gap and height")
+    assert(E.panel.shown and E.look.shown and E.show == nil and E.place == nil, "no second place for its values, only the way there")
     OF.Designer.Unpick()
     f.SetArea("general")
     BorometerSettings:Hide()
@@ -5331,22 +5339,24 @@ test("designer: the cast bar hanging at the frame is shown at its place", functi
     assert(listed() == "Zauberleiste" and not E.panel.shown and D._inspector.shown, "in the list; nothing picked yet")
     D.PickPart("cast")
     assert(E.picked and E.panel.shown and not D._inspector.shown and D._card.shown and D.Part() == "cast", "picked: its fields take the place")
-    assert(E.gap.shown and not E.width.shown and not E.move.shown, "at the frame: the gap, no width")
+    assert(E.note.text == ns.L("Ziehen im Bild setzt die Leiste über oder unter das Fenster."), "at the frame: can be dragged")
     -- Dropped above the frame, 7 away; then below.
     E.Drop(7 + h, h, g.h)
     assert(place.mode == "attached" and place.side == "above" and place.gap == 7, "dropped above")
     E.Drop(-g.h - 9, h, g.h)
     assert(place.side == "below" and place.gap == 9, "dropped below")
-    -- Standalone: the bar leaves the preview, the fields offer width and the move mode.
-    local function choose(v)
-        for _, b in ipairs(E.place.items) do if b.value == v then b:GetScript("OnClick")(b) end end
-    end
-    choose("free")
-    assert(place.mode == "free" and not preview.cast.shown and E.width.shown and E.move.shown and not E.gap.shown, "standalone")
-    choose("below")
-    -- Its switch turns the bar off; a picked element of the frame brings its fields back.
-    E.show:GetScript("OnClick")(E.show)
-    assert(cast.target == false and listed():find("off", 1, true) and not preview.cast.shown and not E.gap.shown, "off by its switch")
+    -- Standalone or off: the bar leaves the preview, the card says why and leads to its page.
+    place.mode = "free"
+    D.redraw()
+    assert(not preview.cast.shown and E.note.text:find("Standalone", 1, true), "standalone: " .. E.note.text)
+    place.mode = "attached"
+    cast.target = false
+    D.redraw()
+    assert(listed():find("off", 1, true) and not preview.cast.shown and E.note.text == ns.L("Diese Zauberleiste ist ausgeschaltet."), "off")
+    E.look:GetScript("OnClick")(E.look)
+    assert(ns.Settings.Page("castbars").shown and ns.Settings.Page("castbars").area == "target" and ns.Settings.stage == ns.CastDesigner.bench, "the page of the bar, with its picture")
+    ns.CastDesigner.bench.Hide()
+    D.Open("target")
     D.Pick("name")
     assert(not E.picked and not E.panel.shown and D._inspector.shown, "another element: the usual fields")
     D.Pick(nil)
@@ -13450,9 +13460,8 @@ test("design kit: undo with merged steps and a limit, batched apply, snap, align
     assert(btn.label.tc[1] == Cc.neg[1] and btn.plate.ring[1].vcolor[1] == Cc.danger[1], "danger look")
     ask.Disarm()
     assert(btn.label.tc[1] == Cc.text[1] and btn.plate.ring[1].vcolor[1] == Cc.ctlEdge[1], "normal look back")
-    -- The designers with a window of their own use the kit's history; the unit frames' stage uses the settings' undo.
-    local CD, RD = ns.CastDesigner, ns.DamageMeterSkin.RowDesigner
-    assert(CD.Undo and RD.Undo and not ns.OwnFramesModule.Designer.Undo, "designers built on the kit")
+    -- The designer with a window of its own uses the kit's history; the stages use the settings' undo.
+    assert(ns.DamageMeterSkin.RowDesigner.Undo and not ns.CastDesigner.Undo and not ns.OwnFramesModule.Designer.Undo, "designers built on the kit")
 end)
 
 -- Places per Edit Mode layout (Core/MoverLayouts.lua, 02.12.2026) --------------------------------
@@ -14901,7 +14910,7 @@ test("meter layout: the page shows the twelve values of Blizzard's active layout
     -- Search finds the rows and opens their area.
     f.SetArea("general")
     local hit
-    for _, e in ipairs(St:Search("Bar height")) do if e.key == "meter" then hit = e end end
+    for _, e in ipairs(St:Search("Bar height")) do if e.key == "meter" and e.text == "Bar height" then hit = e end end
     assert(hit and hit.page:find("Blizzard's layout"), "search finds the row")
     St:GoTo(hit)
     assert(hit.obj:IsShown(), "and opens it")
@@ -15878,11 +15887,9 @@ test("unit frames: sizes stand on the page under the old keys; cast bars and rai
     assert(id == "Unit_raid", "one place for all")
     St:Open("groupframes", "raid")
     assert(OF.Designer.Current() == OF.Raid.Tiers()[1].id, "the stage shows that tier")
-    assert(not rowOf(c, nil, "Abstand zum Fenster") and rowOf(c, "player", "Platz") and rowOf(c, "player", "Höhe"))
-    local place = checkOf(c, "player", "Abstand und Breite …")
-    place.scripts.OnClick(place)
-    assert(OF.Designer.Current() == "player" and OF.Designer.Cast.picked, "the designer opens on the cast bar")
-    OF.Designer._state():Hide()
+    -- Place, gap and width of a cast bar: here and nowhere else. Its height belongs to the part "Balken".
+    assert(rowOf(c, "player", "Abstand zum Fenster") and rowOf(c, "player", "Platz") and rowOf(c, "player", "Breite") and not rowOf(c, "player", "Höhe"))
+    assert(not rowOf(f, "player", "Abstand zum Fenster"), "not with the window")
     BorometerSettings:Hide()
 end)
 
@@ -33845,15 +33852,14 @@ test("designer windows follow the settings' look: title in capitals, no line, li
     D.Pick(nil)
     local win = D._state()
     assert(win.parent == ns.Settings.surface and D._canvas.parent == win and D._canvas.hint.text ~= "", "the stage lies in the settings window and carries the hint")
-    -- A designer with a window of its own: stage right below the head.
-    local CD = ns.CastDesigner
-    CD.Open("player")
-    local card = CD.bench.list.card
+    -- The designer with a window of its own: stage right below the head.
+    local RD = ns.DamageMeterSkin.RowDesigner
+    RD.Open()
+    local card = RD.bench.list.card
     assert(card and card.ring == nil, "the element list is a card without an edge")
-    assert(CD.canvas.hint.text ~= "" and CD.canvas.points[1][3] == -56, "cast bar designer: stage right below the head")
-    assert(CD.win.h == 56 + CD.bench.list.h + 20 and CD.win.h <= 768 - 20 and CD.win.w <= 1365 - 40, "and fits a screen of 1920 x 1080 at UI scale 1")
-    assert(CD.bench.list.points[1][3] == -56, "the list right below the head")
-    CD.win:Hide()
+    assert(RD.canvas.hint.text ~= "" and RD.canvas.points[1][3] == -56, "row designer: stage right below the head")
+    assert(RD.bench.list.points[1][3] == -56, "the list right below the head")
+    RD.win:Hide()
 end)
 
 test("cast bar: ticks on the player's channel, one a second or from the own list, none on secret values", function()
@@ -34902,12 +34908,18 @@ local function kept(section, fn)
 end
 
 test("apply to all: a freshly built page stores nothing", function()
+    -- A second page must not take the stage away from the real one.
+    local CD = ns.CastDesigner
+    local stageFor = CD.StageFor
+    ns.Settings:Open("castbars")
+    CD.StageFor = function() return CD.bench end
     for _, p in ipairs({ { "OwnFramesPage", "Build", "ownframes" }, { "OwnFramesPage", "BuildGroup", "ownframes" },
         { "OwnFramesPage", "BuildCast", "ownframes" }, { "ActionBarsPage", "Build", "actionbars" }, { "AurasPage", "Build", "playerauras" } }) do
         local before = snap(ns.Config:Get(p[3]))
         ns[p[1]][p[2]]()
         same(diff(before, ns.Config:Get(p[3])), {}, p[1] .. "." .. p[2])
     end
+    CD.StageFor = stageFor
 end)
 
 -- The same for a field of a part on the stage.
@@ -35040,7 +35052,7 @@ test("apply to all: cast bars, raid tiers", function()
     kept("ownframes", function(o)
         local OF, CL = ns.OwnFramesModule, ns.CastLayout
         local castPage = "castbars"
-        open("ownframes", castPage)
+        open("ownframes", castPage, "player")
         local card = "Größe und Platz"
         o.cast.player = true
         CL.SetPlaceChoice("player", "above")
@@ -36741,8 +36753,9 @@ test("stage in the page: the search finds what it found before; gone is only wha
     local GONE = {
         -- Buttons to the designer's window: the stage is the page itself now.
         ["groupframes/Designer …"] = true, ["groupframes/Texts in the designer …"] = true, ["ownframes/Only in the designer …"] = true,
-        ["ownframes/Gap and width …"] = true,  -- stands with the part "Zauberleiste"
-        -- The copy of the cast bars' card: these two hold for every bar and stand on that page alone.
+        ["ownframes/Gap and width …"] = true,  -- a row of the page of the cast bars
+        -- The copy of the cast bars' card: it stands on that page alone.
+        ["ownframes/Show cast bar"] = "castbars/Show cast bar", ["ownframes/Place"] = "castbars/Place",
         ["ownframes/Hide Blizzard's cast bar"] = "castbars/Hide Blizzard's cast bar",
         ["ownframes/Step aside when another addon replaces the cast bar"] = "castbars/Step aside when another addon replaces the cast bar",
     }
@@ -36763,7 +36776,7 @@ end)
 
 test("stage in the page: the other designers keep their own windows", function()
     St:Open("ownframes", "player")
-    for name, open in pairs({ CastDesigner = function(d) d.Open("player") end, RowDesigner = function(d) d.Open() end }) do
+    for name, open in pairs({ RowDesigner = function(d) d.Open() end }) do
         local d = name == "RowDesigner" and ns.DamageMeterSkin.RowDesigner or ns[name]
         open(d)
         local w = d.win or d._state()
@@ -36774,9 +36787,10 @@ test("stage in the page: the other designers keep their own windows", function()
 end)
 end
 
--- The workbench of the cast bars (CastDesigner.lua, CastStage.lua on Options/DesignBench.lua).
+-- The stage of the cast bars (CastDesigner.lua, CastStage.lua on Options/DesignStage.lua).
 do
 local CL, D, CB, C = ns.CastLayout, ns.CastDesigner, ns.CastBarModule, ns.Theme.color
+local St, U = ns.Settings, ns.MenuUndo
 local function click(b) b:GetScript("OnClick")(b, "LeftButton") end
 local function named(list, field, key) for _, b in ipairs(list) do if b[field] == key then return b end end end
 local function same(a, b)
@@ -36792,13 +36806,17 @@ local function bench(key, fn)
     o.layouts, o.shared, o.ticks, o.colors = {}, true, true, {}
     local ok, err = pcall(function()
         D.Open(key)
+        U.Clear()
         local win, boxes, sample = D._state()
         fn(sample, boxes, D.bench, o, win)
     end)
-    D.win:Hide()
+    St.Page("castbars").SetArea("player")
+    D.bench.Hide()
+    BorometerSettings:Hide()
     wipe(o)
     for k, v in pairs(keep) do o[k] = v end
     CB:Apply()
+    U.Clear()
     assert(ok, err)
 end
 
@@ -36814,7 +36832,7 @@ test("cast workbench: the stage shows a real cast bar in the chosen look, withou
         assert(c.name.font[3] == real.name.font[3] and c.name.font[2] == real.name.font[2], "font as on the real bar")
         assert(next(c.events) == nil and not c.protected and c ~= real, "a plain frame")
         assert(c.scale > 1 and boxes.name.glass.scale == 1 / c.scale, "enlarged, the edges stay thin")
-        assert(B.mid.points[1][4] > 0, "beside the state buttons")
+        assert(B.mid.points[1][2] > 0, "beside the state buttons")
         for _, u in pairs(CB.bars) do assert(u ~= c, "not among the real bars") end
     end)
 end)
@@ -36862,16 +36880,16 @@ test("cast workbench: tool bar and wheel change the entry, one undo step a click
         local auto = CL.TextSize(e("name"), 14)
         click(B.bar.more)
         assert(e("name").size == auto + 1 and c.name.font[2] == auto + 1 and BorometerCast_player.name.font[2] == auto + 1, "larger than the automatic size")
-        D.Undo()
+        U.Undo()
         assert(e("name").size == 0, "undone")
         click(B.bar.align[3])
         assert(e("name").point == "RIGHT" and B.bar.align[3].active and not B.bar.align[1].active, "right")
-        D.Undo()
+        U.Undo()
         for _ = 1, 3 do boxes.name:GetScript("OnMouseWheel")(boxes.name, 1) end
         assert(e("name").size == auto + 3 and boxes.name.wheel and not boxes.time.wheel, "a notch, a step")
         boxes.time:GetScript("OnMouseWheel")(boxes.time, 1)
         assert(e("time").size == 0, "not the unpicked one")
-        D.Undo()
+        U.Undo()
         assert(e("name").size == 0, "one undo for the turn")
         D.Pick("bar")
         assert(not B.bar.hide.shown and not B.bar.align[1].shown and B.bar.more.label.text == "+", "bar: only its height")
@@ -36881,45 +36899,142 @@ test("cast workbench: tool bar and wheel change the entry, one undo step a click
         assert(not B.bar.more.shown and B.bar.hide.shown, "latency: only hide")
         click(B.bar.hide)
         assert(e("latency").show == false and not B.bar.shown and not c.latency.shown and D.Picked() == nil, "hidden")
-        D.Undo()
+        U.Undo()
         assert(e("latency").show ~= false, "and back")
-        -- A hidden part shows faintly while its row is under the pointer.
+        -- A hidden part shows faintly while the pointer is over it.
         D.ToggleShown("time")
         assert(not c.time.shown)
         D.Hover("time", true)
-        assert(c.time.shown and c.time.alpha == 0.4 and B.rows[4].hover.fill.shown ~= false, "faint")
+        assert(c.time.shown and c.time.alpha == 0.4, "faint")
         D.Hover("time", false)
         assert(not c.time.shown, "gone")
     end)
 end)
 
-test("cast workbench: pills choose the bar, the fields fit the card", function()
+test("cast workbench: the head picks the bar, the card shows a part's fields, warnings stand under the picture", function()
     bench("player", function(c, boxes, B, o)
-        local target = named(B.pills, "key", "target")
-        assert(#B.pills == #CL.KEYS and named(B.pills, "key", "player").active, "one pill a bar")
+        local f = St.Page("castbars")
+        local target = named(f.head.chips.chips, "key", "target")
+        assert(#f.head.chips.chips == #CL.KEYS + 1 and named(f.head.chips.chips, "key", "player").active, "one pick a bar and one for all")
         assert(boxes.latency.shown and not boxes.shield.shown, "the shield's box only in its state")
         D.Pick("name")
         click(target)
         assert(D.Leaf() == "target" and target.active and D.Picked() == nil and not boxes.latency.shown and not c.latency.shown, "the target's bar")
-        D.Pick("name")
-        click(target)
-        assert(D.Picked() == "name", "the lit pill changes nothing")
         local place = CL.Place("target")
-        place.mode, place.side = "attached", "veil"
+        o.target, place.mode, place.side = true, "attached", "veil"
         D.Refresh()
-        assert(B.note.shown, "light edge: says that this look does not apply")
-        place.mode = "free"
-        place.width = 300
+        assert(B.canvas.hint.text == ns.L("Platz „Im Fenster“: Höhe und Plätze der Teile gelten dort nicht."), "light edge: says that this look does not apply")
+        place.mode, place.width = "free", 300
         D.Refresh()
-        assert(not B.note.shown and c.w == 300, "own width when free")
+        assert(B.canvas.hint.text ~= ns.L("Platz „Im Fenster“: Höhe und Plätze der Teile gelten dort nicht.") and c.w == 300, "own width when free")
+        o.target = false
+        D.Refresh()
+        assert(B.canvas.hint.text == ns.L("Diese Zauberleiste ist ausgeschaltet."), "off: said there")
+        o.target = true
         for _, el in ipairs(D.ELEMENTS) do
             D.Pick(el.key)
-            assert(B.flow.Layout() > -B.card.h, el.key .. " fits the card")
+            assert(-B.flow.Layout() <= B.card.h and St.Body().h == B.card.h, el.key .. ": the card is as high as its fields")
         end
-        assert(D.Picked() == "latency")
-        local x = 18
-        for _, b in ipairs(B.pills) do x = x + b.w + 6 end
-        assert(20 + 230 + x + 214 < 1320 - 48 - 100 - 6 - 100 - 10 - 104, "the head has room: " .. x)
+        -- "Für alle": the picture of all colours instead of the stage.
+        click(named(f.head.chips.chips, "key", "general"))
+        assert(St.stage == nil and f.shown and not B.card.shown and f.head.preview.shown and f.head.preview.bars[5].shown, "for all: one bar a colour")
+        click(target)
+        assert(St.stage == B and not f.head.preview.shown, "and back")
+    end)
+end)
+
+test("cast workbench: in the page, no second window; a part shows its own fields, the rows the whole bar", function()
+    BorometerSettings:Hide()
+    local frames = #S.frames
+    bench("target", function(c, boxes, B, o, win)
+        local f = St.Page("castbars")
+        for i = frames + 1, #S.frames do
+            assert(not (S.frames[i].parent == UIParent and rawget(S.frames[i], "titleText")), "no second window")
+        end
+        assert(win.parent == St.surface and B.card.parent == St.Body() and f.shown and not B.card.shown, "nothing picked: the rows")
+        local function row(label)
+            for _, cell in ipairs(f.cells) do if cell.name == ns.L(label) and cell.shown then return cell.control end end
+        end
+        local place = CL.Place("target")
+        o.target, place.mode, place.side = true, "attached", "below"
+        f.Refresh()
+        assert(row("Platz") and row("Abstand zum Fenster") and row("Zauberleiste zeigen") and not row("Höhe"), "place and gap; the height is a part's")
+        row("Abstand zum Fenster").Commit(12)
+        assert(place.gap == 12 and U.Count() == 1, "the gap, one step")
+        U.Undo()
+        assert(CL.Place("target").gap ~= 12, "undone")
+        -- A click on the symbol: only its fields, with its switch.
+        for _, k in ipairs({ "GetLeft", "GetRight" }) do boxes.icon[k] = function() return 10 end end
+        for _, k in ipairs({ "GetTop", "GetBottom" }) do boxes.icon[k] = function() return 10 end end
+        boxes.icon:GetScript("OnMouseDown")(boxes.icon, "LeftButton")
+        boxes.icon:GetScript("OnMouseUp")(boxes.icon, "LeftButton")
+        assert(D.Picked() == "icon" and B.card.shown and not f.shown and B.picker.source.get() == "icon", "the card in the place of the rows")
+        local function field(label)
+            for _, t in ipairs(S.frames) do
+                if t.parent == B.card and t.shown and t.label and t.label.text == ns.L(label) then return t end
+            end
+        end
+        click(field("Zeigen"))
+        assert(CL.Layout("target").icon.show == false and B.picker.source.choices()[3][2]:find("off", 1, true), "off by its switch")
+        D.Pick(nil)
+        assert(not c.icon.shown, "gone; while picked it stands there faintly")
+        D.Pick("icon")
+        click(field("Zeigen"))
+        D.Pick("bar")
+        assert(not field("Zeigen"), "the whole bar has its switch in the rows")
+        -- The height goes to the other bars by its button, when each has a look of its own.
+        o.shared = false
+        CL.Layout("target").height = 27
+        D.Refresh()
+        for _, b in ipairs(S.frames) do
+            if rawget(b, "control") and b.control.parent == B.card and b.sign then click(b) end
+        end
+        assert(CL.Layout("player").height == 27 and CL.Layout("boss").height == 27, "handed on")
+        o.shared = true
+        -- The smallest window.
+        local open = ns.Config:Get("settingsopen")
+        local w, h = open.w, open.h
+        open.w, open.h = ns.SettingsWindow.MIN_W, ns.SettingsWindow.MIN_H
+        St.Fit()
+        assert(B.canvas.h >= 34 + #B.states * 29 + 78 and B.canvas.w >= 480, "fits: " .. B.canvas.h)
+        open.w, open.h = w, h
+    end)
+end)
+
+test("cast workbench: old ways and search hits land on the page; the search finds what it found before", function()
+    bench("player", function(_, _, B, o)
+        o.target = true
+        local function button(id, label)
+            for _, r in ipairs(ns.QuickSettings.RowsFor(id)) do if r.label == label then return r end end
+        end
+        button("Unit_target", "Zauberleiste gestalten …").onClick()
+        assert(St.Page("castbars").shown and D.Leaf() == "target" and St.stage == B, "from the edit mode")
+        D.Open("boss1", "time")
+        assert(D.Leaf() == "boss" and D.Picked() == "time" and B.card.shown, "a boss, with a part")
+        ns.SettingsWindow.SetSmall(true)
+        D.Open("focus")
+        assert(not ns.SettingsWindow.IsSmall() and D.Leaf() == "focus" and St.stage == B, "the small window grows")
+        local BEFORE = {
+            "Player", "Target", "Focus", "Pet", "Boss", "For all", "Size and place", "Size preset", "Show cast bar", "Place", "Width", "Height",
+            "Gap and width …", "Appearance", "All cast bars look like the player's", "Colours", "Interruptible", "Not interruptible", "Channelled",
+            "Interrupted, failed", "Completed (flash)", "Reset cast bar colours", "Ticks", "Ticks on channelled spells", "Ticks per spell", "Behaviour",
+            "Hide Blizzard's cast bar", "Step aside when another addon replaces the cast bar", "Cast bars on BoroUI's unit frames", "Designer …", "Move",
+        }
+        local GONE = {
+            ["Designer …"] = true,       -- the button to the window: the picture is the page itself now
+            ["Gap and width …"] = true,  -- the button to the other place: the gap is a row here now
+        }
+        local now, missing = {}, {}
+        for _, e in ipairs(St.BuildIndex()) do if e.key == "castbars" then now[e.text] = e end end
+        for _, text in ipairs(BEFORE) do if (now[text] ~= nil) == (GONE[text] == true) then missing[#missing + 1] = text end end
+        assert(#missing == 0, "changed: " .. table.concat(missing, ", "))
+        assert(now[ns.L("Abstand zum Fenster")], "the gap")
+        -- What only the designer knew is found now; from "Für alle" the hit goes to the bar before it.
+        St.Page("castbars").SetArea("general")
+        St:GoTo(now[ns.L("Funke")])
+        assert(D.Picked() == "spark" and D.Leaf() == "focus" and B.card.shown, "the spark of the focus' bar")
+        St:GoTo(now["Height"])
+        assert(D.Picked() == "bar", "the height")
     end)
 end)
 end
@@ -38143,7 +38258,7 @@ test("sidebar: a sign per page, a grey dot at the pages with changed settings, t
         sum.notices.scripts.OnClick(sum.notices)
         assert(v.marked.key == "Hinweise")
         assert(not v.head.jump.shown and v.sheetW > f.sheetW + 100, "the overview uses the whole width")
-        assert(open("castbars").head.jump.shown, "the other pages keep their list")
+        assert(open("actionbars").head.jump.shown, "the other pages keep their list")
         open("ownframes", "tot")
         assert(not f.head.jump.shown, "beside a stage the rows take its room")
         f.ShowSection("Texte")
@@ -38222,7 +38337,7 @@ end)
 test("a page's preview stands in the head and does not scroll", function()
     fresh(function()
         for _, key in ipairs({ "ownframes", "look", "castbars", "actionbars", "auras", "hud", "tooltips", "meter", "minimap" }) do
-            local f = open(key, key == "ownframes" and "general" or nil)  -- a window shows its stage instead
+            local f = open(key, (key == "ownframes" or key == "castbars") and "general" or nil)  -- a window shows its stage instead
             local at = f.head.preview
             while at and at ~= f.head do at = at.parent end
             assert(f.head.preview.shown and at == f.head, key .. ": part of the head")
@@ -38236,7 +38351,7 @@ end)
 
 -- The pages whose head shows a picture linked to the rows: { page, config sections it reads }.
 local PICTURES = {
-    { "ownframes", "ownframes" },  -- only under "Für alle": a window shows its stage
+    { "ownframes", "ownframes" },  -- only under "Für alle": a window or a bar shows its stage
     { "castbars", "ownframes" }, { "actionbars", "actionbars" }, { "auras", "playerauras", "auralook", "dispellook" },
     { "hud", "infobar" }, { "tooltips", "tooltips", "tipinfo", "spellids" }, { "meter", "meter" }, { "minimap", "minimap" },
 }
@@ -38289,7 +38404,7 @@ end)
 
 test("page previews: every scene draws and stores nothing; it is kept per page for the session", function()
     fresh(function()
-        local SCENES = { ownframes = 5, castbars = 4, actionbars = 5, auras = 4, tooltips = 4, meter = 2, hud = 0, minimap = 0 }
+        local SCENES = { ownframes = 5, castbars = 0, actionbars = 5, auras = 4, tooltips = 4, meter = 2, hud = 0, minimap = 0 }
         local profile = BorometerDB.profiles[ns.Config:ProfileName()]
         for _, p in ipairs(PICTURES) do
             local f = open(p[1])
@@ -38347,20 +38462,12 @@ test("page previews: what the scenes show", function()
         pick(v, "offline")
         assert(player.health.value == 0.8 and target.hpText.text == ns.L("Offline"), "only the target, the player is never offline")
         pick(v, "sample")
-        -- Cast bars.
-        f = open("castbars", "player")
+        -- Cast bars: every colour at once; the states of one bar are on its stage.
+        f = open("castbars", "general")
         v = f.head.preview
-        assert(v.bars[1].shown and v.bars[2].shown, "a cast and a channel")
-        pick(v, "channel")
-        assert(not v.bars[2].shown and v.parts.ticks.shown, "one bar with its ticks")
-        pick(v, "failed")
-        assert(v.bars[1].flash.shown and v.bars[1].name.text == ns.L("Unterbrochen") and not v.parts.ticks.shown, "interrupted")
-        pick(v, "locked")
-        assert(not v.bars[1].flash.shown and v.bars[1].bar:GetStatusBarTexture().vcolor[1] == ns.CastLayout.Color("locked")[1], "its colour")
-        f.SetArea("general")
-        assert(not offered(v, "cast"), "for all: every state at once, no scenes")
-        f.SetArea("player")
-        pick(v, "cast")
+        for i, st in ipairs(ns.CastLayout.STATES) do
+            assert(v.bars[i].shown and v.bars[i].bar:GetStatusBarTexture().vcolor[1] == ns.CastLayout.Color(st[1])[1], st[1] .. ": its colour")
+        end
         -- Action bars.
         f = open("actionbars", "1")
         v = f.head.preview
@@ -38423,7 +38530,7 @@ test("before and after: held, preview and game show the settings from the openin
             local g = open(p[1])
             for _, a in ipairs(g.areas) do g.SetArea(a.key) end
             S.runTimers()
-            local shown = g.bench and OF.Designer._state() or g.head.preview
+            local shown = p[1] == "ownframes" and OF.Designer._state() or g.head.preview
             assert(shown.before.disabled, p[1] .. ": nothing changed, the button is pale")
         end
         f = open("ownframes", "target")
@@ -38545,7 +38652,7 @@ test("page previews: they follow a changed setting", function()
             function(v) return v.windows["2"].DamageMeterTypeDropdown.TypeName.font[2] end)
         with("actionbars", "actionbars", "1", function(o) o.bars[1].columns = 4 end, function(v) return v.stage.w end)
         with("playerauras", "auras", "debuffs", function(o) o.debuffs.size = o.debuffs.size + 9 end, function(v) return v.icons[1].w end)
-        with("ownframes", "castbars", "target", function(o) o.cast.target = not o.cast.target end, function(v) return v.caption.text end)
+        with("ownframes", "castbars", "general", function(o) o.cast.colors.cast = { 0.1, 0.2, 0.3 } end, function(v) return v.bars[1].bar:GetStatusBarTexture().vcolor[1] end)
         with("infobar", "hud", nil, function(o) o.height = o.height + 9 end, function(v) return v.stage.h end)
     end)
 end)
@@ -39280,7 +39387,7 @@ local function quickRows(f, id, area)
     for _, r in ipairs(ns.QuickSettings.RowsFor(id)) do
         if r.kind ~= "button" then
             n = n + 1
-            assert(have[ns.L(r.label)] or r.part == "powerbar", id .. ": not on the page: " .. r.label)
+            assert(have[ns.L(r.label)] or r.part, id .. ": not on the page: " .. r.label)
         end
     end
     assert(n > 0 and #ns.SizeRows.For(id) == n, id .. ": one list")
@@ -39331,7 +39438,7 @@ test("cast bar page: every old setting has its row", function()
     cast.hideBlizzardPlayer = cast.hideBlizzardPlayer or false
     local want = { ["ownframes.cast"] = "player target focus pet boss shared ticks yield hideBlizzardPlayer",
         ["ownframes.cast.colors"] = "cast channel done failed locked" }
-    for _, k in ipairs({ "player", "target", "focus", "pet", "boss" }) do want["ownframes.cast.place." .. k] = "mode side width" end
+    for _, k in ipairs({ "player", "target", "focus", "pet", "boss" }) do want["ownframes.cast.place." .. k] = "mode side width gap" end
     local f = everyKey("castbars", want)
     order(f, "Größe und Platz", "Verhalten")
     short(f, 4, 20)
@@ -40698,14 +40805,16 @@ do
         design("poster", function()
             local CD = ns.CastDesigner
             CD.Open("player")
+            ns.MenuUndo.Clear()
             local lay = CL.Layout("player")
             local before = lay.name.x
             CD.Pick("name")
             assert(not CD.Nudge(5, 0) and not CD.Drop("name") and lay.name.x == before, "the spell does not move")
-            assert(CD.bench.note.shown ~= false and CD.bench.note.text == ns.L("Designs „Plakat 1“ und „Plakat 2“: Zaubername und Restzeit haben feste Plätze. Größe, Schrift und Farbe gelten auch hier."), "said there")
+            assert(CD.bench.posBar.hint.shown and CD.bench.posBar.hint.text == ns.L("Designs „Plakat 1“ und „Plakat 2“: Zaubername und Restzeit haben feste Plätze. Größe, Schrift und Farbe gelten auch hier."), "said there")
             CD.Pick("icon")
             assert(CD.Nudge(5, 0) and lay.icon.x == 5, "the symbol does")
-            CD.win:Hide()
+            CD.bench.Hide()
+            BorometerSettings:Hide()
         end)
     end)
 

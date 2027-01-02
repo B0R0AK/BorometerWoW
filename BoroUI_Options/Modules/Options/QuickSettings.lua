@@ -27,14 +27,12 @@ Q.PageOf = pageOf
 
 local function castDesigner(key)
     return button("Zauberleiste gestalten …", function()
-        if ns.CastDesigner then
-            Q.Close()
-            ns.CastDesigner.Open(key)
-        end
+        Q.Close()
+        ns.CastDesigner.Open(key)
     end)
 end
 
--- The designer of a window's cast bar, for windows that have one.
+-- The way to a window's cast bar, for windows that have one.
 local function withCast(rows, key)
     local CL = ns.CastLayout
     local ck = key and CL and CL.Norm(key)

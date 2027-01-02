@@ -75,8 +75,8 @@ Dieselben neun Kacheln findest du später unter **Profile**, siehe [Profile](#pr
 - **Reiter:** Was zusammengehört, teilt sich einen Eintrag in der Seitenleiste. Unter dem Seitentitel stehen dann Reiter, zum Beispiel bei **Einheitenfenster**: „Spieler, Ziel, Fokus“, „Zauberleisten“ und „Blizzard-Einheitenfenster“. Der goldene Strich zeigt den offenen Reiter, ein blasser Reiter gehört zu einem Teil, der aus ist, und ein grauer Punkt heißt, dass du dort etwas geändert hast. Der Eintrag öffnet den Reiter, auf dem du zuletzt warst. In diesem Handbuch steht so ein Weg als „Einheitenfenster → Zauberleisten“.
 - **Suchen:** Das Feld „Einstellung suchen“ (Search settings) findet Einstellungen nach Namen, auch nach verwandten Wörtern („Unit frames“ findet Einheitenfenster).
 - **Oben im Fenster** kannst du zwischen „Einfach“ (die wichtigen Einstellungen), „Alles“ und „Geändert“ (nur was du anders hast) wechseln.
-- **Bild und Karte:** Auf „Spieler, Ziel, Fokus“, „Gruppe und Raid“ und „Namensplaketten“ steht das Teil, um das es geht, groß im Bild. Ein Klick auf ein Teil darin zeigt rechts nur dessen Werte, ein Klick daneben wieder die Werte des Ganzen, siehe [Einheitenfenster](#einheitenfenster-spieler-ziel-fokus-begleiter-boss). Das Einstellungsfenster wird dafür so breit wie nötig und danach wieder wie vorher.
-- Die **Designer** der Zauberleisten und der Meter-Zeilen sind eigene Fenster, in denen du Teile mit der Maus zurechtziehst.
+- **Bild und Karte:** Auf „Spieler, Ziel, Fokus“, „Gruppe und Raid“, „Zauberleisten“ und „Namensplaketten“ steht das Teil, um das es geht, groß im Bild. Ein Klick auf ein Teil darin zeigt rechts nur dessen Werte, ein Klick daneben wieder die Werte des Ganzen, siehe [Einheitenfenster](#einheitenfenster-spieler-ziel-fokus-begleiter-boss). Das Einstellungsfenster wird dafür so breit wie nötig und danach wieder wie vorher.
+- Der **Designer** der Meter-Zeilen ist ein eigenes Fenster, in dem du Teile mit der Maus zurechtziehst.
 - Manche Schalter wirken erst nach dem Neuladen. Das Fenster sagt dir das.
 - Ist ein Teil aus oder übernimmt ein anderes Addon (z. B. ElvUI, Bartender4), sagt die Seite das und bietet den nächsten Schritt an.
 
@@ -154,7 +154,14 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 
 **Was es macht:** Zeigt, welcher Zauber gerade gewirkt wird, für dich, Ziel, Fokus, Begleiter und Bosse. Eine Leiste hängt am Fenster oder steht frei an eigenem Platz.
 
-**Wo du es einstellst:** Einheitenfenster (Unit frames) → Zauberleisten (Cast bars), mit eigenem Designer.
+**Wo du es einstellst:** Einheitenfenster (Unit frames) → Zauberleisten (Cast bars). Oben wählst du die Leiste oder „Für alle“ (For all).
+
+**So ist die Seite aufgebaut** (seit 02.01.2027 ohne eigenes Designer-Fenster):
+- **In der Mitte** steht die gewählte Leiste im Bild, **rechts** die Werte der ganzen Leiste: Größe, zeigen, Platz, Breite, Abstand zum Fenster, beim Spieler auch Ticks und Blizzards Leiste.
+- **Ein Teil angeklickt** (Balken, Zaubersymbol, Zaubername, Restzeit, Funke, Schild, Latenz): Die Karte zeigt nur dessen Werte. Höhe und Balkentextur stehen am Balken. Ziehen, Mausrad, Pfeiltasten und die Liste über der Karte gehen wie bei den Einheitenfenstern.
+- **Die Knöpfe links im Bild** zeigen: zaubert, kanalisiert, nicht unterbrechbar, unterbrochen, fertig. Gespeichert wird dabei nichts.
+- **„Für alle“** hat die Farben und den Schalter „Alle Zauberleisten sehen aus wie die des Spielers“. Solange er an ist, ändert ein Klick im Bild das Aussehen aller Leisten.
+- Auf der Seite der Einheitenfenster führt das Teil „Zauberleiste“ mit dem Knopf „Zauberleiste gestalten“ hierher. Ziehst du die Leiste dort im Bild über oder unter das Fenster, ändert das denselben Platz.
 
 **Die wichtigsten Einstellungen:** Zauberleiste je Fenster an oder aus; Platz (unter, über, im Fenster, eigenständig), Breite, Höhe; Symbol, Name, Restzeit, Funke, Latenz (Verzögerung zum Server); Farben je Zustand; Striche bei kanalisierten Zaubern; Blizzards Zauberleiste ausblenden.
 
@@ -163,7 +170,7 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 
 **Gut zu wissen:** Ob ein Zauber unterbrechbar ist, weiß im Kampf nur das Spiel. BoroUI reicht das an die Leiste weiter und zeigt sie dann anders.
 
-<sub>**Für Claude:** `OwnFrames/CastBar.lua`, `CastLayout.lua`; `BoroUI_Options/Modules/Options/CastPage.lua`, `OwnFrames/CastDesigner.lua`. Config `ownframes.cast` (`layouts`, `place`, `shared`).</sub>
+<sub>**Für Claude:** `OwnFrames/CastBar.lua`, `CastLayout.lua`; `BoroUI_Options/Modules/Options/CastPage.lua`, `CastPreview.lua` („Für alle“), `OwnFrames/CastOptions.lua` (Zeilen), `CastDesigner.lua` (Bild), `CastInspector.lua` (Karte), `CastStage.lua` (Beispiel). Config `ownframes.cast` (`layouts`, `place`, `shared`).</sub>
 
 ### Buffs und Debuffs
 

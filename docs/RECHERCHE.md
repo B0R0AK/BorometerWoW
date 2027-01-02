@@ -1498,7 +1498,15 @@ Nichts davon im Spiel geprüft.
 2. „Zaubert“ füllt sich, „Kanalisiert“ läuft ab, die Restzeit zählt mit, alles beginnt von selbst neu; bei gewähltem Funken steht es.
 3. Kästen sitzen auf den Buchstaben von Name und Restzeit; beim Ziehen geht der Text mit und bleibt nach dem Loslassen stehen; ein Klick verschiebt nichts.
 4. Werkzeugleiste, Mausrad, dünne Ränder; das Schild ist nur in „Nicht unterbrechbar“ oder über die Liste wählbar.
-5. Kopf: Titel, Pillen, „Alle wie die des Spielers“ und die drei Knöpfe überlappen nicht (deutsch und englisch).
+5. Entfällt: kein eigenes Fenster mehr (02.01.2027).
+
+### Zauberleiste im Bild der Einstellungsseite (02.01.2027): im Spiel prüfen
+Nichts davon im Spiel geprüft.
+1. Spieler, Ziel, Fokus, Begleiter, Boss wählen: das Bild wechselt, auch im kleinsten Fenster überlappt nichts; „Für alle“ zeigt wieder den kleinen Kopf mit den Farben, das Fenster wird dabei schmaler und danach wieder breit.
+2. Füllung und Restzeit laufen beim Öffnen an und stehen still, sobald die Seite oder das Fenster zu ist.
+3. „Zauberleiste gestalten“ auf der Seite der Einheitenfenster öffnet die richtige Leiste; im Bild dort die Leiste über oder unter das Fenster ziehen: Platz und Abstand stehen danach auch hier so.
+4. Abstand, Breite und Höhe ändern: das Bild und die echte Leiste ziehen sofort mit. Platz „Im Fenster“ zeigt den Hinweis im Bild.
+5. Strg+Z nach Ziehen, Mausrad, Pfeiltasten und einem Schieberegler: je ein Schritt.
 
 ## Zeilen-Designer des Meters als Werkbank (24.12.2026): im Spiel prüfen
 Nichts davon im Spiel geprüft. Blizzards Aufbau (Kopf, Zeilenabstände, eigene Anordnung einer Zeile) ist aus dem Forever-Quelltext nachgebaut.

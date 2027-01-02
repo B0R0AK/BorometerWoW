@@ -1,8 +1,8 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- The cast bar as a part of the stage: a box that is dragged above or below the frame, and its own
--- fields. The look of the bar (symbol, name, time) stays in the cast bar designer.
+-- The cast bar as a part of the stage: a box that is dragged above or below the frame. All its values
+-- stand on the page "Zauberleisten" (CastOptions.lua, CastDesigner.lua); the card here leads there.
 local OF = ns.OwnFramesModule
 local D, CL = OF.Designer, ns.CastLayout
 local Theme = ns.Theme
@@ -41,15 +41,11 @@ function E.Sync()
     D._inspector:SetShown(not E.picked)
     panel:SetShown(E.picked)
     if not E.picked then return end
-    local free = CL.PlaceChoice(key()) == "free"
-    for _, part in ipairs(parts.attached) do part:SetShown(on and not free) end
-    for _, part in ipairs(parts.free) do part:SetShown(on and free) end
-    for _, part in ipairs(parts.shown) do part:SetShown(on) end
-    for _, part in ipairs(parts.all) do if part.Refresh then part:Refresh() end end
     local replaced = key() == "player" and ns.CastBarModule.Replaced()
     parts.note:SetText(L(replaced and "Gerade ersetzt ein anderes Addon Blizzards Zauberleiste. BoroUIs Leiste für den Spieler ist deshalb aus."
-        or (free and "Eigenständig: die Leiste steht frei auf dem Bildschirm und wird im Bearbeitungsmodus an ihren Platz gezogen."
-        or "In der Vorschau ziehen setzt die Leiste über oder unter das Fenster. „Eigenständig“ löst sie vom Fenster.")))
+        or not on and "Diese Zauberleiste ist ausgeschaltet."
+        or CL.PlaceChoice(key()) == "free" and "Eigenständig: die Leiste steht frei auf dem Bildschirm und wird im Bearbeitungsmodus an ihren Platz gezogen."
+        or "Ziehen im Bild setzt die Leiste über oder unter das Fenster."))
     D.Laid(parts.flow.Layout())
 end
 
@@ -75,7 +71,6 @@ D.builders[#D.builders + 1] = function()
     local UI, K = ns.UI, ns.DesignKit
     local _, _, _, preview = D._state()
     local inspector = D._inspector
-    local px = Theme.Px
 
     -- The box in the preview: a click picks it, dragging moves it above or below the frame.
     local box = preview.cast
@@ -103,35 +98,11 @@ D.builders[#D.builders + 1] = function()
     local flow = K.Flow(panel, 16, -14)
     local wide = inspector:GetWidth() - 32
     flow.Row(36, { UI.FieldHead(panel, "Zauberleiste") })
-    local show = UI.Check(panel, 260, "Zauberleiste zeigen", function() return CL.Config()[key()] end,
-        function(v) CL.Config()[key()] = v end, apply)
-    flow.Row(36, { show })
-    local place = UI.Choice(panel, CL.PLACE_CHOICES, function() return CL.PlaceChoice(key()) end,
-        function(v) CL.SetPlaceChoice(key(), v) end, apply)
-    place:FitTo(wide - 60)
-    local placeLabel = flow.Field("Platz", place, 60)
-    local gap = UI.Stepper(panel, function() return CL.Place(key()).gap end, function(v) CL.Place(key()).gap = v end,
-        -20, 60, 1, px, apply, { edit = true })
-    local gapLabel = flow.Field("Abstand zum Fenster", gap, 160)
-    local width = UI.Stepper(panel, function() return CL.Place(key()).width end, function(v) CL.Place(key()).width = v end,
-        40, 800, 1, px, apply, { edit = true })
-    local widthLabel = flow.Field("Breite", width, 160)
-    local height = UI.Stepper(panel, function() return CL.Layout(key()).height end,
-        function(v) CL.Layout(key()).height = v end, 4, 60, 1, px, apply, { edit = true })
-    local heightLabel = flow.Field("Höhe", height, 160)
-    local look = UI.Button(panel, "Zauberleiste gestalten", wide, function()
-        if ns.CastDesigner then ns.CastDesigner.Open(key()) end
-    end)
-    flow.Row(32, { look })
-    local move = UI.Button(panel, "Im Bearbeitungsmodus platzieren", wide, function()
-        ns.BlizzardPage.MoveOne("CastBar_" .. key())
-    end)
-    flow.Row(36, { move })
-    local note = flow.Text(C.dim, "hint", wide)
-    parts = { note = note, flow = flow, attached = { gapLabel, gap }, free = { widthLabel, width, move },
-        shown = { placeLabel, place, heightLabel, height, look }, all = { show, place, gap, width, height } }
-    E.panel, E.box, E.parts = panel, box, parts  -- tests
-    E.show, E.place, E.gap, E.width, E.height, E.move = show, place, gap, width, height, move
+    local look = UI.Button(panel, "Zauberleiste gestalten", wide, function() ns.CastDesigner.Open(key()) end)
+    flow.Row(36, { look })
+    flow.Text(C.dim, "label", wide):SetText(L("Zeigen, Platz, Abstand, Größe und Aussehen stehen auf der Seite „Zauberleisten“."))
+    parts = { note = flow.Text(C.dimmer, "hint", wide), flow = flow }
+    E.panel, E.box, E.look, E.note = panel, box, look, parts.note  -- tests
 end
 
 -- The stage redraws: follow.

@@ -83,7 +83,7 @@ local PART_WORDS = {
     { "buffs", "Buffs", { "Buffs an den Raidkacheln zeigen" }, { "raid" } },
     { "debuffs", "Debuffs", { "Auren an den Bossen", "Debuffs an den Bossen zeigen" }, { "boss" } },
     { "powerbar", "Kraftbalken", { "Kraftbalken" }, { "player", "target", "focus", "pet", "boss", "party", "raid" } },
-    { "cast", "Zauberleiste", { "Zauberleiste zeigen", "Platz", "Abstand zum Fenster", "Zauberleiste gestalten" },
+    { "cast", "Zauberleiste", { "Zauberleiste gestalten" },
         { "player", "target", "focus", "pet", "boss" } },
 }
 function P.PartWords(s, f)
