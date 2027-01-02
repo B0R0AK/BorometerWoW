@@ -34,6 +34,7 @@ function K.Stage(f, D, o)
         return out
     end
     local function tab(dir)
+        if not D.Picked() then return false end  -- no part picked: Tab stays the game's
         local at = 0
         for i, el in ipairs(o.parts) do if el.key == D.Picked() then at = i end end
         D.Pick(o.parts[at == 0 and (dir > 0 and 1 or #o.parts) or (at - 1 + dir) % #o.parts + 1].key)
@@ -101,7 +102,7 @@ function K.Stage(f, D, o)
         UI.Edit(card or f, fn, merge and ("%s:%d"):format(merge, picks) or {})
     end
     function B.Picks() picks = picks + 1 end
-    function B.IsOpen() return win ~= nil and win:IsShown() end
+    function B.IsOpen() return win ~= nil and win:IsVisible() end
 
     -- Glass box of a part on `over`; region and drop: see K.GlassBox.
     function B.Box(key, over, region, drop)

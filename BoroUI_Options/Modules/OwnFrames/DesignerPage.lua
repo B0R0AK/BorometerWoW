@@ -26,7 +26,7 @@ function D.Unpick()
     D.Pick(nil)
 end
 function D.PickPart(key)
-    if not (win and win:IsShown()) then return end
+    if not (win and win:IsVisible()) then return end
     if key == "cast" then D.Cast.Pick()
     elseif key == "powerbar" then D.Power.Pick()
     elseif key == "frame" then D.Unpick()
@@ -164,7 +164,7 @@ end
 
 -- The page's rows, undo or a profile changed something: one drawing in the next frame.
 local queue = K.Batch(function()
-    if not (win and win:IsShown()) then return end
+    if not (win and win:IsVisible()) then return end
     D.redraw()
     ns.HeadPreview.PaintBefore(win)
 end).Queue

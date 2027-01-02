@@ -161,8 +161,8 @@ function K.Keys(win, k)
                 self:SetPropagateKeyboardInput(false)
                 return
             end
-            if key == "TAB" and k.tab then
-                k.tab(IsShiftKeyDown and IsShiftKeyDown() and -1 or 1)
+            -- tab() returns false when it did not use the key: Tab then stays the game's (next target).
+            if key == "TAB" and k.tab and k.tab(IsShiftKeyDown and IsShiftKeyDown() and -1 or 1) ~= false then
                 self:SetPropagateKeyboardInput(false)
                 return
             end

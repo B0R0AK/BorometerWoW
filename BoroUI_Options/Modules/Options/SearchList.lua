@@ -60,7 +60,7 @@ function Settings.BuildSearch(side)
     local results = CreateFrame("Frame", nil, frame)
     results:SetWidth(W)
     results:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -4)
-    results:SetFrameLevel(frame:GetFrameLevel() + 30)
+    results:SetFrameLevel(frame:GetFrameLevel() + 300)  -- above the stage of a page and its tool bar
     results:EnableMouse(true)
     Theme:Plate(results, { radius = R.popover, grad = Theme.grad.lift2, ring = C.hairStrong, lit = true })
     results:Hide()

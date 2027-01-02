@@ -152,7 +152,10 @@ function W.Setup(f)
         W.sizing = false
         f:StopMovingOrSizing()
         local o = state()
-        o.w, o.h = math.floor((f:GetWidth() or W.w) + 0.5), math.floor((f:GetHeight() or W.h) + 0.5)
+        local w = math.floor((f:GetWidth() or W.w) + 0.5)
+        -- A page with a stage holds the window wide: only a width above that is the player's own choice.
+        if w > W.need then o.w = w end
+        o.h = math.floor((f:GetHeight() or W.h) + 0.5)
         keepPlace()
         ns.Settings.Fit()
     end

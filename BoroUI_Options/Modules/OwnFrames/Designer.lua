@@ -484,7 +484,7 @@ local function build(host, body)
             D.Remove(picked)
             return true
         end,
-        tab = function(dir) D.PickNext(dir) end })
+        tab = function(dir) return D.Picked() ~= nil and D.PickNext(dir) ~= nil end })
 
     canvas = CreateFrame("Frame", nil, win)
     canvas:SetPoint("TOPLEFT")
@@ -1339,7 +1339,8 @@ end
 function D.Current() return current end
 function D.FrameLabel(key)
     for _, c in ipairs(frameChoices()) do if c[1] == key then return L(c[2]) end end
-    return key
+    local size = type(key) == "string" and key:match("^raid(%d+)$")  -- a raid tier while the raid frames are off
+    return size and L("Raid") .. " " .. size or key
 end
 function D.SelectFrame(key)
     picks = picks + 1
@@ -1357,7 +1358,7 @@ D.afterDraw = function()
 end
 afterChange = function() if win then D.afterDraw() end end
 D.redraw = function()
-    if not (win and win:IsShown()) then return end
+    if not (win and win:IsVisible()) then return end
     ns.Debug.Guard("Designer", drawPreview)
     ns.Debug.Guard("Designer", refreshInspector)
 end
