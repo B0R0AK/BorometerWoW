@@ -355,7 +355,7 @@ function S.Sheet(opts)
     end
 
     layout = function() ns.FlatLayout.Place(f, opts) f.laidOut = true end
-    refresh = function()
+    local function reread()
         for _, cell in ipairs(cells) do
             if Row.Allowed(cell, f.area) then
                 if cell.control and cell.control.Refresh and not (cell.full and cell.min) then cell.control:Refresh() end
@@ -373,6 +373,7 @@ function S.Sheet(opts)
             end
         end
     end
+    refresh = function() ns.ProfileStart.Hold(reread) end
     api.refresh = refresh
     function f.Refresh() refresh() end
     f.Relayout = function() layout() end

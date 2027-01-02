@@ -35,7 +35,9 @@ local function make(login, design, rows, anew)
 end
 
 -- The start as it counts right now; the same table until something it hangs on changes.
+local held  -- while P.Hold runs
 function P.Now()
+    if held then return held end
     local Config, DMS = ns.Config, ns.DamageMeterSkin
     local role, base = ns.Welcome.ProfileRole(), Config:Get("base")
     local design, rows = ns.OwnFramesModule.DesignName(), DMS.IsPoster() and DMS.PosterForm() or "own"
@@ -56,6 +58,16 @@ function P.Now()
         state = { laid = make(login, design, rows, base.rows), login = login, frames = {} }
     end
     return state
+end
+
+-- Runs fn, which only compares and writes nothing: the reasons are looked at once, not for every value.
+function P.Hold(fn, ...)
+    if held then return fn(...) end
+    held = P.Now()
+    local ok, v = pcall(fn, ...)
+    held = nil  -- also after an error
+    if not ok then error(v, 0) end
+    return v
 end
 
 function P.Section(name) return P.Now().laid[name] end

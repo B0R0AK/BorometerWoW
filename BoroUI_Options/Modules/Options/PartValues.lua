@@ -119,7 +119,7 @@ function V.Attach(s, f, build, only)
         return built[key]
     end
     -- part, view: only those of one card. all: also the quiet ones.
-    function f.parts.Changed(area, part, view, all)
+    local function changed(area, part, view, all)
         local out = {}
         for _, cell in ipairs(f.parts.All(area)) do
             if (part == nil or cell.part == part and cell.view == view) and (all or not (cell.quiet and cell.quiet()))
@@ -127,6 +127,7 @@ function V.Attach(s, f, build, only)
         end
         return out
     end
+    function f.parts.Changed(...) return ns.ProfileStart.Hold(changed, ...) end
     f.parts.sec = s.section("Teile im Bild")
     s.only(only)
     f.parts.box = s.custom(list(s, f))

@@ -1,7 +1,7 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- The settings that differ from a new profile, over all flat pages; the overview lists them. What
+-- The settings that differ from the start of the profile (ProfileStart.lua), over all flat pages; the overview lists them. What
 -- counts as changed is the rule of the rows (FlatRow.lua).
 local X = {}
 ns.ChangedList = X
@@ -47,7 +47,7 @@ X.counts = {}
 
 -- Runs fn(cell, area, i) for every changed row of a page over all its windows, then for the changed values
 -- of its parts (PartValues.lua), and counts them.
-local function each(f, fn)
+local function count(f, fn)
     local n = 0
     for i = 1, math.max(1, #f.areas) do
         local area = f.areas[i] and f.areas[i].key or f.area
@@ -67,6 +67,7 @@ local function each(f, fn)
     end
     X.counts[f.key] = n
 end
+local function each(f, fn) ns.ProfileStart.Hold(count, f, fn) end
 
 -- A page read its values again: its dot in the sidebar follows a moment later, once for many changes.
 local due, waiting = {}, false

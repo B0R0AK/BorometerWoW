@@ -40999,6 +40999,39 @@ test("rows: what does not come from the profile keeps its own default, and 'Stan
     end)
 end)
 
+test("parts: one run over a page looks up the start of the profile once, and a cause that changes throws it away", function()
+    local W, OF, P = ns.Welcome, ns.OwnFramesModule, ns.ProfileStart
+    inBase("poster", function()
+        local f = open("ownframes", "player")
+        S.runTimers()
+        local role, settings, asked, made = W.ProfileRole, W.Settings, 0, 0
+        W.ProfileRole = function() asked = asked + 1 return role() end
+        W.Settings = function(...) made = made + 1 return settings(...) end
+        local ok, err = pcall(function()
+            f.parts.Changed("player")
+            assert(asked <= 1 and made == 0, "the parts of a window: asked " .. asked .. ", made " .. made)
+            asked = 0
+            f.Refresh()
+            assert(asked <= 1 and made == 0, "the page: asked " .. asked .. ", made " .. made)
+            asked = 0
+            S.runTimers()
+            assert(asked <= 1 and made == 0, "all windows for the sidebar: asked " .. asked .. ", made " .. made)
+            -- Another design: a new start, also right after.
+            local was = P.Now()
+            OF.PickDesign("card")
+            assert(P.Now() ~= was and made > 0, "thrown away")
+            assert(P.Now() == P.Now(), "and kept again")
+            -- An error in a run leaves nothing held.
+            assert(not pcall(P.Hold, function() error("stop") end), "the error comes through")
+            was = P.Now()
+            OF.PickDesign("poster")
+            assert(P.Now() ~= was, "still follows")
+        end)
+        W.ProfileRole, W.Settings = role, settings
+        if not ok then error(err, 0) end
+    end)
+end)
+
 test("sidebar: a line sums up the pages of its family, a tab has its own number", function()
     keeping(function()
         open("ownframes", "player")
