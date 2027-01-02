@@ -1,7 +1,7 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- The stage of the cast bar designer: a cast bar built and laid out by the functions of the real one
+-- The sample on the stage of the page "Zauberleisten": a cast bar built and laid out by the functions of the real one
 -- (CastLayout.lua, CastBar.lua), with a sample spell. It listens to no unit and stores nothing.
 local D, CL, CB = ns.CastDesigner, ns.CastLayout, ns.CastBarModule
 local S = { state = "cast" }
@@ -39,7 +39,7 @@ function S.Build(canvas, mid)
     CB.Binding(sample)
     if C_DurationUtil and C_DurationUtil.CreateDuration and sample.bar.SetTimerDuration then
         duration = C_DurationUtil.CreateDuration()
-        -- Only a clock: the animation changes nothing on its small frame. It rests while the window is closed.
+        -- Only a clock: the animation changes nothing on its small frame. It rests while the page is closed.
         loop = CreateFrame("Frame", nil, sample):CreateAnimationGroup()
         loop:SetLooping("REPEAT")
         loop:CreateAnimation("Alpha"):SetDuration(SECONDS + 0.4)

@@ -1,8 +1,8 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- The stage of the row designer: a small meter window with invented names and numbers; the head of the
--- page "Damage Meter" shows windows of the same make (MeterPreview.lua). Its frames
+-- The sample on the stage of the page "Damage Meter" (RowDesigner.lua): a small meter window with invented
+-- names and numbers; the picture of window 2 and 3 is of the same make (MeterPreview.lua). Its frames
 -- have the parts and names of Blizzard's, so the real skin (DamageMeterSkin.lua, Entries.lua,
 -- RowDesign.lua) dresses them. Nothing is read from the damage meter.
 local DMS, Theme = ns.DamageMeterSkin, ns.Theme

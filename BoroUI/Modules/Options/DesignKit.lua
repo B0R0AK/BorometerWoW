@@ -1,7 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- Shared building blocks of the designers (unit frames, cast bars, meter rows).
+-- Shared building blocks of the stages in the settings (unit frames, nameplates, cast bars, meter rows).
 local K = {}
 ns.DesignKit = K
 
@@ -55,41 +55,6 @@ function K.Confirm(btn, label, seconds, noteFs)
     end
     btn:HookScript("OnLeave", function() if btn.armed then c.Disarm() end end)
     return c
-end
-
--- Undo and redo: a stack of state copies. Record(merge) keeps one step; the same merge key
--- in a row makes one step. At most `limit` steps.
-function K.History(snapshot, restore, copy, limit)
-    copy = copy or ns.Copy
-    limit = limit or 40
-    local h = { undo = {}, redo = {}, last = nil, key = nil, merge = nil }
-    function h:Reset(key)
-        self.undo, self.redo = {}, {}
-        self.key, self.merge = key, nil
-        self.last = snapshot()
-    end
-    function h:Record(merge)
-        if ns.UI.previewing then return end  -- a colour that is only tried
-        if not (merge and self.merge == merge and #self.undo > 0) then
-            self.undo[#self.undo + 1] = self.last or {}
-            if #self.undo > limit then table.remove(self.undo, 1) end
-        end
-        self.redo = {}
-        self.last = snapshot()
-        self.merge = merge
-    end
-    local function step(from, to)
-        local state = table.remove(from)
-        if state == nil then return false end
-        to[#to + 1] = snapshot()
-        restore(state)
-        h.last = copy(state)
-        h.merge = nil
-        return true
-    end
-    function h:Undo() return step(self.undo, self.redo) end
-    function h:Redo() return step(self.redo, self.undo) end
-    return h
 end
 
 -- Runs fn at most once per engine frame; Flush runs a pending pass at once.
@@ -185,19 +150,13 @@ function K.AlignPoint(e, where, default)
     e.point = p == "" and "CENTER" or p
 end
 
--- Keys of a designer window: arrows, Ctrl+Z / Ctrl+Y, Delete, Tab. Out of combat only.
--- k: { nudge(dx, dy), undo, redo, delete(), tab(dir) }; without undo and redo Ctrl+Z and Ctrl+Y go on.
+-- Keys of a stage: arrows, Delete, Tab. Out of combat only. k: { nudge(dx, dy), delete(), tab(dir) };
+-- Ctrl+Z and Ctrl+Y go on to the settings window.
 function K.Keys(win, k)
     ns.UI.ArrowKeys(win, k.nudge)
     local arrows = win:GetScript("OnKeyDown")
     win:SetScript("OnKeyDown", function(self, key)
         if not InCombatLockdown() then
-            local ctrl = IsControlKeyDown and IsControlKeyDown()
-            if ctrl and k.undo and (key == "Z" or key == "Y") then
-                if key == "Z" then k.undo() else k.redo() end
-                self:SetPropagateKeyboardInput(false)
-                return
-            end
             if key == "DELETE" and k.delete and k.delete() then
                 self:SetPropagateKeyboardInput(false)
                 return
@@ -214,73 +173,12 @@ function K.Keys(win, k)
     ns.Events:Register("PLAYER_REGEN_DISABLED", win, function() win:SetPropagateKeyboardInput(true) end)
 end
 
--- What a designer stands in: a window of its own, or the frame `host` (a page of the settings), which it fills.
-function K.Host(title, w, h, host)
-    if not host then
-        local win = ns.UI.Dialog(title, nil, w, h, true)
-        win:SetFrameStrata("FULLSCREEN_DIALOG")  -- above the settings window
-        win:SetToplevel(true)
-        return win
-    end
+-- The plain frame of a stage inside `host`, the settings window.
+function K.Host(host)
     local win = CreateFrame("Frame", nil, host)
     win:SetFrameLevel(host:GetFrameLevel() + 3)
     win:Hide()
     return win
-end
-
--- A row of an element list. o: { height, onDot(row), hover, tip }.
-function K.ListRow(list, o)
-    local Theme, C = ns.Theme, ns.Theme.color
-    local r = CreateFrame("Button", nil, list)
-    r:SetHeight(o.height or 22)
-    -- The picked row: a quiet gold field with a short stroke at its left.
-    r.sel = Theme:Plate(r, { radius = Theme.radius.control, fill = C.pickWash, ring = false })
-    local mark = r:CreateTexture(nil, "ARTWORK")
-    mark:SetTexture(Theme.bar)
-    mark:SetPoint("TOPLEFT", 0, -4)
-    mark:SetPoint("BOTTOMLEFT", 0, 4)
-    mark:SetWidth(3)
-    mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
-    r.sel.mark = mark
-    local setShown = r.sel.SetShown
-    function r.sel:SetShown(v) setShown(self, v) mark:SetShown(v and true or false) end
-    if o.hover then
-        r.hover = Theme:Plate(r, { radius = Theme.radius.control, fill = C.pickWash, ring = false })
-        r.hover:SetShown(false)
-    end
-    local dot = CreateFrame("Button", nil, r)
-    dot:SetSize(14, 14)
-    dot:SetPoint("LEFT", 4, 0)
-    -- Round dot: the round fill and ring textures of the minimap shape (no nine-slice for 14 px).
-    local round = Theme.minimapShape.round
-    local disc = dot:CreateTexture(nil, "BACKGROUND")
-    disc:SetTexture(round.fill)
-    disc:SetAllPoints()
-    disc:SetVertexColor(C.wellDeep[1], C.wellDeep[2], C.wellDeep[3], C.wellDeep[4])
-    local edge = dot:CreateTexture(nil, "BORDER")
-    edge:SetTexture(round.ring)
-    edge:SetAllPoints()
-    edge:SetVertexColor(C.hairStrong[1], C.hairStrong[2], C.hairStrong[3], C.hairStrong[4])
-    r.dotOn = dot:CreateTexture(nil, "OVERLAY")
-    r.dotOn:SetTexture(Theme.bar)
-    r.dotOn:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
-    r.dotOn:SetSize(6, 6)
-    r.dotOn:SetPoint("CENTER")
-    r.dot = dot
-    dot:SetScript("OnClick", function() o.onDot(r) end)
-    if o.tip then
-        dot:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(L("Zeigen oder ausblenden"))
-            GameTooltip:Show()
-        end)
-        dot:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    end
-    r.fs = Theme:Text(r, nil, C.text, "label")
-    r.fs:SetPoint("LEFT", dot, "RIGHT", 8, 0)
-    r.fs:SetPoint("RIGHT", r, "RIGHT", -4, 0)
-    r.fs:SetJustifyH("LEFT")
-    return r
 end
 
 -- A round button that can stay lit: gold edge and bright ink. b.natural: the width its text needs.
@@ -376,24 +274,22 @@ function K.GridChecks(list, width, getGrid, setGrid, getSnap, setSnap, onGrid)
 end
 
 -- Position bar: hint, X and Y steppers, six align buttons. o: { getX, setX, getY, setY, xMin,
--- xMax, yMin, yMax, onChange, align(where), hintRight, twoLines (the align buttons under X and Y) }.
+-- xMax, yMin, yMax, onChange, align(where) }; the align buttons stand under X and Y.
 function K.PosBar(parent, x, y, w, o)
     local UI, Theme, C = ns.UI, ns.Theme, ns.Theme.color
     local bar = CreateFrame("Frame", nil, parent)
     bar:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-    bar:SetSize(w, o.twoLines and 66 or 36)
+    bar:SetSize(w, 66)
     Theme:Plate(bar, { radius = Theme.radius.nest, fill = C.wellDeep, ring = false })
     bar.parts, bar.align = {}, {}
     local function part(p) bar.parts[#bar.parts + 1] = p return p end
     bar.hint = Theme:Text(bar, nil, C.dim, "hint")
     bar.hint:SetPoint("LEFT", 12, 0)
-    if o.hintRight or o.twoLines then
-        bar.hint:SetPoint("RIGHT", -12, 0)
-        bar.hint:SetJustifyH("LEFT")
-    end
+    bar.hint:SetPoint("RIGHT", -12, 0)
+    bar.hint:SetJustifyH("LEFT")
     local function n(v) return ("%d"):format(v) end
     local xl = part(Theme:Text(bar, nil, C.dim, "label"))
-    xl:SetPoint("LEFT", 12, o.twoLines and 15 or 0)
+    xl:SetPoint("LEFT", 12, 15)
     xl:SetText("X")
     bar.posX = part(UI.Stepper(bar, o.getX, o.setX, o.xMin, o.xMax, 1, n, o.onChange, { edit = true }))
     bar.posX:SetPoint("LEFT", xl, "RIGHT", 6, 0)
@@ -406,8 +302,8 @@ function K.PosBar(parent, x, y, w, o)
     for _, a in ipairs({ { "left", "Links" }, { "hcenter", "Mitte" }, { "right", "Rechts" }, { "top", "Oben" },
         { "vcenter", "Mitte" }, { "bottom", "Unten" } }) do
         local b = part(UI.Button(bar, a[2], 52, function() o.align(a[1]) end))
-        if o.twoLines and prev == bar.posY then b:SetPoint("LEFT", 12, -15)
-        else b:SetPoint("LEFT", prev, "RIGHT", prev == bar.posY and 14 or 4, 0) end
+        if prev == bar.posY then b:SetPoint("LEFT", 12, -15)
+        else b:SetPoint("LEFT", prev, "RIGHT", 4, 0) end
         b.searchText = nil
         bar.align[#bar.align + 1] = b
         prev = b

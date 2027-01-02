@@ -1498,7 +1498,15 @@ Nichts davon im Spiel geprüft.
 2. „Zaubert“ füllt sich, „Kanalisiert“ läuft ab, die Restzeit zählt mit, alles beginnt von selbst neu; bei gewähltem Funken steht es.
 3. Kästen sitzen auf den Buchstaben von Name und Restzeit; beim Ziehen geht der Text mit und bleibt nach dem Loslassen stehen; ein Klick verschiebt nichts.
 4. Werkzeugleiste, Mausrad, dünne Ränder; das Schild ist nur in „Nicht unterbrechbar“ oder über die Liste wählbar.
-5. Kopf: Titel, Pillen, „Alle wie die des Spielers“ und die drei Knöpfe überlappen nicht (deutsch und englisch).
+5. Entfällt: kein eigenes Fenster mehr (02.01.2027).
+
+### Zauberleiste im Bild der Einstellungsseite (02.01.2027): im Spiel prüfen
+Nichts davon im Spiel geprüft.
+1. Spieler, Ziel, Fokus, Begleiter, Boss wählen: das Bild wechselt, auch im kleinsten Fenster überlappt nichts; „Für alle“ zeigt wieder den kleinen Kopf mit den Farben, das Fenster wird dabei schmaler und danach wieder breit.
+2. Füllung und Restzeit laufen beim Öffnen an und stehen still, sobald die Seite oder das Fenster zu ist.
+3. „Zauberleiste gestalten“ auf der Seite der Einheitenfenster öffnet die richtige Leiste; im Bild dort die Leiste über oder unter das Fenster ziehen: Platz und Abstand stehen danach auch hier so.
+4. Abstand, Breite und Höhe ändern: das Bild und die echte Leiste ziehen sofort mit. Platz „Im Fenster“ zeigt den Hinweis im Bild.
+5. Strg+Z nach Ziehen, Mausrad, Pfeiltasten und einem Schieberegler: je ein Schritt.
 
 ## Zeilen-Designer des Meters als Werkbank (24.12.2026): im Spiel prüfen
 Nichts davon im Spiel geprüft. Blizzards Aufbau (Kopf, Zeilenabstände, eigene Anordnung einer Zeile) ist aus dem Forever-Quelltext nachgebaut.
@@ -1506,7 +1514,15 @@ Nichts davon im Spiel geprüft. Blizzards Aufbau (Kopf, Zeilenabstände, eigene 
 2. „Aufschlüsselung“: Karte und Zauberzeilen wie echt.
 3. Zahlen im Format des Clients (Edit Mode „Zahlen“: Minimal, Kompakt, Vollständig).
 4. Kästen sitzen auf den Buchstaben der ersten Zeile; Ziehen, Mausrad, Werkzeugleiste; lange Namen enden am Wert.
-5. Während eines Kampfes mit offenem Designer: keine Fehler, das echte Meter läuft weiter.
+5. Während eines Kampfes mit offener Seite: keine Fehler, das echte Meter läuft weiter.
+
+### Meter-Zeile im Bild der Einstellungsseite (02.01.2027): im Spiel prüfen
+Nichts davon im Spiel geprüft. Ein eigenes Designer-Fenster gibt es nicht mehr.
+1. Seite öffnen, auch im kleinsten Fenster: Zustandsknöpfe, „Meter | Aufschlüsselung“, „Vorher zeigen“ und das Beispiel überlappen nicht, deutsch und englisch.
+2. „Fenster 2“ und „Fenster 3“: die kleine Vorschau kommt wieder, das Fenster wird schmaler; zurück auf „Alle Fenster“ steht das Bild wieder da.
+3. Name und Wert ziehen, Mausrad, Pfeiltasten, danach Strg+Z: je ein Schritt, auch am echten Meter.
+4. „Eigenes Zeilenlayout“ aus: das Bild zeigt Blizzards Anordnung und sagt es; ein gezogener Text schaltet es ein.
+5. Zeilenhöhe in „Blizzards Layout“ ändern: das Bild folgt. Mit Details geladen: kein Bild, nur die Details-Abschnitte.
 
 ## Eigenes Beutefenster (`Modules/Loot/Loot.lua`, 24.12.2026): belegt und im Spiel prüfen
 Belegt am Forever-Quelltext (`Blizzard_UIPanels_Game/Mainline/LootFrame.lua`, in Retail derselbe Aufbau):
@@ -1889,6 +1905,14 @@ Nichts davon im Spiel geprüft.
 7. Kampf bei offenem Designer: Tasten gehen ans Spiel (auch direkt nach einer Pfeiltaste), kein „Aktion blockiert“, Änderungen mit der Maus wirken weiter, kein Lua-Fehler mit `addonCombatRestrictionsForced 1`.
 8. Kopf und Karte: nichts überlappt, deutsch und englisch, Fensterstil „Plakat“ und normal, 1920 × 1080 und 3840 × 1600.
 9. Passt die Klickfläche noch, wenn Teile weit weg vom Balken stehen? Sie bleibt Blizzards; reicht der Hinweis auf der Bühne?
+
+### Plakette im Bild der Einstellungsseite (02.01.2027): im Spiel prüfen
+Nichts davon im Spiel geprüft. Seit diesem Tag gibt es kein eigenes Designer-Fenster der Namensplaketten mehr (Punkt 8 oben entfällt).
+1. Seite öffnen, auch im kleinsten Fenster: Plakette, elf Zustandsknöpfe, Raster und Positionsleiste überlappen nicht, deutsch und englisch. Ganzseitige Karte einer Aura-Gruppe rollt, das Bild steht still.
+2. Design wechseln: Bei „Standard“ verschwindet das Bild, bei einem anderen Design kommt es wieder; die Zeilen springen dabei nicht unter der Maus weg.
+3. „Ziel“, „Aggro“, „Freundlich“ rollen die Zeilen zum passenden Abschnitt; „Hervorhebung für“ ändert das Bild.
+4. Zauber-IDs in „Nur diese“ und „Diese nie“ tippen: Pfeiltasten und Entf schreiben im Feld und verschieben kein Teil.
+5. Strg+Z nach Ziehen, Mausrad und Pfeiltasten: je ein Schritt, auch an den Plaketten in der Welt.
 
 ### Namensplaketten: Hervorhebung, Zeichen, Aggro-Zahlen, Aura-Gruppen, freundliche Namen (01.01.2027): belegt und im Spiel prüfen
 Nichts davon ist im Spiel geprüft.

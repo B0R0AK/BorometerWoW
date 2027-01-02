@@ -23,10 +23,10 @@ end
 CL.PLACE_CHOICES = { { "below", "Unter dem Fenster" }, { "above", "Über dem Fenster" },
     { "veil", "Im Fenster" }, { "free", "Eigenständig" } }
 
-CL.PLACE_HELP = "Im Fenster: der Lebensbalken selbst ist die Leiste, Höhe und Plätze aus dem Designer gelten dann nicht. Eigenständig: die Leiste bekommt einen eigenen Platz im Bearbeitungsmodus."
+CL.PLACE_HELP = "Im Fenster: der Lebensbalken selbst ist die Leiste, Höhe und Plätze der Teile gelten dann nicht. Eigenständig: die Leiste bekommt einen eigenen Platz im Bearbeitungsmodus."
 
 -- The windows with a stored cast bar.
-local function barKeys()
+function CL.BarKeys()
     local c, out = CL.Config(), {}
     for _, k in ipairs({ "player", "target", "focus", "pet", "boss" }) do
         if c[k] ~= nil and c.place and c.place[k] then out[#out + 1] = k end
@@ -46,10 +46,10 @@ function CL.BuildYield(s)
     end
 end
 
--- The rows of one bar on the page "Zauberleisten". key(): the picked bar. On the page of its window the
--- bar is a part of the stage (DesignerCast.lua).
-function CL.BuildBarCard(s, key)
-    local k, peers = ns.ApplyAll.Peers("Zauberleisten", key, barKeys)
+-- The rows of one whole bar on the page "Zauberleisten"; the values of its parts: CastInspector.lua. Their
+-- one place: the picture of the bar's window only leads here (DesignerCast.lua). key(): the picked bar.
+function CL.BuildBarCard(s, f, key)
+    local k, peers = ns.ApplyAll.Peers("Zauberleisten", key, CL.BarKeys)
     local function cast() return CL.Config() end
     local function on() return cast()[k()] and true or false end
     s.section("Größe und Platz")
@@ -61,13 +61,16 @@ function CL.BuildBarCard(s, key)
     s.needs(on, "Zauberleiste zeigen")
     s.peers(peers)
     s.rows(rows)
-    s.needs(on, "Zauberleiste zeigen")
-    s.action("Abstand und Breite …", 190, "Auf der Seite des Fensters, Teil „Zauberleiste“", function()
-        local D = ns.OwnFramesModule.Designer
-        D.Open(k())
-        D.PickPart("cast")
-    end)
+    s.needs(function() return on() and CL.Place(k()).mode ~= "free" end, "Platz: Unter oder über dem Fenster")
+    s.row("Abstand zum Fenster", ns.UI.Stepper(f, function() return CL.Place(k()).gap end, function(v) CL.Place(k()).gap = v end,
+        -20, 60, 1, ns.Theme.Px, function() apply(s) end))
+    s.peers(nil)
     s.needs(nil)
+    ns.DesignKit.PartsRow(s, "Symbol, Name, Restzeit, Funke und Schild: im großen Fenster im Bild anklicken")
+    s.more(true)
+    s.action("Aussehen zurücksetzen", 190, "Höhe, Textur und alle Teile dieser Leiste stehen wieder auf der Vorgabe; Platz und Breite bleiben.",
+        ns.CastDesigner.Reset)
+    s.more(false)
 end
 
 -- What all bars share: look and colours.

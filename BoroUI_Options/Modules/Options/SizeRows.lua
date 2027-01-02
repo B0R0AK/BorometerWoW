@@ -138,7 +138,7 @@ function R.CastBar(key)
         { kind = "stepper", label = "Breite", min = 40, max = 800, step = 1, fmt = px, needs = "Platz: Eigenständig",
             when = function() return on() and CL.PlaceChoice(k()) == "free" end,
             get = function() return CL.Place(k()).width end, set = function(v) CL.Place(k()).width = v end, apply = apply },
-        { kind = "stepper", label = "Höhe", min = 4, max = 60, step = 1, fmt = px, when = on, needs = "Zauberleiste zeigen",
+        { kind = "stepper", label = "Höhe", part = "bar", min = 4, max = 60, step = 1, fmt = px, when = on, needs = "Zauberleiste zeigen",
             help = "Gilt für alle Zauberleisten, solange sie aussehen wie die des Spielers",
             get = function() return CL.Layout(k()).height end, set = function(v) CL.Layout(k()).height = v end, apply = apply },
     }

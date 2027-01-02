@@ -75,8 +75,7 @@ Dieselben neun Kacheln findest du später unter **Profile**, siehe [Profile](#pr
 - **Reiter:** Was zusammengehört, teilt sich einen Eintrag in der Seitenleiste. Unter dem Seitentitel stehen dann Reiter, zum Beispiel bei **Einheitenfenster**: „Spieler, Ziel, Fokus“, „Zauberleisten“ und „Blizzard-Einheitenfenster“. Der goldene Strich zeigt den offenen Reiter, ein blasser Reiter gehört zu einem Teil, der aus ist, und ein grauer Punkt heißt, dass du dort etwas geändert hast. Der Eintrag öffnet den Reiter, auf dem du zuletzt warst. In diesem Handbuch steht so ein Weg als „Einheitenfenster → Zauberleisten“.
 - **Suchen:** Das Feld „Einstellung suchen“ (Search settings) findet Einstellungen nach Namen, auch nach verwandten Wörtern („Unit frames“ findet Einheitenfenster).
 - **Oben im Fenster** kannst du zwischen „Einfach“ (die wichtigen Einstellungen), „Alles“ und „Geändert“ (nur was du anders hast) wechseln.
-- **Bild und Karte:** Auf „Spieler, Ziel, Fokus“ und „Gruppe und Raid“ steht das gewählte Fenster groß im Bild. Ein Klick auf ein Teil zeigt rechts nur dessen Werte, siehe [Einheitenfenster](#einheitenfenster-spieler-ziel-fokus-begleiter-boss). Das Einstellungsfenster wird dafür so breit wie nötig und danach wieder wie vorher.
-- Die **Designer** der Zauberleisten, der Meter-Zeilen und der Namensplaketten sind eigene Fenster, in denen du Teile mit der Maus zurechtziehst.
+- **Bild und Karte:** Auf „Spieler, Ziel, Fokus“, „Gruppe und Raid“, „Zauberleisten“, „Namensplaketten“ und „Damage Meter“ steht das Teil, um das es geht, groß im Bild. Ein Klick auf ein Teil darin zeigt rechts nur dessen Werte, ein Klick daneben wieder die Werte des Ganzen, siehe [Einheitenfenster](#einheitenfenster-spieler-ziel-fokus-begleiter-boss). Das Einstellungsfenster wird dafür so breit wie nötig und danach wieder wie vorher.
 - Manche Schalter wirken erst nach dem Neuladen. Das Fenster sagt dir das.
 - Ist ein Teil aus oder übernimmt ein anderes Addon (z. B. ElvUI, Bartender4), sagt die Seite das und bietet den nächsten Schritt an.
 
@@ -154,7 +153,14 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 
 **Was es macht:** Zeigt, welcher Zauber gerade gewirkt wird, für dich, Ziel, Fokus, Begleiter und Bosse. Eine Leiste hängt am Fenster oder steht frei an eigenem Platz.
 
-**Wo du es einstellst:** Einheitenfenster (Unit frames) → Zauberleisten (Cast bars), mit eigenem Designer.
+**Wo du es einstellst:** Einheitenfenster (Unit frames) → Zauberleisten (Cast bars). Oben wählst du die Leiste oder „Für alle“ (For all).
+
+**So ist die Seite aufgebaut** (seit 02.01.2027 ohne eigenes Designer-Fenster):
+- **In der Mitte** steht die gewählte Leiste im Bild, **rechts** die Werte der ganzen Leiste: Größe, zeigen, Platz, Breite, Abstand zum Fenster, beim Spieler auch Ticks und Blizzards Leiste.
+- **Ein Teil angeklickt** (Balken, Zaubersymbol, Zaubername, Restzeit, Funke, Schild, Latenz): Die Karte zeigt nur dessen Werte. Höhe und Balkentextur stehen am Balken. Ziehen, Mausrad, Pfeiltasten und die Liste über der Karte gehen wie bei den Einheitenfenstern.
+- **Die Knöpfe links im Bild** zeigen: zaubert, kanalisiert, nicht unterbrechbar, unterbrochen, fertig. Gespeichert wird dabei nichts.
+- **„Für alle“** hat die Farben und den Schalter „Alle Zauberleisten sehen aus wie die des Spielers“. Solange er an ist, ändert ein Klick im Bild das Aussehen aller Leisten.
+- Auf der Seite der Einheitenfenster führt das Teil „Zauberleiste“ mit dem Knopf „Zauberleiste gestalten“ hierher. Ziehst du die Leiste dort im Bild über oder unter das Fenster, ändert das denselben Platz.
 
 **Die wichtigsten Einstellungen:** Zauberleiste je Fenster an oder aus; Platz (unter, über, im Fenster, eigenständig), Breite, Höhe; Symbol, Name, Restzeit, Funke, Latenz (Verzögerung zum Server); Farben je Zustand; Striche bei kanalisierten Zaubern; Blizzards Zauberleiste ausblenden.
 
@@ -163,7 +169,7 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 
 **Gut zu wissen:** Ob ein Zauber unterbrechbar ist, weiß im Kampf nur das Spiel. BoroUI reicht das an die Leiste weiter und zeigt sie dann anders.
 
-<sub>**Für Claude:** `OwnFrames/CastBar.lua`, `CastLayout.lua`; `BoroUI_Options/Modules/Options/CastPage.lua`, `OwnFrames/CastDesigner.lua`. Config `ownframes.cast` (`layouts`, `place`, `shared`).</sub>
+<sub>**Für Claude:** `OwnFrames/CastBar.lua`, `CastLayout.lua`; `BoroUI_Options/Modules/Options/CastPage.lua`, `CastPreview.lua` („Für alle“), `OwnFrames/CastOptions.lua` (Zeilen), `CastDesigner.lua` (Bild), `CastInspector.lua` (Karte), `CastStage.lua` (Beispiel). Config `ownframes.cast` (`layouts`, `place`, `shared`).</sub>
 
 ### Buffs und Debuffs
 
@@ -216,8 +222,9 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
   - **Feine Linie:** Name und Zahl groß, darunter ein dünner schräger Strich. Vor der großen Zahl steht klein die zweite, zum Beispiel der Schaden pro Sekunde. Stell dafür die Zeilenhöhe in Blizzards Edit Mode auf 40, das ist die größte. In niedrigen Zeilen wird die Schrift kleiner.
 - **Aufschlüsselung** (die Zauber eines Spielers, Klick auf eine Zeile): Bei Klinge und Feine Linie hat sie keinen Kasten. Oben stehen Name, Art, Kampfdauer und Summe, darunter je Zauber ein schräges Symbol, Name, Anteil und Zahl.
 - Balkenfarbe, Symbole, eigene Zeile hervorheben, Farbe der Namen und Zahlen.
-- **Zeilen-Designer …** (Row designer): Name, Wert, Symbol und Balken mit der Maus anordnen, getrennt für Meter und Aufschlüsselung (die Zauber eines Spielers). „Nur Vorname“ (First name only) kürzt die Namen.
-- Im Zeilen-Designer: „Neben dem Balken“ (Beside the bar) stellt die Zahl neben den Balken; ohne Haken steht sie im Balken. Die Basisprofile „BoroLite“ nehmen die Klinge, „BoroStyle“ die Feine Linie.
+- **Das Bild** (seit 02.01.2027 statt des Zeilen-Designers): Oben „Alle Fenster“ gewählt, steht links ein kleines Meter mit erfundenen Zahlen. Darüber schaltest du zwischen „Meter“ und „Aufschlüsselung“ um. Klick auf Symbol, Balken, Name oder Wert: rechts stehen nur dessen Werte (Platz, Größe, Schrift, Kontur). Ziehen, Mausrad und Pfeiltasten wie bei den Einheitenfenstern. „Eigenes Zeilenlayout“ und „Zeile zurücksetzen“ stehen im Abschnitt „Zeilen“, für die Aufschlüsselung in deren Abschnitt. „Fenster 2“ und „Fenster 3“ zeigen weiter die kleine Vorschau.
+- **Zeilen anordnen:** Name, Wert, Symbol und Balken mit der Maus, getrennt für Meter und Aufschlüsselung (die Zauber eines Spielers). „Nur Vorname“ (First name only) kürzt die Namen.
+- Am Teil „Wert“: „Neben dem Balken“ (Beside the bar) stellt die Zahl neben den Balken; ohne Haken steht sie im Balken. Die Basisprofile „BoroLite“ nehmen die Klinge, „BoroStyle“ die Feine Linie.
 - Fenster 2 und 3 an das Fenster davor koppeln.
 - Zeigen: immer, im Kampf, in Gruppe, oder abdunkeln.
 - Dazu Einstellungen für die Addons **Details!** (gleicher Stil, zwei gekoppelte Fenster).
@@ -383,7 +390,7 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 - **Rand oder Linie:** Block und Leiste bekommen einen Rand um den Balken, Klinge und Plakat eine Linie darunter. Die Stärke stellst du in Pixeln ein (1 bis 4).
 - **Schein hinter dem Balken:** ein weiches Licht, Stärke in Prozent. Ab Werk aus (seit 01.01.2027), weil es aufgesetzt wirkte.
 - **Text heller, am Ziel Zahl in Gold:** Am Ziel wird die Lebenszahl golden (in Klinge und Plakat auch größer). Bei Maus und Fokus wird der Name heller.
-- **Pfeile neben dem Balken:** zwei Pfeile, die von links und rechts auf den Balken zeigen. Form (Dreieck, Winkel, Doppelt), Größe und Abstand stehen unter „Mehr“ und im Designer; in Klinge und Plakat lehnen sie schräg wie der Balken.
+- **Pfeile neben dem Balken:** zwei Pfeile, die von links und rechts auf den Balken zeigen. Form (Dreieck, Winkel, Doppelt), Größe und Abstand stehen am Teil „Pfeile“ im Bild; in Klinge und Plakat lehnen sie schräg wie der Balken.
 - Gold trägt nur das Ziel. Maus und Fokus leuchten hell und neutral, damit du sie nie mit dem Ziel verwechselst.
 - Vorgabe: Das Ziel hat Rand, Schein, goldene Zahl und Pfeile. Der Schein ist ein eigenes weiches Bild, das sich in „Klinge“ und „Plakat“ wie der Strich neigt. In „Plakat“ zeigen die Pfeile auf die Enden des Strichs. Die Maus hat Rand, Schein und helleren Namen. Der Fokus hat nur den Rand.
 - **„Klinge“ und „Plakat“ seit 01.01.2027:** Lebensbalken und Zauberleiste sitzen in einer dunklen schrägen Fassung und tragen oben eine feine Glanzkante; der weiche Schatten entfällt dort. Ziel, Maus und Fokus färben eine schmale Kante in der Fassung (Ziel gold, sonst hell) statt eines Strichs darunter; „Randstärke“ macht sie dicker. Der Balken von „Plakat“ ist 6 statt 4 Pixel hoch und wächst am Ziel nicht mehr. Die Zauberleiste ist so breit wie der Lebensbalken, liegt direkt darunter und setzt dessen Schräge fort. Fundstelle: `BoroUI/Modules/Nameplates/Frame.lua` (`M.Cut`), `Highlight.lua`, `Designs.lua` (`under`).
@@ -391,38 +398,38 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 
 **Lange Namen:** Die Plakette wächst mit dem Namen, bis zur „Höchstbreite bei langen Namen“ (Namensplaketten → Größe). Erst danach kürzt das Spiel den Namen. Im Kampf verrät das Spiel Addons die Namen von Gegnern nicht; BoroUI kann sie dann nicht messen. Eine Plakette, die erst im Kampf erscheint, behält darum ihre normale Breite, und ein langer Name ragt über den Balken hinaus, statt abgeschnitten zu werden.
 
-**Was du einstellen kannst** (Seite Namensplaketten; „Mehr“ klappt seltene Zeilen auf):
-- **Größe:** Breite, Höchstbreite bei langen Namen, Höhe des Lebensbalkens, Gesamtgröße. Unter „Mehr“: Größe von Bossen und Größe von Dienern und unwichtigen Gegnern (100 % heißt: alle gleich groß), nach oben oder unten rücken.
+**Was du einstellen kannst:** Was für die ganze Plakette gilt (Design, Größe, Aussehen, Ziel, Hervorhebung, Bedrohung, freundliche Namen), steht rechts neben dem Bild. Was zu einem Teil gehört (Lebensbalken, Texte, Zauberleiste, Zeichen, Auren), steht auf der Karte dieses Teils: Teil im Bild anklicken oder in der Liste darüber wählen. Seltene Zeilen zeigt die Ansicht „Alles“.
+- **Größe:** Breite, Höchstbreite bei langen Namen, Gesamtgröße (die Höhe steht am Teil „Lebensbalken“). Unter „Alles“: Größe von Bossen und Größe von Dienern und unwichtigen Gegnern (100 % heißt: alle gleich groß), nach oben oder unten rücken.
 - **Aussehen:** Balkentextur (dieselben Texturen wie bei den Einheitenfenstern; sie gilt auch für die Zauberleiste und die schrägen Balken), Textrand (Schatten, Kontur oder beides) und „Weiche Bewegung“: Das Leben gleitet, statt zu springen, und neue Plaketten blenden kurz ein. Unter jedem Balken liegt ein weicher Schatten.
 - **Lebensbalken:** Lebenstext als Prozent, Wert (gekürzt, etwa 12,3K) oder beides; Klassenfarben für feindliche Spieler; Absorbschild (ein heller Streifen hinter dem Leben). Unter „Mehr“: die Hinrichten-Marke, ein Strich im Balken bei einem Prozentwert, den du wählst (am Anfang aus).
 - **Texte:** Name, Stufe, Kennzeichen für Elite, Selten und Boss, Raid-Symbol.
-- **Quest-Zeichen** (unter Texte): an Gegnern, die zu einer deiner Quests gehören. „Art des Quest-Zeichens“: das Bild des Spiels, ein schlichtes gelbes „!“ oder aus. Dazu die Größe; den Platz setzt du im Designer.
-- **Quest-Fortschritt als Zahl** (unter Texte, am Anfang **aus**; Code: `Modules/Nameplates/Quest.lua`): eine kleine Zahl unter dem Quest-Zeichen, die sagt, wie weit deine Quest mit diesem Gegner ist, etwa „3/8“ oder „45 %“. Ist der Schritt erledigt, steht nichts. BoroUI liest dafür den Tooltip des Gegners, einmal wenn die Plakette erscheint und einmal kurz nach jeder Änderung im Questlog. In Dungeons und Raids und überall, wo das Spiel den Namen des Gegners vor Addons verbirgt, zeigt es nichts. Größe und Platz setzt du im Designer.
-- **Beutezeichen** (unter Texte): das Zeichen, das das Spiel an der Einheit zeigt, mit der du gerade etwas tun kannst, zum Beispiel ein Beutel an einem Gegner mit Beute. BoroUI zeichnet es selbst an seine Plakette. Es folgt Blizzards Einstellungen für weiche Ziele (Spielmenü → Optionen → Steuerung); sind sie dort aus, erscheint nichts.
+- **Quest-Zeichen** (Teil im Bild): an Gegnern, die zu einer deiner Quests gehören. „Art des Quest-Zeichens“: das Bild des Spiels, ein schlichtes gelbes „!“ oder aus. Dazu Größe und Platz.
+- **Quest-Fortschritt als Zahl** (Teil „Quest-Fortschritt“, am Anfang **aus**; Code: `Modules/Nameplates/Quest.lua`): eine kleine Zahl unter dem Quest-Zeichen, die sagt, wie weit deine Quest mit diesem Gegner ist, etwa „3/8“ oder „45 %“. Ist der Schritt erledigt, steht nichts. BoroUI liest dafür den Tooltip des Gegners, einmal wenn die Plakette erscheint und einmal kurz nach jeder Änderung im Questlog. In Dungeons und Raids und überall, wo das Spiel den Namen des Gegners vor Addons verbirgt, zeigt es nichts. Größe und Platz setzt du am Teil im Bild.
+- **Beutezeichen** (Teil im Bild): das Zeichen, das das Spiel an der Einheit zeigt, mit der du gerade etwas tun kannst, zum Beispiel ein Beutel an einem Gegner mit Beute. BoroUI zeichnet es selbst an seine Plakette. Es folgt Blizzards Einstellungen für weiche Ziele (Spielmenü → Optionen → Steuerung); sind sie dort aus, erscheint nichts.
 - **Ziel:** Ziel hervorheben, Ziel größer, andere Plaketten abdunkeln, Fokus hervorheben, Fokus-Zeichen (eine kleine helle Raute), unter der Maus hervorheben.
 - **Zauberleiste:** zeigen, Höhe, Schrift, Symbol, Schild-Zeichen für Zauber, die sich nicht unterbrechen lassen (sitzt am Symbol), Ziel des Zaubers nennen („Holy Fire » Mira“). Neu am 01.01.2027, alle am Anfang an (Code: `Modules/Nameplates/Cast.lua`, `Kick.lua`):
-  - **Höhe und Farbe:** In „Klinge“ und „Plakat“ ist die Leiste ein 8 Pixel hoher schräger Balken (früher ein 3-Pixel-Strich; Höhe im Designer am Teil „Zauberleiste“). Hell heißt: unterbrechbar und dein Unterbrecher ist bereit. Dunkel: dein Unterbrecher klingt ab. Grau mit Schild: nicht unterbrechbar.
-  - **Unterbrochene Zauber stehen lassen:** Wird ein Zauber unterbrochen, bleibt die Leiste 1 Sekunde voll in der Warnfarbe stehen (Farbe „Unterbrochen, fehlgeschlagen“ der Seite „Zauberleisten“), mit dem Wort „Unterbrochen“. Nennt das Spiel den Unterbrecher, steht sein Name dabei, bei Spielern in Klassenfarbe. Einstellbar von 0 bis 3 Sekunden; 0 schaltet es ab.
+  - **Höhe und Farbe:** In „Klinge“ und „Plakat“ ist die Leiste ein 8 Pixel hoher schräger Balken (früher ein 3-Pixel-Strich; Höhe am Teil „Zauberleiste“). Hell heißt: unterbrechbar und dein Unterbrecher ist bereit. Dunkel: dein Unterbrecher klingt ab. Grau mit Schild: nicht unterbrechbar.
+  - **Unterbrochen** (so lange bleibt ein unterbrochener Zauber stehen): Wird ein Zauber unterbrochen, bleibt die Leiste 1 Sekunde voll in der Warnfarbe stehen (Farbe „Unterbrochen, fehlgeschlagen“ der Seite „Zauberleisten“), mit dem Wort „Unterbrochen“. Nennt das Spiel den Unterbrecher, steht sein Name dabei, bei Spielern in Klassenfarbe. Einstellbar von 0 bis 3 Sekunden; 0 schaltet es ab.
   - **Farbe nach deinem Unterbrecher:** Solange dein eigener Unterbrecher (Tritt, Zuschlagen, Gegenzauber und so weiter) nicht bereit ist, ist die Leiste dunkler (Bronze). Ist er bereit, hat sie ihre normale Farbe. Zauber, die sich nicht unterbrechen lassen, behalten ihre eigene Farbe und das Schild. Kennt deine Klasse keinen Unterbrecher, ändert sich nichts.
   - **Ziel des Zaubers in Klassenfarbe:** Der Name des Ziels steht dann am Ende der Zeile, in der Farbe seiner Klasse. Braucht „Ziel des Zaubers nennen“.
   - **Marke, wenn der Zauber auf dich zielt:** eine kleine orange Raute am linken Ende der Zauberleiste.
-- **Combopunkte an der Plakette des Ziels** (Abschnitt Ziel, am Anfang an): eine Reihe aus fünf Punkten, nur an deinem Ziel, für Schurken und für Druiden in Katzengestalt. In Klinge und Plakat sind es schräge Striche, in Block und Leiste kleine Kästen. Zaubert das Ziel, weicht die Reihe unter die Zauberleiste aus.
-- **Bedrohung:** wie bisher. Unter „Mehr“ neu: „Aggro-Wert als Zahl“ und „Aggro in Prozent“ (beide am Anfang aus). Sie stehen unter der Plakette; bei 100 % wendet sich der Gegner dir zu. Platz und Größe setzt du im Designer.
+- **Combopunkte an der Plakette des Ziels** (Teil „Combopunkte“, am Anfang an): eine Reihe aus fünf Punkten, nur an deinem Ziel, für Schurken und für Druiden in Katzengestalt. In Klinge und Plakat sind es schräge Striche, in Block und Leiste kleine Kästen. Zaubert das Ziel, weicht die Reihe unter die Zauberleiste aus.
+- **Bedrohung:** zeigen, als Rand oder Balkenfarbe, deine Rolle. Dazu zwei Teile im Bild: „Aggro-Wert“ und „Aggro in Prozent“ (beide am Anfang aus). Sie stehen unter der Plakette; bei 100 % wendet sich der Gegner dir zu.
 - **Debuffs und Buffs:** siehe unten.
-- **Freundlich und neutral:** „nur als Name“ wie bisher. Neu für diese Namen: Schrift (Text, Großbuchstaben, Anzeige), Größe und Farbe (Klassenfarbe bei Spielern, Reaktionsfarbe oder Weiß). Unter „Mehr“: Textrand, Höhe über der Einheit und „Gilde als zweite Zeile“ (nur bei Spielern). Einen Lebensbalken haben diese Plaketten nicht.
-- **Beruf von NPCs:** Unter dem Namen eines freundlichen oder neutralen NPCs steht, was er ist (etwa „Tailoring Supplies“ bei einem Händler). Vorgabe an; Schalter „Beruf von NPCs als zweite Zeile“ unter „Mehr“. Nicht in Dungeons und Schlachtzügen. Fundstelle: `BoroUI/Modules/Nameplates/Friendly.lua` (`M.NpcTitle`).
+- **Freundlich und neutral:** „nur als Name“ wie bisher. Neu für diese Namen: Schrift (Text, Großbuchstaben, Anzeige), Größe und Farbe (Klassenfarbe bei Spielern, Reaktionsfarbe oder Weiß). Unter „Alles“: Textrand, Höhe über der Einheit und „Gilde als zweite Zeile“ (nur bei Spielern). Einen Lebensbalken haben diese Plaketten nicht.
+- **Beruf von NPCs:** Unter dem Namen eines freundlichen oder neutralen NPCs steht, was er ist (etwa „Tailoring Supplies“ bei einem Händler). Vorgabe an; Schalter „Beruf von NPCs als zweite Zeile“ unter „Alles“. Nicht in Dungeons und Schlachtzügen. Fundstelle: `BoroUI/Modules/Nameplates/Friendly.lua` (`M.NpcTitle`).
 - Jedes der vier Designs merkt sich seine eigenen Größen und Plätze.
 
-**Debuffs und Buffs** (Namensplaketten → Debuffs und Buffs): Vier Gruppen von Symbolen, jede mit eigenem Platz.
+**Debuffs und Buffs** (vier Teile im Bild): Vier Gruppen von Symbolen, jede mit eigenem Platz und eigener Karte.
 - **Debuffs:** am Anfang **an** („Deine Debuffs an der Plakette“). Was sie zeigen, wählst du bei „Welche Debuffs“: nur deine, deine und Kontrollverlust, wie Blizzards Plaketten, oder alle.
 - **Buffs** des Gegners (am Anfang aus): wichtige, solche, die du bannen oder stehlen kannst, oder alle.
 - **Kontrollverlust** (am Anfang aus): Betäubungen, Verwandlungen und Ähnliches von allen Spielern, größer und mittig über der Plakette.
 - **Schutzzauber** (am Anfang aus): die großen Schutzzauber des Gegners.
-- Für jede Gruppe („Gruppe“ wählen): zeigen, Größe, Höchstzahl, Richtung (nach rechts, nach links oder **aus der Mitte**: die Reihe bleibt mittig, egal wie viele Symbole stehen; Kontrollverlust wächst in einem neuen Profil aus der Mitte), Form (wie das Design, gerade, schräg). Unter „Mehr“: Reihen (1 oder 2), Abstand, Restzeit und ihre Größe, Stapelzahl, Ablaufschatten über dem Symbol, Reihenfolge (nach Restzeit, nach Name, wie Blizzard).
-- **Restzeit schreiben** (unter „Alles“, je Gruppe): „Fein“ (Vorgabe) zeigt unter 3 Sekunden Zehntel, unter einer Minute ganze Sekunden ohne „s“, darüber Minuten („2m“). „Wie das Spiel“ lässt Blizzards Schreibweise.
-- **Rand nach Art der Aura** (unter „Alles“, je Gruppe): ein Rand in der Farbe der Art (Magie, Fluch, Gift, Krankheit). Bei Buffs am Anfang an und nur an dem, was du bannen oder stehlen kannst; bei den anderen Gruppen am Anfang aus.
-- **Nur diese Zauber / Diese Zauber nie** (unter „Alles“, für Debuffs und Kontrollverlust): Zauber-IDs oder Namen, mit Komma getrennt, Enter speichert. Ein leeres Feld filtert nichts. Was BoroUI nicht als Zauber erkennt, nennt es im Chat und speichert es nicht. Für Buffs und Schutzzauber eines Gegners gibt es die Listen nicht: Dort vergleicht das Spiel keine einzelnen Zauber. Auch bei Debuffs greift eine Liste nur, wo das Spiel den Vergleich erlaubt; ist „Nur diese“ gesetzt, fällt alles andere weg.
-- Den Platz jeder Gruppe ziehst du im Designer.
+- Auf der Karte jeder Gruppe: zeigen, Größe, Höchstzahl, Richtung (nach rechts, nach links oder **aus der Mitte**: die Reihe bleibt mittig, egal wie viele Symbole stehen; Kontrollverlust wächst in einem neuen Profil aus der Mitte), Form (wie das Design, gerade, schräg), Reihen (1 oder 2), Abstand, Restzeit und ihre Größe, Stapelzahl, Ablaufschatten über dem Symbol, Reihenfolge (nach Restzeit, nach Name, wie Blizzard).
+- **Schreibweise** der Restzeit: „Fein“ (Vorgabe) zeigt unter 3 Sekunden Zehntel, unter einer Minute ganze Sekunden ohne „s“, darüber Minuten („2m“). „Wie das Spiel“ lässt Blizzards Schreibweise.
+- **Rand nach Art der Aura:** ein Rand in der Farbe der Art (Magie, Fluch, Gift, Krankheit). Bei Buffs am Anfang an und nur an dem, was du bannen oder stehlen kannst; bei den anderen Gruppen am Anfang aus.
+- **Nur diese / Diese nie** (für Debuffs und Kontrollverlust): Zauber-IDs oder Namen, mit Komma getrennt, Enter speichert. Ein leeres Feld filtert nichts. Was BoroUI nicht als Zauber erkennt, nennt es im Chat und speichert es nicht. Für Buffs und Schutzzauber eines Gegners gibt es die Listen nicht: Dort vergleicht das Spiel keine einzelnen Zauber. Auch bei Debuffs greift eine Liste nur, wo das Spiel den Vergleich erlaubt; ist „Nur diese“ gesetzt, fällt alles andere weg.
+- Den Platz jeder Gruppe ziehst du im Bild.
 - Hat Kontrollverlust oder Schutzzauber eine eigene Gruppe, fehlt er in Debuffs oder Buffs. Kennt das Spiel das Ausschließen nicht, steht er doppelt.
 - Die Auswahl trifft das Spiel nach seinen eigenen Merkmalen; BoroUI liest nicht mit, welcher Zauber auf einem Gegner liegt.
 - Die Symbole zeichnet Blizzard, BoroUI gibt Auswahl, Form und Platz vor. Lässt sich eine Gruppe nicht an die Plakette binden, schaltet sich nur diese Gruppe bis zum nächsten Neuladen ab und sagt es einmal im Chat, mit ihrem Namen. Die anderen Gruppen und die Plaketten bleiben. Ein Fehler an einem einzelnen Symbol kostet nur dessen Aussehen.
@@ -435,19 +442,20 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 - **Blizzards Zusatzanzeigen zeigen:** Questbalken und ähnliche Anzeigen, die Blizzard an manche Gegner hängt, bleiben sichtbar. Sie stehen dort, wo Blizzards eigene Plakette sie hinsetzt.
 - **Blizzards eigenes Zeichen am weichen Ziel:** statt BoroUIs Beutezeichen bleibt Blizzards Zeichen sichtbar, an seinem Platz an Blizzards Plakette. (Früher hing es am Schalter für die Zusatzanzeigen; wer den an hatte, behält nur die Zusatzanzeigen.)
 
-**Der Designer:** Der Knopf „Designer …“ (Designer …) oben auf der Seite öffnet ein Fenster mit einer großen Beispiel-Plakette. Bei „Standard“ ist er gesperrt, denn dort zeichnet BoroUI nichts.
+**Das Bild:** Links auf der Seite steht eine große Beispiel-Plakette, rechts daneben die Werte. Ein eigenes Designer-Fenster gibt es nicht mehr (seit 02.01.2027). Bei „Standard“ gibt es kein Bild, denn dort zeichnet BoroUI nichts; im schmalen Fenster führt „Teile einstellen …“ zum großen.
 - **Teile:** Lebensbalken, Name, Stufe, Lebenstext, Elite-Wort, Raid-Symbol, Zauberleiste, Quest-Zeichen, Quest-Fortschritt, Fokus-Zeichen, Hinrichten-Marke, Absorbschild, Pfeile, Beutezeichen, Aggro-Wert, Aggro in Prozent, Combopunkte, Debuffs, Buffs, Kontrollverlust, Schutzzauber.
+- **Anklicken:** Ein Klick auf ein Teil zeigt rechts nur dessen Werte, ein Klick daneben wieder die der ganzen Plakette. Die Liste über der Karte („Ganze Plakette“) wählt auch Teile, die gerade aus sind. Die Suche wählt das passende Teil von selbst.
 - **Verschieben:** Teil anklicken und ziehen, oder mit den Pfeiltasten um 1 px rücken (mit Umschalt 10 px). Lebensbalken, Hinrichten-Marke und Absorbschild stehen fest; sie lassen sich nur anklicken und einstellen.
-- **Einstellen:** Rechts stehen die Werte des gewählten Teils: zeigen, Schriftgröße oder Größe, Ankerpunkt; bei der Zauberleiste auch Höhe, Symbol, Schild-Zeichen und Ziel des Zaubers; bei der Hinrichten-Marke der Prozentwert; beim Quest-Zeichen die Art; bei den Pfeilen Form und Abstand zum Balken; bei den Combopunkten Höhe, Breite eines Punkts und Abstand (hast du sie verschoben, weichen sie der Zauberleiste nicht mehr aus); bei den vier Aura-Gruppen Auswahl, Höchstzahl, Reihen, Richtung und Form; beim Lebensbalken Breite und Höhe. Das Mausrad ändert die Größe des gewählten Teils.
+- **Einstellen:** Auf der Karte eines Teils stehen zum Beispiel: zeigen, Schriftgröße oder Größe, Ankerpunkt; bei der Zauberleiste auch Höhe, Symbol, Schild-Zeichen und Ziel des Zaubers; bei der Hinrichten-Marke der Prozentwert; beim Quest-Zeichen die Art; bei den Pfeilen Form und Abstand zum Balken; bei den Combopunkten Höhe, Breite eines Punkts und Abstand (hast du sie verschoben, weichen sie der Zauberleiste nicht mehr aus); bei den vier Aura-Gruppen Auswahl, Höchstzahl, Reihen, Richtung und Form; beim Lebensbalken die Höhe. Das Mausrad ändert die Größe des gewählten Teils.
 - **Ankerpunkt** (Anchor): die Stelle des Lebensbalkens, an der ein Teil hängt. Machst du den Balken breiter, wandert ein Teil an der rechten Ecke mit. „Platz im Design“ ist die Vorgabe.
 - **Zustand zeigen:** Normal, Ziel, Zaubert (ein Zauber, der auf dich zielt, mit der Marke und dem Ziel in Klassenfarbe), Unterbrochen (die stehen gebliebene Leiste in der Warnfarbe mit dem Namen des Unterbrechers), Aggro (mit Beispielzahlen für die Bedrohung), Elite, Boss (mit einem Zauber, der sich nicht unterbrechen lässt), Quest (mit Quest- und Beutezeichen und, wenn eingeschaltet, dem Quest-Fortschritt „3/8“), Fokus, Maus darüber, Freundlich. Das ändert nur das Beispiel, nicht deine Einstellungen.
-- **Karte des Zustands:** Ist kein Teil gewählt, zeigt die Karte rechts bei „Ziel“, „Maus darüber“ und „Fokus“ die Mittel der Hervorhebung (Rand, Stärke, Schein, Text, Pfeile) und bei „Freundlich“ Schrift, Größe, Farbe, Textrand, Höhe und Gilde des Namens.
+- **Zustand und Zeilen:** Ist kein Teil gewählt, springt die Seite bei „Ziel“, „Maus darüber“ und „Fokus“ zur Hervorhebung dieses Zustands, bei „Aggro“ zur Bedrohung und bei „Freundlich“ zu den freundlichen Namen. Umgekehrt zeigt „Hervorhebung für“ den gewählten Zustand im Bild.
 - Die Symbole der Aura-Gruppen sind auf der Bühne erfunden; sie stehen in der gewählten Form (in Klinge und Plakat schräg) und bei „aus der Mitte“ mittig.
-- **Im Kampf** zeigt der Designer für die vier Aura-Gruppen keine Felder, nur einen Hinweis; nach dem Kampf stehen sie wieder da. Alle anderen Teile bleiben einstellbar.
-- **Block / Leiste / Klinge / Plakat** oben wechselt das Design, auch im Spiel.
+- **Im Kampf** zeigt die Karte der vier Aura-Gruppen keine Felder, nur einen Hinweis; nach dem Kampf stehen sie wieder da. Alle anderen Teile bleiben einstellbar.
+- **Design** rechts wechselt zwischen Block, Leiste, Klinge und Plakat, auch im Spiel.
 - Das Elite-Wort ist nur im Block ein eigenes Teil. In der Leiste zeigt es der Rand des Stufenfelds, in Klinge und Plakat steht es bei der Stufe.
-- **Zurück:** „Teil zurücksetzen“ und „Design zurücksetzen“ holen die Vorgabe; „Rückgängig“ und „Wiederholen“ (auch Strg+Z, Strg+Y) gehen Schritt für Schritt, solange das Fenster offen ist.
-- Jede Änderung siehst du sofort an den Plaketten im Spiel. Im Kampf lässt sich der Designer nicht öffnen.
+- **Zurück:** „Teil zurücksetzen“ auf der Karte und „Design zurücksetzen“ (Abschnitt Design, Ansicht „Alles“) holen die Vorgabe; „Rückgängig“ und „Wiederholen“ oben im Einstellungsfenster (auch Strg+Z, Strg+Y) gehen Schritt für Schritt.
+- Jede Änderung siehst du sofort an den Plaketten im Spiel.
 
 **Gut zu wissen:**
 - **Nach dem Update:** Die Designs sind neu gezeichnet. Plätze und Größen, die du vorher im Designer verschoben hattest, gehen einmal auf die neuen Vorgaben zurück. Alle Schalter (was du zeigst, welches Design, Ziel, Bedrohung) bleiben. Dein früheres „BoroUI“ heißt jetzt „Block“, „BoroStyle“ heißt „Plakat“.
@@ -464,7 +472,7 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 - Geht bei einer Plakette etwas schief, zeigt BoroUI für sie wieder Blizzards Plakette.
 - `/boro perf` führt die Plaketten als eigenen Bereich „Nameplates“.
 
-<sub>**Für Claude:** `BoroUI/Modules/Nameplates/` (`Nameplates.lua`, `Frame.lua`, `Designs.lua`, `Cast.lua`, `Unit.lua`, `Extras.lua`, `Highlight.lua`, `Signs.lua`, `Combo.lua`, `Friendly.lua`, `Auras.lua`, `AuraLook.lua`, `Risky.lua`); Seite `BoroUI_Options/Modules/Nameplates/Options.lua` und `OptionsMore.lua`, Vorschau `Preview.lua`, Designer `Designer.lua` und `DesignerFields.lua` (`ns.NameplateDesigner`). Config `nameplates` (`design`, je Design `boro`, `bar`, `blade`, `slant` mit `parts`; `highlight`, `friendly`, `texture`, `textEdge`, `animate`, `auras`, `softIcon`; Marke `layout`). Regeln in `docs/ARCHITEKTUR.md`, Abschnitt Namensplaketten; das Redesign und die neuen Teile sind im Spiel noch nicht geprüft, Liste in `docs/RECHERCHE.md`.</sub>
+<sub>**Für Claude:** `BoroUI/Modules/Nameplates/` (`Nameplates.lua`, `Frame.lua`, `Designs.lua`, `Cast.lua`, `Unit.lua`, `Extras.lua`, `Highlight.lua`, `Signs.lua`, `Combo.lua`, `Friendly.lua`, `Auras.lua`, `AuraLook.lua`, `Risky.lua`); Seite `BoroUI_Options/Modules/Nameplates/Options.lua` und `OptionsMore.lua`, Bild `Designer.lua`, Karte `DesignerFields.lua` (`ns.NameplateDesigner`), gezeichnet mit `Preview.lua`; gemeinsame Bühne `Options/DesignStage.lua`. Config `nameplates` (`design`, je Design `boro`, `bar`, `blade`, `slant` mit `parts`; `highlight`, `friendly`, `texture`, `textEdge`, `animate`, `auras`, `softIcon`; Marke `layout`). Regeln in `docs/ARCHITEKTUR.md`, Abschnitt Namensplaketten; das Redesign und die neuen Teile sind im Spiel noch nicht geprüft, Liste in `docs/RECHERCHE.md`.</sub>
 
 ### Gruppen-Knopf (Raid-Werkzeuge)
 
@@ -664,7 +672,7 @@ Dazu passend: Zauberleiste, Gruppe, Raid (eigene Kacheln), Meter-Zeilen, schräg
 - Die Namensplaketten, ganz: Fehler und Taint im Kampf, Klicken auf Plaketten, Verhalten in Dungeons und Raids.
 - Die Plakat-Teile der Stufe 2 und die neun Basisprofile auf den vier Auflösungen. Plakat 2 in Gruppe und Einheitenfenstern.
 - Fensterstil Plakat in der neuen Form ohne Fahne (alle Fenster), Plakat-Tooltip, schräge Aura-Symbole, XP als Linie, schräger Quest-Tracker und Minimap.
-- Die Einheitenfenster im Bild der Einstellungsseite (Bild, Karte, Liste der Teile) und die neuen Designer (Zauberleisten, Zeilen, Namensplaketten), das eigene Beutefenster und das eigene Mikromenü, der neue Talent-Reiter, der Bearbeitungsmodus.
+- Einheitenfenster, Zauberleisten, Meter-Zeilen und Namensplaketten im Bild der Einstellungsseite (Bild, Karte, Liste der Teile), das eigene Beutefenster und das eigene Mikromenü, der neue Talent-Reiter, der Bearbeitungsmodus.
 - Der Kampfbericht: wann Blizzard die Zahlen nach dem Kampf freigibt, Platz in der Gruppe, Namen der Gegner in Instanzen.
 - Viele ältere Skins. Die Punkte stehen Abschnitt für Abschnitt in `docs/RECHERCHE.md`.
 

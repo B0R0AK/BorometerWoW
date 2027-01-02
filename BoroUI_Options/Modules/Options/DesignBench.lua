@@ -1,19 +1,18 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- The workbench of the designers: pills, state buttons, the glass boxes over the parts, the tool
--- bar with grips at the picked part, and the window that holds them (K.Bench).
+-- What the stages of the settings pages are made of: pills, state buttons, the glass boxes over the
+-- parts, the tool bar with grips at the picked part. Put together: DesignStage.lua, DesignerPage.lua.
 local K, Theme = ns.DesignKit, ns.Theme
 local C = Theme.color
 local GAP, BAR_H = 8, 32
 
--- Pills in a row. list: { { key, label }, ... }; the first stands at x, y of `parent`, or right of
--- the region `after`. pills.Light(key) lights one.
-function K.Pills(parent, list, choose, x, y, after)
+-- Pills in a row. list: { { key, label }, ... }; the first stands at x, y of `parent`. pills.Light(key) lights one.
+function K.Pills(parent, list, choose, x, y)
     local pills, at = {}, 0
     for i, e in ipairs(list) do
         local b = K.Pill(parent, e[2], function() choose(e[1]) end)
-        if after then b:SetPoint("LEFT", after, "RIGHT", 18 + at, 3) else b:SetPoint("TOPLEFT", x + at, y) end
+        b:SetPoint("TOPLEFT", x + at, y)
         b.key = e[1]
         at = at + b.natural + 6
         pills[i] = b
@@ -227,168 +226,4 @@ function K.GlassBox(parent, o)
         o.drop(self, not still)
     end)
     return b
-end
-
--- The bench ----------------------------------------------------------------------------------------------------
--- List of parts, stage with position bar, card with the fields; the same measures as in the unit
--- frame designer: 1320 wide fits a screen of 1920 x 1080 at UI scale 1.
-local W, PAD, LIST_W, CANVAS_W, CARD_W, CARD_PAD, TOP = 1320, 20, 190, 726, 340, 16, 56
-local X0 = PAD + LIST_W + 12
-K.FIELD_W, K.INNER_W = 200, CARD_W - 2 * CARD_PAD
-
--- D is the designer: Picked, Pick, Hover, Undo, Redo, Align, Nudge, Remove, ToggleShown, Step(dir, merge).
--- o: { title, height (of the stage), hint, parts = { { key, label } }, pills, choose(key), current(),
--- states, stateW, state(), setState(key), shown(key), fixed = { key = true } (always there),
--- tools(key) -> settings for bar.Place, titleOf(key), history, gridDraw(), pos = { getX, setX, getY, setY, xMin,
--- xMax, yMin, yMax, onChange }, movable(key), posHint(key), host: the frame the bench fills (at least
--- 1320 wide), nil: a window of its own }
-function K.Bench(D, o)
-    local UI = ns.UI
-    local B = { rows = {}, boxes = {}, gridOn = true, snapOn = true, canvasW = CANVAS_W, canvasH = o.height }
-    local win = K.Host(o.title, W, TOP + o.height + 44 + PAD, o.host)
-    if o.host then win:SetAllPoints(o.host) end
-    B.win = win
-    K.Keys(win, { nudge = function(dx, dy) return D.Nudge(dx, dy) end, undo = function() D.Undo() end,
-        redo = function() D.Redo() end,
-        delete = function()
-            if not D.Picked() then return false end
-            D.Remove(D.Picked())
-            return true
-        end,
-        tab = function(dir)
-            local at = 0
-            for i, el in ipairs(o.parts) do if el.key == D.Picked() then at = i end end
-            at = at == 0 and (dir > 0 and 1 or #o.parts) or (at - 1 + dir) % #o.parts + 1
-            D.Pick(o.parts[at].key)
-        end })
-    B.pills = K.Pills(win, o.pills, function(key) if key ~= o.current() then o.choose(key) end end, PAD, -14, win.titleText)
-    -- Undo and redo, left of the close button.
-    B.redo = UI.Button(win, "Wiederholen", 100, function() D.Redo() end)
-    B.redo:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD - 28, -12)
-    B.undo = UI.Button(win, "Rückgängig", 100, function() D.Undo() end)
-    B.undo:SetPoint("RIGHT", B.redo, "LEFT", -6, 0)
-
-    -- Stage.
-    local canvas = CreateFrame("Frame", nil, win)
-    B.canvas = canvas
-    canvas:SetPoint("TOPLEFT", X0, -TOP)
-    canvas:SetSize(CANVAS_W, o.height)
-    canvas:SetClipsChildren(true)
-    canvas.well = Theme:Plate(canvas, { radius = Theme.radius.nest, fill = C.wellDeep, ring = false })
-    canvas.hint = Theme:Text(canvas, nil, C.dimmer, "hint")
-    canvas.hint:SetPoint("BOTTOMLEFT", 14, 10)
-    canvas.hint:SetText(L(o.hint))
-    B.grid = K.Grid(canvas)
-    B.states = K.StateButtons(canvas, o.states, o.stateW, function(key) o.setState(key) end)
-    -- The middle of the room beside the state buttons, for the sample; and that room's size.
-    B.mid = CreateFrame("Frame", nil, canvas)
-    B.mid:SetSize(1, 1)
-    B.mid:SetPoint("CENTER", canvas, "CENTER", (o.stateW + 24) / 2, 4)
-    B.roomW, B.roomH = CANVAS_W - o.stateW - 60, o.height - 110
-    B.bar, B.grips = K.ToolBar(canvas, canvas, { step = function(dir) D.Step(dir) end,
-        align = function(where) D.Align(where) end, hide = function() D.Remove(D.Picked()) end })
-
-    -- Parts on the left.
-    local list = CreateFrame("Frame", nil, win)
-    B.list = list
-    list:SetPoint("TOPLEFT", PAD, -TOP)
-    list:SetSize(LIST_W, o.height + 44)
-    list.card = Theme:Plate(list, { radius = Theme.radius.nest, fill = C.pitch, alpha = 0.42, ring = false, section = true })
-    UI.FieldHead(list, "Teile"):SetPoint("TOPLEFT", 10, -8)
-    for i, el in ipairs(o.parts) do
-        local r = K.ListRow(list, { height = 22, hover = true, tip = true, onDot = function() D.ToggleShown(el.key) end })
-        r:SetPoint("TOPLEFT", 6, -36 - (i - 1) * 24)
-        r:SetPoint("RIGHT", list, "RIGHT", -6, 0)
-        r.fs:SetWordWrap(false)
-        r.fs:SetText(L(el.label))
-        r.dot:SetShown(not o.fixed[el.key])
-        r:SetScript("OnClick", function() D.Pick(el.key) end)
-        r:SetScript("OnEnter", function() D.Hover(el.key, true) end)
-        r:SetScript("OnLeave", function() D.Hover(el.key, false) end)
-        r.key = el.key
-        B.rows[i] = r
-    end
-    K.GridChecks(list, LIST_W - 20, function() return B.gridOn end, function(v) B.gridOn = v end,
-        function() return B.snapOn end, function(v) B.snapOn = v end, function() o.gridDraw() end)
-
-    -- Card on the right.
-    local card = CreateFrame("Frame", nil, win)
-    B.card = card
-    card:SetPoint("TOPLEFT", X0 + CANVAS_W + 12, -TOP)
-    card:SetSize(CARD_W, o.height + 44)
-    Theme:Plate(card, { radius = Theme.radius.nest, fill = C.pitch, alpha = 0.42, ring = false, section = true })
-    B.flow = K.Flow(card, CARD_PAD, -14)
-    B.title = UI.FieldHead(card, "Element")
-    B.flow.Row(36, { B.title })
-
-    local pos = o.pos
-    pos.hintRight, pos.align = true, function(where) D.Align(where) end
-    B.posBar = K.PosBar(win, X0, -TOP - o.height - 8, CANVAS_W, pos)
-
-    -- Glass box of a part on `over`; region and drop: see K.GlassBox.
-    function B.Box(key, over, region, drop)
-        local b = K.GlassBox(over, { pick = function() D.Pick(key) end, hover = function(on) D.Hover(key, on) end,
-            wheel = function(dir)
-                if D.Picked() == key then D.Step(dir > 0 and 1 or -1, "wheel:" .. tostring(o.current()) .. ":" .. key) end
-            end, region = region, drop = drop })
-        B.boxes[key] = b
-        return b
-    end
-
-    -- Pointer over a part or its row: both light up.
-    local hoverKey
-    function B.Hover(key, on)
-        hoverKey = on and key or nil
-        B.boxes[key].over = on
-        B.Paint()
-    end
-    function B.Paint()
-        local picked = D.Picked()
-        for key, b in pairs(B.boxes) do
-            K.PaintGlass(b, picked == key, b.dragging or picked ~= key and b.over)
-        end
-        for _, r in ipairs(B.rows) do
-            local sel, on = picked == r.key, o.shown(r.key)
-            Theme:SetRole(r.fs, sel and "labelBold" or "label", sel and C.lite or (on and C.text or C.dimmer))
-            r.sel:SetShown(sel)
-            r.hover:SetShown(not sel and hoverKey == r.key)
-            r.dotOn:SetShown(on)
-        end
-    end
-    function B.HoverKey() return hoverKey end
-
-    -- After every drawing of the sample. scale: how far it is enlarged.
-    function B.Refresh(scale)
-        local picked = D.Picked()
-        for _, b in pairs(B.boxes) do b.glass:SetScale(1 / scale) end
-        B.Paint()
-        B.pills.Light(o.current())
-        B.states.Refresh(o.state())
-        B.title:SetText(Theme.Upper(L(o.titleOf(picked))))
-        B.undo:SetAlpha(#o.history.undo > 0 and 1 or 0.4)
-        B.redo:SetAlpha(#o.history.redo > 0 and 1 or 0.4)
-        -- Position bar.
-        local bar, move = B.posBar, picked ~= nil and o.movable(picked)
-        for _, part in ipairs(bar.parts) do part:SetShown(move) end
-        for _, b in ipairs(bar.align) do b:SetShown(move and o.tools(picked).aligned ~= nil) end
-        bar.hint:SetShown(not move)
-        bar.hint:SetText(L(o.posHint(picked)))
-        if move then bar.posX:Refresh() bar.posY:Refresh() end
-        -- Tool bar; out of the way while its part is dragged.
-        local box = picked and B.boxes[picked]
-        if not box or box.dragging then
-            B.bar.Place(nil)
-            return
-        end
-        local s = o.tools(picked)
-        -- Sample and stage have different scales: the box's place is counted over to the stage's units.
-        local r, c = K.Rect(box), K.Rect(canvas)
-        s.x, s.y, s.w, s.h = CANVAS_W / 2, -o.height / 2, 0, 0
-        if r and c then
-            s.x, s.y, s.w, s.h = r.l * scale - c.l, r.t * scale - c.t, (r.r - r.l) * scale, (r.t - r.b) * scale
-        end
-        s.top = 10
-        B.bar.Place(box, s)
-    end
-    return B
 end

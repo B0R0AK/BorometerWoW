@@ -3434,8 +3434,9 @@ end)
 
 test("cast designer: opens, drag, arrow keys, undo and redo, reset, per bar or shared layout", function()
     local CL, D = ns.CastLayout, ns.CastDesigner
-    local o = CL.Config()
+    local o, U = CL.Config(), ns.MenuUndo
     D.Open("target")
+    U.Clear()
     local win, boxes, sample = D._state()
     assert(win.shown and D.Leaf() == "target", "designer open on the target's bar")
     for _, e in ipairs(D.ELEMENTS) do assert(boxes[e.key], "box " .. e.key) end
@@ -3448,12 +3449,12 @@ test("cast designer: opens, drag, arrow keys, undo and redo, reset, per bar or s
     win:GetScript("OnKeyDown")(win, "UP")
     S.shift = false
     assert(lay.name.y == 10, "Shift: 10 px")
-    D.Undo()
+    U.Undo()
     assert(CL.Layout("player").name.y == 0, "undo")
-    D.Undo()
+    U.Undo()
     assert(CL.Layout("player").name.x == 4, "undo again")
-    D.Redo()
-    assert(CL.Layout("player").name.x == 3, "redo")
+    U.Redo()
+    assert(CL.Layout("player").name.x == 3 and BorometerCast_player.name.points[1][4] == 3, "redo, on the real bar too")
     -- Dragged name: nearest anchor of the bar and the offset from it.
     local function at(r, l, rt, t, b)
         r.GetLeft = function() return l end
@@ -3486,7 +3487,13 @@ test("cast designer: opens, drag, arrow keys, undo and redo, reset, per bar or s
     assert(lay.time.point == "CENTER" and lay.time.x == 0, "time centred")
     D.ToggleShown("time")
     assert(lay.time.show == false and BorometerCast_player.time.shown == false, "time off on the real bar")
-    assert(D.Snap(2) == 0 and D.Snap(7) == 8, "snap to the anchor and the grid")
+    D.Pick("shield")
+    at(sample.icon, 0, 14, 14, 0)
+    at(boxes.shield, 0, 14, 14, 0)
+    at(boxes.shield, 7, 21, 16, 2)
+    lay.shield.on = "icon"
+    D.Drop("shield")
+    assert(lay.shield.x % 2 == 0 and lay.shield.y == 0, "snap to the anchor and the grid: " .. lay.shield.x .. ", " .. lay.shield.y)
     -- Per bar: the target gets its own copy.
     o.shared = false
     D.SetLeaf("target")
@@ -3502,11 +3509,12 @@ test("cast designer: opens, drag, arrow keys, undo and redo, reset, per bar or s
     D.Reset()
     o.layouts = {}
     D.Pick(nil)
-    for _, k in ipairs({ "player", "target", "focus", "pet", "boss" }) do D.SetProbe(CL.STATES[1][1]) D.SetLeaf(k) end
-    for _, st in ipairs(CL.STATES) do D.SetProbe(st[1]) end
+    for _, k in ipairs({ "player", "target", "focus", "pet", "boss" }) do D.Stage.Set("locked") D.SetLeaf(k) end
+    for _, st in ipairs(CL.STATES) do D.Stage.Set(st[1]) end
     for _, e in ipairs(D.ELEMENTS) do D.Pick(e.key) end
-    D.SetProbe("cast")
-    win:Hide()
+    ns.Settings.Page("castbars").SetArea("player")
+    D.bench.Hide()
+    BorometerSettings:Hide()
     ns.CastBarModule:Apply()
 end)
 
@@ -4270,7 +4278,7 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     -- Cast bars: a page of their own, one card for what all share and one per window.
     St:Open("ownframes", "cast")
     local cb = St.Page("castbars")
-    assert(cb and cb:IsShown() and cb.head.buttons.designer and cb.switch and ns.FamilyTabs.tabs.castbars.active, "the cast bars' page, with a tab and a switch in its head")
+    assert(cb and cb:IsShown() and not cb.head.buttons.designer and cb.switch and ns.FamilyTabs.tabs.castbars.active, "the cast bars' page, with a tab and a switch in its head")
     assert(#cb.head.chips.chips == 6 and cb.area == "player", "a pick per bar and one for all")
     for _, a in ipairs({ "player", "target", "focus", "pet", "boss" }) do
         cb.SetArea(a)
@@ -4294,7 +4302,7 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     assert(castPart(), "the target has one: its rows stand with the part")
     OF.Designer.PickPart("cast")
     local E = OF.Designer.Cast
-    assert(E.show.shown and E.place.shown and E.gap.shown and E.height.shown, "switch, place, gap and height")
+    assert(E.panel.shown and E.look.shown and E.show == nil and E.place == nil, "no second place for its values, only the way there")
     OF.Designer.Unpick()
     f.SetArea("general")
     BorometerSettings:Hide()
@@ -4455,16 +4463,16 @@ test("Aktionsleisten: head with switch and tiles, a tile per bar, a bar picked b
     BorometerSettings:Hide()
 end)
 
-test("Damage Meter: page on the sheet, head with the row designer as the hot tile, areas by part", function()
+test("Damage Meter: page on the sheet, no button to a designer in the head, areas by part", function()
     local St, P = ns.Settings, ns.MeterOptions
     local f = pageCheck("meter", P, "1", { "Size and place", "Template", "Rows", "Header", "Texts", "Behaviour" })
-    assert(f.head.buttons.designer and f.head.buttons.move.disabled, "designer, and moving only while BoroUI places the meter")
+    assert(not f.head.buttons.designer and f.head.buttons.move.disabled, "no designer, and moving only while BoroUI places the meter")
     local edit
     for _, it in ipairs(f.items) do if it.obj.template == "SecureActionButtonTemplate" then edit = it.obj end end
     assert(edit and edit.macro, "Edit Mode by its own command")
     -- Outline from the shared list: slug reaches Blizzard's name string, the old values look as before.
     local o = ns.Config:Get("meter")
-    assert(not control(f, "rows", "Outline"), "font and outline stand on their own page and in the row designer")
+    assert(not control(f, "rows", "Outline"), "font and outline stand on their own page and at the parts of a row")
     local row = newEntry()
     dmWin:InitEntry(row, secretSource())
     local name, flags = row.StatusBar.Name, nil
@@ -4581,11 +4589,17 @@ test("Damage Meter: joined rows read and write the old keys, the window choice s
     -- Own row: the dropped value still works, no step shows it.
     o.self = "both"
     assert(chosen(control(f, "rows", "Own row")) == nil and o.self == "both")
-    -- One text size.
+    -- The size of a text stands at the part in the picture; both at once: the size preset.
     o.nameSize, o.valueSize = 12, 15
-    local size = control(f, "1", "Font size of the rows")
-    size:Refresh()
-    assert(press(size, "+") and o.nameSize == 12.5 and o.valueSize == 12.5, "both sizes")
+    assert(not control(f, "1", "Font size of the rows"), "no second place")
+    local function size(part)
+        ns.DamageMeterSkin.RowDesigner.Open(part)
+        for _, t in ipairs(S.frames) do
+            if t.parent == f.bench.card and t.shown and t.fmt and t.fmt(12):find("pt", 1, true) then return t end
+        end
+    end
+    assert(press(size("name"), "+") and o.nameSize == 12.5 and o.valueSize == 15, "the name's")
+    assert(press(size("value"), "+") and o.nameSize == 12.5 and o.valueSize == 15.5, "the number's")
     -- Head: ground and buttons.
     f.SetArea("head")
     local ground = control(f, "head", "Background")
@@ -5331,22 +5345,24 @@ test("designer: the cast bar hanging at the frame is shown at its place", functi
     assert(listed() == "Zauberleiste" and not E.panel.shown and D._inspector.shown, "in the list; nothing picked yet")
     D.PickPart("cast")
     assert(E.picked and E.panel.shown and not D._inspector.shown and D._card.shown and D.Part() == "cast", "picked: its fields take the place")
-    assert(E.gap.shown and not E.width.shown and not E.move.shown, "at the frame: the gap, no width")
+    assert(E.note.text == ns.L("Ziehen im Bild setzt die Leiste über oder unter das Fenster."), "at the frame: can be dragged")
     -- Dropped above the frame, 7 away; then below.
     E.Drop(7 + h, h, g.h)
     assert(place.mode == "attached" and place.side == "above" and place.gap == 7, "dropped above")
     E.Drop(-g.h - 9, h, g.h)
     assert(place.side == "below" and place.gap == 9, "dropped below")
-    -- Standalone: the bar leaves the preview, the fields offer width and the move mode.
-    local function choose(v)
-        for _, b in ipairs(E.place.items) do if b.value == v then b:GetScript("OnClick")(b) end end
-    end
-    choose("free")
-    assert(place.mode == "free" and not preview.cast.shown and E.width.shown and E.move.shown and not E.gap.shown, "standalone")
-    choose("below")
-    -- Its switch turns the bar off; a picked element of the frame brings its fields back.
-    E.show:GetScript("OnClick")(E.show)
-    assert(cast.target == false and listed():find("off", 1, true) and not preview.cast.shown and not E.gap.shown, "off by its switch")
+    -- Standalone or off: the bar leaves the preview, the card says why and leads to its page.
+    place.mode = "free"
+    D.redraw()
+    assert(not preview.cast.shown and E.note.text:find("Standalone", 1, true), "standalone: " .. E.note.text)
+    place.mode = "attached"
+    cast.target = false
+    D.redraw()
+    assert(listed():find("off", 1, true) and not preview.cast.shown and E.note.text == ns.L("Diese Zauberleiste ist ausgeschaltet."), "off")
+    E.look:GetScript("OnClick")(E.look)
+    assert(ns.Settings.Page("castbars").shown and ns.Settings.Page("castbars").area == "target" and ns.Settings.stage == ns.CastDesigner.bench, "the page of the bar, with its picture")
+    ns.CastDesigner.bench.Hide()
+    D.Open("target")
     D.Pick("name")
     assert(not E.picked and not E.panel.shown and D._inspector.shown, "another element: the usual fields")
     D.Pick(nil)
@@ -6395,7 +6411,8 @@ test("dmskin: row designer places icon, bar, name and value; off hands back to B
         if type(val) == "table" then m.row[k] = {} for kk, vv in pairs(val) do m.row[k][kk] = vv end else m.row[k] = val end
     end
     entry.Icon = nil
-    win:Hide()
+    DMS.RowDesigner.bench.Hide()
+    BorometerSettings:Hide()
 end)
 
 test("dmskin: row designer for the breakdown, icon sets and first names", function()
@@ -6450,10 +6467,11 @@ test("dmskin: row designer for the breakdown, icon sets and first names", functi
     assert(issecretvalue(rawget(entry.StatusBar.Name, "text")), "secret name left alone")
     -- Designer: both views draw.
     DMS.RowDesigner.Open()
-    local win, _, _, _, setView = DMS.RowDesigner._state()
+    local _, _, _, _, setView = DMS.RowDesigner._state()
     setView("spellRow")
     setView("row")
-    win:Hide()
+    DMS.RowDesigner.bench.Hide()
+    BorometerSettings:Hide()
     local d = { row = METER_BEFORE.row, spellRow = ns.Config:Defaults("meter").spellRow }
     for _, key in ipairs({ "row", "spellRow" }) do
         local t = {}
@@ -11677,23 +11695,23 @@ test("row designer: list, align, snap, hide texts, undo and redo", function()
     local DMS = ns.DamageMeterSkin
     local D = DMS.RowDesigner
     local m = ns.Config:Get("meter")
-    D.Open("player")
-    local win, boxes, setPicked, _, setView = D._state()
-    setView("row")
-    assert(D.Align and D.Undo and D.Redo and D.ToggleShown, "tools built")
+    local U = ns.MenuUndo
+    D.Open()
+    U.Clear()
+    local _, _, setPicked = D._state()
     local x0 = m.row.value.x
     setPicked("value")
     D.Align("hcenter")
     assert(m.row.value.point == "CENTER" and m.row.value.x == 0, "value centred: " .. tostring(m.row.value.point))
     D.Align("top")
     assert(m.row.value.point == "TOP", "value on top")
-    D.Undo()
+    U.Undo()
     assert(m.row.value.point == "CENTER", "undo: centred again")
-    D.Undo()
+    U.Undo()
     assert(m.row.value.point == "RIGHT" and m.row.value.x == x0, "undo: back where it was")
-    D.Redo()
+    U.Redo()
     assert(m.row.value.point == "CENTER", "redo")
-    assert(D.Snap(2) == 0 and D.Snap(7) == 8, "snap to the anchor and the grid")
+    assert(D.bench.snapOn and D.bench.gridOn and not D.Undo, "snapping is on; the history is the one of the settings")
     D.ToggleShown("name")
     assert(m.row.name.show == false, "name hidden")
     local entry = dmWin.rows[1]
@@ -11708,7 +11726,9 @@ test("row designer: list, align, snap, hide texts, undo and redo", function()
     end
     DMS.ApplyRows()
     setPicked(nil)
-    win:Hide()
+    D.bench.Hide()
+    BorometerSettings:Hide()
+    U.Clear()
 end)
 
 test("meter template Streifen: round icons, texts over a slim bar, window without card", function()
@@ -13391,26 +13411,8 @@ test("designer: copy the layout between any frames, elements or all, undo; size 
     OF:Apply()
 end)
 
-test("design kit: undo with merged steps and a limit, batched apply, snap, align, two-click question", function()
+test("design kit: batched apply, snap, align, two-click question", function()
     local K = ns.DesignKit
-    local state = { x = 0 }
-    local h = K.History(function() return ns.Copy(state) end, function(st) state = ns.Copy(st) end)
-    h:Reset("a")
-    state.x = 1 h:Record()
-    state.x = 2 h:Record("nudge")
-    state.x = 3 h:Record("nudge")
-    state.x = 4 h:Record("nudge")
-    assert(#h.undo == 2, "three nudges are one step: " .. #h.undo)
-    assert(h:Undo() and state.x == 1, "undo the nudges at once")
-    assert(h:Undo() and state.x == 0, "undo the first change")
-    assert(not h:Undo(), "nothing more to undo")
-    assert(h:Redo() and state.x == 1 and h:Redo() and state.x == 4, "redo both")
-    state.x = 5 h:Record("nudge")
-    assert(#h.undo == 3 and #h.redo == 0, "after an undo a nudge is a step of its own, redo cleared")
-    local lim = K.History(function() return ns.Copy(state) end, function(st) state = ns.Copy(st) end, nil, 3)
-    lim:Reset()
-    for i = 1, 6 do state.x = i lim:Record() end
-    assert(#lim.undo == 3, "at most the limit")
     -- Batched apply: once per engine frame, flush at once.
     local n = 0
     local b = K.Batch(function() n = n + 1 end)
@@ -13450,9 +13452,8 @@ test("design kit: undo with merged steps and a limit, batched apply, snap, align
     assert(btn.label.tc[1] == Cc.neg[1] and btn.plate.ring[1].vcolor[1] == Cc.danger[1], "danger look")
     ask.Disarm()
     assert(btn.label.tc[1] == Cc.text[1] and btn.plate.ring[1].vcolor[1] == Cc.ctlEdge[1], "normal look back")
-    -- The designers with a window of their own use the kit's history; the unit frames' stage uses the settings' undo.
-    local CD, RD = ns.CastDesigner, ns.DamageMeterSkin.RowDesigner
-    assert(CD.Undo and RD.Undo and not ns.OwnFramesModule.Designer.Undo, "designers built on the kit")
+    -- The designer with a window of its own uses the kit's history; the stages use the settings' undo.
+    assert(not ns.DamageMeterSkin.RowDesigner.Undo and not ns.CastDesigner.Undo and not ns.OwnFramesModule.Designer.Undo, "one history: the settings window's")
 end)
 
 -- Places per Edit Mode layout (Core/MoverLayouts.lua, 02.12.2026) --------------------------------
@@ -14901,7 +14902,7 @@ test("meter layout: the page shows the twelve values of Blizzard's active layout
     -- Search finds the rows and opens their area.
     f.SetArea("general")
     local hit
-    for _, e in ipairs(St:Search("Bar height")) do if e.key == "meter" then hit = e end end
+    for _, e in ipairs(St:Search("Bar height")) do if e.key == "meter" and e.text == "Bar height" then hit = e end end
     assert(hit and hit.page:find("Blizzard's layout"), "search finds the row")
     St:GoTo(hit)
     assert(hit.obj:IsShown(), "and opens it")
@@ -15878,11 +15879,9 @@ test("unit frames: sizes stand on the page under the old keys; cast bars and rai
     assert(id == "Unit_raid", "one place for all")
     St:Open("groupframes", "raid")
     assert(OF.Designer.Current() == OF.Raid.Tiers()[1].id, "the stage shows that tier")
-    assert(not rowOf(c, nil, "Abstand zum Fenster") and rowOf(c, "player", "Platz") and rowOf(c, "player", "Höhe"))
-    local place = checkOf(c, "player", "Abstand und Breite …")
-    place.scripts.OnClick(place)
-    assert(OF.Designer.Current() == "player" and OF.Designer.Cast.picked, "the designer opens on the cast bar")
-    OF.Designer._state():Hide()
+    -- Place, gap and width of a cast bar: here and nowhere else. Its height belongs to the part "Balken".
+    assert(rowOf(c, "player", "Abstand zum Fenster") and rowOf(c, "player", "Platz") and rowOf(c, "player", "Breite") and not rowOf(c, "player", "Höhe"))
+    assert(not rowOf(f, "player", "Abstand zum Fenster"), "not with the window")
     BorometerSettings:Hide()
 end)
 
@@ -33845,15 +33844,12 @@ test("designer windows follow the settings' look: title in capitals, no line, li
     D.Pick(nil)
     local win = D._state()
     assert(win.parent == ns.Settings.surface and D._canvas.parent == win and D._canvas.hint.text ~= "", "the stage lies in the settings window and carries the hint")
-    -- A designer with a window of its own: stage right below the head.
-    local CD = ns.CastDesigner
-    CD.Open("player")
-    local card = CD.bench.list.card
-    assert(card and card.ring == nil, "the element list is a card without an edge")
-    assert(CD.canvas.hint.text ~= "" and CD.canvas.points[1][3] == -56, "cast bar designer: stage right below the head")
-    assert(CD.win.h == 56 + CD.bench.list.h + 20 and CD.win.h <= 768 - 20 and CD.win.w <= 1365 - 40, "and fits a screen of 1920 x 1080 at UI scale 1")
-    assert(CD.bench.list.points[1][3] == -56, "the list right below the head")
-    CD.win:Hide()
+    -- The rows of the meter: the same.
+    local RD = ns.DamageMeterSkin.RowDesigner
+    RD.Open()
+    assert(RD.bench.win.parent == ns.Settings.surface and RD.bench.canvas.parent == RD.bench.win and RD.bench.canvas.hint.text ~= "", "row stage: in the settings window too")
+    RD.bench.Hide()
+    BorometerSettings:Hide()
 end)
 
 test("cast bar: ticks on the player's channel, one a second or from the own list, none on secret values", function()
@@ -34902,12 +34898,18 @@ local function kept(section, fn)
 end
 
 test("apply to all: a freshly built page stores nothing", function()
+    -- A second page must not take the stage away from the real one.
+    local CD = ns.CastDesigner
+    local stageFor = CD.StageFor
+    ns.Settings:Open("castbars")
+    CD.StageFor = function() return CD.bench end
     for _, p in ipairs({ { "OwnFramesPage", "Build", "ownframes" }, { "OwnFramesPage", "BuildGroup", "ownframes" },
         { "OwnFramesPage", "BuildCast", "ownframes" }, { "ActionBarsPage", "Build", "actionbars" }, { "AurasPage", "Build", "playerauras" } }) do
         local before = snap(ns.Config:Get(p[3]))
         ns[p[1]][p[2]]()
         same(diff(before, ns.Config:Get(p[3])), {}, p[1] .. "." .. p[2])
     end
+    CD.StageFor = stageFor
 end)
 
 -- The same for a field of a part on the stage.
@@ -35040,7 +35042,7 @@ test("apply to all: cast bars, raid tiers", function()
     kept("ownframes", function(o)
         local OF, CL = ns.OwnFramesModule, ns.CastLayout
         local castPage = "castbars"
-        open("ownframes", castPage)
+        open("ownframes", castPage, "player")
         local card = "Größe und Platz"
         o.cast.player = true
         CL.SetPlaceChoice("player", "above")
@@ -36741,8 +36743,9 @@ test("stage in the page: the search finds what it found before; gone is only wha
     local GONE = {
         -- Buttons to the designer's window: the stage is the page itself now.
         ["groupframes/Designer …"] = true, ["groupframes/Texts in the designer …"] = true, ["ownframes/Only in the designer …"] = true,
-        ["ownframes/Gap and width …"] = true,  -- stands with the part "Zauberleiste"
-        -- The copy of the cast bars' card: these two hold for every bar and stand on that page alone.
+        ["ownframes/Gap and width …"] = true,  -- a row of the page of the cast bars
+        -- The copy of the cast bars' card: it stands on that page alone.
+        ["ownframes/Show cast bar"] = "castbars/Show cast bar", ["ownframes/Place"] = "castbars/Place",
         ["ownframes/Hide Blizzard's cast bar"] = "castbars/Hide Blizzard's cast bar",
         ["ownframes/Step aside when another addon replaces the cast bar"] = "castbars/Step aside when another addon replaces the cast bar",
     }
@@ -36761,22 +36764,20 @@ test("stage in the page: the search finds what it found before; gone is only wha
     assert(#missing == 0, "no longer found: " .. table.concat(missing, ", "))
 end)
 
-test("stage in the page: the other designers keep their own windows", function()
-    St:Open("ownframes", "player")
-    for name, open in pairs({ CastDesigner = function(d) d.Open("player") end, RowDesigner = function(d) d.Open() end, NameplateDesigner = function(d) d.Open() end }) do
-        local d = name == "RowDesigner" and ns.DamageMeterSkin.RowDesigner or ns[name]
-        open(d)
-        local w = d.win or d._state()
-        assert(w.shown and w.parent == UIParent and w.titleText, name .. ": a window of its own")
-        w:Hide()
+test("stage in the page: no designer has a window of its own any more", function()
+    for _, d in ipairs({ ns.DamageMeterSkin.RowDesigner, ns.CastDesigner }) do
+        d.Open()
+        assert(d.bench.win.shown and d.bench.win.parent == St.surface and not rawget(d.bench.win, "titleText") and St.stage == d.bench, "in the settings window")
     end
+    assert(ns.DesignKit.Bench == nil, "the window of the workbench is gone")
     BorometerSettings:Hide()
 end)
 end
 
--- The workbench of the cast bars (CastDesigner.lua, CastStage.lua on Options/DesignBench.lua).
+-- The stage of the cast bars (CastDesigner.lua, CastStage.lua on Options/DesignStage.lua).
 do
 local CL, D, CB, C = ns.CastLayout, ns.CastDesigner, ns.CastBarModule, ns.Theme.color
+local St, U = ns.Settings, ns.MenuUndo
 local function click(b) b:GetScript("OnClick")(b, "LeftButton") end
 local function named(list, field, key) for _, b in ipairs(list) do if b[field] == key then return b end end end
 local function same(a, b)
@@ -36792,13 +36793,17 @@ local function bench(key, fn)
     o.layouts, o.shared, o.ticks, o.colors = {}, true, true, {}
     local ok, err = pcall(function()
         D.Open(key)
+        U.Clear()
         local win, boxes, sample = D._state()
         fn(sample, boxes, D.bench, o, win)
     end)
-    D.win:Hide()
+    St.Page("castbars").SetArea("player")
+    D.bench.Hide()
+    BorometerSettings:Hide()
     wipe(o)
     for k, v in pairs(keep) do o[k] = v end
     CB:Apply()
+    U.Clear()
     assert(ok, err)
 end
 
@@ -36814,7 +36819,7 @@ test("cast workbench: the stage shows a real cast bar in the chosen look, withou
         assert(c.name.font[3] == real.name.font[3] and c.name.font[2] == real.name.font[2], "font as on the real bar")
         assert(next(c.events) == nil and not c.protected and c ~= real, "a plain frame")
         assert(c.scale > 1 and boxes.name.glass.scale == 1 / c.scale, "enlarged, the edges stay thin")
-        assert(B.mid.points[1][4] > 0, "beside the state buttons")
+        assert(B.mid.points[1][2] > 0, "beside the state buttons")
         for _, u in pairs(CB.bars) do assert(u ~= c, "not among the real bars") end
     end)
 end)
@@ -36862,16 +36867,16 @@ test("cast workbench: tool bar and wheel change the entry, one undo step a click
         local auto = CL.TextSize(e("name"), 14)
         click(B.bar.more)
         assert(e("name").size == auto + 1 and c.name.font[2] == auto + 1 and BorometerCast_player.name.font[2] == auto + 1, "larger than the automatic size")
-        D.Undo()
+        U.Undo()
         assert(e("name").size == 0, "undone")
         click(B.bar.align[3])
         assert(e("name").point == "RIGHT" and B.bar.align[3].active and not B.bar.align[1].active, "right")
-        D.Undo()
+        U.Undo()
         for _ = 1, 3 do boxes.name:GetScript("OnMouseWheel")(boxes.name, 1) end
         assert(e("name").size == auto + 3 and boxes.name.wheel and not boxes.time.wheel, "a notch, a step")
         boxes.time:GetScript("OnMouseWheel")(boxes.time, 1)
         assert(e("time").size == 0, "not the unpicked one")
-        D.Undo()
+        U.Undo()
         assert(e("name").size == 0, "one undo for the turn")
         D.Pick("bar")
         assert(not B.bar.hide.shown and not B.bar.align[1].shown and B.bar.more.label.text == "+", "bar: only its height")
@@ -36881,53 +36886,150 @@ test("cast workbench: tool bar and wheel change the entry, one undo step a click
         assert(not B.bar.more.shown and B.bar.hide.shown, "latency: only hide")
         click(B.bar.hide)
         assert(e("latency").show == false and not B.bar.shown and not c.latency.shown and D.Picked() == nil, "hidden")
-        D.Undo()
+        U.Undo()
         assert(e("latency").show ~= false, "and back")
-        -- A hidden part shows faintly while its row is under the pointer.
+        -- A hidden part shows faintly while the pointer is over it.
         D.ToggleShown("time")
         assert(not c.time.shown)
         D.Hover("time", true)
-        assert(c.time.shown and c.time.alpha == 0.4 and B.rows[4].hover.fill.shown ~= false, "faint")
+        assert(c.time.shown and c.time.alpha == 0.4, "faint")
         D.Hover("time", false)
         assert(not c.time.shown, "gone")
     end)
 end)
 
-test("cast workbench: pills choose the bar, the fields fit the card", function()
+test("cast workbench: the head picks the bar, the card shows a part's fields, warnings stand under the picture", function()
     bench("player", function(c, boxes, B, o)
-        local target = named(B.pills, "key", "target")
-        assert(#B.pills == #CL.KEYS and named(B.pills, "key", "player").active, "one pill a bar")
+        local f = St.Page("castbars")
+        local target = named(f.head.chips.chips, "key", "target")
+        assert(#f.head.chips.chips == #CL.KEYS + 1 and named(f.head.chips.chips, "key", "player").active, "one pick a bar and one for all")
         assert(boxes.latency.shown and not boxes.shield.shown, "the shield's box only in its state")
         D.Pick("name")
         click(target)
         assert(D.Leaf() == "target" and target.active and D.Picked() == nil and not boxes.latency.shown and not c.latency.shown, "the target's bar")
-        D.Pick("name")
-        click(target)
-        assert(D.Picked() == "name", "the lit pill changes nothing")
         local place = CL.Place("target")
-        place.mode, place.side = "attached", "veil"
+        o.target, place.mode, place.side = true, "attached", "veil"
         D.Refresh()
-        assert(B.note.shown, "light edge: says that this look does not apply")
-        place.mode = "free"
-        place.width = 300
+        assert(B.canvas.hint.text == ns.L("Platz „Im Fenster“: Höhe und Plätze der Teile gelten dort nicht."), "light edge: says that this look does not apply")
+        place.mode, place.width = "free", 300
         D.Refresh()
-        assert(not B.note.shown and c.w == 300, "own width when free")
+        assert(B.canvas.hint.text ~= ns.L("Platz „Im Fenster“: Höhe und Plätze der Teile gelten dort nicht.") and c.w == 300, "own width when free")
+        o.target = false
+        D.Refresh()
+        assert(B.canvas.hint.text == ns.L("Diese Zauberleiste ist ausgeschaltet."), "off: said there")
+        o.target = true
         for _, el in ipairs(D.ELEMENTS) do
             D.Pick(el.key)
-            assert(B.flow.Layout() > -B.card.h, el.key .. " fits the card")
+            assert(-B.flow.Layout() <= B.card.h and St.Body().h == B.card.h, el.key .. ": the card is as high as its fields")
         end
-        assert(D.Picked() == "latency")
-        local x = 18
-        for _, b in ipairs(B.pills) do x = x + b.w + 6 end
-        assert(20 + 230 + x + 214 < 1320 - 48 - 100 - 6 - 100 - 10 - 104, "the head has room: " .. x)
+        -- "Für alle": the picture of all colours instead of the stage.
+        click(named(f.head.chips.chips, "key", "general"))
+        assert(St.stage == nil and f.shown and not B.card.shown and f.head.preview.shown and f.head.preview.bars[5].shown, "for all: one bar a colour")
+        click(target)
+        assert(St.stage == B and not f.head.preview.shown, "and back")
+    end)
+end)
+
+test("cast workbench: in the page, no second window; a part shows its own fields, the rows the whole bar", function()
+    BorometerSettings:Hide()
+    local frames = #S.frames
+    bench("target", function(c, boxes, B, o, win)
+        local f = St.Page("castbars")
+        for i = frames + 1, #S.frames do
+            assert(not (S.frames[i].parent == UIParent and rawget(S.frames[i], "titleText")), "no second window")
+        end
+        assert(win.parent == St.surface and B.card.parent == St.Body() and f.shown and not B.card.shown, "nothing picked: the rows")
+        local function row(label)
+            for _, cell in ipairs(f.cells) do if cell.name == ns.L(label) and cell.shown then return cell.control end end
+        end
+        local place = CL.Place("target")
+        o.target, place.mode, place.side = true, "attached", "below"
+        f.Refresh()
+        assert(row("Platz") and row("Abstand zum Fenster") and row("Zauberleiste zeigen") and not row("Höhe"), "place and gap; the height is a part's")
+        row("Abstand zum Fenster").Commit(12)
+        assert(place.gap == 12 and U.Count() == 1, "the gap, one step")
+        U.Undo()
+        assert(CL.Place("target").gap ~= 12, "undone")
+        -- A click on the symbol: only its fields, with its switch.
+        for _, k in ipairs({ "GetLeft", "GetRight" }) do boxes.icon[k] = function() return 10 end end
+        for _, k in ipairs({ "GetTop", "GetBottom" }) do boxes.icon[k] = function() return 10 end end
+        boxes.icon:GetScript("OnMouseDown")(boxes.icon, "LeftButton")
+        boxes.icon:GetScript("OnMouseUp")(boxes.icon, "LeftButton")
+        assert(D.Picked() == "icon" and B.card.shown and not f.shown and B.picker.source.get() == "icon", "the card in the place of the rows")
+        local function field(label)
+            for _, t in ipairs(S.frames) do
+                if t.parent == B.card and t.shown and t.label and t.label.text == ns.L(label) then return t end
+            end
+        end
+        click(field("Zeigen"))
+        assert(CL.Layout("target").icon.show == false and B.picker.source.choices()[3][2]:find("off", 1, true), "off by its switch")
+        D.Pick(nil)
+        assert(not c.icon.shown, "gone; while picked it stands there faintly")
+        D.Pick("icon")
+        click(field("Zeigen"))
+        D.Pick("bar")
+        assert(not field("Zeigen"), "the whole bar has its switch in the rows")
+        -- The height goes to the other bars by its button, when each has a look of its own.
+        o.shared = false
+        CL.Layout("target").height = 27
+        D.Refresh()
+        for _, b in ipairs(S.frames) do
+            if rawget(b, "control") and b.control.parent == B.card and b.sign then click(b) end
+        end
+        assert(CL.Layout("player").height == 27 and CL.Layout("boss").height == 27, "handed on")
+        o.shared = true
+        -- The smallest window.
+        local open = ns.Config:Get("settingsopen")
+        local w, h = open.w, open.h
+        open.w, open.h = ns.SettingsWindow.MIN_W, ns.SettingsWindow.MIN_H
+        St.Fit()
+        assert(B.canvas.h >= 34 + #B.states * 29 + 78 and B.canvas.w >= 480, "fits: " .. B.canvas.h)
+        open.w, open.h = w, h
+    end)
+end)
+
+test("cast workbench: old ways and search hits land on the page; the search finds what it found before", function()
+    bench("player", function(_, _, B, o)
+        o.target = true
+        local function button(id, label)
+            for _, r in ipairs(ns.QuickSettings.RowsFor(id)) do if r.label == label then return r end end
+        end
+        button("Unit_target", "Zauberleiste gestalten …").onClick()
+        assert(St.Page("castbars").shown and D.Leaf() == "target" and St.stage == B, "from the edit mode")
+        D.Open("boss1", "time")
+        assert(D.Leaf() == "boss" and D.Picked() == "time" and B.card.shown, "a boss, with a part")
+        ns.SettingsWindow.SetSmall(true)
+        D.Open("focus")
+        assert(not ns.SettingsWindow.IsSmall() and D.Leaf() == "focus" and St.stage == B, "the small window grows")
+        local BEFORE = {
+            "Player", "Target", "Focus", "Pet", "Boss", "For all", "Size and place", "Size preset", "Show cast bar", "Place", "Width", "Height",
+            "Gap and width …", "Appearance", "All cast bars look like the player's", "Colours", "Interruptible", "Not interruptible", "Channelled",
+            "Interrupted, failed", "Completed (flash)", "Reset cast bar colours", "Ticks", "Ticks on channelled spells", "Ticks per spell", "Behaviour",
+            "Hide Blizzard's cast bar", "Step aside when another addon replaces the cast bar", "Cast bars on BoroUI's unit frames", "Designer …", "Move",
+        }
+        local GONE = {
+            ["Designer …"] = true,       -- the button to the window: the picture is the page itself now
+            ["Gap and width …"] = true,  -- the button to the other place: the gap is a row here now
+        }
+        local now, missing = {}, {}
+        for _, e in ipairs(St.BuildIndex()) do if e.key == "castbars" then now[e.text] = e end end
+        for _, text in ipairs(BEFORE) do if (now[text] ~= nil) == (GONE[text] == true) then missing[#missing + 1] = text end end
+        assert(#missing == 0, "changed: " .. table.concat(missing, ", "))
+        assert(now[ns.L("Abstand zum Fenster")], "the gap")
+        -- What only the designer knew is found now; from "Für alle" the hit goes to the bar before it.
+        St.Page("castbars").SetArea("general")
+        St:GoTo(now[ns.L("Funke")])
+        assert(D.Picked() == "spark" and D.Leaf() == "focus" and B.card.shown, "the spark of the focus' bar")
+        St:GoTo(now["Height"])
+        assert(D.Picked() == "bar", "the height")
     end)
 end)
 end
 
--- The workbench of the meter rows (RowDesigner.lua, RowStage.lua on Options/DesignBench.lua).
+-- The stage of the meter rows (RowDesigner.lua, RowStage.lua on Options/DesignStage.lua).
 do
 local DMS, C = ns.DamageMeterSkin, ns.Theme.color
-local D, St = DMS.RowDesigner, DMS.RowStage
+local D, St, Set, U = DMS.RowDesigner, DMS.RowStage, ns.Settings, ns.MenuUndo
 local function click(b) b:GetScript("OnClick")(b, "LeftButton") end
 local function named(list, field, key) for _, b in ipairs(list) do if b[field] == key then return b end end end
 local function same(a, b)
@@ -36936,7 +37038,13 @@ local function same(a, b)
     for k in pairs(b) do if a[k] == nil then return false end end
     return true
 end
--- Opens the designer with a known layout; the settings, class colours and API come back afterwards.
+-- A field of the shown card by its label.
+local function shownField(B, label)
+    for _, t in ipairs(S.frames) do
+        if t.parent == B.card and t.shown and t.label and t.label.text == ns.L(label) then return t end
+    end
+end
+-- Opens the page with a known layout; the settings, class colours and API come back afterwards.
 local function bench(fn)
     local m = ns.Config:Get("meter")
     local keep, colors, api = ns.Copy(m), RAID_CLASS_COLORS, C_DamageMeter
@@ -36950,16 +37058,19 @@ local function bench(fn)
     C_DamageMeter = setmetatable({}, { __index = function(_, k) error("damage meter read: " .. tostring(k)) end })
     local ok, err = pcall(function()
         D.Open()
+        U.Clear()
         local _, _, _, _, setView = D._state()
-        setView("row")
         fn(m, St.windows.row.rows, D.bench, setView)
         setView("row")
     end)
-    D.win:Hide()
+    Set.Page("meter").SetArea("1")
+    D.bench.Hide()
+    BorometerSettings:Hide()
     RAID_CLASS_COLORS, C_DamageMeter = colors, api
     wipe(m)
     for k, v in pairs(keep) do m[k] = v end
     DMS.ApplyAll()
+    U.Clear()
     assert(ok, err)
 end
 
@@ -36996,7 +37107,6 @@ test("row workbench: the stage shows a small meter dressed by the real skin", fu
         DMS.ApplyRows()
         D.Refresh()
         assert(e.Icon.points[1][1] == "LEFT" and e.StatusBar.Value.points[1][2] == e.StatusBar, "Blizzard's own places")
-        assert(B.win.w == 1320 and B.win.h <= 768 - 20, "the window fits")
     end)
 end)
 
@@ -37018,7 +37128,8 @@ test("row workbench: states change only the sample", function()
         assert(rows[5].shown and state("full").active, "the same button again: full")
         assert(same(before, m), "nothing stored")
         click(state("long"))
-        D.win:Hide()
+        BorometerSettings:Hide()
+        B.Hide()
         assert(St.state == "full", "forgotten after closing")
     end)
 end)
@@ -37031,16 +37142,16 @@ test("row workbench: tool bar and wheel change the row, one undo step a click or
         assert(boxes.name.plate.ring[1].vcolor[1] == C.gold[1] and boxes.value.plate.ring[1].vcolor[4] == 0, "gold box, the others clear")
         click(B.bar.more)
         assert(m.nameSize == 13 and rows[1].StatusBar.Name.font[2] == 13 and dmWin.rows[1].StatusBar.Name.font[2] == 13, "larger, on the meter too")
-        D.Undo()
+        U.Undo()
         assert(m.nameSize == 12, "undone")
         for _ = 1, 3 do boxes.name:GetScript("OnMouseWheel")(boxes.name, 1) end
         assert(m.nameSize == 15 and boxes.name.wheel and not boxes.value.wheel, "a notch, a step")
-        D.Undo()
+        U.Undo()
         assert(m.nameSize == 12, "one undo for the turn")
         D.Pick("value")
         click(B.bar.align[1])
         assert(m.row.value.point == "LEFT" and B.bar.align[1].active, "value left")
-        D.Undo()
+        U.Undo()
         D.Pick("icon")
         assert(not B.bar.align[1].shown and B.bar.more.label.text == "+")
         click(B.bar.more)
@@ -37051,7 +37162,7 @@ test("row workbench: tool bar and wheel change the row, one undo step a click or
         assert(rows[1].Icon.alpha == 0.4, "faint under the pointer")
         D.Hover("icon", false)
         assert(rows[1].Icon.alpha == 0, "gone")
-        D.Undo() D.Undo()
+        U.Undo() U.Undo()
         assert(m.row.icon.show == true and m.row.icon.size == 0, "both back")
         D.Pick("bar")
         assert(not B.bar.shown, "a full bar has no tools")
@@ -37059,7 +37170,9 @@ test("row workbench: tool bar and wheel change the row, one undo step a click or
         D.Pick("bar")
         click(B.bar.more)
         assert(m.row.bar.h == 5 and not B.bar.hide.shown, "a strip: its height")
-        assert(B.rows[2].dot.shown == false and B.rows[3].dot.shown ~= false, "the bar is always there")
+        assert(not shownField(B, "Zeigen"), "the bar is always there")
+        D.Pick("value")
+        assert(shownField(B, "Zeigen"), "the others have a switch")
     end)
 end)
 
@@ -37080,29 +37193,119 @@ test("row workbench: drag moves name and value, a click writes nothing", functio
         at(b, 102, 93, 36, 12)
         b:GetScript("OnMouseUp")(b)
         assert(m.row.value.point == "CENTER" and m.row.value.x == 0, "dropped in the middle: " .. m.row.value.point .. m.row.value.x)
-        D.Undo()
+        U.Undo()
         assert(m.row.value.point == "RIGHT", "undone")
         for _, w in ipairs({ rows[1], b }) do w.GetLeft, w.GetRight, w.GetTop, w.GetBottom = nil, nil, nil, nil end
     end)
 end)
 
-test("row workbench: pills choose meter or breakdown, the fields fit the card", function()
+test("row workbench: the picture shows meter or breakdown, each part its own fields", function()
     bench(function(m, _, B)
+        local function view(label)
+            for _, t in ipairs(S.frames) do
+                if t.parent == B.canvas and rawget(t, "fs") and (t.key == "row" or t.key == "spellRow") and t.key == label then return t end
+            end
+        end
         D.Pick("name")
-        click(named(B.pills, "key", "spellRow"))
+        click(view("spellRow"))
         local rows = St.windows.spellRow.rows
         assert(D.View() == "spellRow" and D.Picked() == nil and St.windows.spellRow.shown and not St.windows.row.shown, "the breakdown")
+        assert(view("spellRow").active and not view("row").active, "its button is lit")
         assert(DMS.IsSpellRow(rows[1]) and not rows[1].StatusBar.Name.text:find("^1%."), "spell rows, without a place number")
         D.Pick("name")
         click(B.bar.more)
         assert(m.bdNameSize and m.nameSize == 12 and rows[1].StatusBar.Name.font[2] == m.bdNameSize, "its own size")
         for _, v in ipairs({ "row", "spellRow" }) do
-            click(named(B.pills, "key", v))
+            click(view(v))
             for _, key in ipairs({ "icon", "bar", "name", "value" }) do
                 D.Pick(key)
-                assert(B.flow.Layout() > -B.card.h, v .. " " .. key .. " fits the card")
+                assert(-B.flow.Layout() <= B.card.h and Set.Body().h == B.card.h, v .. " " .. key .. ": the card is as high as its fields")
             end
         end
+    end)
+end)
+
+test("row workbench: in the page, no second window; the rows hold what belongs to all rows, one undo", function()
+    BorometerSettings:Hide()
+    local frames = #S.frames
+    bench(function(m, rows, B)
+        local f = Set.Page("meter")
+        for i = frames + 1, #S.frames do
+            assert(not (S.frames[i].parent == UIParent and rawget(S.frames[i], "titleText")), "no second window")
+        end
+        assert(Set.stage == B and B.win.parent == Set.surface and B.card.parent == Set.Body() and f.shown and not B.card.shown, "nothing picked: the rows")
+        local function row(section, label)
+            for _, cell in ipairs(f.cells) do
+                if cell.sec.key == section and cell.name == ns.L(label) and cell.shown then return cell end
+            end
+        end
+        assert(not row("Texte", "Schriftgröße der Zeilen"), "the size of a text is a part's")
+        -- Each layout has its switch and its way back, in its own section.
+        for section, v in pairs({ ["Zeilen"] = "row", ["Aufschlüsselung"] = "spellRow" }) do
+            local switch = assert(row(section, "Eigenes Zeilenlayout"), section)
+            click(switch.control)
+            assert(m[v].on == false, section .. ": off")
+            U.Undo()
+            assert(m[v].on == true, section .. ": undone")
+        end
+        click(row("Zeilen", "Eigenes Zeilenlayout").control)
+        assert(B.canvas.hint.text:find("Own row layout", 1, true), "off: said under the picture")
+        D.Pick("value")
+        click(B.bar.align[1])
+        assert(m.row.on == true and m.row.value.point == "LEFT", "a changed place turns it on")
+        m.row.bar.h = 9
+        U.Clear()
+        D.Reset("row")
+        assert(U.Count() == 1, "the way back is one step")
+        assert(m.row.bar.h == ns.Config:Defaults("meter").row.bar.h, "back to the default")
+        -- A click on the number: only its fields; its switch.
+        for _, k in ipairs({ "GetLeft", "GetRight", "GetTop", "GetBottom" }) do B.boxes.value[k] = function() return 10 end end
+        D.Pick(nil)
+        B.boxes.value:GetScript("OnMouseDown")(B.boxes.value, "LeftButton")
+        B.boxes.value:GetScript("OnMouseUp")(B.boxes.value, "LeftButton")
+        for _, k in ipairs({ "GetLeft", "GetRight", "GetTop", "GetBottom" }) do B.boxes.value[k] = nil end
+        assert(D.Picked() == "value" and B.card.shown and not f.shown, "the card in the place of the rows")
+        assert(shownField(B, "Neben dem Balken") and not shownField(B, "Nur Vorname") and not shownField(B, "Schräg geschnitten"), "only its own fields")
+        click(shownField(B, "Zeigen"))
+        assert(m.row.value.show == false and B.picker.source.choices()[5][2]:find("off", 1, true), "off by its switch")
+        click(shownField(B, "Zeigen"))
+        assert(m.row.value.show == true)
+        -- Window 2 has its own head and frame, no rows of its own: the small picture.
+        f.SetArea("2")
+        assert(Set.stage == nil and f.shown and not B.card.shown and f.head.preview.shown, "window 2")
+        f.SetArea("1")
+        assert(Set.stage == B and not f.head.preview.shown, "and back")
+        -- The smallest window.
+        local open = ns.Config:Get("settingsopen")
+        local w, h = open.w, open.h
+        open.w, open.h = ns.SettingsWindow.MIN_W, ns.SettingsWindow.MIN_H
+        Set.Fit()
+        assert(B.canvas.h >= 34 + #B.states * 29 + 78 and B.canvas.w >= 480, "fits: " .. B.canvas.h)
+        open.w, open.h = w, h
+    end)
+end)
+
+test("row workbench: old ways and search hits land on the page; the search finds what it found before", function()
+    bench(function(_, _, B)
+        ns.SettingsWindow.SetSmall(true)
+        D.Open("value", "spellRow")
+        assert(not ns.SettingsWindow.IsSmall() and Set.stage == B and D.View() == "spellRow" and D.Picked() == "value" and B.card.shown, "the small window grows")
+        local BEFORE = { "All windows", "Window 2", "Window 3", "Size and place", "Window 2 to 1", "Window 3 to 2", "Open Edit Mode", "BoroUI places the meter", "BoroUI places the meter (risky)", "Size", "Place and size …", "Window 1 bottom right above the micro menu", "Template", "Reset all meter settings", "Rows", "Row design", "Colour", "Texture", "Icons", "Own row", "Your own row in gold", "Fill", "Colour edge", "Show the rank before the name", "Header", "Show", "Background", "Head background", "Show fight time", "Head buttons", "Window", "Style", "Opacity", "Border", "Windows 2 and 3 like all again", "Breakdown", "Rows like the meter", "Texts", "Size preset", "Font size of the rows", "Font size of the title", "Colour of the names", "Colour of the numbers", "Blizzard's layout", "Write into Blizzard's layout", "BoroUI writes into Blizzard's layout", "Create own layout", "Bar height", "Gap", "Text size", "Numbers", "Show spec icon", "Show class colour", "Width", "Height", "Transparency", "Visibility", "Fight report", "Read and keep fights when they are over", "Show last fight", "Open history", "Shortest fight", "Show the card by itself after a fight", "Time on screen", "Show by itself", "Clear history", "Details", "Apply the BoroUI skin to all Details windows", "Two linked Details windows", "Create the Details profile \"BoroUI\"", "Behaviour", "Opacity while dimmed", "Damage meter with the BoroUI skin", "Row designer …", "Move" }
+        local GONE = {
+            ["Row designer …"] = true,  -- the button to the window: the picture is the page itself now
+        }
+        local now, missing = {}, {}
+        for _, e in ipairs(Set.BuildIndex()) do if e.key == "meter" then now[e.text] = e end end
+        for _, text in ipairs(BEFORE) do if (now[text] ~= nil) == (GONE[text] == true) then missing[#missing + 1] = text end end
+        assert(#missing == 0, "changed: " .. table.concat(missing, ", "))
+        -- What only the designer knew is found now, from another window too.
+        Set.Page("meter").SetArea("2")
+        Set:GoTo(now[ns.L("Neben dem Balken")])
+        assert(Set.stage == B and D.Picked() == "value" and D.View() == "row" and B.card.shown, "the number of a row")
+        Set:GoTo(now["Font size of the rows"])
+        assert(D.Picked() == "name" or D.Picked() == "value", "the size of a text")
+        Set:GoTo(now["Row design"])
+        assert(D.Picked() == nil and Set.Page("meter").shown, "a row of the page: back to the rows")
     end)
 end)
 end
@@ -38143,7 +38346,7 @@ test("sidebar: a sign per page, a grey dot at the pages with changed settings, t
         sum.notices.scripts.OnClick(sum.notices)
         assert(v.marked.key == "Hinweise")
         assert(not v.head.jump.shown and v.sheetW > f.sheetW + 100, "the overview uses the whole width")
-        assert(open("castbars").head.jump.shown, "the other pages keep their list")
+        assert(open("actionbars").head.jump.shown, "the other pages keep their list")
         open("ownframes", "tot")
         assert(not f.head.jump.shown, "beside a stage the rows take its room")
         f.ShowSection("Texte")
@@ -38222,7 +38425,8 @@ end)
 test("a page's preview stands in the head and does not scroll", function()
     fresh(function()
         for _, key in ipairs({ "ownframes", "look", "castbars", "actionbars", "auras", "hud", "tooltips", "meter", "minimap" }) do
-            local f = open(key, key == "ownframes" and "general" or nil)  -- a window shows its stage instead
+            -- A window, a bar and "Alle Fenster" of the meter show their stage instead.
+            local f = open(key, (key == "ownframes" or key == "castbars") and "general" or key == "meter" and "2" or nil)
             local at = f.head.preview
             while at and at ~= f.head do at = at.parent end
             assert(f.head.preview.shown and at == f.head, key .. ": part of the head")
@@ -38236,11 +38440,12 @@ end)
 
 -- The pages whose head shows a picture linked to the rows: { page, config sections it reads }.
 local PICTURES = {
-    { "ownframes", "ownframes" },  -- only under "Für alle": a window shows its stage
+    { "ownframes", "ownframes" },  -- only under "Für alle": a window or a bar shows its stage
     { "castbars", "ownframes" }, { "actionbars", "actionbars" }, { "auras", "playerauras", "auralook", "dispellook" },
     { "hud", "infobar" }, { "tooltips", "tooltips", "tipinfo", "spellids" }, { "meter", "meter" }, { "minimap", "minimap" },
 }
 local function pictureAreas(f)
+    if f == St.Page("meter") then return { f.areas[2], f.areas[3] } end  -- "Alle Fenster" has the stage
     if f.bench then return { { key = f.shared } } end
     return #f.areas > 0 and f.areas or { {} }
 end
@@ -38289,7 +38494,7 @@ end)
 
 test("page previews: every scene draws and stores nothing; it is kept per page for the session", function()
     fresh(function()
-        local SCENES = { ownframes = 5, castbars = 4, actionbars = 5, auras = 4, tooltips = 4, meter = 2, hud = 0, minimap = 0 }
+        local SCENES = { ownframes = 5, castbars = 0, actionbars = 5, auras = 4, tooltips = 4, meter = 2, hud = 0, minimap = 0 }
         local profile = BorometerDB.profiles[ns.Config:ProfileName()]
         for _, p in ipairs(PICTURES) do
             local f = open(p[1])
@@ -38347,20 +38552,12 @@ test("page previews: what the scenes show", function()
         pick(v, "offline")
         assert(player.health.value == 0.8 and target.hpText.text == ns.L("Offline"), "only the target, the player is never offline")
         pick(v, "sample")
-        -- Cast bars.
-        f = open("castbars", "player")
+        -- Cast bars: every colour at once; the states of one bar are on its stage.
+        f = open("castbars", "general")
         v = f.head.preview
-        assert(v.bars[1].shown and v.bars[2].shown, "a cast and a channel")
-        pick(v, "channel")
-        assert(not v.bars[2].shown and v.parts.ticks.shown, "one bar with its ticks")
-        pick(v, "failed")
-        assert(v.bars[1].flash.shown and v.bars[1].name.text == ns.L("Unterbrochen") and not v.parts.ticks.shown, "interrupted")
-        pick(v, "locked")
-        assert(not v.bars[1].flash.shown and v.bars[1].bar:GetStatusBarTexture().vcolor[1] == ns.CastLayout.Color("locked")[1], "its colour")
-        f.SetArea("general")
-        assert(not offered(v, "cast"), "for all: every state at once, no scenes")
-        f.SetArea("player")
-        pick(v, "cast")
+        for i, st in ipairs(ns.CastLayout.STATES) do
+            assert(v.bars[i].shown and v.bars[i].bar:GetStatusBarTexture().vcolor[1] == ns.CastLayout.Color(st[1])[1], st[1] .. ": its colour")
+        end
         -- Action bars.
         f = open("actionbars", "1")
         v = f.head.preview
@@ -38394,12 +38591,12 @@ test("page previews: what the scenes show", function()
         pick(v, "many")
         assert(v.icons[2].count.text == "", "as before")
         -- Meter and tooltip.
-        f = open("meter", "1")
+        f = open("meter", "2")
         v = f.head.preview
         pick(v, "many")
-        assert(v.windows["1"].rows[5].shown, "five rows")
+        assert(v.windows["2"].rows[5].shown, "five rows")
         pick(v, "few")
-        assert(not v.windows["1"].rows[4].shown, "three rows")
+        assert(not v.windows["2"].rows[4].shown, "three rows")
         f = open("tooltips")
         v = f.head.preview
         pick(v, "npc")
@@ -38423,7 +38620,7 @@ test("before and after: held, preview and game show the settings from the openin
             local g = open(p[1])
             for _, a in ipairs(g.areas) do g.SetArea(a.key) end
             S.runTimers()
-            local shown = g.bench and OF.Designer._state() or g.head.preview
+            local shown = p[1] == "ownframes" and OF.Designer._state() or g.head.preview
             assert(shown.before.disabled, p[1] .. ": nothing changed, the button is pale")
         end
         f = open("ownframes", "target")
@@ -38540,12 +38737,12 @@ test("page previews: they follow a changed setting", function()
         with("minimap", "minimap", nil, function(o) o.mapSize = 300 end, function(v) return v.map.w end)
         with("minimap", "minimap", nil, function(o) o.show.clock = o.show.clock == false end, function(v) return v.clock.text end)
         with("minimap", "minimap", nil, function(o) o.coords = not o.coords end, function(v) return v.coords.shown end)
-        with("meter", "meter", "1", function(o) o.nameSize = 19 end, function(v) return v.windows["1"].rows[1].StatusBar.Name.font[2] end)
+        with("meter", "meter", "2", function(o) o.nameSize = 19 end, function(v) return v.windows["2"].rows[1].StatusBar.Name.font[2] end)
         with("meter", "meter", "2", function(o) o.win = { [2] = { titleSize = 20 } } end,
             function(v) return v.windows["2"].DamageMeterTypeDropdown.TypeName.font[2] end)
         with("actionbars", "actionbars", "1", function(o) o.bars[1].columns = 4 end, function(v) return v.stage.w end)
         with("playerauras", "auras", "debuffs", function(o) o.debuffs.size = o.debuffs.size + 9 end, function(v) return v.icons[1].w end)
-        with("ownframes", "castbars", "target", function(o) o.cast.target = not o.cast.target end, function(v) return v.caption.text end)
+        with("ownframes", "castbars", "general", function(o) o.cast.colors.cast = { 0.1, 0.2, 0.3 } end, function(v) return v.bars[1].bar:GetStatusBarTexture().vcolor[1] end)
         with("infobar", "hud", nil, function(o) o.height = o.height + 9 end, function(v) return v.stage.h end)
     end)
 end)
@@ -38592,20 +38789,23 @@ test("page previews: every look draws", function()
     end)
 end)
 
-test("damage meter preview: windows of its own, the row designer stays as it is", function()
+test("damage meter preview: window 2 and 3 have windows of their own, the stage of all stays as it is", function()
     fresh(function()
         local RS = ns.DamageMeterSkin.RowStage
+        local f = open("meter", "1")
         local state, windows = RS.state, RS.windows
-        local f = open("meter")
         local v = f.head.preview
-        for _, a in ipairs({ "1", "2", "3" }) do
+        assert(St.stage == f.bench and not v.shown, "all windows: the stage")
+        for _, a in ipairs({ "2", "3" }) do
             f.SetArea(a)
             local win = v.windows[a]
-            assert(win.shown and win ~= (windows and windows.row), "a window of its own")
+            assert(St.stage == nil and v.shown and win.shown and win ~= windows.row, "a window of its own")
             assert(win.rows[3].shown and not win.rows[4].shown, "three rows")
             for b, other in pairs(v.windows) do assert(b == a or not other.shown, "only the picked one") end
         end
-        assert(RS.state == state and RS.windows == windows, "the designer is untouched")
+        assert(RS.state == state and RS.windows == windows, "the stage is untouched")
+        f.SetArea("1")
+        assert(St.stage == f.bench and not v.shown, "and back")
     end)
 end)
 
@@ -39280,7 +39480,7 @@ local function quickRows(f, id, area)
     for _, r in ipairs(ns.QuickSettings.RowsFor(id)) do
         if r.kind ~= "button" then
             n = n + 1
-            assert(have[ns.L(r.label)] or r.part == "powerbar", id .. ": not on the page: " .. r.label)
+            assert(have[ns.L(r.label)] or r.part, id .. ": not on the page: " .. r.label)
         end
     end
     assert(n > 0 and #ns.SizeRows.For(id) == n, id .. ": one list")
@@ -39331,7 +39531,7 @@ test("cast bar page: every old setting has its row", function()
     cast.hideBlizzardPlayer = cast.hideBlizzardPlayer or false
     local want = { ["ownframes.cast"] = "player target focus pet boss shared ticks yield hideBlizzardPlayer",
         ["ownframes.cast.colors"] = "cast channel done failed locked" }
-    for _, k in ipairs({ "player", "target", "focus", "pet", "boss" }) do want["ownframes.cast.place." .. k] = "mode side width" end
+    for _, k in ipairs({ "player", "target", "focus", "pet", "boss" }) do want["ownframes.cast.place." .. k] = "mode side width gap" end
     local f = everyKey("castbars", want)
     order(f, "Größe und Platz", "Verhalten")
     short(f, 4, 20)
@@ -40404,15 +40604,6 @@ do
         BorometerSettings:Hide()
     end)
 
-    test("colour preview: the designer keeps no undo step of a colour that is only tried", function()
-        local h = ns.DesignKit.History(function() return {} end, function() end)
-        ns.UI.previewing = true
-        h:Record()
-        ns.UI.previewing = nil
-        assert(#h.undo == 0, "only tried")
-        h:Record()
-        assert(#h.undo == 1, "a change")
-    end)
 end
 
 -- Design "Plakat" ------------------------------------------------------------------------------------
@@ -40698,14 +40889,16 @@ do
         design("poster", function()
             local CD = ns.CastDesigner
             CD.Open("player")
+            ns.MenuUndo.Clear()
             local lay = CL.Layout("player")
             local before = lay.name.x
             CD.Pick("name")
             assert(not CD.Nudge(5, 0) and not CD.Drop("name") and lay.name.x == before, "the spell does not move")
-            assert(CD.bench.note.shown ~= false and CD.bench.note.text == ns.L("Designs „Plakat 1“ und „Plakat 2“: Zaubername und Restzeit haben feste Plätze. Größe, Schrift und Farbe gelten auch hier."), "said there")
+            assert(CD.bench.posBar.hint.shown and CD.bench.posBar.hint.text == ns.L("Designs „Plakat 1“ und „Plakat 2“: Zaubername und Restzeit haben feste Plätze. Größe, Schrift und Farbe gelten auch hier."), "said there")
             CD.Pick("icon")
             assert(CD.Nudge(5, 0) and lay.icon.x == 5, "the symbol does")
-            CD.win:Hide()
+            CD.bench.Hide()
+            BorometerSettings:Hide()
         end)
     end)
 
@@ -41440,7 +41633,8 @@ do
             end
             D.Pick("value")
             D.Pick("bar")
-            D.bench.win:Hide()
+            D.bench.Hide()
+            BorometerSettings:Hide()
             local cuts = 0
             for _, b in ipairs(ns.TilePictures.DRAW.DamageMeterSkin()) do
                 assert(b[1] >= 0 and b[2] >= 0 and b[1] + b[3] <= 76 and b[2] + b[4] <= 36, "inside the field")
@@ -43942,7 +44136,8 @@ do
             end
             local h = DMS._heads[DMS.RowStage.windows.spellRow]
             assert(h and h.shown ~= false and h.name.text == "Boro", "the sample has its head")
-            D.bench.win:Hide()
+            D.bench.Hide()
+            BorometerSettings:Hide()
             for _, b in ipairs(ns.TilePictures.DRAW.DamageMeterSkin()) do
                 assert(b[1] >= 0 and b[2] >= 0 and b[1] + b[3] <= 76 and b[2] + b[4] <= 36, "inside the field")
             end
@@ -44584,7 +44779,7 @@ test("nameplates page: switch, design with its own rows and defaults, picture, B
         local L = ns.L
         St:Open("nameplates")
         local f = St.Page("nameplates")
-        assert(f and f:IsShown() and f.flat and f.head.preview and St.navs.nameplates, "the page stands in the sidebar")
+        assert(f and f:IsShown() and f.flat and St.stage == f.bench and St.navs.nameplates, "the page stands in the sidebar, with its stage")
         assert(St.PageEntry("nameplates").group == "Auf dem Bildschirm", "under On the screen")
         local function cell(label)
             for _, c in ipairs(f.cells) do if c.name == L(label) then return c end end
@@ -44592,7 +44787,7 @@ test("nameplates page: switch, design with its own rows and defaults, picture, B
         end
         local keys = {}
         for _, sec in ipairs(f.sections) do keys[#keys + 1] = sec.key end
-        assert(table.concat(keys, ",") == "Design,Größe,Aussehen,Lebensbalken,Texte,Ziel,Hervorhebung,Zauberleiste,Bedrohung,Debuffs und Buffs,Freundlich und neutral,Im Test", table.concat(keys, ","))
+        assert(table.concat(keys, ",") == "Design,Größe,Aussehen,Ziel,Hervorhebung,Bedrohung,Freundlich und neutral,Im Test", table.concat(keys, ","))
         -- The switch works at once, without a reload.
         local applied, apply = 0, NP.Apply
         NP.Apply = function(...) applied = applied + 1 return apply(...) end
@@ -44601,8 +44796,7 @@ test("nameplates page: switch, design with its own rows and defaults, picture, B
         assert(ns.ModulesPage.FeatureOn("Nameplates") and not ns.ModulesPage.Waits("Nameplates"), "the overview's tile follows")
         -- Rows write the chosen design's own values.
         cell("Breite").control.Commit(140)
-        cell("Größe des Namens").control.Commit(13)
-        assert(cfg.boro.width == 140 and cfg.boro.parts.name.size == 13 and cfg.slant.width == 130, "BoroUI's values")
+        assert(cfg.boro.width == 140 and cfg.slant.width == 130, "BoroUI's values")
         local design = cell("Design").control
         assert(#design.items == 5, "Standard and four designs of BoroUI's")
         design.items[5].scripts.OnClick(design.items[5])
@@ -44616,18 +44810,16 @@ test("nameplates page: switch, design with its own rows and defaults, picture, B
         f.ResetRows(f.head.reset)
         assert(cfg.slant.width == 130 and cfg.design == "boro" and cfg.boro.width == 140, "reset: this design's rows and the choice")
         f.area = nil
-        -- The picture: three plates drawn by the real code.
-        local v = f.head.preview
-        v:Fit(640)
-        v.DrawNow()
-        assert(#v.plates == 3 and v.plates[2].isTarget and v.plates[3].cast.shown and not v.plates[1].cast.shown, "enemy, target, caster")
-        assert(v.plates[1].name.text == "Scarlet Guard" and v.plates[3].kind.text == "ELITE" and v.plates[1].alpha == cfg.dim, "invented values")
-        assert(v.plates[1].parent == v.stage and NP.ActiveCount() == 0, "drawn on the page, not from the pool")
+        -- The picture goes with "Standard" and comes back with a design of BoroUI's.
+        local win = ns.NameplateDesigner._state()
+        assert(win.shown, "the stage")
         design.items[1].scripts.OnClick(design.items[1])
-        v.DrawNow()
-        assert(cfg.design == "blizzard" and not v.plates[1].shown and v.caption.text:find("Blizzard", 1, true), "Standard: nothing to draw")
+        assert(cfg.design == "blizzard" and not win.shown and St.stage == nil and f.shown, "Standard: nothing to draw")
+        assert(S.finds("nameplates", L("Blizzards Plaketten-Optionen …")), "what is left is Blizzard's")
         f.Refresh()
         assert(cell("Breite").off and not cell("Design").off, "the rows of BoroUI's designs rest")
+        design.items[2].scripts.OnClick(design.items[2])
+        assert(win.shown and St.stage == f.bench and not cell("Breite").off, "back")
         NP.Apply = apply
         -- Blizzard's own options: opened outside a fight, never in one.
         local opened, keep = nil, Settings
@@ -44688,17 +44880,20 @@ local function at(r, l, t, w, h)
     r.GetLeft, r.GetTop = function() return l end, function() return t end
     r.GetRight, r.GetBottom = function() return l + w end, function() return t - h end
 end
--- Opens the designer over a real plate: fn(cfg, boxes, stage, real) with real() the frame on that plate.
+local U = ns.MenuUndo
+-- Opens the page with its picture over a real plate: fn(cfg, boxes, stage, real) with real() the frame on that plate.
 local function designer(o, fn)
     plates(o, function(cfg)
         S.plate("nameplate1", { level = 62, kind = "elite" })
         assert(D.Open() == true)
+        U.Clear()
         local win, boxes, stage = D._state()
         local ok, err = pcall(fn, cfg, boxes, stage, function()
             S.runTimers(true)
             return NP.byUnit.nameplate1
         end, win)
-        win:Hide()
+        D.bench.Hide()
+        BorometerSettings:Hide()
         S.runTimers(true)
         for _, b in pairs(boxes) do for _, k in ipairs({ "GetLeft", "GetTop", "GetRight", "GetBottom" }) do b[k] = nil end end
         for _, k in ipairs({ "GetLeft", "GetTop", "GetRight", "GetBottom" }) do stage[k] = nil end
@@ -44706,31 +44901,124 @@ local function designer(o, fn)
     end)
 end
 
-test("nameplate designer: opens from the page, not on Standard and not in a fight, and closes", function()
+test("nameplate designer: the page is its place, not on Standard; a fight does not keep it shut", function()
     plates(nil, function(cfg)
-        St:Open("nameplates")
+        assert(D.Open("name") == true, "the old way in opens the page")
         local f = St.Page("nameplates")
-        f.Refresh()
-        local b = f.head.buttons.designer
-        assert(b.label.text == ns.L("Designer …") and not b.disabled, "a button in the page's head")
-        click(b)
         local win, _, stage = D._state()
-        assert(win.shown and stage.shown and stage.parent == D.bench.canvas and NP.ActiveCount() == 0, "open, with a plate of its own")
-        -- "Standard" on the page: nothing to design.
+        assert(f.head.buttons.designer == nil, "no button to a window")
+        assert(win.shown and win.parent == St.surface and stage.shown and stage.parent == D.bench.canvas and NP.ActiveCount() == 0, "open, with a plate of its own")
+        assert(D.Picked() == "name" and D.bench.card.shown and not f.shown, "with the part asked for")
         cfg.design = "blizzard"
         NP:Apply()
         f.Refresh()
-        assert(b.disabled and not win.shown and D.Open() == false and not win.shown, "locked on Standard")
+        assert(not win.shown and D.Open() == false and not win.shown and D.Picked() == nil, "nothing to design on Standard")
         cfg.design = "slant"
         f.Refresh()
-        assert(not b.disabled and f.area == "slant", "free again, the rows follow the design")
+        assert(win.shown and f.area == "slant", "free again, the rows follow the design")
         S.inCombat = true
-        local lines, print0 = {}, ns.Debug.Print
-        ns.Debug.Print = function(t) lines[#lines + 1] = t end
-        local opened = D.Open()
-        ns.Debug.Print = print0
+        assert(D.Open() == true and win.shown, "a fight: the page opens like every other")
         S.inCombat = false
-        assert(opened == false and not win.shown and #lines == 1, "a fight: a hint")
+        D.bench.Hide()
+        BorometerSettings:Hide()
+    end)
+end)
+
+test("nameplate designer: stage and card in the page, no second window; a part shows its own fields, the list picks too", function()
+    BorometerSettings:Hide()
+    local frames = #S.frames
+    designer({ design = "boro" }, function(cfg, boxes, stage, real, win)
+        local f, B, F = St.Page("nameplates"), D.bench, D.Fields
+        for i = frames + 1, #S.frames do
+            assert(not (S.frames[i].parent == UIParent and rawget(S.frames[i], "titleText")), "no second window")
+        end
+        assert(B.card.parent == St.Body() and f.shown and not B.card.shown, "nothing picked: the rows of the whole plate")
+        at(boxes.name, 20, 28, 60, 12)
+        boxes.name:GetScript("OnMouseDown")(boxes.name, "LeftButton")
+        boxes.name:GetScript("OnMouseUp")(boxes.name, "LeftButton")
+        assert(D.Picked() == "name" and B.card.shown and not f.shown and B.picker.source.get() == "name", "the card in the place of the rows")
+        assert(F.size.name.shown and F.show.shown and F.point.shown, "what a name has")
+        for name, c in pairs({ level = F.size.level, height = F.height, cast = F.castHeight, aura = F.auraMax, quest = F.questStyle }) do
+            assert(not c.shown, name .. " belongs to another part")
+        end
+        B.canvas:GetScript("OnMouseUp")(B.canvas, "LeftButton")
+        assert(D.Picked() == nil and f.shown and not B.card.shown, "a click beside the parts: the rows are back")
+        B.picker.source.set("auras")
+        assert(F.auraMax.shown and F.auraOnly.shown and not F.size.name.shown, "picked in the list")
+        B.picker.source.set("buffs")
+        assert(F.auraMax.shown and not F.auraOnly.shown, "no spell lists for buffs")
+        B.picker.source.set("whole")
+        assert(D.Picked() == nil and f.shown, "the whole plate")
+        -- The smallest window: room for the picture, the states and the two switches under them.
+        local o = ns.Config:Get("settingsopen")
+        local w, h = o.w, o.h
+        o.w, o.h = ns.SettingsWindow.MIN_W, ns.SettingsWindow.MIN_H
+        St.Fit()
+        assert(B.canvas.h >= 34 + #B.states * 29 + 78 and B.canvas.w >= 480, "fits: " .. B.canvas.h)
+        o.w, o.h = w, h
+    end)
+end)
+
+test("nameplate designer: a state leads to its rows; the picker of the highlight shows its state", function()
+    designer({ design = "boro" }, function(cfg, _, stage)
+        local f = St.Page("nameplates")
+        local function pick() for _, c in ipairs(f.cells) do if c.name == ns.L("Hervorhebung für") then return c.control end end end
+        click(named(D.bench.states, "state", "hover"))
+        assert(f.marked and f.marked.key == "Hervorhebung" and pick().get() == "mouse", "the pointer's rows")
+        click(named(D.bench.states, "state", "threat"))
+        assert(f.marked.key == "Bedrohung", "threat")
+        click(pick().items[1])
+        assert(D.State() == "target" and stage.isTarget, "the target's rows: the picture shows the target")
+        D.Pick("name")
+        click(named(D.bench.states, "state", "friendly"))
+        assert(D.Picked() == "name" and not f.shown, "a picked part stays")
+    end)
+end)
+
+test("nameplate designer: the search finds what it found before and picks the part", function()
+    local BEFORE = {
+        "Design", "Blizzard's nameplate options …", "Size", "Width", "Largest width for long names", "Height of the health bar", "Overall size",
+        "Size of bosses", "Size of minions and minor enemies", "Move up or down", "Appearance", "Bar texture", "Text edge", "Smooth motion",
+        "Health bar", "Health text", "Show the health text", "Size of the health text", "Class colours for hostile players",
+        "Show the absorb shield", "Execute mark", "Execute mark at", "Texts", "Show the name", "Size of the name", "Show the level",
+        "Size of the level", "Mark elite, rare and boss", "Quest sign on enemies of your quests", "Kind of quest sign", "Size of the quest sign",
+        "Quest progress as a number", "Loot sign", "Show the raid marker", "Size of the raid marker", "Target", "Highlight the target",
+        "Size of the target's plate", "Opacity of the other plates", "Combo points on the target's plate", "Highlight the focus", "Focus sign",
+        "Highlight under the pointer", "Highlight", "Highlight for", "Edge or line", "Thickness of edge or line", "Glow behind the bar",
+        "Strength of the glow", "Lighter text, gold number on the target", "Arrows beside the bar", "Shape of the arrows", "Size of the arrows",
+        "Gap between arrows and bar", "Cast bar", "Show cast bar", "Height of the cast bar", "Font size of the cast bar", "Icon of the spell",
+        "Shield sign: cannot be interrupted", "Name the spell's target", "Spell's target in its class colour",
+        "Mark when the spell is aimed at you", "Colour by your interrupt", "Keep interrupted casts", "Threat", "Show threat", "Show threat as",
+        "My role", "As a tank: safely held enemies in green", "Threat value as a number", "Threat in percent", "Debuffs and buffs",
+        "Your debuffs on the plate", "Which debuffs", "Which buffs", "Group", "Show group", "Size of the icons", "Maximum", "Growth direction",
+        "Shape of the icons", "Rows", "Gap between the icons", "Show time left", "Size of the time left", "Show stack count",
+        "Sweep shadow over the icon", "Order", "Time format", "Rim by the aura's kind", "Only these spells", "Never these spells",
+        "Friendly and neutral", "Friendly units as a name only", "Neutral units as a name only", "Font of the name", "Size of the name alone",
+        "Colour of the name", "Text edge of the name", "Height above the unit", "Guild as a second line", "An NPC's trade as a second line",
+        "Experimental", "Own click area", "Show Blizzard's extras", "Blizzard's own sign on the soft target", "Show BoroUI's nameplates",
+        "Designer …",
+    }
+    local GONE = { ["Designer …"] = true }  -- the button to the window: the picture is the page itself now
+    local now, missing = {}, {}
+    for _, e in ipairs(St.BuildIndex()) do if e.key == "nameplates" then now[e.text] = e end end
+    for _, text in ipairs(BEFORE) do
+        if (now[text] ~= nil) == (GONE[text] == true) then missing[#missing + 1] = text end
+    end
+    assert(#missing == 0, "changed: " .. table.concat(missing, ", "))
+    plates({ design = "boro" }, function()
+        for text, part in pairs({ ["Size of the name"] = "name", ["Execute mark at"] = "execute", ["Keep interrupted casts"] = "cast", ["Which debuffs"] = "auras" }) do
+            St:GoTo(now[text])
+            assert(D.Picked() == part and D.bench.card.shown, text)
+        end
+        -- From the small window, and where there is nothing to pick.
+        ns.SettingsWindow.SetSmall(true)
+        St:GoTo(now["Size of the level"])
+        assert(not ns.SettingsWindow.IsSmall() and D.Picked() == "level", "the small window grows")
+        D.bench.Hide()
+        ns.Config:Get("nameplates").design = "blizzard"
+        NP:Apply()
+        St:GoTo(now["Size of the name"])
+        assert(D.Picked() == nil and St.Page("nameplates").shown, "Standard: only the page")
         BorometerSettings:Hide()
     end)
 end)
@@ -44778,7 +45066,7 @@ test("nameplate designer: picking, dragging and the arrow keys move a part here 
         assert(D.Picked() == nil, "nothing picked at first")
         key("LEFT")
         assert(p.name.x == 0, "no part, no move")
-        click(D.bench.rows[2])
+        D.bench.picker.source.set("name")
         assert(D.Picked() == "name" and boxes.name.plate.ring[1].vcolor[1] == C.gold[1], "picked in the list, gold")
         local x0, s0 = real().name.points[1][4], stage.name.points[1][4]  -- the real unit's name stands behind "ELITE"
         key("RIGHT")
@@ -44833,7 +45121,7 @@ test("nameplate designer: size, show, anchor and alignment work at once; hidden 
         assert(p.percent.size == 21, "tool bar")
         for _ = 1, 30 do boxes.percent:GetScript("OnMouseWheel")(boxes.percent, 1) end
         assert(p.percent.size == 40, "the wheel, up to the limit")
-        D.Undo()
+        U.Undo()
         assert(cfg.boro.parts.percent.size == 21, "one undo step for the turn")
         p = cfg.boro.parts
         click(F.show)
@@ -44845,12 +45133,14 @@ test("nameplate designer: size, show, anchor and alignment work at once; hidden 
         assert(stage.percent.shown, "faint under the pointer")
         D.Hover("percent", false)
         assert(not stage.percent.shown)
-        click(B.rows[4].dot)
-        assert(p.percent.show == true and real().percent.shown and stage.percent.alpha == 1, "back by its dot")
+        D.Pick("percent")
+        click(F.show)
+        assert(p.percent.show == true and real().percent.shown and stage.percent.alpha == 1, "back by its switch")
         -- The plate itself.
         D.Pick("health")
-        F.width.Commit(160)
         F.height.Commit(12)
+        D.Pick(nil)
+        for _, c in ipairs(St.Page("nameplates").cells) do if c.name == ns.L("Breite") then c.control.Commit(160) end end
         assert(cfg.boro.width == 160 and real().w == 160 and stage.w == 160 and stage.h == 12, "width and height")
         -- The cast bar: height, letters, icon.
         D.Pick("cast")
@@ -44904,47 +45194,47 @@ test("nameplate designer: reset of a part and of the design, undo and redo, the 
         cfg.boro.parts.level.point = "LEFT"
         click(D.Fields.reset)
         assert(same(cfg.boro.parts.level, std.boro.parts.level) and cfg.boro.parts.name.x == 7, "one part back, the others stay")
-        click(D.bench.undo)
+        U.Undo()
         assert(cfg.boro.parts.level.x == 5 and real().level.points[1][4] == 5, "undo reaches the game")
-        click(D.bench.redo)
+        U.Redo()
         assert(cfg.boro.parts.level.x == 0, "redo")
         D.Pick("health")
-        D.Fields.width.Commit(180)
+        D.Fields.height.Commit(20)
+        cfg.boro.width = 180
         click(D.Fields.reset)
-        assert(cfg.boro.width == std.boro.width and cfg.boro.parts.name.x == 7, "the bar's own size")
-        click(D.reset)
+        assert(cfg.boro.height == std.boro.height and cfg.boro.width == 180 and cfg.boro.parts.name.x == 7, "the bar's own height; the width belongs to the whole plate")
+        D.Pick(nil)
+        local page = St.Page("nameplates")
+        local function cell(label) for _, c in ipairs(page.cells) do if c.name == ns.L(label) then return c.control end end end
+        click(cell("Design zurücksetzen"))
         assert(same(cfg.boro, std.boro) and cfg.slant.width == 200 and real().name.points[1][5] == 3, "the design back, the other one untouched")
-        D.Undo()
+        U.Undo()
         assert(cfg.boro.parts.name.x == 7, "and undone")
         -- The other design.
-        local pill = named(D.bench.pills, "key", "slant")
-        assert(not pill.active)
-        click(pill)
-        assert(cfg.design == "slant" and pill.active and stage.slant and real().slant, "BoroStyle, here and in the game")
+        click(cell("Design").items[5])
+        assert(cfg.design == "slant" and stage.slant and real().slant, "BoroStyle, here and in the game")
         assert(stage.w == 200, "its own values")
-        assert(not D.bench.rows[5].dot.shown and not boxes.kind.shown, "no sign of its own there")
         D.Pick("kind")
-        D.ToggleShown("kind")
-        D.Remove("kind")
         D.Step(1)
-        assert(cfg.slant.parts.kind.show and cfg.slant.parts.kind.size == std.slant.parts.kind.size, "nothing to set")
+        assert(not boxes.kind.shown and cfg.slant.parts.kind.size == std.slant.parts.kind.size and not D.Fields.size.kind.shown, "no sign of its own there")
+        click(D.Fields.show)
+        assert(cfg.slant.parts.kind.show == false, "the word at the level can be switched off")
+        click(D.Fields.show)
         D.Pick("percent")
         D.Nudge(2, 0)
         assert(cfg.slant.parts.percent.x == 2 and cfg.boro.parts.percent.x == 0, "each design keeps its own")
-        D.Undo()
-        D.Undo()
+        for _ = 1, 4 do U.Undo() end  -- the place, twice the word, the design
         assert(cfg.design == "boro" and not stage.slant and not real().slant, "undo brings the design back too")
-        -- A change on the page while the designer is open: the next undo keeps it.
+        -- A change from elsewhere while the page is open: the next undo keeps it.
         cfg.boro.width = 144
         NP:Apply()
         assert(stage.w == 144, "the stage follows")
         D.Pick("name")
         D.Nudge(1, 0)
-        D.Undo()
+        U.Undo()
         assert(cfg.boro.width == 144, "not taken back with it")
-        win:Hide()
         D.Open()
-        assert(D.Picked() == nil and D.bench.undo.alpha == 0.4, "fresh after closing")
+        assert(D.Picked() == nil and D.State() == "normal" and St.Page("nameplates").shown, "at rest when opened again")
     end)
 end)
 
@@ -44961,10 +45251,10 @@ test("nameplate designer: sample states show target, cast, threat and elite, sto
         assert(stage.cast.shown and boxes.cast.shown and not stage.isTarget, "casting")
         click(state("threat"))
         assert(stage.glow.shown and sameColor(stage.glow.vcolor, Theme.threat.danger) and not stage.cast.shown, "threat")
-        local hint = B.note.text
+        local hint = B.canvas.hint.text
         cfg.threat = false
         D.Refresh()
-        assert(not stage.glow.shown and B.note.text ~= hint, "switched off on the page: said so")
+        assert(not stage.glow.shown and B.canvas.hint.text ~= hint, "switched off on the page: said so")
         cfg.threat = true
         click(state("elite"))
         assert(stage.kind.text == "ELITE" and stage.name.text == "Scarlet Commander" and boxes.kind.shown, "elite")
@@ -44981,14 +45271,14 @@ test("nameplate designer: sample states show target, cast, threat and elite, sto
         assert(stage.hover.shown and not stage.focus.shown, "the light under the pointer")
         click(state("elite"))
         click(state("elite"))
-        assert(D.State() == "normal" and stage.name.text == "Scarlet Guard" and B.note.text == hint, "the same button again: at rest")
+        assert(D.State() == "normal" and stage.name.text == "Scarlet Guard" and B.canvas.hint.text == hint, "the same button again: at rest")
         for k, v in pairs(before) do if type(v) ~= "table" then assert(cfg[k] == v, k) end end
-        assert(#D.bench.rows == 21 and #D.bench.pills == 4 and D.bench.undo.alpha == 0.4, "nothing stored")
+        assert(#B.picker.source.choices() == 22 and U.Count() == 0, "nothing stored")
         for _, design in ipairs(NP.OWN) do
             cfg.design = design
             for _, el in ipairs(D.ELEMENTS) do
                 D.Pick(el.key)
-                assert(B.flow.Layout() > -B.card.h, el.key .. " fits the card")
+                assert(-B.flow.Layout() <= B.card.h and St.Body().h == B.card.h, el.key .. ": the card is as high as its fields, the page scrolls it")
             end
         end
     end)
@@ -45016,7 +45306,7 @@ test("nameplate designer: a fight while it is open: no protected call, the keys 
     end)
 end)
 
-test("nameplate designer: window style Plakat: line and large title like the other designers", function()
+test("nameplate designer: window style Plakat: the page brings line and large title, the stage none of its own", function()
     local Look, look = ns.Look, ns.Config:Get("look")
     local function style(name)
         look.windows = name
@@ -45024,23 +45314,27 @@ test("nameplate designer: window style Plakat: line and large title like the oth
         Look:Apply()
     end
     style("poster")
-    -- The window is built once: a second copy of the file builds it in this style.
-    local keep, stage, bench = ns.NameplateDesigner, nil, nil
-    local ok, err = pcall(function()
-        for _, file in ipairs({ "DesignerParts", "Designer", "DesignerFields" }) do
+    -- Page and stage are built once: a second copy of the files builds them in this style.
+    local keep, page, ok, err = ns.NameplateDesigner, ns.NameplatesPage, nil, nil
+    ok, err = pcall(function()
+        for _, file in ipairs({ "DesignerParts", "Designer", "DesignerFields", "OptionsMore", "Options" }) do
             assert(loadfile(root .. "/BoroUI_Options/Modules/Nameplates/" .. file .. ".lua"))("BoroUI_Options", {})
         end
         local D2 = ns.NameplateDesigner
         assert(D2 ~= keep)
         plates({ design = "slant" }, function()
-            D2.Open()
+            local f = ns.NameplatesPage.Build()
+            assert(f.head.poster and f.head.title.font[1] == Theme.caps, "a line and a large title")
+            f.bench.Show(0, 0, 1000, 600)
             local win = D2._state()
-            assert(win.posterHead and win.titleText.font[1] == Theme.caps and not win.plate.ringOn, "no frame, a line, a large title")
-            win:Hide()
+            assert(win.shown and rawget(win, "posterHead") == nil and rawget(win, "titleText") == nil, "no head inside the page")
+            f.bench.Hide()
+            f:Hide()
             ns.Events:UnregisterAll(D2)
+            ns.Events:UnregisterAll(win)
         end)
     end)
-    ns.NameplateDesigner = keep
+    ns.NameplateDesigner, ns.NameplatesPage = keep, page
     style("plain")
     assert(ok, err)
 end)
@@ -45587,10 +45881,10 @@ test("nameplate designer: knows the four designs and the new parts: fixed ones a
     designer({ design = "bar", auras = false }, function(cfg, boxes, stage, real)
         local B, F = D.bench, D.Fields
         local keys, pills = {}, {}
-        for _, r in ipairs(B.rows) do keys[#keys + 1] = r.key end
-        for _, b in ipairs(B.pills) do pills[#pills + 1] = b.key end
+        for i, e in ipairs(B.picker.source.choices()) do if i > 1 then keys[#keys + 1] = e[1] end end
+        for _, e in ipairs(NP.DESIGNS) do pills[#pills + 1] = e[1] end
         assert(table.concat(keys, ",") == "health,name,level,percent,kind,mark,cast,quest,questText,focus,execute,absorb,arrows,loot,threatValue,threatPercent,combo,auras,buffs,cc,defensive", table.concat(keys, ","))
-        assert(table.concat(pills, ",") == "boro,bar,blade,slant", table.concat(pills, ","))
+        assert(table.concat(pills, ",") == "blizzard,boro,bar,blade,slant", table.concat(pills, ","))
         for _, key in ipairs(keys) do assert(boxes[key], key .. ": a box on the stage") end
         -- Leiste shows the kind as the edge of the level's box: no part of its own, as in Klinge and Plakat.
         for design, own in pairs({ boro = true, bar = false, blade = false, slant = false }) do
@@ -45620,7 +45914,7 @@ test("nameplate designer: knows the four designs and the new parts: fixed ones a
         D.Pick("auras")
         local demo = stage.auras
         assert(demo and demo.shown and demo.container == nil and #demo.cells == 4 and boxes.auras.shown, "invented icons, no container")
-        assert(B.note.text == ns.L("„Deine Debuffs an der Plakette“ ist auf der Seite „Namensplaketten“ aus."), "says that the switch is off")
+        assert(B.canvas.hint.text == ns.L("„Deine Debuffs an der Plakette“ ist aus."), "says that the switch is off")
         assert(D.Nudge(4, 2) and cfg.bar.parts.auras.x == 4 and demo.points[1][4] == stage.at.auras[3] + 4, "moved")
         F.size.auras.Commit(22)
         F.auraMax.Commit(2)
@@ -45643,13 +45937,12 @@ test("nameplate designer: knows the four designs and the new parts: fixed ones a
         click(F.aim)
         assert(cfg.bar.parts.cast.shield == false and cfg.bar.parts.cast.target == false, "shield and target of the cast")
         -- Undo walks back through all four designs' settings.
-        local pill = named(B.pills, "key", "blade")
-        click(pill)
+        for _, c in ipairs(St.Page("nameplates").cells) do if c.name == ns.L("Design") then click(c.control.items[4]) end end
         D.Pick("percent")
         D.Nudge(3, 0)
         assert(cfg.design == "blade" and cfg.blade.parts.percent.x == 3 and stage.slant and real().design == "blade", "Klinge, here and in the game")
-        D.Undo()
-        D.Undo()
+        U.Undo()
+        U.Undo()
         assert(cfg.design == "bar" and cfg.blade.parts.percent.x == 0 and cfg.bar.parts.cast.target == false, "undo brings the design back")
     end)
 end)
@@ -46244,9 +46537,7 @@ end)
 test("nameplates page: highlight per state, aura groups with filters, friendly names, look", function()
     plates({ design = "slant" }, function(cfg)
         local L = ns.L
-        -- The two pickers are not settings; an earlier test may have left them anywhere.
-        ns.NameplatesPage._pick("light", "target")
-        ns.NameplatesPage._pick("group", "auras")
+        local F = D.Fields
         St:Open("nameplates")
         local f = St.Page("nameplates")
         f.Refresh()
@@ -46259,58 +46550,65 @@ test("nameplates page: highlight per state, aura groups with filters, friendly n
             for _, it in ipairs(ctl.items) do if it.key == key or it.value == key then return it.scripts.OnClick(it) end end
             error(label .. ": no choice " .. tostring(key))
         end
+        choose("Hervorhebung für", "target")  -- an earlier test may have left it anywhere
         -- Highlight: the rows write the picked state's means.
         cell("Stärke des Scheins").control.Commit(0.7)
         assert(math.abs(cfg.highlight.target.glowAlpha - 0.7) < 0.001 and cfg.highlight.mouse.glowAlpha == 0.45, "the target's first")
         choose("Hervorhebung für", "mouse")
         cell("Stärke von Rand oder Linie").control.Commit(3)
         assert(cfg.highlight.mouse.edgeSize == 3 and cfg.highlight.target.edgeSize == 1, "then the pointer's")
-        cell("Größe der Pfeile").control.Commit(14)
+        D.Pick("arrows")
+        F.size.arrows.Commit(14)
         assert(cfg.slant.parts.arrows.size == 14 and cfg.boro.parts.arrows.size ~= 14, "the arrows belong to the design")
-        -- Aura groups: the rows write the picked group.
-        cell("Größe der Symbole").control.Commit(25)
+        -- Aura groups: each has its own card.
+        D.Pick("auras")
+        F.size.auras.Commit(25)
         assert(cfg.slant.parts.auras.size == 25, "the debuffs first")
-        choose("Gruppe", "cc")
-        cell("Höchstzahl").control.Commit(3)
+        D.Pick("cc")
+        F.auraMax.Commit(3)
         assert(cfg.slant.parts.cc.max == 3 and cfg.slant.parts.auras.max == 4, "then crowd control")
+        D.Pick(nil)
         -- Friendly names and the look.
         cell("Größe des Namens allein").control.Commit(15)
         assert(cfg.friendly.size == 15, "friendly size")
-        for _, label in ipairs({ "Balkentextur", "Textrand", "Welche Debuffs", "Welche Buffs", "Gruppe", "Form der Symbole", "Reihenfolge",
-            "Art des Quest-Zeichens", "Farbe des Namens", "Schrift des Namens", "Hervorhebung für", "Form der Pfeile" }) do
+        for _, label in ipairs({ "Balkentextur", "Textrand", "Farbe des Namens", "Schrift des Namens", "Hervorhebung für" }) do
             assert(cell(label), label)
         end
-        ns.NameplatesPage._pick("light", "target")
-        ns.NameplatesPage._pick("group", "auras")
+        for _, field in ipairs({ "auraFilter", "buffFilter", "auraForm", "auraSort", "questStyle", "arrowForm" }) do assert(F[field], field) end
+        choose("Hervorhebung für", "target")
+        D.bench.Hide()
         BorometerSettings:Hide()
     end)
 end)
 
-test("nameplate designer: highlight and friendly cards, arrows, loot, threat numbers and aura groups as parts", function()
+test("nameplate designer: highlight and friendly rows beside the picture, arrows, loot, threat numbers and aura groups as parts", function()
     designer({ design = "slant" }, function(cfg, boxes, stage, real)
         local B, F = D.bench, D.Fields
         local function state(k) return named(B.states, "state", k) end
         for _, key in ipairs({ "arrows", "loot", "threatValue", "threatPercent", "buffs", "cc", "defensive" }) do assert(boxes[key], key) end
-        -- No part picked, state "Ziel": the card shows the target's means.
-        assert(not F.lightEdge.shown, "at rest: no highlight fields")
+        local f = St.Page("nameplates")
+        local function row(label)
+            for _, c in ipairs(f.cells) do if c.name == ns.L(label) then return c.control end end
+            error("no row " .. label)
+        end
+        -- No part picked, state "Ziel": the page's rows are the target's means.
         click(state("target"))
-        assert(F.lightEdge.shown and F.lightArrows.shown and not F.friendFont.shown and B.title.text == Theme.Upper(ns.L("Hervorhebung")), "the card of the state")
         assert(stage.arrows[1].shown and not stage.halo.shown and boxes.arrows.shown, "the stage shows the means")
-        click(F.lightArrows)
+        click(row("Pfeile neben dem Balken"))
         assert(cfg.highlight.target.arrows == false and not stage.arrows[1].shown, "arrows off for the target, at once")
-        D.Undo()
+        U.Undo()
         assert(cfg.highlight.target.arrows == true and stage.arrows[1].shown, "undo brings it back")
         click(state("hover"))
-        click(F.lightGlow)  -- the soft light is off at first
-        F.lightGlowAlpha.Commit(0.9)
+        click(row("Schein hinter dem Balken"))  -- the soft light is off at first
+        row("Stärke des Scheins").Commit(0.9)
         assert(cfg.highlight.mouse.glowAlpha == 0.9 and cfg.highlight.target.glowAlpha == 0.5 and stage.halo.shown and stage.hover.shown, "the pointer's own strength")
         click(state("focus"))
-        click(F.lightGlow)
+        click(row("Schein hinter dem Balken"))
         assert(cfg.highlight.focus.glow == true and stage.halo.shown, "the focus gets a light")
         -- Arrows as a part: drawn while picked, form, gap, size; no anchor.
         click(state("focus"))
         D.Pick("arrows")
-        assert(stage.arrows[1].shown and boxes.arrows.shown and F.arrowForm.shown and F.arrowGap.shown and not F.point.shown and not F.lightEdge.shown, "picked")
+        assert(stage.arrows[1].shown and boxes.arrows.shown and F.arrowForm.shown and F.arrowGap.shown and not F.point.shown and not f.shown, "picked")
         F.arrowGap.Commit(9)
         D.Step(1)
         assert(cfg.slant.parts.arrows.gap == 9 and cfg.slant.parts.arrows.size == 11 and stage.arrows[1].w == 11, "gap and size")
@@ -46318,12 +46616,12 @@ test("nameplate designer: highlight and friendly cards, arrows, loot, threat num
         -- State "Freundlich": the name alone, its fields, and the guild line.
         D.Pick(nil)
         click(state("friendly"))
-        assert(stage.nameOnly and not stage.health.shown and F.friendFont.shown and F.friendGuild.shown and not F.lightEdge.shown, "the friendly card")
-        F.friendSize.Commit(18)
-        click(F.friendGuild)
+        assert(stage.nameOnly and not stage.health.shown and f.marked.key == "Freundlich und neutral", "the friendly rows")
+        row("Größe des Namens allein").Commit(18)
+        click(row("Gilde als zweite Zeile"))
         assert(cfg.friendly.size == 18 and cfg.friendly.guild == true and stage.name.font[2] == 18 and stage.sub.shown, "size and guild line on the stage")
-        D.Undo()
-        D.Undo()
+        U.Undo()
+        U.Undo()
         assert(cfg.friendly.size == 12 and cfg.friendly.guild == false, "undo covers the card")
         click(state("friendly"))
         -- Quest state: sign and loot sign; the style is a field.
@@ -46361,16 +46659,6 @@ test("nameplate designer: highlight and friendly cards, arrows, loot, threat num
         cfg.slant.parts.auras.form = "square"
         D.Change()
         assert(not stage.auras.cells[1].look.slab.shown, "square by choice")
-        for _, el in ipairs(D.ELEMENTS) do
-            D.Pick(el.key)
-            assert(B.flow.Layout() > -B.card.h, el.key .. " fits the card")
-        end
-        D.Pick(nil)
-        for _, s in ipairs({ "target", "friendly" }) do
-            click(state(s))
-            assert(B.flow.Layout() > -B.card.h, s .. ": the state card fits")
-            click(state(s))
-        end
     end)
 end)
 -- Combo points: runs fn as a rogue (or another class) with a known or secret count and a target.
@@ -46945,31 +47233,23 @@ end)
 
 test("nameplates page: time format, rim and spell lists per aura group; the lists only for debuffs and crowd control", function()
     plates({ design = "boro" }, function(cfg)
-        local L = ns.L
-        ns.NameplatesPage._pick("group", "auras")
-        St:Open("nameplates")
-        local f = St.Page("nameplates")
-        f.Refresh()
-        local function cell(label)
-            for _, c in ipairs(f.cells) do if c.name == L(label) then return c end end
-            error("no row " .. label)
-        end
-        local function choose(label, key)
-            local ctl = cell(label).control
-            for _, it in ipairs(ctl.items) do if it.key == key or it.value == key then return it.scripts.OnClick(it) end end
-            error(label .. ": no choice " .. tostring(key))
+        local L, F = ns.L, D.Fields
+        D.Open("auras")
+        local function choose(field, key)
+            field.source.set(key)
+            field.source.onChange()
         end
         local p = cfg.boro.parts
-        choose("Wächst", "center")
-        choose("Restzeit schreiben", "game")
+        choose(F.auraGrow, "center")
+        choose(F.auraTimeFormat, "game")
         assert(p.auras.grow == "center" and p.auras.timeFormat == "game" and p.buffs.timeFormat == "fine", "the picked group's")
-        click(cell("Rand nach Art der Aura").control)
+        click(F.auraRim)
         assert(p.auras.rim == false, "the switch writes the picked group: the debuffs' rim, on by default, goes off")
         -- The list fields: Enter stores IDs, names what it could not read, and shows the cleaned text.
         local lines, print0 = {}, ns.Debug.Print
         ns.Debug.Print = function(...) lines[#lines + 1] = table.concat({ ... }, " ") end
-        local only, without = f.auraOnly, f.auraWithout
-        assert(cell("Nur diese Zauber").control == only and cell("Diese Zauber nie").control == without, "two rows")
+        local only, without = F.auraOnly, F.auraWithout
+        assert(only.shown and without.shown, "two fields")
         only:SetText("589, quatsch, 589")
         fireHooks(only, "OnEnterPressed")
         assert(#p.auras.only == 1 and p.auras.only[1].spell == 589 and only:GetText() == "589", "stored and cleaned")
@@ -46981,20 +47261,22 @@ test("nameplates page: time format, rim and spell lists per aura group; the list
         fireHooks(only, "OnEnterPressed")
         assert(#p.auras.only == 0, "an empty field clears the list")
         ns.Debug.Print = print0
-        -- Another group shows its own lists; for buffs the fields are locked.
-        assert(S.inArea(f, cell("Nur diese Zauber"), f.area) ~= nil)
-        choose("Gruppe", "cc")
-        assert(without:GetText() == "" and cell("Nur diese Zauber").blocked ~= true, "crowd control: its own, open")
-        choose("Gruppe", "buffs")
-        f.Refresh()
-        local c = cell("Nur diese Zauber")
-        assert(c.pred and c.pred() == false, "buffs: the game tests no single spell there")
-        choose("Gruppe", "auras")
-        assert(c.pred() == true and without:GetText() == "17, 34914", "back at the debuffs")
-        for _, note in ipairs({ "Die Auswahl trifft das Spiel nach seinen eigenen Merkmalen. Eigene Listen einzelner Zauber stehen je Gruppe unter „Alles“." }) do
-            assert(L(note) ~= note or GetLocale() == "deDE", "translated")
-        end
-        ns.NameplatesPage._pick("group", "auras")
+        -- Another group shows its own lists; for buffs there are none.
+        D.Pick("cc")
+        assert(without:GetText() == "" and without.shown, "crowd control: its own, open")
+        D.Pick("buffs")
+        assert(not only.shown and not without.shown and F.auraMax.shown, "buffs: the game tests no single spell there")
+        -- A click on another group while the field still has the keys: the text goes to its own group.
+        D.Pick("auras")
+        assert(without:GetText() == "17, 34914", "back at the debuffs")
+        fireHooks(without, "OnEditFocusGained")
+        without.HasFocus = function() return true end
+        without:SetText("17")
+        D.Pick("cc")
+        fireHooks(without, "OnEditFocusLost")
+        without.HasFocus = nil
+        assert(#p.auras.without == 1 and #p.cc.without == 0, "not to the group picked meanwhile")
+        D.bench.Hide()
         BorometerSettings:Hide()
     end)
 end)
@@ -47017,7 +47299,7 @@ test("nameplate designer: an aura group from the middle; in a fight a hint stand
         S.inCombat = true
         S.fire("PLAYER_REGEN_DISABLED")
         assert(F.auraFight.shown and not F.auraGrow.shown and not F.auraFilter.shown and not F.auraMax.shown and not F.show.shown, "in a fight: the hint alone")
-        assert(D.bench.flow.Layout() > -D.bench.card.h, "fits the card")
+        assert(-D.bench.flow.Layout() <= D.bench.card.h, "the card fits its text")
         D.Pick("name")
         assert(not F.auraFight.shown and F.show.shown, "other parts keep their fields")
         D.Pick("cc")
@@ -47456,10 +47738,10 @@ test("nameplate designer: the states Zaubert and Unterbrochen, and the quest pro
         click(state("cut"))
         assert(D.State() == "cut" and c.shown and c.cut.shown and sameColor(c.cut.vcolor, ns.CastLayout.Color("failed")), "interrupted: the warning colour")
         assert(c.name.text == ns.L("Unterbrochen von %s"):format("|cff0070deThrall|r") and not c.me.shown and boxes.cast.shown, "with the word and a name in its class colour: " .. tostring(c.name.text))
-        local hint = B.note.text
+        local hint = B.canvas.hint.text
         cfg.castHold = 0
         D.Refresh()
-        assert(B.note.text ~= hint, "switched off on the page: said so")
+        assert(B.canvas.hint.text ~= hint, "switched off on the page: said so")
         cfg.castHold = 1
         click(state("cut"))
         assert(D.State() == "normal" and not c.shown and not c.cut.shown, "the same button again: at rest")
@@ -47479,7 +47761,7 @@ test("nameplate designer: the states Zaubert and Unterbrochen, and the quest pro
         click(state("quest"))
         assert(stage.questText.shown and stage.questText.text == "3/8" and stage.quest.shown, "the state Quest shows the number")
         click(state("quest"))
-        assert(ns.Config:Defaults("nameplates").slant.parts.questText.show == false and ns.NameplatesPreview.SAMPLES[3].cast == true, "the page's picture is as before")
+        assert(ns.Config:Defaults("nameplates").slant.parts.questText.show == false, "off in a new profile")
     end)
     RAID_CLASS_COLORS = classColors
 end)
@@ -47490,26 +47772,25 @@ test("nameplates page: the new rows of the cast bar and the quest progress write
         St:Open("nameplates")
         local f = St.Page("nameplates")
         f.Refresh()
-        local function cell(label)
-            for _, c in ipairs(f.cells) do if c.name == L(label) then return c end end
-            error("no row " .. label)
-        end
-        local function toggle(label) local ctl = cell(label).control ctl.scripts.OnClick(ctl) end
-        cell("Unterbrochene Zauber stehen lassen").control.Commit(2.5)
+        local F = D.Fields
+        D.Pick("cast")
+        F.hold.Commit(2.5)
         assert(cfg.castHold == 2.5, "seconds an interrupted cast stays")
-        cell("Unterbrochene Zauber stehen lassen").control.Commit(0)
+        F.hold.Commit(0)
         assert(cfg.castHold == 0, "0: off")
-        toggle("Farbe nach deinem Unterbrecher")
-        toggle("Ziel des Zaubers in Klassenfarbe")
-        toggle("Marke, wenn der Zauber auf dich zielt")
+        click(F.kick)
+        click(F.aimClass)
+        click(F.aimMe)
         assert(cfg.castKick == false and cfg.castAimClass == false and cfg.castAimMe == false, "the three switches of the cast bar")
-        toggle("Quest-Fortschritt als Zahl")
+        D.Pick("questText")
+        click(F.show)
         assert(cfg.slant.parts.questText.show == true and cfg.boro.parts.questText.show == false, "the quest number belongs to the design")
         assert(S.finds("nameplates", L("Unterbrochene Zauber stehen lassen")) and S.finds("nameplates", L("Quest-Fortschritt als Zahl")), "the search finds them")
         -- Stacking stays the game's setting: the page only says where it is.
         local text = L("Ob sich Plaketten stapeln oder überlappen, für Gegner und für Freunde getrennt, steht dort in der Auswahl zum Stapeln.")
         assert(S.finds("nameplates", text), "the hint stands on the page")
         assert(cfg.stackArea == nil and ns.Config:Defaults("nameplates").stackArea == nil, "no switch for a stacking area")
+        D.bench.Hide()
         BorometerSettings:Hide()
     end)
 end)
