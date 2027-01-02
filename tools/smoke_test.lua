@@ -47534,7 +47534,16 @@ test("nameplates: aura groups: debuffs, buffs, crowd control and defensives, eac
         local Cc, look = ns.Theme.color, NP.AuraLook(btn)
         assert(sameColor(look.slab.vcolor, Cc.ridge), "the dark inner edge of the unit frames' auras")
         local none = btn.displayOptions.dispel and btn.displayOptions.dispel.customDispelColorMap.None
-        assert(btn.display.dispel == look.rim and none and none.a == 1 and none.r == Cc.neg[1], "a frame for every debuff, red without a kind")
+        assert(btn.display.dispel and none and none.a == 1 and none.r == Cc.neg[1], "a frame for every debuff, red without a kind")
+        -- The setting of the unit frames counts here too: with "Rand mit Symbol" the kind's symbol sits at the corner.
+        local dl, S2 = ns.Config:Get("dispellook"), Enum.CustomAuraButtonDispelTypeTextureStyle
+        local was = dl.style
+        dl.style = "bordericon"
+        NP:Apply()
+        assert(btn.displayOptions.dispel.style == S2.Icon and btn.display.dispel.points[1][1] == "TOPRIGHT", "the kind's symbol at the corner")
+        dl.style = was
+        NP:Apply()
+        assert(btn.displayOptions.dispel.style == S2.PreserveAsset, "back to the edge alone")
         p.auras.time = true
         NP:Apply()
         assert(btn.display.durationText and NP.AuraLook(btn).time.font[2] == 11, "the time's own size")
@@ -48384,13 +48393,15 @@ test("nameplates: a rim by the aura's kind per group: on for debuffs and buffs; 
         p.auras.rim, p.buffs.rim = true, false
         NP:Apply()
         local ao = a.displayOptions.dispel
-        assert(a.display.dispel == NP.AuraLook(a).rim and ao.stealableFilter == nil and ao.showWhenHelpful == nil, "debuffs: every kind")
+        -- Debuffs show their kind as at the unit frames (DispelLook.lua): square, its 2 px edges.
+        local edges = NP.AuraLook(a).edges
+        assert(#edges == 4 and a.display.dispel == edges[4] and ao.stealableFilter == nil and ao.showWhenHelpful == nil, "debuffs: every kind")
         assert(b.display.dispel == nil and not rim.shown, "buffs: gone")
         -- Slanted icons get a slanted rim; a restyle never adds the texture twice.
         p.auras.form = "slant"
         NP:Apply()
         NP:Apply()
-        assert(a.display.dispel == NP.AuraLook(a).rim and NP.AuraLook(a).rim.texture ~= Theme.bar, "slanted picture")
+        assert(a.display.dispel.texture ~= Theme.bar and a.display.dispel.parent == a and not edges[1].shown, "slanted picture, the square edges are hidden")
         -- A client without the call: no rim, no error.
         local errors, add = #ns.Debug.errors, a.AddDispelTypeTexture
         a.AddDispelTypeTexture = false

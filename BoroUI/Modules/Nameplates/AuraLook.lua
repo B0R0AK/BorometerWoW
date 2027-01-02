@@ -56,9 +56,16 @@ function M.AuraLook(b) return looks[b] end
 
 -- A rim in the colour of the aura's kind (magic, curse, ...), coloured and shown by the game. On
 -- buffs only where the player can steal or dispel them.
-local kinds, bare  -- BoroUI's colour per kind, made once; bare: red where a debuff has none
+local kinds  -- BoroUI's colour per kind, made once
 local function rim(b, p, s, size, slant, helpful)
     if type(b.AddDispelTypeTexture) ~= "function" then return end
+    -- A debuff shows its kind exactly as at the unit frames, by the same setting (Auras/DispelLook.lua):
+    -- BoroUI's edge, Blizzard's border, the kind's symbol at the corner.
+    if not helpful then
+        p.edges = p.edges or ns.DispelLook.Edges(p.top, b)
+        ns.DispelLook.Apply(b, p.top, p.edges, s.rim and true or false, slant and size or nil)
+        return
+    end
     if p.rim then
         pcall(b.RemoveDispelTypeTexture, b, p.rim)
         p.rim:Hide()
@@ -70,11 +77,6 @@ local function rim(b, p, s, size, slant, helpful)
     if slant then ns.SlantIcon.Cover(p.rim, b, size, 2) else M.Around(p.rim, b, 2) end
     kinds = kinds or Theme:DispelColorMap(1)
     local o = { style = S.PreserveAsset, customDispelColorMap = kinds }
-    -- As at the unit frames (DispelLook.lua): on the slanted symbol a debuff without a kind has a red frame.
-    if slant and not helpful then
-        bare = bare or Theme:DispelColorMap(1, C.neg)
-        o.customDispelColorMap = bare
-    end
     if helpful then
         local F = Enum.CustomAuraButtonDispelTypeStealableFilter
         o.showWhenHelpful, o.showWhenHarmful, o.stealableFilter = true, false, F and F.Stealable
