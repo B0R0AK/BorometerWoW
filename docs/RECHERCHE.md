@@ -1890,6 +1890,14 @@ Nichts davon im Spiel geprüft.
 8. Kopf und Karte: nichts überlappt, deutsch und englisch, Fensterstil „Plakat“ und normal, 1920 × 1080 und 3840 × 1600.
 9. Passt die Klickfläche noch, wenn Teile weit weg vom Balken stehen? Sie bleibt Blizzards; reicht der Hinweis auf der Bühne?
 
+### Plakette im Bild der Einstellungsseite (02.01.2027): im Spiel prüfen
+Nichts davon im Spiel geprüft. Seit diesem Tag gibt es kein eigenes Designer-Fenster der Namensplaketten mehr (Punkt 8 oben entfällt).
+1. Seite öffnen, auch im kleinsten Fenster: Plakette, elf Zustandsknöpfe, Raster und Positionsleiste überlappen nicht, deutsch und englisch. Ganzseitige Karte einer Aura-Gruppe rollt, das Bild steht still.
+2. Design wechseln: Bei „Standard“ verschwindet das Bild, bei einem anderen Design kommt es wieder; die Zeilen springen dabei nicht unter der Maus weg.
+3. „Ziel“, „Aggro“, „Freundlich“ rollen die Zeilen zum passenden Abschnitt; „Hervorhebung für“ ändert das Bild.
+4. Zauber-IDs in „Nur diese“ und „Diese nie“ tippen: Pfeiltasten und Entf schreiben im Feld und verschieben kein Teil.
+5. Strg+Z nach Ziehen, Mausrad und Pfeiltasten: je ein Schritt, auch an den Plaketten in der Welt.
+
 ### Namensplaketten: Hervorhebung, Zeichen, Aggro-Zahlen, Aura-Gruppen, freundliche Namen (01.01.2027): belegt und im Spiel prüfen
 Nichts davon ist im Spiel geprüft.
 

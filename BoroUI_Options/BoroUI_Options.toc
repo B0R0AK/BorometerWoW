@@ -19,6 +19,7 @@ Modules\Options\Tiles.lua
 Modules\Options\SwatchPick.lua
 Modules\Options\SwatchPlans.lua
 Modules\Options\DesignBench.lua
+Modules\Options\DesignStage.lua
 Modules\Options\SizeSteps.lua
 Modules\Options\SizeRows.lua
 Modules\Options\QuickSettings.lua

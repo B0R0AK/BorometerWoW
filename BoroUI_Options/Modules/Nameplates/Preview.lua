@@ -1,17 +1,10 @@
 local ns = BoroUI_NS
 
--- The picture in the head of the page "Namensplaketten": three invented plates drawn by the same code as
--- the real ones (Modules/Nameplates/Frame.lua): an enemy, the player's target and an elite that casts.
--- V.Paint also paints the plate of the designer (Designer.lua).
+-- Paints a plate with invented values, by the same code as the real ones (Modules/Nameplates/Frame.lua),
+-- for the picture of the page "Namensplaketten" (Designer.lua).
 local V = {}
 ns.NameplatesPreview = V
 local Theme = ns.Theme
-
-V.SAMPLES = {
-    { name = "Scarlet Guard", level = 60, tone = "fair", health = 80 },
-    { name = "Scarlet Guard", level = 60, tone = "fair", health = 55, target = true },
-    { name = "Scarlet Commander", level = 62, tone = "hard", health = 70, kind = "elite", cast = true, auras = true },
-}
 
 -- An invented cast on the plate. kind "locked": one that cannot be interrupted, aimed at somebody;
 -- "aimed": aimed at the player; "cut": it was just interrupted.
@@ -86,7 +79,7 @@ end
 -- symbol), quest, hover, absorb (share of the bar), friendly (the name alone, guild: its second line),
 -- combo (number of points), arrows, loot, threatText and questText (these parts show whatever the state).
 -- groups: the aura groups to draw, by key.
-function V.Paint(f, sample, dimmed, groups)
+function V.Paint(f, sample, groups)
     local N = ns.Nameplates
     N.Layout(f)
     local d = N.Design()
@@ -105,7 +98,7 @@ function V.Paint(f, sample, dimmed, groups)
     N.PaintTone(f, sample.friendly and Theme.reaction.player or Theme.reaction.hostile)
     N.PaintSub(f, sample.friendly and N.Config().friendly.guild and sample.guild or nil)
     N.PaintLevel(f, sample.level, Theme.difficulty[sample.tone], sample.kind)
-    N.PaintTarget(f, sample.target == true, sample.focus == true, dimmed and not sample.target)
+    N.PaintTarget(f, sample.target == true, sample.focus == true, false)
     local threat = sample.threat and N.Config().threat and Theme.threat.danger or nil
     N.PaintThreat(f, threat)
     N.PaintThreatText(f, threat, sample.threatText and 87 or nil, sample.threatText and "12.4K" or nil)
@@ -127,48 +120,4 @@ function V.Paint(f, sample, dimmed, groups)
     N.ComboFill(f.combo, sample.combo or 3)
     f.combo:SetShown(sample.combo ~= nil and d.parts.combo.show and not f.nameOnly)
     f:Show()
-end
-
-function V.Build(head, page)
-    local N = ns.Nameplates
-    local function draw(v)
-        local o, d = N.Config(), N.Design()
-        if not d then
-            for _, f in ipairs(v.plates) do f:Hide() end
-            return 300, 60, nil, "Standard: Blizzards eigene Plaketten. BoroUI zeichnet keine, hier gibt es nichts einzustellen."
-        end
-        local p = d.parts
-        local x, above, below = 0, 0, p.cast.height + p.cast.size * 2 + 14
-        local groups, rows = {}, 0
-        for _, key in ipairs(N.AURA_GROUPS) do
-            groups[key] = N.AuraOn(key, d)
-            if groups[key] then rows = math.max(rows, (key == "cc" or key == "defensive") and 2 or 1) end
-        end
-        for i, sample in ipairs(V.SAMPLES) do
-            local f = v.plates[i] or N.New(v.stage)
-            v.plates[i] = f
-            -- Combo points only for a class that has them.
-            sample.combo = sample.target and select(2, ns.OwnFramesModule.ClassPower.HasCombo()) and 3 or nil
-            V.Paint(f, sample, o.dim < 1, sample.auras and groups or nil)
-            -- A plate's scale also scales its own offsets: take it out again.
-            local k = f.zoom / o.scale  -- the stage carries the size of all plates
-            -- The design says how far its parts reach past the bar (the same numbers as the click area).
-            local hit = f.at.hit
-            above = math.max(above, hit[2] + rows * (p.auras.size + 10) + 12)
-            f:SetScale(k)
-            f:ClearAllPoints()
-            f.previewX = x + hit[1] + 16
-            x = f.previewX + f.fitted + hit[3] + 16
-        end
-        for _, f in ipairs(v.plates) do
-            local k = f.zoom / o.scale
-            f:SetPoint("TOPLEFT", v.stage, "TOPLEFT", f.previewX / k, -above / k)
-        end
-        return x, above + d.height + below, o.scale,
-            not o.enabled and "Die Namensplaketten sind aus. Der Schalter steht oben neben dem Titel." or nil,
-            "Ein Gegner, dein Ziel und ein Elitegegner, der zaubert. Namen und Zahlen sind erfunden."
-    end
-    local v = ns.HeadPreview.New(head, page, draw)
-    v.plates = {}
-    return v
 end
