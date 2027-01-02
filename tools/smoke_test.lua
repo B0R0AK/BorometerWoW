@@ -22979,16 +22979,18 @@ test("tooltip contents: count of an item in bags, bank and warband bank", functi
     local function item(id) return { type = TT.Item, id = id, lines = { { type = LT.None, leftText = "Ding" } } } end
     tips({}, { count = count }, function(tip)
         S.tipBuild(tip, item(10))
+        -- Since the item foot (02.01.2027) the count is one small line at the end, label and value together.
+        local owned = ns.L("Im Besitz") .. " "
         local l = tip.lines[2]
-        assert(l and l.left == ns.L("Im Besitz") and l.right == "12 (" .. ns.L("Bank") .. " 30)", "bags and bank: " .. tostring(l and l.right))
-        assert(sameRGB(l.rc, C.dim[1], C.dim[2], C.dim[3]) and sameRGB(l.lc, C.dimmer[1], C.dimmer[2], C.dimmer[3]),
+        assert(l and l.left == owned .. "12 (" .. ns.L("Bank") .. " 30)", "bags and bank: " .. tostring(l and l.left))
+        assert(sameRGB(l.rc, C.dimmer[1], C.dimmer[2], C.dimmer[3]) and sameRGB(l.lc, C.dimmer[1], C.dimmer[2], C.dimmer[3]),
             "a quiet foot line: gold is the head's number only")
         S.tipBuild(tip, item(11))
         assert(#tip.lines == 1, "none owned: no line")
         S.tipBuild(tip, item(12))
-        assert(tip.lines[2].right == ("2 (%s 3, %s 5)"):format(ns.L("Bank"), ns.L("Kriegsmeute")), "with the warband bank")
+        assert(tip.lines[2].left == owned .. ("2 (%s 3, %s 5)"):format(ns.L("Bank"), ns.L("Kriegsmeute")), "with the warband bank")
         S.tipBuild(tip, item(13))
-        assert(tip.lines[2].right == ("0 (%s 7)"):format(ns.L("Kriegsmeute")), "warband bank only")
+        assert(tip.lines[2].left == owned .. ("0 (%s 7)"):format(ns.L("Kriegsmeute")), "warband bank only")
         -- Secret id or a secret count: no line, no arithmetic.
         local n = calls
         S.tipBuild(tip, item(S.secret("id")))
@@ -23412,8 +23414,346 @@ test("tooltip contents: an item's kind, binding and item level in the quiet colo
             { type = LT.EquipSlot, leftText = "Off Hand", rightText = "Shield", leftColor = S.secret("c", "table"), rightColor = { r = S.secret("r") } } } })
         assert(sameRGB(tip:Color(2), C.dim[1], C.dim[2], C.dim[3]), "the slot is quiet")
         assert(tip:Color(2, true)[1] == nil, "the kind that cannot be used keeps Blizzard's red")
-        assert(sameRGB(tip:Color(3, true), C.dim[1], C.dim[2], C.dim[3]), "a colour Lua may not read: quiet, no error")
+        -- Since 02.01.2027 BoroUI's own line "cannot equip" stands under the first kind line: the second is line 4.
+        assert(tip.lines[3].left == ns.L("Nicht anlegbar: %s nicht erlernt"):format("Mace"), "BoroUI's line under the kind")
+        assert(sameRGB(tip:Color(4, true), C.dim[1], C.dim[2], C.dim[3]), "a colour Lua may not read: quiet, no error")
     end)
+end)
+
+-- The item tooltip "Aufgeräumt" (02.01.2027): BoroUI's lines under the kind, the other addons' lines, the foot.
+local RED = { r = 1, g = 0.125, b = 0.125 }
+local maces = 0
+local function mace(color, extra)
+    local lines = { { type = LT.None, leftText = "Flanged Mace" },
+        { type = LT.EquipSlot, leftText = "Main Hand", rightText = "Mace", rightColor = color },
+        { type = LT.None, leftText = "12 - 20 Damage", rightText = "Speed 2.60" }, { type = LT.None, leftText = "(6.2 damage per second)" } }
+    for _, l in ipairs(extra or {}) do lines[#lines + 1] = l end
+    maces = maces + 1  -- a link of its own each time: BoroUI keeps the last answer per link
+    return { type = TT.Item, id = 766, hyperlink = "|Hitem:766:" .. maces .. "|h", lines = lines }
+end
+local function place(tip, index, top)
+    local fs = _G[tip.name .. "TextLeft" .. index]
+    fs.bottom, fs.h = top - 12, 12
+end
+
+test("tooltip item head: a red line under the kind when Blizzard marks the item red, none without; nothing secret is read", function()
+    local C, L = ns.Theme.color, ns.L
+    assert(info.cannotUse == true, "on by default")
+    local oldDps = info.dpsLine
+    info.dpsLine = false
+    tips({}, nil, function(tip)
+        S.tipBuild(tip, mace(RED))
+        assert(#tip.lines == 5 and tip.lines[3].left == L("Nicht anlegbar: %s nicht erlernt"):format("Mace"),
+            "right under the kind, with the kind as the reason: " .. tostring(tip.lines[3].left))
+        assert(sameRGB(tip.lines[3].lc, C.neg[1], C.neg[2], C.neg[3]), "in the warning tone, never gold")
+        assert(tip:Left(2) == "Main Hand" and tip:Left(4) == "12 - 20 Damage" and tip:Right(4) == "Speed 2.60", "Blizzard's lines as they were")
+        -- The same data built again: nothing doubles.
+        local data = mace(RED)
+        S.tipBuild(tip, data)
+        S.tipBuild(tip, data)
+        assert(#tip.lines == 5, "a second build of the same data: " .. #tip.lines)
+        S.tipBuild(tip, mace(nil))
+        assert(#tip.lines == 4, "nothing red: no line")
+        S.tipBuild(tip, mace({ r = 1, g = 0.82, b = 0 }))
+        assert(#tip.lines == 4, "yellow is not red")
+        -- Other red marks of Blizzard: the slot, a requirement. No reason is guessed for them.
+        local d = mace(nil)
+        d.lines[2].leftColor = RED
+        S.tipBuild(tip, d)
+        assert(#tip.lines == 5 and tip.lines[3].left == L("Nicht anlegbar"), "a red slot: the short sentence")
+        S.tipBuild(tip, mace(nil, { { type = LT.UsageRequirement, leftText = "Requires Level 60", leftColor = RED } }))
+        assert(#tip.lines == 6 and tip.lines[3].left == L("Nicht anlegbar"), "a red requirement: the short sentence")
+        S.tipBuild(tip, mace(nil, { { type = LT.None, leftText = "Durability 0 / 60", leftColor = RED } }))
+        assert(#tip.lines == 5, "a red line of no type (a broken item) says nothing about equipping")
+        S.tipBuild(tip, { type = TT.Item, id = 5, lines = { { type = LT.None, leftText = "Plans" },
+            { type = LT.UsageRequirement, leftText = "Requires Blacksmithing", leftColor = RED } } })
+        assert(#tip.lines == 2, "nothing to equip: no line")
+        -- Two kind lines: one line of BoroUI.
+        local two = mace(RED)
+        table.insert(two.lines, 3, { type = LT.EquipSlot, leftText = "Off Hand", rightText = "Shield" })
+        S.tipBuild(tip, two)
+        assert(#tip.lines == 6 and tip:Left(4) == "Off Hand", "once per build")
+        -- Secrets: a colour or a text Lua may not read is never compared; no reason from a secret text.
+        S.tipBuild(tip, mace(S.secret("colour", "table")))
+        assert(#tip.lines == 4, "a secret colour: no line")
+        S.tipBuild(tip, mace({ r = S.secret("r"), g = 0, b = 0 }))
+        assert(#tip.lines == 4, "secret parts of a colour: no line")
+        d = mace(RED)
+        d.lines[2].rightText = S.secret("kind", "string")
+        S.tipBuild(tip, d)
+        assert(#tip.lines == 5 and tip.lines[3].left == L("Nicht anlegbar"), "a secret kind: the short sentence, the text is not used")
+        d = mace(RED)
+        d.lines[2].type = S.secret("type")
+        S.tipBuild(tip, d)
+        assert(#tip.lines == 4, "a secret line type: Blizzard's lines alone")
+        d = mace(RED)
+        d.type = S.secret("type")
+        S.tipBuild(tip, d)
+        assert(#tip.lines == 4, "secret data type: Blizzard's lines alone")
+        -- The switch.
+        info.cannotUse = false
+        S.tipBuild(tip, mace(RED))
+        assert(#tip.lines == 4, "switch off")
+        info.cannotUse = true
+        -- A unit's tooltip has no such line.
+        S.tipBuild(tip, unitData("Creature-0-1-2-3-9-0", { { type = LT.UnitName, leftText = "Wolf", leftColor = RED },
+            { type = LT.None, leftText = "Level 5 Beast" } }))
+        assert(#tip.lines == 2 and tip:Color(1)[1] == nil, "a unit's tooltip is unchanged")
+        tipCase.untouched()
+        -- Comparison tooltips get the line too; a tooltip BoroUI does not know gets none.
+        local real = ShoppingTooltip1
+        ShoppingTooltip1 = S.tipFrame("BoroTestCompare")
+        S.tipBuild(ShoppingTooltip1, mace(RED))
+        assert(#ShoppingTooltip1.lines == 5, "the comparison tooltip")
+        ShoppingTooltip1 = real
+        local other = S.tipFrame("BoroTestOther")
+        S.tipBuild(other, mace(RED))
+        assert(#other.lines == 4, "another tooltip: Blizzard's lines alone")
+    end)
+    -- With the skin: a red strip behind the line, one frame after the build; a rebuild does not make it blink.
+    tips({}, nil, function(tip)
+        local undo = styled(tip)
+        local oldOthers, F = info.quietOthers, ns.TipsFoot
+        info.quietOthers = false
+        S.tipBuild(tip, mace(RED))
+        tip.bottom, tip.h = 0, 200
+        place(tip, 3, 160)
+        S.runTimers(true)
+        local bar = F._kits[tip].marks.bar
+        assert(bar and bar.shown and bar.parent == tip and bar.h == 14 and bar.points[1][2] == tip and bar.points[1][5] == -39,
+            "the strip behind the third line, hung on the tooltip")
+        assert(bar.vcolor[1] == C.neg[1] and bar.vcolor[4] == 0.16, "the warning tone, faint")
+        SharedTooltip_ClearInsertedFrames(tip)
+        assert(not bar.shown, "gone with the lines")
+        S.tipBuild(tip, mace(RED))
+        assert(bar.shown, "the same item again: there at once, not a frame later")
+        S.runTimers(true)
+        assert(bar.shown)
+        SharedTooltip_ClearInsertedFrames(tip)
+        S.tipBuild(tip, mace(nil))
+        S.runTimers(true)
+        assert(not bar.shown, "the item can be used now: no strip")
+        S.tipBuild(tip, mace(RED))
+        S.runTimers(true)
+        assert(bar.shown)
+        SharedTooltip_ClearInsertedFrames(tip)
+        local sword = mace(RED)
+        sword.id = 767
+        S.tipBuild(tip, sword)
+        assert(not bar.shown, "another item: hidden until the look")
+        info.quietOthers = oldOthers
+        tip.bottom, tip.h = nil, nil
+        undo()
+    end)
+    info.dpsLine = oldDps
+end)
+
+test("tooltip item head: a weapon's damage per second as a large gold number; weapons only, plain values only", function()
+    local C, L, Theme = ns.Theme.color, ns.L, ns.Theme
+    assert(info.dpsLine == true, "on by default")
+    local oldStats, oldInstant = C_Item.GetItemStats, C_Item.GetItemInfoInstant
+    local stats, class, asked = { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 6.24 }, 2, 0
+    C_Item.GetItemStats = function(link)
+        assert(not issecretvalue(link), "a secret link as an argument")
+        asked = asked + 1
+        return stats
+    end
+    C_Item.GetItemInfoInstant = function(item) return 766, "", "", "INVTYPE_WEAPONMAINHAND", 1, class, 4 end
+    local ok, err = pcall(tips, {}, nil, function(tip)
+        S.tipBuild(tip, mace(nil))
+        local l = tip.lines[3]
+        assert(#tip.lines == 5 and l.left == "6.2" and l.right == L("Schaden pro Sekunde"), "under the kind: " .. tostring(l.left))
+        assert(sameRGB(l.lc, C.gold[1], C.gold[2], C.gold[3]) and sameRGB(l.rc, C.dim[1], C.dim[2], C.dim[3]), "the number gold, the words quiet")
+        assert(tip:Left(4) == "12 - 20 Damage" and tip:Left(5) == "(6.2 damage per second)", "Blizzard's own lines stay")
+        -- The same link again (Blizzard's rebuild): the game is not asked a second time.
+        local again, n0 = mace(nil), asked
+        S.tipBuild(tip, again)
+        S.tipBuild(tip, again)
+        assert(#tip.lines == 5 and asked == n0 + 1, "one question per link")
+        S.tipBuild(tip, mace(RED))
+        assert(#tip.lines == 6 and tip.lines[3].left:find(L("Nicht anlegbar"), 1, true) and tip.lines[4].left == "6.2", "after the red line")
+        -- Not a weapon, no link, no value: no line.
+        class = 4
+        S.tipBuild(tip, mace(nil))
+        assert(#tip.lines == 4, "armour: no line")
+        class = 2
+        local d = mace(nil)
+        d.hyperlink = nil
+        S.tipBuild(tip, d)
+        assert(#tip.lines == 4, "no link: the values of this very item are not known")
+        for _, bad in ipairs({ false, {}, { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 0 }, { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = S.secret("dps") },
+            S.secret("stats", "table") }) do
+            stats = bad or nil
+            S.tipBuild(tip, mace(nil))
+            assert(#tip.lines == 4, "no plain value: no line")
+        end
+        stats = { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 6.24 }
+        local n = asked
+        d = mace(nil)
+        d.hyperlink = S.secret("link", "string")
+        S.tipBuild(tip, d)
+        assert(#tip.lines == 4 and asked == n, "a secret link: not even asked")
+        class = S.secret("class")
+        S.tipBuild(tip, mace(nil))
+        assert(#tip.lines == 4, "a secret item class: no line")
+        class = 2
+        info.dpsLine = false
+        S.tipBuild(tip, mace(nil))
+        assert(#tip.lines == 4, "switch off")
+        info.dpsLine = true
+    end)
+    -- With the skin and BoroUI's font the number is large; Blizzard's font comes back when the lines are cleared.
+    if ok then
+        ok, err = pcall(tips, {}, nil, function(tip)
+            local o, oldOthers = ns.Config:Get("tooltips"), info.quietOthers
+            local body = rawget(_G, "GameTooltipText")
+            CreateFont("GameTooltipText")
+            info.quietOthers = false
+            local undo = styled(tip)
+            S.tipBuild(tip, mace(nil))
+            local left, right = _G[tip.name .. "TextLeft3"], _G[tip.name .. "TextRight3"]
+            assert(left.font[1] == Theme.display and left.font[2] == o.size + 6, "the number font, 6 pt larger")
+            assert(right.font[2] == o.size - 1, "the words a little smaller")
+            left.fontObject = nil
+            SharedTooltip_ClearInsertedFrames(tip)
+            assert(left.fontObject == GameTooltipText and ns.TooltipSkin._posterLines[tip] == nil, "Blizzard's font before new lines come")
+            info.quietOthers = oldOthers
+            undo()
+            GameTooltipText = body
+        end)
+    end
+    C_Item.GetItemStats, C_Item.GetItemInfoInstant = oldStats, oldInstant
+    if not ok then error(err, 0) end
+end)
+
+test("tooltip item foot: other addons' lines quiet under a heading, texts and order kept; BoroUI's facts as one line at the very end", function()
+    local C, L, F, TS = ns.Theme.color, ns.L, ns.TipsFoot, ns.TooltipSkin
+    assert(info.quietOthers == true, "on by default")
+    ns.Tips.InstallLast()
+    local ids, o = ns.Config:Get("spellids"), ns.Config:Get("tooltips")
+    local function item(id)
+        return { type = TT.Item, id = id or 766, lines = { { type = LT.None, leftText = "Glowing Eye" }, { type = LT.None, leftText = "Neck" },
+            { type = LT.None, leftText = "Sell Price: 57 s" } } }
+    end
+    -- Three other addons: one registered before BoroUI, one at the login, one long after it.
+    local foreign = true
+    local early = { TT.Item, function(tooltip) if foreign then tooltip:AddDoubleLine("Vendor", "57 s", 1, 0.82, 0, 0, 0, 1) end end }
+    local login = { TT.Item, function(tooltip) if foreign then tooltip:AddLine("|cffff0000Rare|r drop", 0.2, 0.6, 1) end end }
+    local late = { TT.Item, function(tooltip) if foreign then tooltip:AddDoubleLine("GearQuest", "Rank 15", 1, 1, 1, 1, 1, 1) end end }
+    local function at()
+        for i, c in ipairs(S.tip.post) do if c[2] == ns.Tips._last then return i end end
+    end
+    assert(at(), "BoroUI's last handler is registered")
+    table.insert(S.tip.post, 1, early)
+    table.insert(S.tip.post, at(), login)
+    table.insert(S.tip.post, at() + 1, late)
+    local ok, err = pcall(tips, {}, { count = function() return 12 end }, function(tip)
+        local undo = styled(tip)
+        ids.tooltips = true
+        local idText, owned = L("Gegenstand-ID") .. " 766", L("Im Besitz") .. " 12"
+        S.tipBuild(tip, item())
+        -- Blizzard's three, the heading, the two addons in their order, the foot, then the addon that came late.
+        assert(#tip.lines == 8, "lines: " .. #tip.lines)
+        assert(tip:Left(4) == L("Andere Addons") and sameRGB(tip:Color(4), C.dimmer[1], C.dimmer[2], C.dimmer[3]), "the heading: " .. tostring(tip:Left(4)))
+        assert(tip:Left(5) == "Vendor" and tip:Right(5) == "57 s" and tip:Left(6) == "|cffff0000Rare|r drop", "texts and order as the addons wrote them")
+        assert(sameRGB(tip:Color(5), C.dim[1], C.dim[2], C.dim[3]) and sameRGB(tip:Color(5, true), C.inkSoft[1], C.inkSoft[2], C.inkSoft[3]),
+            "one quiet colour: left dimmed, right light")
+        assert(sameRGB(tip:Color(6), C.dim[1], C.dim[2], C.dim[3]), "a single line: dimmed; its own colour code stays in the text")
+        assert(tip.lines[7].left == idText and tip.lines[7].right == owned, "the foot: " .. tostring(tip.lines[7].left))
+        assert(sameRGB(tip.lines[7].lc, C.dimmer[1], C.dimmer[2], C.dimmer[3]) and sameRGB(tip.lines[7].rc, C.dimmer[1], C.dimmer[2], C.dimmer[3]), "small and quiet")
+        assert(_G[tip.name .. "TextLeft7"].font[2] == o.size - 1 and _G[tip.name .. "TextLeft4"].font[2] == o.size - 2, "foot and heading are small")
+        assert(tip:Left(8) == "GearQuest" and tip:Color(8)[1] == 1 and tip:Color(8, true)[3] == 1, "an addon that registers later stays as it is")
+        for i = 1, 3 do assert(tip:Color(i)[1] == nil, "Blizzard's lines are not coloured") end
+        -- One frame later: a hairline above the heading and one above the foot, hung on the tooltip only.
+        tip.bottom, tip.h = 0, 200
+        place(tip, 4, 150)
+        place(tip, 7, 100)
+        S.runTimers(true)
+        local marks = F._kits[tip].marks
+        assert(marks[1].shown and marks[1].points[1][5] == -49 and marks[2].shown and marks[2].points[1][5] == -99 and marks[1].h == 1,
+            "two hairlines")
+        for i = 1, 8 do
+            local points = _G[tip.name .. "TextLeft" .. i].points
+            assert(points == nil or #points == 0, "no anchor set on a line")
+        end
+        -- Built again (Blizzard does that several times a second): nothing doubles, the hairlines do not blink.
+        SharedTooltip_ClearInsertedFrames(tip)
+        assert(not marks[1].shown, "gone with the lines")
+        S.tipBuild(tip, item())
+        assert(#tip.lines == 8 and marks[1].shown and marks[2].shown, "the same item again: " .. #tip.lines)
+        S.runTimers(true)
+        assert(marks[1].shown and marks[2].shown)
+        -- No other addon: the waiting line is the foot, nothing is appended.
+        foreign = false
+        SharedTooltip_ClearInsertedFrames(tip)
+        S.tipBuild(tip, item())
+        assert(#tip.lines == 4 and tip:Left(4) == idText and tip:Right(4) == owned, "the foot alone: " .. tostring(tip:Left(4)))
+        S.runTimers(true)
+        assert(marks[1].shown and not marks[2].shown, "one hairline")
+        ids.tooltips = false
+        SharedTooltip_ClearInsertedFrames(tip)
+        S.tipBuild(tip, item())
+        assert(#tip.lines == 4 and tip:Left(4) == L("Im Besitz") .. " 12" and tip:Right(4) == " ", "only the count: at the left")
+        -- Nothing to say at all: the waiting line stays empty and almost without height.
+        SharedTooltip_ClearInsertedFrames(tip)
+        S.tipBuild(tip, item(S.secret("id")))
+        assert(#tip.lines == 4 and tip:Left(4) == " " and _G[tip.name .. "TextLeft4"].font[2] == 3, "unused: the smallest font")
+        S.runTimers(true)
+        assert(not marks[1].shown and ns.Tips.lastError == nil, "and no hairline")
+        -- An item of one line (not loaded yet) gets no waiting line.
+        SharedTooltip_ClearInsertedFrames(tip)
+        S.tipBuild(tip, { type = TT.Item, id = S.secret("id"), lines = { { type = LT.None, leftText = "Retrieving" } } })
+        assert(#tip.lines == 1, "one line stays one line")
+        foreign, ids.tooltips = true, true
+        -- The switch off: the addons' own colours, no heading; the foot still comes after them.
+        info.quietOthers = false
+        SharedTooltip_ClearInsertedFrames(tip)
+        S.tipBuild(tip, item())
+        assert(#tip.lines == 7 and tip:Left(4) == "Vendor" and tip:Left(6) == idText, "no heading: " .. #tip.lines)
+        assert(tip:Color(4)[1] == 1 and tip:Color(4)[2] == 0.82 and tip:Color(4, true)[3] == 1 and tip:Color(5)[1] == 0.2, "their colours are back")
+        info.quietOthers = true
+        -- Without BoroUI's font no line can be made small: no heading, the colours and the foot stay.
+        o.font = false
+        SharedTooltip_ClearInsertedFrames(tip)
+        S.tipBuild(tip, item())
+        assert(#tip.lines == 7 and tip:Left(4) == "Vendor" and sameRGB(tip:Color(4), C.dim[1], C.dim[2], C.dim[3]), "Blizzard's font: quiet, no heading")
+        o.font = true
+        -- A line count Lua may not read: nothing is counted, coloured or added.
+        local count = tip.NumLines
+        tip.NumLines = function() return S.secret("lines") end
+        SharedTooltip_ClearInsertedFrames(tip)
+        S.tipBuild(tip, item())
+        tip.NumLines = count
+        assert(#tip.lines == 7 and tip:Left(4) == "Vendor" and tip:Color(4)[1] == 1 and tip.lines[6].left == idText,
+            "secret count: the addons' lines as they are, the foot as a plain line")
+        -- A unit's tooltip: no heading, no foot, no colour.
+        ids.tooltips = false
+        SharedTooltip_ClearInsertedFrames(tip)
+        S.tipBuild(tip, unitData("Creature-0-1-2-3-9-0", { { type = LT.UnitName, leftText = "Wolf" }, { type = LT.None, leftText = "Level 5 Beast" } }))
+        assert(#tip.lines == 2 and tip:Color(2)[1] == nil, "a unit's tooltip is unchanged")
+        tip.bottom, tip.h = nil, nil
+        undo()
+    end)
+    -- Without the skin: the foot as one line after the addons BoroUI follows; nothing is counted or coloured.
+    if ok then
+        ok, err = pcall(tips, {}, { count = function() return 12 end }, function(tip)
+            S.tipBuild(tip, item())
+            assert(#tip.lines == 7 and tip.lines[6].left == L("Im Besitz") .. " 12" and tip.lines[4].lc[1] == 1 and tip:Color(4)[1] == 1,
+                "no skin: " .. #tip.lines)
+        end)
+    end
+    for _, call in ipairs({ early, login, late }) do
+        for i = #S.tip.post, 1, -1 do if S.tip.post[i] == call then table.remove(S.tip.post, i) end end
+    end
+    if not ok then error(err, 0) end
+    -- On the page.
+    local St = ns.Settings
+    St:Open("tooltips", "look")
+    local where = {}
+    for _, e in ipairs(St.BuildIndex()) do if not e.isPage then where[e.text] = e.key end end
+    for _, german in ipairs({ "Nicht anlegbar zeigen", "Schaden pro Sekunde groß", "Zeilen anderer Addons beruhigen" }) do
+        assert(where[L(german)] or where[german], "the switch is on the page: " .. german)
+    end
 end)
 
 test("tooltip foot: a hairline above the first line that is not Blizzard's, one frame after the build; BoroUI's lines are quiet pairs", function()
@@ -23425,45 +23765,41 @@ test("tooltip foot: a hairline above the first line that is not Blizzard's, one 
         return { type = TT.Item, id = 10769, lines = { { type = LT.None, leftText = "Glowing Eye" }, { type = LT.None, leftText = "Neck" },
             { type = LT.None, leftText = "Sell Price" } } }
     end
-    -- Another addon: one post call for items before BoroUI's, one for every type after it.
-    local foreign = true
+    -- Another addon: one post call for items before BoroUI's, one after all of BoroUI's.
+    -- Since 02.01.2027 the item's own facts are one line after the other addons (its own test above);
+    -- here the addons' lines keep their look: the heading and the quiet colour are switched off.
+    local foreign, oldOthers = true, info.quietOthers
+    info.quietOthers = false
+    ns.Tips.InstallLast()
     table.insert(S.tip.post, 1, { TT.Item, function(tooltip) if foreign then tooltip:AddDoubleLine("Vendor", "57 s") end end })
     S.tip.post[#S.tip.post + 1] = { TT.Item, function(tooltip) if foreign then tooltip:AddDoubleLine("GearQuest", "Rank 15") end end }
-    local function place(tip, index, top)
-        local fs = _G[tip.name .. "TextLeft" .. index]
-        fs.bottom, fs.h = top - 12, 12
-    end
     tips({}, { count = function() return 12 end }, function(tip)
         local undo = styled(tip)
         ids.tooltips = true
         S.tipBuild(tip, item())
         -- Blizzard's three lines, then the addons' and BoroUI's in the order of their post calls.
-        assert(#tip.lines == 7 and tip.lines[4].left == "Vendor" and tip.lines[7].left == "GearQuest", "lines: " .. #tip.lines)
-        local own = {}
-        for i = 5, 6 do own[tip.lines[i].left] = tip.lines[i] end
-        local id, owned = own[ns.L("Gegenstand-ID")], own[ns.L("Im Besitz")]
-        assert(id and id.right == "10769" and owned and owned.right == "12", "BoroUI's lines as pairs: label left, value right")
-        for _, l in ipairs({ id, owned }) do
-            assert(sameRGB(l.lc, C.dimmer[1], C.dimmer[2], C.dimmer[3]) and sameRGB(l.rc, C.dim[1], C.dim[2], C.dim[3]), "quiet on both sides")
-        end
-        assert(F._first[tip] == 4 and F._rules[tip] == nil, "the border is known at the build; the line comes with the look")
+        assert(#tip.lines == 6 and tip.lines[4].left == "Vendor" and tip.lines[6].left == "GearQuest", "lines: " .. #tip.lines)
+        local own = tip.lines[5]
+        assert(own.left == ns.L("Gegenstand-ID") .. " 10769" and own.right == ns.L("Im Besitz") .. " 12", "BoroUI's facts as one line")
+        assert(sameRGB(own.lc, C.dimmer[1], C.dimmer[2], C.dimmer[3]) and sameRGB(own.rc, C.dimmer[1], C.dimmer[2], C.dimmer[3]), "quiet on both sides")
+        assert(F._plans[tip][1] == 4 and next(F._kits[tip].marks) == nil, "the border is known at the build; the line comes with the look")
         -- One frame later: the hairline 1 px above the fourth line, hung on the tooltip only.
         tip.bottom, tip.h = 0, 200
         place(tip, 4, 150)
         S.runTimers(true)
-        local rule = F._rules[tip]
+        local rule = F._kits[tip].marks[1]
         assert(rule and rule.shown and rule.h == 1 and rule.parent == tip, "a hairline, BoroUI's own texture")
         assert(#rule.points == 2 and rule.points[1][2] == tip and rule.points[2][2] == tip and rule.points[1][5] == -49
             and rule.points[1][1] == "TOPLEFT" and rule.points[2][1] == "TOPRIGHT", "full width, in the room above the line")
         assert(rule.vcolor[1] == C.hairStrong[1], "the quiet hairline colour")
-        for i = 1, 7 do
+        for i = 1, 6 do
             local points = _G[tip.name .. "TextLeft" .. i].points
             assert(points == nil or #points == 0, "no anchor set on a line")
         end
         assert(tip.lines[4].lc[1] == nil and tip:Color(4)[1] == nil, "the addons' lines keep their colours")
         -- Emptied or hidden: the hairline goes with the lines.
         SharedTooltip_ClearInsertedFrames(tip)
-        assert(not rule.shown and F._first[tip] == nil, "gone when Blizzard clears the lines")
+        assert(not rule.shown and F._plans[tip] == nil, "gone when Blizzard clears the lines")
         S.tipBuild(tip, item())
         S.runTimers(true)
         assert(rule.shown)
@@ -23496,7 +23832,7 @@ test("tooltip foot: a hairline above the first line that is not Blizzard's, one 
         info.foot = false
         S.tipBuild(tip, item())
         S.runTimers(true)
-        assert(not rule.shown and F._first[tip] == nil, "switch off")
+        assert(not rule.shown and F._plans[tip] == nil, "switch off")
         info.foot = true
         tip.bottom, tip.h = nil, nil  -- the stand-in's own place
         undo()
@@ -23505,10 +23841,11 @@ test("tooltip foot: a hairline above the first line that is not Blizzard's, one 
     tips({}, nil, function(tip)
         S.tipBuild(tip, item())
         S.runTimers(true)
-        assert(#tip.lines == 5 and F._first[tip] == nil and F._rules[tip] == nil, "no plate, no hairline")
+        assert(#tip.lines == 5 and F._plans[tip] == nil and F._kits[tip] == nil, "no plate, no hairline")
     end)
     table.remove(S.tip.post, 1)
     S.tip.post[#S.tip.post] = nil
+    info.quietOthers = oldOthers
     -- On the page.
     local St = ns.Settings
     St:Open("tooltips", "look")
@@ -38898,7 +39235,8 @@ test("page previews: every look draws", function()
             { "tooltips", "tooltips", nil, { "bar", "track", "below", "off" }, { "band", true, false }, { "edge", "off" },
                 { "outline", "OUTLINE", "all" }, { "font", true } },
             { "tipinfo", "tooltips", nil, { "realm", "show", "short", "hide" }, { "faction", "show", "dim", "hide" },
-                { "playerLine", true, false }, { "foot", true, false }, { "healthText", true, false } },
+                { "playerLine", true, false }, { "foot", true, false }, { "healthText", true, false },
+                { "cannotUse", true, false }, { "dpsLine", true, false }, { "quietOthers", true, false } },
             { "infobar", "hud", nil, { "vertical", true, false }, { "plate", false }, { "fields", {}, { clock = true } } },
             { "actionbars", "actionbars", "general", { "frame", "sharp", "round", "none" } },
         }) do
@@ -43000,7 +43338,8 @@ do
             S.tipBuild(tip, data.item())
             assert(caps(4) and caps(4, true) and not caps(2) and not caps(3) and not caps(5) and not caps(5, true) and not caps(6), "the kind only, Blizzard's values stay")
             assert(tip:Left(5) == "1,204 - 1,806 Damage" and tip:Right(5) == "Speed 2.60", "Blizzard's texts untouched")
-            assert(caps(7, true) and tip:Right(7) == "1", "the count")
+            -- Since 02.01.2027 the count is the item's foot: one small line, label and value at the left.
+            assert(caps(7) and tip:Left(7) == ns.L("Im Besitz") .. " 1", "the count")
             TS.Clear(tip)
             S.tipBuild(tip, data.spell())
             assert(lines[tip] == nil and TS._posters[tip].edge.shown, "a spell: all lines Blizzard's")

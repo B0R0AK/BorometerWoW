@@ -327,7 +327,15 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 
 **Gut zu wissen:** Im Plakat-Design steht die Stufe oder Gegenstandsstufe groß in der Ecke, das Leben ist ein dünner Strich unter dem Namen. Der Tooltip wird dadurch nicht höher. Mit „Leben in Prozent“ steht der Wert klein neben der Stufe. Einzeilige Tooltips haben nur die Fläche, keine Kante.
 
-<sub>**Für Claude:** `BoroUI/Skins/Tooltips.lua`, `TooltipPoster.lua`, `TooltipPlace.lua`, `TooltipHead.lua`; Zusatzangaben `BoroUI/Modules/Tooltips/`. Seite `TooltipsPage.lua`. Config `tooltips` (`design`, `anchor`, `band`, `bar`), `tipinfo`.</sub>
+**Gegenstände, aufgeräumt** (Abschnitt „Gegenstände“ der Seite, alle drei Schalter sind an):
+- **Nicht anlegbar zeigen:** Kann dein Charakter den Gegenstand nicht anlegen, steht direkt unter der Art eine rote Zeile „Nicht anlegbar“ (englisch „Cannot equip“), bei einer nicht erlernten Waffen- oder Rüstungsart mit Grund („Cannot equip: Mace not learned“). BoroUI liest das aus Blizzards eigener roter Markierung und rät nichts dazu.
+- **Schaden pro Sekunde groß:** Bei Waffen steht die Zahl groß in Gold unter der Art. Blizzards eigene Zeilen (Schaden, Tempo, Haltbarkeit, Stufe, Verkaufspreis) bleiben, wie sie sind; auch Blizzards kleine DPS-Zeile steht weiter darunter.
+- **Zeilen anderer Addons beruhigen:** Was andere Addons anfügen (Preise, Zählungen, Bewertungen), steht unter einer feinen Linie und der Überschrift „Andere Addons“ in einer ruhigen Farbe. Texte und Reihenfolge bleiben; schreibt ein Addon Farben in seinen Text, bleiben die auch. Aus: die Addons zeigen wieder ihre eigenen Farben.
+- **Fuß:** „Gegenstand-ID“ und „Im Besitz“ stehen als eine kleine Zeile ganz unten (links die ID, rechts der Besitz), unter einer feinen Linie. Schalter wie bisher: „IDs zeigen“ und „Anzahl im Besitz“.
+- Grenzen: Ein Addon, das seine Zeilen erst spät nach dem Einloggen anmeldet, steht unter dem Fuß und behält seine Farben. Überschrift und kleine Schrift brauchen den Tooltip-Skin und „BoroUI-Schrift“. Die feinen Linien und der rote Streifen erscheinen ein Bild nach dem Tooltip.
+- Das Bild oben auf der Seite zeigt den Aufbau an einer erfundenen Waffe; Nicht anlegbar, Schaden pro Sekunde und Andere Addons lassen sich anklicken.
+
+<sub>**Für Claude:** `BoroUI/Skins/Tooltips.lua`, `TooltipPoster.lua`, `TooltipPlace.lua`, `TooltipHead.lua`; Zusatzangaben `BoroUI/Modules/Tooltips/` (Gegenstände: `ItemHead.lua` = Nicht anlegbar und DPS, `Foot.lua` = Grenze zu fremden Zeilen und Marken, `ItemFoot.lua` = fremde Zeilen und Fuß, `Item.lua`, `QuestItem.lua`). Seite `TooltipsPage.lua`, Bild `TooltipPreview.lua`. Config `tooltips` (`design`, `anchor`, `band`, `bar`), `tipinfo` (`cannotUse`, `dpsLine`, `quietOthers`, `foot`, `itemCount`, `quietLines`).</sub>
 
 ### Erfahrungsbalken (XP-Leiste)
 

@@ -69,7 +69,8 @@ local function beginsQuest(data)
     return false
 end
 
-Tips.Handle("Item", function(tooltip, data)
+-- "ItemBody": right under Blizzard's lines, above what other addons add (Foot.lua).
+Tips.Handle("ItemBody", function(tooltip, data)
     if not Tips.On("questItem") or not ns.TipsItem.Owner(tooltip) then return end
     local id = data.id
     if not (plain(id) and type(id) == "number") or not (C_Item and C_Item.GetItemNameByID) then return end
@@ -99,5 +100,6 @@ Tips.Handle("Item", function(tooltip, data)
     if plain(class) and class == questClass then
         local d = C.dim
         tooltip:AddLine(L("Keine aktive Quest braucht das"), d[1], d[2], d[3])
+        Tips.Mark(tooltip)
     end
 end)

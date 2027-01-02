@@ -12,7 +12,10 @@ local PAD, GAP, WIDE = 10, 16, 21  -- room inside, between the two, width in fon
 local DOT = " \194\183 "
 local SCENES = { { "both", "Beide" }, { "unit", "Spieler" }, { "item", "Gegenstand" }, { "npc", "NPC" } }
 
--- A line: part, left text, its ink, right text, its ink.
+-- A line: part, left text, its ink, right text, its ink, and what is special about it:
+-- { rule: a hairline above, bar: a red strip behind, big: the left text as a large number,
+--   small: points under the text size (capitals in "Plakat"), own: small in every design, on both sides,
+--   right: the part of the right text }.
 local function unitLines(o)
     local mage = Theme.series[1]
     local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS.MAGE
@@ -46,17 +49,29 @@ local function npcLines(o, ids)
     if ids then out[#out + 1] = { "ids", "ID", C.dim, "31146", C.text } end
     return out, first, C.pos
 end
+-- An invented weapon the invented mage cannot use, and two lines as another addon would add them.
 local function itemLines(o, ids)
     local epic = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[4]
     epic = epic and { epic.r, epic.g, epic.b } or Theme.series[8]
     local quiet = o.quietLines and C.dim or C.text
-    local out = { { "item", L("Haube der Eisenwacht"), epic }, { "quiet", L("Kopf"), quiet, L("Seelengebunden"), quiet },
-        { "item", "+412 " .. L("Intelligenz"), C.text } }
-    local first = #out + 1
-    if o.itemCount then out[#out + 1] = { "count", L("Im Besitz"), C.dim, "1 (" .. L("Bank") .. " 2)", C.text } end
-    if o.questItem then out[#out + 1] = { "quest", L("Benötigt für"), C.dim, L("Alte Rüstung") .. " (3/8)", C.text } end
-    if ids then out[#out + 1] = { "ids", "ID", C.dim, "212065", C.text } end
-    return out, first, epic
+    local mace = L("Streitkolben")
+    local out = { { "item", L("Streitkolben der Eisenwacht"), epic }, { "quiet", L("Waffenhand"), quiet, mace, C.neg } }
+    local function add(...) out[#out + 1] = { ... } end
+    if o.cannotUse then add("warn", L("Nicht anlegbar: %s nicht erlernt"):format(mace), C.neg, nil, nil, { bar = true }) end
+    if o.dpsLine then add("dps", "86.4", C.gold, L("Schaden pro Sekunde"), C.dim, { big = true, small = 1, own = true }) end
+    add("item", "112 - 208 " .. L("Schaden"), C.text, L("Angriffstempo") .. " 2.60", C.text)
+    add("item", "+412 " .. L("Intelligenz"), C.text)
+    if o.questItem then add("quest", L("Benötigt für"), C.dim, L("Alte Rüstung") .. " (3/8)", C.text, { small = 1 }) end
+    -- Calm: both under the heading in one colour. Otherwise as such lines come: yellow and blue.
+    local calm = o.quietOthers
+    if calm then add("others", L("Andere Addons"), C.dimmer, nil, nil, { rule = true, small = 2, own = true }) end
+    add(calm and "item" or "others", L("Händlerpreis"), calm and C.dim or Theme.difficulty.fair, "12 g 40 s", calm and C.inkSoft or C.text,
+        { rule = not calm })
+    add("item", L("Sammlung"), calm and C.dim or C.info, "3 / 8", calm and C.inkSoft or C.info)
+    local id, owned = ids and L("Gegenstand-ID") .. " 212065", o.itemCount and L("Im Besitz") .. " 1 (" .. L("Bank") .. " 2)"
+    if id then add("ids", id, C.dimmer, owned or nil, C.dimmer, { rule = true, small = 1, own = true, right = "count" })
+    elseif owned then add("count", owned, C.dimmer, nil, nil, { rule = true, small = 1, own = true }) end
+    return out, nil, epic
 end
 
 -- The parts of the design "Plakat", made when it is chosen first: the real surface and edge (TooltipPoster.lua).
@@ -82,6 +97,8 @@ local function card(v)
         return s
     end
     t.rule, t.foot, t.track, t.health = strip(), strip(), strip(), strip()
+    t.feet, t.warn = { t.foot, strip(), strip() }, t:CreateTexture(nil, "BORDER")
+    t.warn:SetTexture(Theme.bar)
     return t
 end
 
@@ -94,18 +111,22 @@ local function paint(t, lines, first, ink, number, health)
     local edge = o.outline ~= "all" and o.outline or nil
     local poster, tall = o.design == "poster", 0
     local band, more = o.band or poster, poster and ns.TooltipSkin.POSTER_MORE or 2
-    -- small: capitals, this much smaller than the text (a kind or a value in "Plakat").
-    local function text(fs, head, c, s, small)
-        small = poster and o.font and small
-        local face = head and (poster and Theme.caps or Theme.bodyBold) or small and Theme.caps or Theme.body
-        Theme:ApplyOutline(fs, face, math.max(9, size + (head and more or -(small or 0))), edge, "", 1)
+    -- small: capitals, this much smaller than the text (a kind or a value in "Plakat"); big: a large number.
+    local function text(fs, head, c, s, small, big, own)
+        small = o.font and (poster or own) and small
+        local face = head and (poster and Theme.caps or Theme.bodyBold) or small and poster and Theme.caps or Theme.body
+        if big then face = Theme.display end
+        Theme:ApplyOutline(fs, face, math.max(9, size + (big and 6 or head and more or -(small or 0))), edge, "", 1)
         fs:SetTextColor(c[1], c[2], c[3])
         fs:SetText(s)
     end
     t.rule:SetShown(o.band and not poster)
-    t.foot:Hide()
+    for _, foot in ipairs(t.feet) do foot:Hide() end
+    t.warn:Hide()
     t.at = {}
+    local feet = 0
     for i, line in ipairs(lines) do
+        local opt = line[6] or {}
         local r = t.lines[i]
         if not r then
             r = CreateFrame("Frame", nil, t)
@@ -114,22 +135,33 @@ local function paint(t, lines, first, ink, number, health)
             r.right:SetPoint("RIGHT")
             t.lines[i] = r
         end
-        local h = math.floor((size + (i == 1 and more or 0)) * 1.2 + 0.5)
+        local h = math.floor((size + (opt.big and o.font and 6 or i == 1 and more or 0)) * 1.2 + 0.5)
         r:SetPoint("TOPLEFT", PAD, -y)
         r:SetSize(w - PAD * 2, h)
         local kind = line[1] == "kind" and #lines[i] == 3 and info[health == "npc" and "kindLine" or "playerLine"]
         kind = kind or line[1] == "quiet" and info.quietLines
-        text(r.left, i == 1, line[3], line[2], kind and 2)
-        text(r.right, false, line[5] or C.text, line[4] or "", kind and 2 or i >= first and 1)
+        local small = kind and 2 or opt.small or first and i >= first and 1
+        text(r.left, i == 1, line[3], line[2], (kind or opt.own) and small, opt.big and o.font, opt.own)
+        text(r.right, false, line[5] or C.text, line[4] or "", small, nil, opt.own)
         r:Show()
-        t.at[line[1]] = t.at[line[1]] or r
-        if i == first and info.foot then
-            t.foot:ClearAllPoints()
-            local x = poster and PAD or 1
-            t.foot:SetPoint("TOPLEFT", x, -y + 1)
-            t.foot:SetSize(w - x * 2, 1)
-            t.foot:SetVertexColor(C.hairStrong[1], C.hairStrong[2], C.hairStrong[3], C.hairStrong[4])
-            t.foot:Show()
+        t.at[line[1]] = t.at[line[1]] or (opt.right and r.left or r)
+        if opt.right then t.at[opt.right] = r.right end
+        local x = poster and PAD or 1
+        if (i == first or opt.rule) and info.foot then
+            feet = feet + 1
+            local foot = t.feet[feet]
+            foot:ClearAllPoints()
+            foot:SetPoint("TOPLEFT", x, -y + 1)
+            foot:SetSize(w - x * 2, 1)
+            foot:SetVertexColor(C.hairStrong[1], C.hairStrong[2], C.hairStrong[3], C.hairStrong[4])
+            foot:Show()
+        end
+        if opt.bar then
+            t.warn:ClearAllPoints()
+            t.warn:SetPoint("TOPLEFT", x, -y + 1)
+            t.warn:SetSize(w - x * 2, h + 2)
+            t.warn:SetVertexColor(C.neg[1], C.neg[2], C.neg[3], 0.16)
+            t.warn:Show()
         end
         y = y + h + gap
         if i == 1 then
@@ -218,8 +250,8 @@ function V.Build(head, page)
         end
         local unit, item = unitOn and v.unit or nil, itemOn and v.item or nil
         for _, key in ipairs({ "name", "guild", "kind", "target", "mount" }) do Over(parts[key], unit and unit.at[key]) end
-        for _, key in ipairs({ "quiet", "count", "quest" }) do Over(parts[key], item and item.at[key]) end
-        Over(parts.ids, (item or unit).at.ids)
+        for _, key in ipairs({ "quiet", "count", "quest", "warn", "dps", "others" }) do Over(parts[key], item and item.at[key]) end
+        Over(parts.ids, item and item.at.ids or unit and unit.at.ids or nil)
         Over(parts.ground, unit or item)
         Over(parts.place, item or unit)
         Over(parts.number, unit and (o.band or o.design == "poster") and unit.num or nil)
@@ -240,6 +272,9 @@ function V.Build(head, page)
     v.Part("quiet", "Gegenstände", nil, { "Nebenzeilen leiser" })
     v.Part("count", "Gegenstände", "Im Besitz", { "Anzahl im Besitz" })
     v.Part("quest", "Gegenstände", "Quest", { "Passende Quest zeigen" })
+    v.Part("warn", "Gegenstände", "Nicht anlegbar", { "Nicht anlegbar zeigen" })
+    v.Part("dps", "Gegenstände", "Schaden pro Sekunde", { "Schaden pro Sekunde groß" })
+    v.Part("others", "Gegenstände", "Andere Addons", { "Zeilen anderer Addons beruhigen" })
     v.Part("ids", "Auren und IDs", nil, { "IDs zeigen" })
     v.Part("font", "Schrift")
     v.Part("number", "Aussehen", "Zahl im Kopf", { "Kopfzeile mit Linie", "Leben in Prozent" })

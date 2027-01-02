@@ -1523,8 +1523,10 @@ end
 -- and Blizzard's AddLine with lineIndex, then the post calls, then Show).
 Enum.TooltipDataType.Object = 4
 Enum.TooltipDataLineType = { None = 0, UnitName = 2, ItemBinding = 20, EquipSlot = 21, ItemLevel = 31, UnitLevel = 47,
-    UnitType = 48, AuraCaster = 51 }
+    UnitType = 48, AuraCaster = 51, SellPrice = 11, UsageRequirement = 43 }
 S.tip.linePre, S.tip.info = {}, setmetatable({}, { __mode = "k" })
+S.tip.linePost = {}
+TooltipDataProcessor.AddLinePostCall = function(kind, fn) S.tip.linePost[#S.tip.linePost + 1] = { kind, fn } end
 S.tip.minWidth = setmetatable({}, { __mode = "k" })
 TooltipDataProcessor.AddLinePreCall = function(kind, fn) S.tip.linePre[#S.tip.linePre + 1] = { kind, fn } end
 -- A GameTooltip with lines: Blizzard's side (S.tip.building) may add secret text; a secret handed
@@ -1598,6 +1600,9 @@ function S.tipBuild(tooltip, data, info)
             if line.rightText then tooltip:AddDoubleLine(line.leftText, line.rightText) else tooltip:AddLine(line.leftText) end
             S.tip.building = false
             line.lineIndex = tooltip:NumLines()
+            for _, c in ipairs(S.tip.linePost) do
+                if rawequal(c[1], line.type) then c[2](tooltip, line) end
+            end
         end
     end
     for _, c in ipairs(S.tip.post) do

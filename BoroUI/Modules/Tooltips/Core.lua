@@ -26,6 +26,9 @@ ns.Config:Register("tipinfo", {
     playerLine = true,      -- "Undead Priest · Horde" as one line, the level as the head's number
     quietLines = true,      -- an item's kind and binding in the quiet colour
     foot = true,            -- a hairline above the lines that addons add
+    cannotUse = true,       -- a red line "Nicht anlegbar" under an item's kind
+    dpsLine = true,         -- a weapon's damage per second as a large gold number
+    quietOthers = true,     -- other addons' lines in one quiet colour under "Andere Addons"
 })
 local function cfg() return ns.Config:Get("tipinfo") end
 Tips.Config = cfg
@@ -120,11 +123,45 @@ function Tips.NumLines(tooltip)
     return (plain(n) and type(n) == "number") and n or nil
 end
 
+-- What BoroUI knows about the tooltip's current build: its own lines and marks. A new table once the
+-- tooltip shows other data or its lines were cleared.
+local builds = setmetatable({}, { __mode = "k" })
+-- The state of the data the tooltip is processing now, or nil; reads no line.
+function Tips.Built(tooltip)
+    local info = type(tooltip.GetProcessingTooltipInfo) == "function" and tooltip:GetProcessingTooltipInfo()
+    local data = type(info) == "table" and info.tooltipData or nil
+    local b = builds[tooltip]
+    return b and b.data == data and b or nil, data
+end
+function Tips.Build(tooltip)
+    local b, data = Tips.Built(tooltip)
+    if not b or (b.top > 0 and (Tips.NumLines(tooltip) or 0) < b.top) then
+        b = { data = data, top = 0, own = {} }
+        builds[tooltip] = b
+    end
+    return b
+end
+function Tips.Forget(tooltip) builds[tooltip] = nil end
+-- The line just added is BoroUI's own. Returns its index; lines are counted on styled tooltips only.
+function Tips.Mark(tooltip)
+    local skin = ns.TooltipSkin
+    if not (skin and skin.Styled and skin.Styled(tooltip)) then return nil end
+    local b, n = Tips.Build(tooltip), Tips.NumLines(tooltip)
+    if n then b.own[n], b.top = true, n end
+    return n
+end
+
 -- "Label   value" as a quiet foot line: both in smoke, the value in the colour given.
 function Tips.Pair(tooltip, label, value, r, g, b)
     local d, v = C.dimmer, C.dim
     tooltip:AddDoubleLine(ns.L(label), value, d[1], d[2], d[3], r or v[1], g or v[2], b or v[3])
+    Tips.Mark(tooltip)
     Tips.Value(tooltip)
+end
+-- A line BoroUI added, `more` points larger or smaller than the text (number: in the number font).
+function Tips.Size(tooltip, index, right, more, number)
+    local skin = ns.TooltipSkin
+    if skin and skin.LineFont and index then skin.LineFont(tooltip, Tips.Font(tooltip, index, right), more, number) end
 end
 -- The value of the line BoroUI just added, in the number font of the design "Plakat".
 function Tips.Value(tooltip)
@@ -139,6 +176,8 @@ function Tips.Caps(tooltip, fs, less)
 end
 
 -- Handlers per data type ("ALL": every type; Blizzard calls those first), in the order of the TOC.
+-- Two kinds are BoroUI's own: "ItemBody" (an item's lines that belong under Blizzard's, Foot.lua calls
+-- them) and "ItemLast" (after the other addons, see Tips.InstallLast).
 local handlers, order = {}, {}
 function Tips.Handle(kind, fn)
     if not handlers[kind] then
@@ -149,10 +188,10 @@ function Tips.Handle(kind, fn)
 end
 local function dispatch(kind, tooltip, data)
     if not ns.Config.ready or type(data) ~= "table" then return end
-    local list = handlers[kind]
+    local list = handlers[kind] or {}
     for i = 1, #list do Tips.Safe(list[i], tooltip, data) end
 end
-Tips._dispatch = dispatch  -- tests
+Tips._dispatch = dispatch  -- Foot.lua ("ItemBody") and tests
 
 -- Pre calls are registered the first time their option is on.
 local lazy = {}
@@ -215,4 +254,16 @@ function Tips.Install()
     end
     Tips.Apply()
 end
-ns.Events:Register("PLAYER_LOGIN", Tips, function() Tips.Install() end)
+-- Handlers that should run after those of other addons: registered a moment after the login, when
+-- most addons have registered theirs (Blizzard calls them in the order they were registered).
+function Tips.InstallLast()
+    local P, T = rawget(_G, "TooltipDataProcessor"), Enum and Enum.TooltipDataType
+    if Tips.installedLast or not (Tips.installed and handlers.ItemLast and T.Item ~= nil) then return end
+    Tips.installedLast = true
+    Tips._last = function(tooltip, data) dispatch("ItemLast", tooltip, data) end  -- kept for the tests
+    P.AddTooltipPostCall(T.Item, Tips._last)
+end
+ns.Events:Register("PLAYER_LOGIN", Tips, function()
+    Tips.Install()
+    ns.Scheduler:After(1, Tips.InstallLast)
+end)

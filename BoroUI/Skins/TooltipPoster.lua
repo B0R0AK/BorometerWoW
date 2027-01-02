@@ -113,14 +113,28 @@ function T.PosterClear(tooltip, h)
     T.PosterInk(tooltip, h)
 end
 
+-- Another font for one line BoroUI knows; the line is remembered, so it gets Blizzard's font back (below).
+local function lineFont(tooltip, fs, face, size)
+    local o = T.Config()
+    changed[tooltip] = changed[tooltip] or {}
+    changed[tooltip][fs] = true
+    Theme:ApplyOutline(fs, face, size, o.outline ~= "all" and o.outline or nil, "", 1)
+end
+-- May BoroUI set a line's font here? Only with its own tooltip fonts on a tooltip it has styled.
+function T.CanFont(tooltip) return T.Styled(tooltip) and T.Config().font == true end
 -- One line's text in capitals, `less` smaller than the text: only for lines BoroUI knows (the kind of a unit
 -- or item, values it adds itself). Never higher than the line was.
 function T.PosterLine(tooltip, fs, less)
     local o = T.Config()
     if not (fs and parts[tooltip] and o.font and T.Poster()) then return end
-    changed[tooltip] = changed[tooltip] or {}
-    changed[tooltip][fs] = true
-    Theme:ApplyOutline(fs, Theme.caps, math.max(9, (tonumber(o.size) or 12) - less), o.outline ~= "all" and o.outline or nil, "", 1)
+    lineFont(tooltip, fs, Theme.caps, math.max(9, (tonumber(o.size) or 12) - less))
+end
+-- A line BoroUI added itself, `more` points larger (or smaller) than the text; number: in the number font.
+function T.LineFont(tooltip, fs, more, number)
+    local o = T.Config()
+    if not (fs and o.font and T.Styled(tooltip)) then return end
+    local face = number and Theme.display or T.Poster() and Theme.caps or Theme.body
+    lineFont(tooltip, fs, face, math.max(3, (tonumber(o.size) or 12) + more))
 end
 -- The tooltip is emptied: those lines get Blizzard's font object back before new ones are written.
 function T.PosterUnline(tooltip)
