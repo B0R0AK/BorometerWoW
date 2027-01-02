@@ -38506,7 +38506,7 @@ end)
 
 test("a page's preview stands in the head and does not scroll", function()
     fresh(function()
-        for _, key in ipairs({ "ownframes", "look", "castbars", "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "micromenu", "xpbar", "chat", "questtracker", "cooldowns" }) do
+        for _, key in ipairs({ "ownframes", "look", "castbars", "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "micromenu", "xpbar", "chat", "questtracker", "cooldowns", "swing" }) do
             -- A window, a bar and "Alle Fenster" of the meter show their stage instead.
             local f = open(key, (key == "ownframes" or key == "castbars") and "general" or key == "meter" and "2" or nil)
             local at = f.head.preview
@@ -38530,6 +38530,7 @@ local PICTURES = {
     { "chat", "chatskin" },
     { "questtracker", "questtracker" },
     { "cooldowns", "cooldowns" },
+    { "swing", "swing" },
 }
 local function pictureAreas(f)
     if f == St.Page("meter") then return { f.areas[2], f.areas[3] } end  -- "Alle Fenster" has the stage
@@ -38587,7 +38588,7 @@ test("page previews: a click brings up a row that is hidden under 'Einfach' or '
         GameTooltip.SetText = function(_, text) lines = { text } end
         ns.Theme.TipLine = function(_, _, text) lines[#lines + 1] = text end
         local ok, err = pcall(function()
-            for _, key in ipairs({ "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "look", "micromenu", "xpbar", "chat", "questtracker", "cooldowns" }) do
+            for _, key in ipairs({ "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "look", "micromenu", "xpbar", "chat", "questtracker", "cooldowns", "swing" }) do
                 for _, view in ipairs({ "simple", "changed" }) do
                     local f = open(key)
                     if f.bench then f.SetArea(f.areas[2].key) end
@@ -38622,7 +38623,7 @@ end)
 
 test("page previews: every scene draws and stores nothing; it is kept per page for the session", function()
     fresh(function()
-        local SCENES = { ownframes = 5, castbars = 0, actionbars = 5, auras = 4, tooltips = 4, meter = 2, hud = 0, minimap = 0, micromenu = 0, xpbar = 2, chat = 3, questtracker = 0, cooldowns = 0 }
+        local SCENES = { ownframes = 5, castbars = 0, actionbars = 5, auras = 4, tooltips = 4, meter = 2, hud = 0, minimap = 0, micromenu = 0, xpbar = 2, chat = 3, questtracker = 0, cooldowns = 0, swing = 0 }
         local profile = BorometerDB.profiles[ns.Config:ProfileName()]
         for _, p in ipairs(PICTURES) do
             local f = open(p[1])
@@ -48326,6 +48327,29 @@ test("picture of the cooldowns: sizes, shape, a viewer without the skin; the par
     ns.Skin:SetEnabled("CooldownManager", was)
     wipe(o)
     for k, x in pairs(keep) do o[k] = x end
+    draw()
+end)
+
+test("picture of the swing timer: one bar per pick, all under 'Für alle'; colour, own label, time, size", function()
+    local o = ns.Config:Get("swing")
+    local keep = ns.Copy(o)
+    o.showLabel, o.showTime, o.size, o.colors.main, o.labels.main = true, true, 12, "amber", ""
+    local v, draw, f = picture("swing", "main", {
+        { "swing", function(o) o.size = 17 end, function(v) return v.bars.main.StatusBar.TimeLabel.font[2] end, 17 },
+        { "swing", function(o) o.showTime = false end, function(v) return v.parts.time.shown end, false },
+        { "swing", function(o) o.labels.main = "Axt" end, function(v) return v.bars.main.StatusBar.TypeLabel.alpha end, 0 },
+    }, { { "place", "Größe und Platz" }, { "look", "Aussehen" }, { "label", "Texte", "Beschriftung zeigen" },
+        { "time", "Texte", "Zeit zeigen" } })
+    f.SetArea("off")
+    S.runTimers()
+    assert(v.bars.off.shown and not v.bars.main.shown, "the picked bar alone")
+    local one = v.stage.h
+    f.SetArea("general")
+    S.runTimers()
+    assert(v.bars.main.shown and v.bars.off.shown and v.bars.ranged.shown and v.stage.h > one * 2, "all three")
+    wipe(o)
+    for k, x in pairs(keep) do o[k] = x end
+    f.SetArea("main")
     draw()
 end)
 end

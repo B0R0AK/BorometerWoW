@@ -159,7 +159,7 @@ function P.BuildSwing()
     s.note(both)
     sizeRow(s, f, "Schriftgröße", sw, "size", 8, 28, apply)
 
-    ns.FlatHead.Attach(s, f, { title = "Swingtimer",
+    ns.FlatHead.Attach(s, f, { title = "Swingtimer", preview = ns.SwingPreview.Build,
         switch = skinSwitch("SwingTimer", "Blizzards Swingtimer mit BoroUI-Skin", "Blizzards Schlagbalken: Haupthand, Nebenhand, Distanz"),
         onArea = function(k)
             P.area = k
