@@ -40763,6 +40763,48 @@ test("parts: a base profile stays one under another name, as a copy and after an
     if not ok then error(err, 0) end
 end)
 
+test("parts: a base profile is compared with the sizes it was made with, also on another screen", function()
+    local W, Cfg = ns.Welcome, ns.Config
+    local wide, high = UIParent.GetWidth, UIParent.GetHeight
+    local function screen(w, h) UIParent.GetWidth, UIParent.GetHeight = function() return w end, function() return h end end
+    local ok, err = pcall(function()
+        for _, role in ipairs({ "poster", "poster2Healer", "tank" }) do
+            for _, from in ipairs({ { 1365.333, 768 }, { 1920, 1080 }, { 3840, 1600 } }) do
+                screen(from[1], from[2])
+                inBase(role, function()
+                    local base = Cfg:Get("base")
+                    assert(math.abs(base.w - from[1]) < 0.01 and base.h == from[2], "the screen of the beginning is kept")
+                    for _, to in ipairs({ { 1365.333, 768 }, { 1920, 1080 }, { 3840, 1600 } }) do
+                        screen(to[1], to[2])
+                        noPart(from[2] .. " to " .. to[2])
+                    end
+                    -- The reset gives the size of the beginning.
+                    local bar = ns.CastLayout.Layout("player")
+                    local height = bar.height
+                    bar.height = height + 5
+                    local f = open("castbars", "player")
+                    assert(#f.parts.Changed("player") == 1, "one change")
+                    V.Put(f.parts.Changed("player"))
+                    assert(bar.height == height, "back to the height it began with")
+                end)
+            end
+        end
+        -- A profile from before: the screen of today counts from now on.
+        screen(1920, 1080)
+        inBase("poster", function(name)
+            BorometerDB.profiles[name].base = nil
+            screen(3840, 1600)
+            W.Recognize()
+            assert(Cfg:Get("base").w == 3840 and Cfg:Get("base").h == 1600, "written once")
+            screen(1920, 1080)
+            W.Recognize()
+            assert(Cfg:Get("base").w == 3840, "and kept")
+        end)
+    end)
+    UIParent.GetWidth, UIParent.GetHeight = wide, high
+    if not ok then error(err, 0) end
+end)
+
 test("sidebar: a line sums up the pages of its family, a tab has its own number", function()
     keeping(function()
         open("ownframes", "player")
