@@ -2042,3 +2042,35 @@ Nichts davon im Spiel geprüft. Mit `/console scriptErrors 1`; jede Seite auch i
 6. **Abklingzeiten:** runde Symbole; die Zahl liegt mittig; die Anzahl und Anordnung im Spiel bestimmt Blizzard. **Swingtimer** (nur Forever): Breite und Höhe aus Blizzards Layout.
 7. **Weltkarte:** Eingänge aus Blizzards Dungeonführer tragen im Spiel Blizzards Symbol, im Bild BoroUIs Marke der bekannten Orte.
 8. **Blizzard-Einheitenfenster** (eigene Fenster aus): Platz von Porträt, Name, Stufe und Balken gegen Spieler, Ziel und Ziel des Ziels halten; das echte Fenster bleibt beim Öffnen der Seite unverändert und frei von „Aktion blockiert“.
+
+## Tooltip eines Gegenstands, Entwurf „Aufgeräumt“ (02.01.2027): belegt und im Spiel prüfen
+Quelle: `.refs/wow-ui-forever` (Version 1.60.1.71619). Nichts davon ist im Spiel geprüft.
+
+Belegt:
+- **Zeilentypen.** `TooltipInfoSharedDocumentation.lua`: `Enum.TooltipDataLineType` hat 52 Werte. Für Gegenstände gibt es `EquipSlot` (21), `ItemBinding` (20), `ItemLevel` (31), `SellPrice` (11), `UsageRequirement` (43), `ErrorLine` (41), `DisabledLine` (42), `FlavorText` (37), die `ItemSpellTrigger…`-Typen und `GemSocket`. **Keinen** Typ haben Schaden, Tempo, Schaden pro Sekunde, Haltbarkeit; diese Zeilen sind `None`. Die Dokumentation nennt nur die Namen, nicht, welche Zeile welchen Typ bekommt.
+- **Zeilen-Nach-Aufruf.** `TooltipDataHandler.lua`, `ProcessLineData`: nach `AddLineDataText` setzt Blizzard `lineData.lineIndex = self:NumLines()` und ruft `ProcessLinePostCalls(lineData.type, self, lineData)`. `TooltipDataProcessor.AddLinePostCall(lineType, func)` ist öffentlich; unsichere Aufrufer laufen über den Attribut-Rahmen mit `forceinsecure()`. Blizzard fügt im Nach-Aufruf selbst Zeilen an (`TooltipDataRules.SellPrice` → `GameTooltip_OnTooltipAddMoney`), die Indizes der folgenden Zeilen stimmen danach, weil `lineIndex` erst beim Anfügen gesetzt wird.
+- **Verkaufspreis.** `GameTooltip.lua`, `GameTooltip_OnTooltipAddMoney`: in diesem Client eine Textzeile (`SELL_PRICE: <Geldtext>` über `MoneyFormatterUtil.FormatMoney`), kein `MoneyFrame` mehr; bei Preisspannen drei Zeilen. Nicht in Vergleichs-Tooltips (`tooltip.isShopping`).
+- **Reihenfolge der Nach-Aufrufe.** `ProcessInsecureCalls`: erst die Liste für `AllTypes`, dann die für den Typ, je in der Reihenfolge der Anmeldung; danach `self:Show()`. Es gibt keinen Aufruf „nach allen Addons“.
+- **Neuaufbau.** `GameTooltip.lua`, `GameTooltip_OnUpdate`: alle `TOOLTIP_UPDATE_TIME` ruft Blizzard `owner:UpdateTooltip()`; der Tooltip eines Gegenstands in der Tasche wird also mehrmals je Sekunde geleert und neu gefüllt, mit allen Nach-Aufrufen.
+- **Leeren.** `GameTooltip.xml` und `SharedTooltipTemplates.xml`: `OnTooltipCleared` ruft `SharedTooltip_ClearInsertedFrames`; daran hängt BoroUIs Skin schon (Schrift einzelner Zeilen zurückgeben, Marken verbergen).
+- **Vergleich.** `TooltipComparisonManager.lua`: Der Vergleichs-Tooltip wird geleert, bekommt den Kopf und dann die Daten über `ProcessInfo` mit `append = true`; die Zeilen „Wenn du diesen Gegenstand ersetzt …“ hängt Blizzard danach direkt an. BoroUIs Zeilen unter der Art kommen dort also mit, eine ID-Zeile steht vor Blizzards Vergleichszeilen (wie bisher).
+- **Werte eines Gegenstands.** `ItemDocumentation.lua`: `C_Item.GetItemStats(itemLink)` gibt eine Tabelle (`LuaValueVariant`, `MayReturnNothing`), `C_Item.GetItemInfoInstant(itemInfo)` als sechsten Wert die `classID`. Beide `SecretArguments = AllowedWhenUntainted`: ein geheimer Link wird nie übergeben.
+
+Annahmen (nicht aus dem Quelltext zu belegen):
+- Der Schlüssel `ITEM_MOD_DAMAGE_PER_SECOND_SHORT` in der Tabelle von `GetItemStats` (aus Retail bekannt; die Dokumentation nennt keine Schlüssel). Fehlt er, fehlt nur BoroUIs DPS-Zeile.
+- Blizzard färbt die rechte Seite der Art-Zeile genau dann rot, wenn der Charakter die Waffen- oder Rüstungsart nicht benutzen kann. Darauf steht der Grund „… nicht erlernt“.
+- Zeilen wie „Benötigt Stufe 60“ tragen den Typ `UsageRequirement`. Tragen sie `None`, fehlt „Nicht anlegbar“ in diesem Fall (Blizzards rote Zeile bleibt).
+- Die meisten Addons melden ihre Nach-Aufrufe beim Laden oder beim Login an, also vor BoroUIs letztem Schritt (eine Sekunde nach dem Login).
+- Eine Zeile in 3 pt Schrift ist im Spiel nur wenige Pixel hoch, und `GameTooltip:Show()` misst Texte und Schriften, die ein Addon vorher an einer Zeile gesetzt hat.
+
+#### Offen / im Spiel prüfen
+Nach Risiko, das Gefährlichste zuerst. Mit `/console scriptErrors 1`; Punkt 1 auch mit `/console addonCombatRestrictionsForced 1` und im echten Kampf.
+1. **Taint und Fehler.** Gegenstände in Tasche, Charakterfenster, Händler, Beute, Chat-Link, Auktionshaus zeigen, auch im Kampf: kein Lua-Fehler, kein „Aktion blockiert“, Anlegen per Rechtsklick geht weiter. `/boro ids` nennt den letzten stillen Fehler.
+2. **Flackern.** Maus ruhig auf einem Gegenstand in der Tasche lassen (Blizzard baut fünfmal je Sekunde neu): Der Tooltip ändert seine Größe nicht, Überschrift, Fuß, rote Zeile und DPS stehen ruhig; Haarlinien und roter Streifen blinken nicht. Dasselbe mit einem Rezept und mit gedrücktem Umschalt (Vergleich).
+3. **Nicht anlegbar.** Eine Waffe, deren Art der Charakter nicht gelernt hat: rote Zeile mit Grund direkt unter der Art, roter Streifen dahinter. Eine Rüstung der falschen Art, ein Gegenstand über der eigenen Stufe, einer für eine andere Klasse, ein kaputter (Haltbarkeit 0): Was steht da? `/dump C_TooltipInfo.GetBagItem(0, 1)` zeigt Typ und Farben der Zeilen; damit die Annahmen oben prüfen.
+4. **DPS.** Waffe: Zahl groß in Gold, gleich Blizzards Wert in der Zeile darunter (auch bei skalierten Gegenständen). `/dump C_Item.GetItemStats(link)`: heißt der Schlüssel `ITEM_MOD_DAMAGE_PER_SECOND_SHORT`? Sieht die doppelte Angabe (groß von BoroUI, klein von Blizzard) gut aus, oder soll eine weg?
+5. **Andere Addons.** Mit den eigenen Addons: Stehen alle fremden Zeilen unter „Andere Addons“, ruhig gefärbt, Texte vollständig? Welche stehen unter dem Fuß (spät angemeldet) oder über der Überschrift? Ist die ruhige Farbe bei einzelnen Zeilen zu blass? Schalter aus: die alten Farben sind sofort wieder da.
+6. **Die wartende Zeile.** Gegenstand ohne fremde Zeilen und mit ID und Besitz aus: Wie hoch ist der leere Rest am Fuß (erwartet wenige Pixel)? Mit „BoroUI-Schrift“ aus: keine Überschrift, alles andere bleibt.
+7. **Vergleichs-Tooltips und angeklickte Links:** rote Zeile und DPS auch dort; die Höhe passt, Blizzards Vergleichszeilen stehen darunter.
+8. **Designs:** „Wie bisher“ mit und ohne Kopfzeile und „Plakat“: Überschrift und Fuß in Kapitälchen (Plakat), Linien innerhalb der Fläche, die große Zahl schneidet nichts ab. Einheiten-, Zauber- und Aura-Tooltips sehen aus wie vorher.
+9. **Seite Tooltips:** Das Bild zeigt die erfundene Waffe mit allen Teilen; die drei neuen Schalter wirken im Bild und am nächsten Tooltip, deutsch und englisch.

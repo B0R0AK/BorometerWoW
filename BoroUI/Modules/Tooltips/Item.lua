@@ -38,31 +38,25 @@ function TI.Counts(id)
     return bags, math.max(0, banked - bags), math.max(0, all - banked)
 end
 
-Tips.Handle("Item", function(tooltip, data)
-    if not Tips.On("itemCount") or not owner(tooltip) then return end
-    local bags, bank, warband = TI.Counts(data.id)
-    if not bags or bags + bank + warband <= 0 then return end
-    local value = tostring(bags)
+-- "12 (Bank 30)" for the item's foot (ItemFoot.lua); nil when the player owns none.
+function TI.Owned(id)
+    local bags, bank, warband = TI.Counts(id)
+    if not bags or bags + bank + warband <= 0 then return nil end
     if bank > 0 and warband > 0 then
-        value = ("%d (%s %d, %s %d)"):format(bags, L("Bank"), bank, L("Kriegsmeute"), warband)
+        return ("%d (%s %d, %s %d)"):format(bags, L("Bank"), bank, L("Kriegsmeute"), warband)
     elseif bank > 0 then
-        value = ("%d (%s %d)"):format(bags, L("Bank"), bank)
+        return ("%d (%s %d)"):format(bags, L("Bank"), bank)
     elseif warband > 0 then
-        value = ("%d (%s %d)"):format(bags, L("Kriegsmeute"), warband)
+        return ("%d (%s %d)"):format(bags, L("Kriegsmeute"), warband)
     end
-    Tips.Pair(tooltip, "Im Besitz", value)
-end)
+    return tostring(bags)
+end
 
 -- Kind, binding and item level in the quiet colour. The lines are found by Blizzard's line type,
 -- never by their text; Blizzard colours a line anew whenever it builds the tooltip.
 local QUIET = { "EquipSlot", "ItemBinding", "ItemLevel" }
 -- Blizzard writes in red what the character cannot use (a weapon kind not learned): that stays red.
-local function warns(color)
-    if not plain(color) or type(color) ~= "table" then return false end
-    local r, g, b = color.r, color.g, color.b
-    if not (plain(r) and plain(g) and plain(b)) or type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then return false end
-    return r > 0.9 and g < 0.3 and b < 0.3
-end
+local warns = ns.TipsItemHead.Red
 Tips.Handle("Item", function(tooltip, data)
     local types = Enum and Enum.TooltipDataLineType
     if not Tips.On("quietLines") or not types or not Tips.Usable(tooltip) or type(data.lines) ~= "table" then return end

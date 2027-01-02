@@ -29,6 +29,14 @@ local function addID(tooltip, id, kind)
     M.last = { kind = kind, id = id }
 end
 
+-- An item's ID is part of the item's foot line (Modules/Tooltips/ItemFoot.lua): "Item ID 766", or nil.
+function M.ItemText(data)
+    local id = data.id
+    if not (ns.Config.ready and cfg().tooltips) or not plain(id) or type(id) ~= "number" then return nil end
+    M.last = { kind = "Item", id = id }
+    return L(LABELS.Item) .. " " .. id
+end
+
 -- Aura buttons of Blizzard's aura containers. A secret name (in combat) shows nothing.
 local function unitOf(button)
     local ok, u = pcall(function()
@@ -165,7 +173,7 @@ function M.Install()
     if M.installed or not (P and P.AddTooltipPostCall and T) then return end
     M.installed = true
     for kind in pairs(LABELS) do
-        if T[kind] then
+        if T[kind] and kind ~= "Item" then
             P.AddTooltipPostCall(T[kind], function(tooltip, data) onData(tooltip, data, kind) end)
         end
     end

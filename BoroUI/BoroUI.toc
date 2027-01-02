@@ -249,7 +249,9 @@ Modules\Tooltips\UnitTarget.lua
 Modules\Tooltips\UnitGroup.lua
 Modules\Tooltips\Health.lua
 Modules\Tooltips\Foot.lua
+Modules\Tooltips\ItemHead.lua
 Modules\Tooltips\Item.lua
+Modules\Tooltips\ItemFoot.lua
 Modules\Tooltips\QuestItem.lua
 Modules\Tooltips\Aura.lua
 Modules\Npc\Npc.lua

@@ -122,6 +122,15 @@ local function items(s)
     info(s, "Passende Quest zeigen", "questItem", "Bei Questgegenständen zeigen, welche Quest sie braucht")
     s.note("„Benötigt für: Quest (3/8)“ oder „Keine aktive Quest braucht das“. Ein Hinweis aus dem Questlog, keine "
         .. "Garantie: Ein Gegenstand kann zu einer Quest gehören, die du noch nicht angenommen hast.")
+    info(s, "Nicht anlegbar zeigen", "cannotUse")
+    s.note("Eine rote Zeile unter der Art, wenn dein Charakter den Gegenstand nicht anlegen kann; mit Grund, wenn das Spiel "
+        .. "ihn nennt (eine Waffen- oder Rüstungsart, die er nicht erlernt hat).")
+    info(s, "Schaden pro Sekunde groß", "dpsLine")
+    s.note("Bei Waffen steht der Schaden pro Sekunde groß in Gold unter der Art. Blizzards eigene Zeilen bleiben darunter stehen.")
+    info(s, "Zeilen anderer Addons beruhigen", "quietOthers")
+    s.note("Was andere Addons an einen Gegenstand anfügen, steht unter der Überschrift „Andere Addons“ in einer ruhigen Farbe "
+        .. "statt bunt; Texte und Reihenfolge bleiben. Farben, die ein Addon in seinen Text schreibt, bleiben auch. ID und "
+        .. "„Im Besitz“ stehen als eine kleine Zeile ganz unten. Braucht BoroUIs Tooltip-Skin, die Überschrift auch „BoroUI-Schrift“.")
     s.more(true)
     info(s, "Nebenzeilen leiser", "quietLines", "Art, Bindung und Gegenstandsstufe leiser")
     s.note("„Neck“, „Soulbound“ und „Item Level“ stehen gedämpft, Werte und Effekte bleiben hell.")
