@@ -45,6 +45,7 @@ Modules\XPBar\Options.lua
 Modules\Minimap\TrayOptions.lua
 Modules\Minimap\Options.lua
 Modules\UnitFrames\Options.lua
+Modules\UnitFrames\Preview.lua
 Modules\Options\SettingsMotion.lua
 Modules\Options\Signs.lua
 Modules\Options\Settings.lua

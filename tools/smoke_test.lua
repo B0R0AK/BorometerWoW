@@ -38506,7 +38506,7 @@ end)
 
 test("a page's preview stands in the head and does not scroll", function()
     fresh(function()
-        for _, key in ipairs({ "ownframes", "look", "castbars", "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "micromenu", "xpbar", "chat", "questtracker", "cooldowns", "swing", "worldmap" }) do
+        for _, key in ipairs({ "ownframes", "look", "castbars", "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "micromenu", "xpbar", "chat", "questtracker", "cooldowns", "swing", "worldmap", "unitframes" }) do
             -- A window, a bar and "Alle Fenster" of the meter show their stage instead.
             local f = open(key, (key == "ownframes" or key == "castbars") and "general" or key == "meter" and "2" or nil)
             local at = f.head.preview
@@ -38532,6 +38532,7 @@ local PICTURES = {
     { "cooldowns", "cooldowns" },
     { "swing", "swing" },
     { "worldmap", "worldmap" },
+    { "unitframes", "unitframes" },
 }
 local function pictureAreas(f)
     if f == St.Page("meter") then return { f.areas[2], f.areas[3] } end  -- "Alle Fenster" has the stage
@@ -38589,7 +38590,7 @@ test("page previews: a click brings up a row that is hidden under 'Einfach' or '
         GameTooltip.SetText = function(_, text) lines = { text } end
         ns.Theme.TipLine = function(_, _, text) lines[#lines + 1] = text end
         local ok, err = pcall(function()
-            for _, key in ipairs({ "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "look", "micromenu", "xpbar", "chat", "questtracker", "cooldowns", "swing", "worldmap" }) do
+            for _, key in ipairs({ "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "look", "micromenu", "xpbar", "chat", "questtracker", "cooldowns", "swing", "worldmap", "unitframes" }) do
                 for _, view in ipairs({ "simple", "changed" }) do
                     local f = open(key)
                     if f.bench then f.SetArea(f.areas[2].key) end
@@ -38624,7 +38625,7 @@ end)
 
 test("page previews: every scene draws and stores nothing; it is kept per page for the session", function()
     fresh(function()
-        local SCENES = { ownframes = 5, castbars = 0, actionbars = 5, auras = 4, tooltips = 4, meter = 2, hud = 0, minimap = 0, micromenu = 0, xpbar = 2, chat = 3, questtracker = 0, cooldowns = 0, swing = 0, worldmap = 0 }
+        local SCENES = { ownframes = 5, castbars = 0, actionbars = 5, auras = 4, tooltips = 4, meter = 2, hud = 0, minimap = 0, micromenu = 0, xpbar = 2, chat = 3, questtracker = 0, cooldowns = 0, swing = 0, worldmap = 0, unitframes = 0 }
         local profile = BorometerDB.profiles[ns.Config:ProfileName()]
         for _, p in ipairs(PICTURES) do
             local f = open(p[1])
@@ -48372,6 +48373,50 @@ test("picture of the world map: each mark follows its switch, signs, size; the p
         { "spirit", "Auf der Karte", "Geistheiler zeigen" }, { "sign", "Auf der Karte", "Schilder der Nachbargebiete" },
         { "note", "Notizen und eigene Punkte", "Eigene Notizen zeigen" }, { "point", "Notizen und eigene Punkte", "Eigene Punkte zeigen" },
         { "coords", "Koordinaten und Wegpunkte", "Koordinaten zeigen" } })
+    wipe(o)
+    for k, x in pairs(keep) do o[k] = x end
+    draw()
+end)
+
+test("picture of Blizzard's unit frames: portrait, name, text, fonts, ring; the real frames are not touched", function()
+    local o = ns.Config:Get("unitframes")
+    local keep = ns.Copy(o)
+    o.style, o.text, o.textSize, o.nameSize, o.nameColor, o.npcColor = true, "percent", 10, 12.5, "text", "reaction"
+    for _, k in ipairs({ "classColor", "portrait", "name", "level", "text" }) do o.player[k], o.target[k] = true, true end
+    local bar = function(v, i) return v.frames[i].health:GetStatusBarTexture().vcolor[1] end
+    local v, draw = picture("unitframes", nil, {
+        { "unitframes", function(o) o.player.portrait = false end, function(v) return v.frames[1].portrait.alpha end, 0 },
+        { "unitframes", function(o) o.player.name = false end, function(v) return v.parts.name.shown end, false },
+        { "unitframes", function(o) o.target.level = false end, function(v) return v.frames[2].level.shown end, false },
+        { "unitframes", function(o) o.player.text = false end, function(v) return v.frames[1].texts.CENTER.shown end, false },
+        { "unitframes", function(o) o.text = "both" end, function(v) return v.frames[1].texts.LEFT.text end, "80%" },
+        { "unitframes", function(o) o.textSize = 15 end, function(v) return v.frames[1].texts.CENTER.font[2] end, 15 },
+        { "unitframes", function(o) o.nameSize = 16 end, function(v) return v.frames[1].name.font[2] end, 16 },
+        { "unitframes", function(o) o.npcColor = "accent" end, function(v) return bar(v, 2) end, ns.Theme.color.amber[1] },
+    }, { { "player", "Fenster" }, { "target", "Fenster" }, { "tot", "Fenster" },
+        { "look", "Balken und Rand", "Textur" }, { "npc", "Balken und Rand", "Gegner und NPCs" },
+        { "power", "Balken und Rand", "Kraft" }, { "name", "Texte", "Farbe der Namen" }, { "text", "Texte", "Lebenstext" } })
+    assert(bar(v, 2) == ns.Theme.color.neg[1], "the invented target is hostile")
+    local sample, colors = v.frames[1].sample, RAID_CLASS_COLORS
+    local class = sample.class
+    RAID_CLASS_COLORS, sample.class = { EVOKER = { r = 0.2, g = 0.58, b = 0.5 } }, "EVOKER"
+    draw()
+    assert(bar(v, 1) == 0.2, "the class colour")
+    o.player.classColor = false
+    draw()
+    assert(bar(v, 1) == ns.Theme.color.pos[1], "without it the reaction")
+    RAID_CLASS_COLORS, sample.class = colors, class
+    local ownOn, on = ns.UnitFrameOptions.OwnOn, ns.Config:IsModuleEnabled("UnitFrames")
+    ns.Config:SetModuleEnabled("UnitFrames", true)
+    ns.UnitFrameOptions.OwnOn = function() return true end
+    draw()
+    assert(v.stage.alpha == ns.HeadPreview.PALE, "BoroUI's own frames are on: pale")
+    ns.UnitFrameOptions.OwnOn = function() return false end
+    o.style = false
+    draw()
+    assert(v.stage.alpha == 1 and v.caption.text == ns.L("„BoroUI-Rahmen“ ist aus: Im Spiel steht Blizzards Rahmen um die Balken."), "says so")
+    ns.UnitFrameOptions.OwnOn = ownOn
+    ns.Config:SetModuleEnabled("UnitFrames", on)
     wipe(o)
     for k, x in pairs(keep) do o[k] = x end
     draw()

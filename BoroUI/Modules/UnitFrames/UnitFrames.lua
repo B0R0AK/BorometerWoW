@@ -100,7 +100,9 @@ local function classTable(class)
     return t or nil
 end
 
-local function classColor(unit)
+-- Frames of the picture on the settings page carry `sample` = { class, reaction } instead of a unit.
+local function classColor(unit, sample)
+    if sample then return sample.class and classTable(sample.class) end
     if unit ~= "player" then
         local isPlayer = UnitIsPlayer(unit)
         if ns.IsSecret(isPlayer) or not isPlayer then return nil end
@@ -111,8 +113,8 @@ local function classColor(unit)
 end
 
 -- Borometer frame without class colour: the reaction in the theme's quiet tones.
-local function reactionColor(unit)
-    local r = UnitReaction and UnitReaction(unit, "player")
+local function reactionColor(unit, sample)
+    local r = sample and sample.reaction or UnitReaction and UnitReaction(unit, "player")
     if r == nil or ns.IsSecret(r) then return nil end
     if r <= 3 then return C.neg elseif r == 4 then return C.amber end
     return C.pos
@@ -120,8 +122,9 @@ end
 
 -- Power colours: the common ones in the theme's quieter tones, the rest Blizzard's.
 local POWER = Theme.power
-local function powerColor(unit)
-    local _, token = UnitPowerType(unit)
+local function powerColor(unit, sample)
+    local _, token
+    if sample then token = "MANA" else _, token = UnitPowerType(unit) end
     if token == nil or ns.IsSecret(token) then return Theme.seriesRest end
     if POWER[token] and cfg().powerColor ~= "blizzard" then return POWER[token] end
     local t = powerCache[token]
@@ -146,8 +149,9 @@ end
 
 -- Colours one bar after Blizzard's own SetStatusBarColor (r, g, b are Blizzard's, may be nil).
 local gradLo, gradHi  -- reused colour objects for the gradient texture
-local function paint(key, which, r, g, b)
-    local p = parts(key)
+-- p: the parts of a frame of the picture on the settings page.
+local function paint(key, which, r, g, b, p)
+    p = p or parts(key)
     if not p then return end
     local bar = p[which]
     if not Skin.IsWidget(bar) then return end
@@ -158,16 +162,16 @@ local function paint(key, which, r, g, b)
     local c
     local o = cfg()
     if which == "health" then
-        c = o[key].classColor and classColor(p.unit)
+        c = o[key].classColor and classColor(p.unit, p.sample)
         if not c and style() then
             if grey then c = C.catNormal
             elseif o.npcColor == "accent" then c = C.amber
             elseif o.npcColor == "blizzard" then
                 if r ~= nil and not ns.IsSecret(r) then c = { r, g, b } else c = { 0, 0.8, 0.2 } end
-            else c = reactionColor(p.unit) end
+            else c = reactionColor(p.unit, p.sample) end
         end
     elseif style() then
-        c = grey and C.catNormal or powerColor(p.unit)
+        c = grey and C.catNormal or powerColor(p.unit, p.sample)
     end
     if c then
         tex:SetDesaturated(not style())
@@ -234,7 +238,8 @@ end
 
 -- Borometer frame: plate under name row and bars, level badge, ring around the portrait.
 local function decorate(key, p)
-    if decorated[key] then return decorated[key] end
+    local own = p.sample and p or key
+    if decorated[own] then return decorated[own] end
     local d = {}
     if Skin.IsWidget(p.main) and Skin.IsWidget(p.healthBox) then
         local bottom = Skin.IsWidget(p.mana) and p.mana or p.healthBox
@@ -264,7 +269,7 @@ local function decorate(key, p)
         ring:SetVertexColor(r[1], r[2], r[3], 1)
         d.ring = ring
     end
-    decorated[key] = d
+    decorated[own] = d
     return d
 end
 
@@ -272,11 +277,11 @@ local function alpha(region, shown)
     if Skin.IsWidget(region) then region:SetAlpha(shown and 1 or 0) end
 end
 
-local function applyFrame(key)
-    local p = parts(key)
+local function applyFrame(key, p)
+    p = p or parts(key)
     if not p then return end
     local o, on = cfg()[key], style()
-    hookBars(key, p)
+    if not p.sample then hookBars(key, p) end
     local d = decorate(key, p)
 
     alpha(p.art, not on)
@@ -309,7 +314,7 @@ local function applyFrame(key)
         if Skin.IsWidget(p.name) and type(p.name.SetFont) == "function" then
             local ink = C.text
             if all.nameColor == "accent" then ink = C.lite
-            elseif all.nameColor == "class" then ink = classColor(p.unit) or C.text end
+            elseif all.nameColor == "class" then ink = classColor(p.unit, p.sample) or C.text end
             Skin.Font(p.name, "labelBold", ink)
             p.name:SetFont(faceOf(all.nameFont, Theme.bodyBold), all.nameSize, Theme:Flags(""))
         end
@@ -333,9 +338,10 @@ local function applyFrame(key)
     end
     for _, which in ipairs({ "health", "mana" }) do
         if on then flatten(p[which]) end
-        paint(key, which)
+        paint(key, which, nil, nil, nil, p)
     end
 end
+M.Dress = applyFrame
 
 local function applyTextSetting()
     local mode = TEXT_CVAR[cfg().text]

@@ -124,7 +124,7 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 **Gut zu wissen:**
 - Im Kampf sind manche Werte „geheim“: Das Spiel zeigt sie an, BoroUI darf sie aber nicht lesen oder ausrechnen. Die Balken laufen trotzdem.
 - Manche Änderungen wirken erst nach dem Kampf.
-- Sind BoroUIs Fenster aus, stellst du Blizzards Fenster unter Einheitenfenster → Blizzard-Einheitenfenster (Blizzard unit frames) ein. Auch der Knopf „Blizzards Fenster einstellen“ führt dorthin.
+- Sind BoroUIs Fenster aus, stellst du Blizzards Fenster unter Einheitenfenster → Blizzard-Einheitenfenster (Blizzard unit frames) ein. Oben auf der Seite stehen Spieler, Ziel und Ziel des Ziels als Bild; ein Klick auf Fenster, Balken, Name oder Lebenstext führt zu den Einstellungen. Auch der Knopf „Blizzards Fenster einstellen“ führt dorthin.
 
 <sub>**Für Claude:** `BoroUI/Modules/OwnFrames/` (`OwnFrames.lua`, Zeichner `Styles.lua` = Rund, `Slant.lua` und `SlantNumber.lua` = Plakat, `FrameCopy.lua` = `OF.DESIGNS`), Combopunkte `ClassPower.lua`, Funke `PowerSpark.lua`, Seite `BoroUI_Options/Modules/Options/UnitPage.lua`, Bild und Karte `BoroUI_Options/Modules/OwnFrames/Designer*.lua` (`DesignerPage.lua` setzt sie in die Seite). Config `ownframes`: `comboAt`, `smoothFill`, `powerSpark`, `style` (`flat`, `portrait`, `round`, `poster`), `posterForm` (`blade` = Plakat 1, `number` = Plakat 2), `frames[...]`, `allScale`, `auraShape`. Blizzards Fenster: Modul `UnitFrames`, Config `unitframes`.</sub>
 
