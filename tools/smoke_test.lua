@@ -6116,10 +6116,7 @@ test("menu: /bm and the addon compartment open it; end caps fade", function()
 end)
 
 test("xpbar: text below the bar in the upper half of the screen, above it in the lower half", function()
-    local holder
-    for _, f in ipairs(S.frames) do
-        if f.kind == "Frame" and f.w == 520 and f.h == 16 then holder = f end
-    end
+    local holder = ns.XPBar.w.holder  -- not the one of the picture on the settings page
     local text = ns:GetModule("XPBar")._text
     ns.Config:Get("xpbar").textPos = "outside"
     ns.XPBar:Apply()
@@ -38509,7 +38506,7 @@ end)
 
 test("a page's preview stands in the head and does not scroll", function()
     fresh(function()
-        for _, key in ipairs({ "ownframes", "look", "castbars", "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "micromenu" }) do
+        for _, key in ipairs({ "ownframes", "look", "castbars", "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "micromenu", "xpbar" }) do
             -- A window, a bar and "Alle Fenster" of the meter show their stage instead.
             local f = open(key, (key == "ownframes" or key == "castbars") and "general" or key == "meter" and "2" or nil)
             local at = f.head.preview
@@ -38529,6 +38526,7 @@ local PICTURES = {
     { "castbars", "ownframes" }, { "actionbars", "actionbars" }, { "auras", "playerauras", "auralook", "dispellook" },
     { "hud", "infobar" }, { "tooltips", "tooltips", "tipinfo", "spellids" }, { "meter", "meter" }, { "minimap", "minimap" },
     { "micromenu", "micromenu", "holders", "hide" },
+    { "xpbar", "xpbar" },
 }
 local function pictureAreas(f)
     if f == St.Page("meter") then return { f.areas[2], f.areas[3] } end  -- "Alle Fenster" has the stage
@@ -38586,7 +38584,7 @@ test("page previews: a click brings up a row that is hidden under 'Einfach' or '
         GameTooltip.SetText = function(_, text) lines = { text } end
         ns.Theme.TipLine = function(_, _, text) lines[#lines + 1] = text end
         local ok, err = pcall(function()
-            for _, key in ipairs({ "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "look", "micromenu" }) do
+            for _, key in ipairs({ "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "look", "micromenu", "xpbar" }) do
                 for _, view in ipairs({ "simple", "changed" }) do
                     local f = open(key)
                     if f.bench then f.SetArea(f.areas[2].key) end
@@ -38621,7 +38619,7 @@ end)
 
 test("page previews: every scene draws and stores nothing; it is kept per page for the session", function()
     fresh(function()
-        local SCENES = { ownframes = 5, castbars = 0, actionbars = 5, auras = 4, tooltips = 4, meter = 2, hud = 0, minimap = 0, micromenu = 0 }
+        local SCENES = { ownframes = 5, castbars = 0, actionbars = 5, auras = 4, tooltips = 4, meter = 2, hud = 0, minimap = 0, micromenu = 0, xpbar = 2 }
         local profile = BorometerDB.profiles[ns.Config:ProfileName()]
         for _, p in ipairs(PICTURES) do
             local f = open(p[1])
@@ -48213,6 +48211,27 @@ test("picture of the micro menu: direction, style, own face, hidden bag bar; the
     ns.ModulesPage.SetFeature("MicroMenu", true)
     draw()
     assert(v.stage.alpha == 1, "on again")
+end)
+test("picture of the experience bar: size, line, rested, quests, second bar, text; the parts lead to their rows", function()
+    local o = ns.Config:Get("xpbar")
+    local keep = ns.Copy(o)
+    o.design, o.text, o.textPos, o.restedBar, o.questBar, o.questAll = "bar", "always", "inside", true, true, true
+    o.mode, o.secondBar, o.orientation, o.width, o.height = "xp", "none", "horizontal", 400, 16
+    local v, draw = picture("xpbar", nil, {
+        { "xpbar", function(o) o.width = 300 end, function(v) return v.stage.w end, 300 },
+        { "xpbar", function(o) o.restedBar = false end, function(v) return v.parts.rested.shown end, false },
+        { "xpbar", function(o) o.questBar = false end, function(v) return v.parts.quest.shown end, false },
+        { "xpbar", function(o) o.secondBar = "rep" end, function(v) return v.bar.second.shown end, true },
+        { "xpbar", function(o) o.design = "line" end, function(v) return v.bar.pct ~= nil and v.bar.pct.shown end, true },
+        { "xpbar", function(o) o.orientation = "vertical" end, function(v) return v.stage.h > 220 and v.stage.w < 200 end, true },
+        { "xpbar", function(o) o.text = "off" end, function(v) return v.parts.text.shown end, false },
+    }, { { "bar", "Größe und Platz" }, { "fill", "Aussehen", "Farbe" }, { "ground", "Aussehen", "Hintergrund und Rand" },
+        { "text", "Texte" }, { "quest", "Inhalt", "Quest-Erfahrung" }, { "rested", "Inhalt", "Erholte Erfahrung zeigen" },
+        { "second", "Inhalt", "Zweiter Balken" } })
+    assert(v.bar.holder ~= ns.XPBar.frame and v.bar.bar.value == 6240, "a bar of its own with invented values")
+    wipe(o)
+    for k, x in pairs(keep) do o[k] = x end
+    draw()
 end)
 end
 

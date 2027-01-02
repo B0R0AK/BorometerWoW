@@ -4584,3 +4584,6 @@ T["Eigenständig: im Bild steht die Leiste unter dem Fenster. Auf dem Bildschirm
 T["Charakterknopf"] = "Character button"
 T["BoroUIs eigenes Mikromenü ist aus. Der Schalter steht oben neben dem Titel."] = "BoroUI's own micro menu is off. The switch is at the top beside the title."
 T["Im Spiel erscheint das Menü erst, wenn die Maus darüber ist."] = "In the game the menu appears only while the pointer is over it."
+T["Eisenwacht"] = "Ironwatch"
+T["Erholte Erfahrung"] = "Rested experience"
+T["BoroUIs Erfahrungsbalken ist aus. Der Schalter steht oben neben dem Titel."] = "BoroUI's experience bar is off. The switch is at the top beside the title."

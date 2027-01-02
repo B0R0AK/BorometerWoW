@@ -333,6 +333,8 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 
 **Die wichtigsten Einstellungen:** Design Balken oder feine Linie; Breite, Höhe, senkrecht; was er zeigt und was auf Höchststufe; Text (immer, bei Maus darüber, aus) und wo er steht; erwartete Quest-Erfahrung; im Kampf ausblenden.
 
+**Das Bild:** Oben auf der Seite steht ein Beispielbalken mit erfundenen Zahlen. Füllung, Quest-Anteil, erholte Erfahrung, Hintergrund, Text und zweiter Balken lassen sich anklicken und führen zu ihren Einstellungen. Erscheint der Text erst bei Maus darüber, zeigt ihn der Knopf „Maus darüber“ über dem Bild.
+
 **Gut zu wissen:** Beim Zeigen nennt der Tooltip Erfahrung pro Stunde und Zeit bis zur nächsten Stufe. Rechtsklick auf den Balken setzt die Sitzung zurück.
 
 <sub>**Für Claude:** `BoroUI/Modules/XPBar/` (`Line.lua` = Linie), Seite `BoroUI_Options/Modules/XPBar/Options.lua`. Config `xpbar` (`design`, `width`, `height`, `lineHeight`, `text`, `textPos`).</sub>

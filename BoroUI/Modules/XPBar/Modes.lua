@@ -9,11 +9,28 @@ local C = Theme.color
 local W = M.w
 local NBSP = "\194\160"
 
-local function texts(title, centre, percent, all)
+local function texts(W, title, centre, percent, all)
     W.line:SetText(table.concat(all, "  ·  "))
     W.left:SetText(title)
     W.mid:SetText(centre)
     W.right:SetText(percent)
+end
+
+function M.ReputationTexts(W, name, standing, cur, max)
+    local o = M.cfg()
+    local fmt = M.Fmt()
+    local numbers = ("%s / %s"):format(fmt(cur), fmt(max))
+    local percent = ("%.1f" .. NBSP .. "%%"):format(cur / max * 100)
+    texts(W, name, o.show.numbers and ("%s  ·  %s"):format(standing, numbers) or standing,
+        o.show.percent and percent or "", { name, standing, numbers, percent })
+end
+function M.HonorTexts(W, level, cur, max)
+    local o = M.cfg()
+    local fmt = M.Fmt()
+    local title = L("Ehre, Stufe %d"):format(level)
+    local numbers = ("%s / %s"):format(fmt(cur), fmt(max))
+    local percent = ("%.1f" .. NBSP .. "%%"):format(cur / max * 100)
+    texts(W, title, o.show.numbers and numbers or "", o.show.percent and percent or "", { title, numbers, percent })
 end
 
 -- At max level: the watched reputation (Blizzard's reputation bar is hidden with its manager).
@@ -26,13 +43,7 @@ function M.ShowReputation()
     W.bar:SetValue(math.min(cur, max))
     M.Percent(cur, max)
     M.ClearExtras()
-    local o = M.cfg()
-    local fmt = M.Fmt()
-    local standing = _G["FACTION_STANDING_LABEL" .. tostring(reaction)] or ""
-    local numbers = ("%s / %s"):format(fmt(cur), fmt(max))
-    local percent = ("%.1f" .. NBSP .. "%%"):format(cur / max * 100)
-    texts(name, o.show.numbers and ("%s  ·  %s"):format(standing, numbers) or standing,
-        o.show.percent and percent or "", { name, standing, numbers, percent })
+    M.ReputationTexts(W, name, _G["FACTION_STANDING_LABEL" .. tostring(reaction)] or "", cur, max)
     return true
 end
 
@@ -47,12 +58,7 @@ function M.ShowHonor()
     W.bar:SetValue(math.min(cur, max))
     M.Percent(cur, max)
     M.ClearExtras()
-    local o = M.cfg()
-    local fmt = M.Fmt()
-    local title = L("Ehre, Stufe %d"):format(ns.XPData.Num(lvl) or 0)
-    local numbers = ("%s / %s"):format(fmt(cur), fmt(max))
-    local percent = ("%.1f" .. NBSP .. "%%"):format(cur / max * 100)
-    texts(title, o.show.numbers and numbers or "", o.show.percent and percent or "", { title, numbers, percent })
+    M.HonorTexts(W, ns.XPData.Num(lvl) or 0, cur, max)
     return true
 end
 
