@@ -68,6 +68,7 @@ Modules\Options\InfoBarPreview.lua
 Modules\Options\TooltipPreview.lua
 Modules\Options\MeterPreview.lua
 Modules\Options\MinimapPreview.lua
+Modules\Options\MicroPreview.lua
 Modules\Options\FieldTable.lua
 Modules\Options\RowTable.lua
 Modules\Options\GeneralPage.lua

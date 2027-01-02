@@ -345,6 +345,8 @@ Der Tooltip ist das Infokästchen, wenn du mit der Maus auf etwas zeigst.
 
 **Die wichtigsten Einstellungen:** Stil „Eine Leiste“, „Kacheln“ oder „Nur Symbole“; waagerecht oder senkrecht; Porträt am Charakterknopf; Blizzards Symbole statt BoroUIs Zeichen; erst bei Maus darüber; Taschenleiste ausblenden (Taschen öffnest du weiter mit B).
 
+**Das Bild:** Oben auf der Seite stehen Menü und Taschen in klein. Klick auf die Leiste, den Charakterknopf, die Zeichen oder die Taschen, und die Seite springt zu den passenden Einstellungen.
+
 **Gut zu wissen:** Ein Klick läuft immer durch Blizzards eigenen Knopf. Das ist nötig, damit das Spiel nichts blockiert.
 
 <sub>**Für Claude:** `BoroUI/Modules/MicroMenu/MicroMenu.lua`, `BoroUI/Skins/BagBar.lua`; Seite `MicroPage.lua`. Config `micromenu` (`style` = `bar`/`buttons`/`icons`, `orient`, `portrait`, `blizzard`, `fade`), `hide.bagBar`.</sub>

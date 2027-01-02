@@ -4581,3 +4581,6 @@ T["Geändert. Ein Klick stellt die Vorgabe wieder her."] = "Changed. A click res
 T["hinzugefügt"] = "added"
 T["%s (Aufschlüsselung)"] = "%s (breakdown)"
 T["Eigenständig: im Bild steht die Leiste unter dem Fenster. Auf dem Bildschirm steht sie frei und wird im Bearbeitungsmodus an ihren Platz gezogen."] = "Standalone: the picture shows the bar under the frame. On the screen it stands free and is dragged into place in the edit mode."
+T["Charakterknopf"] = "Character button"
+T["BoroUIs eigenes Mikromenü ist aus. Der Schalter steht oben neben dem Titel."] = "BoroUI's own micro menu is off. The switch is at the top beside the title."
+T["Im Spiel erscheint das Menü erst, wenn die Maus darüber ist."] = "In the game the menu appears only while the pointer is over it."

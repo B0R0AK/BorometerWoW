@@ -38509,7 +38509,7 @@ end)
 
 test("a page's preview stands in the head and does not scroll", function()
     fresh(function()
-        for _, key in ipairs({ "ownframes", "look", "castbars", "actionbars", "auras", "hud", "tooltips", "meter", "minimap" }) do
+        for _, key in ipairs({ "ownframes", "look", "castbars", "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "micromenu" }) do
             -- A window, a bar and "Alle Fenster" of the meter show their stage instead.
             local f = open(key, (key == "ownframes" or key == "castbars") and "general" or key == "meter" and "2" or nil)
             local at = f.head.preview
@@ -38528,6 +38528,7 @@ local PICTURES = {
     { "ownframes", "ownframes" },  -- only under "Für alle": a window or a bar shows its stage
     { "castbars", "ownframes" }, { "actionbars", "actionbars" }, { "auras", "playerauras", "auralook", "dispellook" },
     { "hud", "infobar" }, { "tooltips", "tooltips", "tipinfo", "spellids" }, { "meter", "meter" }, { "minimap", "minimap" },
+    { "micromenu", "micromenu", "holders", "hide" },
 }
 local function pictureAreas(f)
     if f == St.Page("meter") then return { f.areas[2], f.areas[3] } end  -- "Alle Fenster" has the stage
@@ -38585,7 +38586,7 @@ test("page previews: a click brings up a row that is hidden under 'Einfach' or '
         GameTooltip.SetText = function(_, text) lines = { text } end
         ns.Theme.TipLine = function(_, _, text) lines[#lines + 1] = text end
         local ok, err = pcall(function()
-            for _, key in ipairs({ "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "look" }) do
+            for _, key in ipairs({ "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "look", "micromenu" }) do
                 for _, view in ipairs({ "simple", "changed" }) do
                     local f = open(key)
                     if f.bench then f.SetArea(f.areas[2].key) end
@@ -38620,7 +38621,7 @@ end)
 
 test("page previews: every scene draws and stores nothing; it is kept per page for the session", function()
     fresh(function()
-        local SCENES = { ownframes = 5, castbars = 0, actionbars = 5, auras = 4, tooltips = 4, meter = 2, hud = 0, minimap = 0 }
+        local SCENES = { ownframes = 5, castbars = 0, actionbars = 5, auras = 4, tooltips = 4, meter = 2, hud = 0, minimap = 0, micromenu = 0 }
         local profile = BorometerDB.profiles[ns.Config:ProfileName()]
         for _, p in ipairs(PICTURES) do
             local f = open(p[1])
@@ -48142,5 +48143,77 @@ test("arrow keys: a frame built in combat does not listen until the fight is ove
     S.fire("PLAYER_REGEN_ENABLED")
     assert(calls[1] == "pass" and calls[2] == "keys", "afterwards: first pass keys on, then listen")
 end)
+
+-- Pictures of further settings pages (02.01.2027): one test each. Every picture stands in the head, follows its
+-- settings, and a click on a part leads to its row.
+do
+-- A fight report that an earlier test left waiting: nothing to read.
+if not C_DamageMeter then
+    C_DamageMeter = { IsDamageMeterAvailable = function() return false end }
+    S.runTimers()
+    C_DamageMeter = nil
+end
+local St = ns.Settings
+-- cases: { config section, set(o), look(v), what look shows then }
+-- parts: { part, "Abschnitt", "Zeile" or nil }
+local function picture(key, area, cases, parts)
+    local all = ns.SettingsWindow.All()
+    ns.SettingsWindow.SetAll(false)
+    St:Open(key, area)
+    local f = St.Page(key)
+    local v = f.head.preview
+    local function draw()
+        local errors = #ns.Debug.errors
+        f:Refresh()
+        S.runTimers()
+        local e = ns.Debug.errors[#ns.Debug.errors]
+        assert(#ns.Debug.errors == errors, key .. ": " .. tostring(e and e.text or e))
+    end
+    draw()
+    assert(v.shown and v.parent == f.head, key .. ": in the head")
+    for i, c in ipairs(cases) do
+        local o = ns.Config:Get(c[1])
+        local keep, before = ns.Copy(o), c[3](v)
+        c[2](o)
+        draw()
+        local now = c[3](v)
+        wipe(o)
+        for k, x in pairs(keep) do o[k] = x end
+        draw()
+        assert(now == c[4] and before ~= now, ("%s, case %d: %s, before %s"):format(key, i, tostring(now), tostring(before)))
+        assert(c[3](v) == before, key .. ": back, case " .. i)
+    end
+    for _, p in ipairs(parts) do
+        local b = assert(v.parts[p[1]], key .. ": no part " .. p[1])
+        b.scripts.OnClick(b)
+        assert(f.here.key == p[2], ("%s: %s leads to %s"):format(key, p[1], f.here.key))
+        local found = p[3] == nil
+        for _, c in ipairs(f.cells) do
+            if c.sec == f.here and c.shown and c.name == ns.L(p[3] or "") and b.link.rows[c.name] then found = true end
+        end
+        assert(found, key .. ": " .. p[1] .. " brings up " .. tostring(p[3]))
+    end
+    ns.SettingsWindow.SetAll(all)
+    return v, draw, f
+end
+
+test("picture of the micro menu: direction, style, own face, hidden bag bar; the parts lead to their rows", function()
+    local v, draw = picture("micromenu", nil, {
+        { "micromenu", function(o) o.orient = "vertical" end, function(v) return v.menu.h > v.menu.w end, true },
+        { "micromenu", function(o) o.style = "icons" end, function(v) return v.strip.fill.shown end, false },
+        { "micromenu", function(o) o.portrait = not o.portrait end, function(v) return v.buttons[1].face.shown end,
+            not ns.Config:Get("micromenu").portrait },
+        { "hide", function(o) o.bagBar = true end, function(v) return v.bags.alpha end, ns.HeadPreview.PALE },
+    }, { { "menu", "Größe und Platz" }, { "portrait", "Aussehen", "Porträt am Charakterknopf" },
+        { "look", "Aussehen", "Stil" }, { "bags", "Taschenleiste" } })
+    assert(tostring(v.buttons[1].face.texture):find("Dwarf"), "an invented face")
+    ns.ModulesPage.SetFeature("MicroMenu", false)
+    draw()
+    assert(v.stage.alpha == ns.HeadPreview.PALE and v.caption.text == ns.L("BoroUIs eigenes Mikromenü ist aus. Der Schalter steht oben neben dem Titel."), "off: pale, with a sentence")
+    ns.ModulesPage.SetFeature("MicroMenu", true)
+    draw()
+    assert(v.stage.alpha == 1, "on again")
+end)
+end
 
 print(("OK %d tests"):format(passed))
