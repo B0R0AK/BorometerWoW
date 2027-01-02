@@ -4,7 +4,7 @@ local L = ns.L
 -- Which values the parts of a unit frame have (Options/PartValues.lua). They are stored in
 -- frames[<frame>].elements[<part>]; a part without an entry stands as in the design. The default of a value
 -- is the one at the start (V.InStart), which "Element zurücksetzen" leaves behind too. A part the player
--- added is one value: "Zeigen".
+-- added is one value: "Zeigen". Its fields have marks of their own against what it got when it was added.
 local OF, V = ns.OwnFramesModule, ns.PartValues
 local D, Theme = OF.Designer, ns.Theme
 local px = Theme.Px
@@ -34,26 +34,56 @@ function ns.PartLists.Unit(area)
         return o.elements[part]
     end
     local function redraw() OF:ApplyChanged() end
-    -- o: label, get(e), set(e, v, start): e is the entry of the part, start the one it had at the start.
+    -- Parts that are not on every frame, and whether the player added this one.
+    local function optional(el) return (el.slot or el.bar or el.aura) and not el.private end
+    local function byPlayer(el) return optional(el) and not startEntry(el.key) end
+    -- What a part began with.
+    local function origin(el)
+        local was, e = startEntry(el.key), entry(el.key)
+        if was or not optional(el) then return was or {} end
+        if e and e.start then return e.start end
+        -- Added before `start` was kept: what it would get now.
+        local g = OF.Geometry(key())
+        was = { show = true }
+        if el.slot then
+            was.content, was.size = "hp_value", 11
+            was.x, was.y = OF.TextDefault(el.slot, g.w, g.h, key())
+        elseif el.bar then
+            was.x, was.y, was.w, was.h = OF.BarDefault(el.key, g.w, g.h)
+        end
+        return was
+    end
+    local function current(el) return entry(el.key) or optional(el) and origin(el) or {} end
+    -- fn(e) writes into the entry. One that the base profile brought and is gone comes back first; a part that
+    -- was never added stays away.
+    local function write(el, fn)
+        if not entry(el.key) and optional(el) then
+            if byPlayer(el) then return end
+            make(el.key)
+            frame().elements[el.key] = ns.Copy(origin(el))
+        end
+        fn(make(el.key))
+    end
+    -- o: label, get(e), set(e, v, was): e is the entry of the part, was the one it began with.
     local function add(el, o)
         out[#out + 1] = V.Cell({ part = el.key, title = el.label, label = o.label, at = o.at, fmt = o.fmt, choices = o.choices,
-            text = o.text, redraw = redraw, get = function() return o.get(entry(el.key) or {}) end,
-            set = function(v) o.set(make(el.key), v, startEntry(el.key) or {}) end,
-            fresh = function() return o.get(startEntry(el.key) or {}) end })
+            text = o.text, redraw = redraw, quiet = function() return byPlayer(el) end,
+            get = function() return o.get(current(el)) end, fresh = function() return o.get(origin(el)) end,
+            set = function(v) write(el, function(e) o.set(e, v, origin(el)) end) end })
     end
-    -- Puts back fields that are one value.
+    -- Puts back fields of the entry that are one value.
     local function fields(...)
         local names = { ... }
-        return function(e, _, was) for _, k in ipairs(names) do e[k] = was[k] end end
+        return function(e, _, was) for _, k in ipairs(names) do e[k] = ns.Copy(was[k]) end end
     end
     local function color(el)
         add(el, { label = "Farbe", get = function(e) return e.color and { e.color, e.color == "custom" and e.rgb or "" } or false end,
-            set = function(e, _, was) e.color, e.rgb = was.color, ns.Copy(was.rgb) end })
+            set = fields("color", "rgb") })
     end
-    -- A value of the entry; nothing stored means std, and std is stored as nothing.
+    -- A value of the entry; nothing stored means std.
     local function field(el, label, name, std, more)
         local o = { label = label, get = function(e) if e[name] == nil then return std end return e[name] end,
-            set = function(e, v) if v == std then v = nil end e[name] = v end }
+            set = fields(name) }
         for k, v in pairs(more or {}) do o[k] = v end
         add(el, o)
     end
@@ -61,11 +91,51 @@ function ns.PartLists.Unit(area)
     -- A part that is not there until the player adds it, or that the base profile brings.
     local function added(el)
         out[#out + 1] = V.Cell({ part = el.key, title = el.label, label = "Zeigen", redraw = redraw,
-            text = function(on) return L(on and "hinzugefügt" or "Aus") end, get = function() return entry(el.key) ~= nil end,
-            set = function()
-                make(el.key)
-                frame().elements[el.key] = ns.Copy(startEntry(el.key))
-            end, fresh = function() return startEntry(el.key) ~= nil end })
+            text = function(on) return L(not on and "Aus" or byPlayer(el) and "hinzugefügt" or "An") end,
+            get = function()
+                local e = entry(el.key)
+                return e ~= nil and (byPlayer(el) or e.show ~= false)
+            end, fresh = function()
+                local was = startEntry(el.key)
+                return was ~= nil and was.show ~= false
+            end, set = function(v)
+                if byPlayer(el) then
+                    if entry(el.key) then frame().elements[el.key] = nil end
+                else
+                    write(el, function(e) e.show = v end)
+                end
+            end })
+    end
+    local function ownPlace(el)
+        add(el, { label = "Platz", get = function(e)
+            if not e.x then e = origin(el) end
+            return { e.x or 0, e.y or 0 }
+        end, set = fields("x", "y") })
+    end
+    local function free(el)
+        added(el)
+        field(el, "Inhalt", "content", "hp_value", { choices = OF.TEXT_CONTENTS })
+        field(el, "Größe", "size", 11, { fmt = pt })
+        ownPlace(el)
+        field(el, "Schriftart", "font", "all", { choices = function() return ns.Look:TextFontChoices(true) end })
+        field(el, "Kontur", "outline", "all", { choices = function() return ns.Look:OutlineChoices(true) end })
+        color(el)
+        layer(el)
+    end
+    local function bar(el)
+        added(el)
+        field(el, "Breite", "w", nil, { fmt = px })
+        field(el, "Höhe", "h", nil, { fmt = px })
+        ownPlace(el)
+        if el.key == "power2" then field(el, "Art", "ptype", "mana", { choices = OF.POWER2_TYPES }) end
+        if not OF.BUFFBARS[el.key] then return end
+        field(el, "Buff", "spell", false, { set = fields("spell", "spells", "spellsOf") })  -- spells: its ranks, found by a scan
+        for _, f in ipairs({ { "Nur meiner", "mine" }, { "Symbol", "icon" }, { "Name", "name" }, { "Restzeit", "time" } }) do
+            field(el, f[1], f[2], true)
+        end
+        field(el, "Art", "kind", "buff", { choices = OF.BUFFBAR_KINDS })
+        color(el)
+        field(el, "Dauer bis", "maxDur", 0, { fmt = function(v) return v <= 0 and L("Aus") or ("%d\194\160s"):format(v) end })
     end
 
     local function text(el)
@@ -128,23 +198,12 @@ function ns.PartLists.Unit(area)
     local function aura(el)
         local part, private = el.key, el.private
         local has = private or OF.AuraHasDefault(key(), part)
-        if not has then return added(el) end
-        local function std() return startEntry(part) or {} end
+        if not has then added(el) end
         local function value(e, name) return OF.AuraValue(e, part, name) end
-        local function one(label, read, write, more)
-            local o = { part = part, title = el.label, label = label, redraw = redraw,
-                get = function() return read(entry(part) or std()) end, fresh = function() return read(std()) end,
-                -- A block that is gone comes back with its defaults.
-                set = function(v)
-                    local e = entry(part)
-                    if not e then
-                        e = make(part)
-                        for k, d in pairs(std()) do e[k] = ns.Copy(d) end
-                    end
-                    write(e, v)
-                end }
+        local function one(label, read, put, more)
+            local o = { label = label, get = read, set = put }
             for k, v in pairs(more or {}) do o[k] = v end
-            out[#out + 1] = V.Cell(o)
+            add(el, o)
             return out[#out]
         end
         local function plain(label, name, usual, more)
@@ -158,7 +217,7 @@ function ns.PartLists.Unit(area)
             out[#out + 1] = V.Cell({ part = part, title = el.label, label = "Zeigen", redraw = redraw,
                 get = function() return OF.PrivateShown(key(), frame()) and true or false end,
                 fresh = function() return OF.PrivateShown(key(), start()) and true or false end, set = function(v) make(part).show = v end })
-        else
+        elseif has then
             local function shown(e) return e ~= nil and e.show ~= false end
             local cell = one("Zeigen", shown, function(e, v) e.show = v end)
             cell.src.get, cell.fresh = function() return shown(entry(part)) end, function() return shown(startEntry(part)) end
@@ -176,8 +235,13 @@ function ns.PartLists.Unit(area)
         if private then
             return place(el, function(w, h) return OF.AuraDefault(part, w, h) end)
         end
-        one("Platz", function(e) return e.x and { e.x, e.y or 0 } or { e.side or "free" } end, function(e, v)
-            if type(v[1]) == "number" then e.x, e.y, e.side = v[1], v[2], nil else e.x, e.y, e.side = nil, nil, v[1] ~= "free" and v[1] or nil end
+        one("Platz", function(e)
+            if e.x or e.side then return e.x and { e.x, e.y or 0 } or { e.side } end
+            local g = OF.Geometry(key())
+            local x, y = OF.AuraDefault(part, g.w, g.h)
+            return { x, y }
+        end, function(e, v)
+            if type(v[1]) == "number" then e.x, e.y, e.side = v[1], v[2], nil else e.x, e.y, e.side = nil, nil, v[1] end
         end)
         one("Richtung", function(e) return (e.grow or "right") .. (e.growY == "up" and "_up" or "") end, function(e, v)
             e.grow, e.growY = (v:gsub("_up$", "")), v:find("_up$") and "up" or nil
@@ -196,6 +260,7 @@ function ns.PartLists.Unit(area)
         plain("Stapelzahl zeigen", "count", true)
         plain("Abklingwischer zeigen", "swipe", true)
         plain("Tooltip auch im Kampf", "tipCombat", true)
+        if part == "buffs" and area == "player" then plain("Rechtsklick entfernt den Buff", "cancel", false) end
         plain("Maus", "mouse", "full", { choices = OF.AURA_MOUSE })
     end
 
@@ -203,22 +268,23 @@ function ns.PartLists.Unit(area)
         if SHOW_FIELD[el.key] then text(el)
         elseif el.icon then sign(el)
         elseif el.aura then aura(el)
-        else added(el) end
+        elseif el.slot then free(el)
+        else bar(el) end
     end
 
     -- The power bar: its height belongs to the frame. The target's target has none.
     if area ~= "tot" then
-        local bar = { key = "powerbar", label = "Kraftbalken" }
-        out[#out + 1] = V.Cell({ part = bar.key, title = bar.label, label = "Höhe", at = { "Zeigen" }, fmt = orPx("Aus"), redraw = redraw,
+        local power = { key = "powerbar", label = "Kraftbalken" }
+        out[#out + 1] = V.Cell({ part = power.key, title = power.label, label = "Höhe", at = { "Zeigen" }, fmt = orPx("Aus"), redraw = redraw,
             get = function() return frame().power end, fresh = function() return start().power end, set = function(v)
                 frame().power = v
-                if entry(bar.key) then entry(bar.key).keep = nil end
+                if entry(power.key) then entry(power.key).keep = nil end
             end })
-        color(bar)
-        field(bar, "Textur", "texture", "health", { choices = function() return ns.Look:BarChoices() end })
-        field(bar, "Breite", "width", 100, { fmt = percent })
-        field(bar, "Platz", "align", "LEFT", { choices = { { "LEFT", "Links" }, { "CENTER", "Mitte" }, { "RIGHT", "Rechts" } } })
-        field(bar, "Abstand", "gap", 1, { fmt = px })
+        color(power)
+        field(power, "Textur", "texture", "health", { choices = function() return ns.Look:BarChoices() end })
+        field(power, "Breite", "width", 100, { fmt = percent })
+        field(power, "Platz", "align", "LEFT", { choices = { { "LEFT", "Links" }, { "CENTER", "Mitte" }, { "RIGHT", "Rechts" } } })
+        field(power, "Abstand", "gap", 1, { fmt = px })
     end
     return out
 end

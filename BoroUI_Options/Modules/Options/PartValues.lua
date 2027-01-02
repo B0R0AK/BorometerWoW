@@ -43,13 +43,14 @@ end
 function V.Start(section) return startNow()[section] end
 
 -- One value. o: { part, title (the part's name), label (as on the card), get, set, fresh() -> the default,
--- redraw, and as needed: fmt, choices, text(v) (the value in words), at (more labels that get the mark), view }.
+-- redraw, and as needed: fmt, choices, text(v) (the value in words), at (more labels that get the mark), view,
+-- quiet() -> true: the value has its mark but is not counted (a field of a part that counts as added).
 function V.Cell(o)
     local marks = { [L(o.label)] = true }
     for _, text in ipairs(o.at or {}) do marks[L(text)] = true end
     return { part = o.part, view = o.view, field = L(o.label), name = L(o.title) .. ": " .. L(o.label), marks = marks,
         control = { box = true, fmt = o.fmt, choices = o.choices }, text = o.text, defaults = {},
-        src = { get = o.get, set = o.set }, fresh = o.fresh, redraw = o.redraw }
+        src = { get = o.get, set = o.set }, fresh = o.fresh, redraw = o.redraw, quiet = o.quiet }
 end
 
 -- A value kept under `key` in a table. now(), base(): the table in use and the one of a new profile.
@@ -149,11 +150,12 @@ function V.Attach(s, f, build, only)
         built[key] = built[key] or build(area)
         return built[key]
     end
-    -- part, view: only those of one card.
-    function f.parts.Changed(area, part, view)
+    -- part, view: only those of one card. all: also the quiet ones.
+    function f.parts.Changed(area, part, view, all)
         local out = {}
         for _, cell in ipairs(f.parts.All(area)) do
-            if (part == nil or cell.part == part and cell.view == view) and Row.IsChanged(cell) then out[#out + 1] = cell end
+            if (part == nil or cell.part == part and cell.view == view) and (all or not (cell.quiet and cell.quiet()))
+                and Row.IsChanged(cell) then out[#out + 1] = cell end
         end
         return out
     end
@@ -166,7 +168,7 @@ end
 
 -- Marks the changed fields of a card. flow: its fields, posBar: X and Y under the picture (DesignKit.lua).
 function V.Mark(f, flow, part, view, posBar)
-    local cells = part and f.parts.Changed(f.area, part, view) or {}
+    local cells = part and f.parts.Changed(f.area, part, view, true) or {}
     local function reset(button, cell)
         button.undoLabel = cell.name
         putBack(button, f, { cell })

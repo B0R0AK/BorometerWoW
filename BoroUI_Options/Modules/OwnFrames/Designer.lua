@@ -665,12 +665,14 @@ local function build(host, body)
         local e = picked and entry(picked)
         return (e and e.kind) or "buff"
     end, barSet("kind"), redraw)
+    kindChoice.undoName = L("Art")
     flow.Row(36, { kindChoice })
     local colorChoice = UI.Choice(inspector, OF.BUFFBAR_COLORS or {}, function()
         local e = picked and entry(picked)
         return (e and e.color) or "frost"
     end, barSet("color"), redraw)
     colorChoice:FitTo(INNER)
+    colorChoice.undoName = L("Farbe")
     flow.Row(36, { colorChoice })
     local swatch = UI.ColorSwatch(inspector, function()
         local e = picked and entry(picked)
@@ -1145,17 +1147,21 @@ D.SHOW_FIELD = SHOW_FIELD
 function D.SetShown(key, on)
     local el = BY_KEY[key]
     -- An aura block that is gone comes back with its defaults.
+    -- start: what an added part got. Its fields are compared with that (UnitPartLists.lua).
+    local new = (el.slot or el.bar or el.aura) and not el.private and not entry(key)
     local e = AURA[key] and key ~= "private" and on and OF.AuraEntry(current, key, true) or entry(key, true)
     e.show = on
     if SHOW_FIELD[key] then settings()[SHOW_FIELD[key]] = on end
-    if not (on and (el.slot or el.bar)) then return end
     -- A free text and a bar need a place and a size to show.
-    if not e.x then e.x, e.y = placeOf(key) end
-    if el.slot then
-        e.content, e.size = e.content or "hp_value", e.size or sizeOf(key)
-    else
-        e.w, e.h = barSize(key)
+    if on and (el.slot or el.bar) then
+        if not e.x then e.x, e.y = placeOf(key) end
+        if el.slot then
+            e.content, e.size = e.content or "hp_value", e.size or sizeOf(key)
+        else
+            e.w, e.h = barSize(key)
+        end
     end
+    if on and new then e.start = copy(e) end
 end
 
 function D.IsBaseText(key) return SHOW_FIELD[key] ~= nil end
@@ -1166,7 +1172,10 @@ function D.Add(key)
         D.SetShown(key, true)
         local e = entry(key)
         -- Default auras come back on their side.
-        if not e.x and not (AURA[key] and key ~= "private" and OF.AuraHasDefault(current, key)) then e.x, e.y = placeOf(key) end
+        if not e.x and not (AURA[key] and key ~= "private" and OF.AuraHasDefault(current, key)) then
+            e.x, e.y = placeOf(key)
+            if e.start then e.start.x, e.start.y = e.x, e.y end
+        end
         apply()
     end)
     pick(key)

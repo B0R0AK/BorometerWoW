@@ -40563,6 +40563,85 @@ test("parts: a cast bar with its own look counts the same before and after it wa
     end)
 end)
 
+test("parts: an added part counts once; each of its fields has a mark and goes back to what it got", function()
+    local OF = ns.OwnFramesModule
+    local D = OF.Designer
+    local AURA = { ["Größe"] = { size = 31 }, ["Je Reihe"] = { perRow = 3, max = 3 }, ["Platz"] = { x = 7, y = 9 }, ["Richtung"] = { grow = "left" },
+        ["Abstand"] = { spacing = 5 }, ["Filter"] = { filter = "dispellable" }, ["Restzeit"] = { time = true } }
+    local TEXT = { ["Inhalt"] = { content = "name" }, ["Größe"] = { size = 20 }, ["Platz"] = { x = 3, y = 4 }, ["Schriftart"] = { font = "display" },
+        ["Kontur"] = { outline = "none" }, ["Farbe"] = { color = "class" }, ["Ebene"] = { layer = OF.Layers.MAX } }
+    local BUFF = { ["Breite"] = { w = 44 }, ["Höhe"] = { h = 9 }, ["Platz"] = { x = 3, y = 4 }, ["Buff"] = { spell = 774 }, ["Nur meiner"] = { mine = false },
+        ["Symbol"] = { icon = false }, ["Name"] = { name = false }, ["Restzeit"] = { time = false }, ["Art"] = { kind = "debuff" },
+        ["Farbe"] = { color = "jade" }, ["Dauer bis"] = { maxDur = 30 } }
+    keeping(function()
+        for _, case in ipairs({
+            { "player", "text1", TEXT }, { "target", "text3", TEXT }, { "player", "buffbar2", BUFF },
+            { "player", "power2", { ["Breite"] = { w = 44 }, ["Höhe"] = { h = 9 }, ["Art"] = { ptype = "class" } } },
+            { "player", "altpower", { ["Breite"] = { w = 44 }, ["Höhe"] = { h = 9 }, ["Platz"] = { x = 3, y = 4 } } },
+            { "target", "debuffs", AURA }, { "player", "buffs", { ["Größe"] = { size = 31 }, ["Bis"] = { maxDur = 60 } } },
+            { "player", "buffs", { ["Rechtsklick entfernt den Buff"] = { cancel = true }, ["Stapelzahl zeigen"] = { count = false },
+                ["Maus"] = { mouse = "tip" } }, true },
+        }) do
+            local area, key, fields, more = unpack(case)
+            afresh("ownframes")
+            local f = open("ownframes", area)
+            D.Add(key)
+            if more then
+                D.Auras.open = true
+                D.Auras.Sync()
+            end
+            f.Refresh()
+            S.runTimers()
+            local e = OF.FrameConfig(area).elements[key]
+            local function marks()
+                local list, out = {}, {}
+                for flow in pairs(f.parts.flows) do for _, m in ipairs(flow.marks) do list[#list + 1] = m end end
+                list[#list + 1] = D._posBar and D._posBar.mark
+                for _, m in ipairs(list) do if m.shown then out[m.cell.field] = m end end
+                return out
+            end
+            local function changed() return f.parts.Changed(area, key, nil, true) end
+            local what = area .. " " .. key .. ": "
+            assert(#f.parts.Changed(area) == 1 and #changed() == 1, what .. "added, nothing else: " .. #changed())
+            -- A larger frame does not move the part's beginning.
+            OF.FrameConfig(area).width = OF.FrameConfig(area).width + 40
+            assert(#changed() == 1, what .. "the frame's size changes nothing")
+            for field, values in pairs(fields) do
+                local was = ns.Copy(e)
+                for k, v in pairs(values) do e[k] = v end
+                f.Refresh()
+                D.redraw()
+                S.runTimers()
+                local all = changed()
+                assert(#f.parts.Changed(area) == 1 and #all == 2, what .. field .. ": one mark more, still one value: " .. #all)
+                local cell = find(f, key, field)
+                assert(Row.IsChanged(cell) and Row.ValueText(cell) ~= "", what .. field .. ": changed")
+                local m = marks()[L(field)]
+                assert(m or field == "Platz", what .. field .. ": its mark")
+                S.clock = S.clock + 5
+                if m then m.scripts.OnClick(m) else V.Put({ cell }) end
+                e = OF.FrameConfig(area).elements[key]
+                assert(e and #changed() == 1, what .. field .. ": back, the part stays")
+                for k in pairs(values) do assert(Row.Same(e[k] or false, was[k] or false) or k == "filter" or was[k] == nil, what .. field .. ": " .. k) end
+            end
+            D.Auras.open = false
+            V.Put(f.parts.Changed(area))
+            assert(OF.FrameConfig(area).elements[key] == nil and #changed() == 0, what .. "the reset takes it away")
+        end
+        -- Added before the beginning was kept: compared with what the part would get now.
+        afresh("ownframes")
+        local f = open("ownframes", "player")
+        D.Add("text1")
+        local e = OF.FrameConfig("player").elements.text1
+        e.start = nil
+        assert(#f.parts.Changed("player", "text1", nil, true) == 1, "an older text on its first place")
+        e.size = 30
+        assert(#f.parts.Changed("player", "text1", nil, true) == 2 and #f.parts.Changed("player") == 1, "larger")
+        OF.ResetTextPlaces()
+        assert(#f.parts.Changed("player", "text1", nil, true) == 2, "without a place of its own it stands where it began")
+    end)
+end)
+
 test("sidebar: a line sums up the pages of its family, a tab has its own number", function()
     keeping(function()
         open("ownframes", "player")
