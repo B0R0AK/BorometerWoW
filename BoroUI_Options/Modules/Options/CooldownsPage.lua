@@ -101,7 +101,7 @@ function P.Build()
         numSizeGet, numSizeSet, apply))
     sizeRow(s, f, "Größe der Stapelzahl", cd, "stackSize", 8, 24, apply)
     sizeRow(s, f, "Schriftgröße der Balken", cd, "barSize", 8, 24, apply)
-    ns.FlatHead.Attach(s, f, { title = "Abklingzeiten",
+    ns.FlatHead.Attach(s, f, { title = "Abklingzeiten", preview = ns.CooldownPreview.Build,
         switch = skinSwitch("CooldownManager", "Blizzards Cooldown Manager mit BoroUI-Skin",
             "Symbole und Balken von Blizzards Abklingzeiten-Anzeige") })
     return s.finish()

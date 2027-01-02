@@ -153,6 +153,8 @@ local function bar(item, v)
     if isWidget(holder) and isWidget(holder.Icon) then icon(holder, holder.Icon, nil, holder.Applications, nil, v) end
 end
 
+CD.Icon, CD.Bar, CD.NumberFont = icon, bar, numberFont  -- also for the picture on the settings page
+
 -- An item is known by the keys of its template; other children of a viewer are left alone.
 local function item(v, f)
     if not isWidget(f) then return end

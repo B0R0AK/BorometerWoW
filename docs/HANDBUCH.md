@@ -194,6 +194,8 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 
 **Die wichtigsten Einstellungen:** Form der Symbole (eckig, rund), Zahlengröße, Schrift, Balkenbild und Farben, Beschriftung.
 
+**Das Bild:** Oben auf der Seite „Abklingzeiten“ stehen die vier Anzeigen mit erfundenen Zaubern. Anzeige, Symbol, Zahlen, Balken und Balkenschrift lassen sich anklicken und führen zu ihren Einstellungen.
+
 **Gut zu wissen:** Welche Zauber erscheinen, wo die Anzeigen stehen und wie groß sie sind, bestimmt Blizzard. BoroUI ändert nur das Aussehen. Ausschalten wirkt nach dem Neuladen.
 
 <sub>**Für Claude:** `BoroUI/Skins/CooldownManager.lua`, `SwingTimer.lua`, `SwingLayout.lua`; Seite `CooldownsPage.lua`. Config `cooldowns`, `swing`.</sub>

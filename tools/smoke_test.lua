@@ -38506,7 +38506,7 @@ end)
 
 test("a page's preview stands in the head and does not scroll", function()
     fresh(function()
-        for _, key in ipairs({ "ownframes", "look", "castbars", "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "micromenu", "xpbar", "chat", "questtracker" }) do
+        for _, key in ipairs({ "ownframes", "look", "castbars", "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "micromenu", "xpbar", "chat", "questtracker", "cooldowns" }) do
             -- A window, a bar and "Alle Fenster" of the meter show their stage instead.
             local f = open(key, (key == "ownframes" or key == "castbars") and "general" or key == "meter" and "2" or nil)
             local at = f.head.preview
@@ -38529,6 +38529,7 @@ local PICTURES = {
     { "xpbar", "xpbar" },
     { "chat", "chatskin" },
     { "questtracker", "questtracker" },
+    { "cooldowns", "cooldowns" },
 }
 local function pictureAreas(f)
     if f == St.Page("meter") then return { f.areas[2], f.areas[3] } end  -- "Alle Fenster" has the stage
@@ -38586,7 +38587,7 @@ test("page previews: a click brings up a row that is hidden under 'Einfach' or '
         GameTooltip.SetText = function(_, text) lines = { text } end
         ns.Theme.TipLine = function(_, _, text) lines[#lines + 1] = text end
         local ok, err = pcall(function()
-            for _, key in ipairs({ "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "look", "micromenu", "xpbar", "chat", "questtracker" }) do
+            for _, key in ipairs({ "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "look", "micromenu", "xpbar", "chat", "questtracker", "cooldowns" }) do
                 for _, view in ipairs({ "simple", "changed" }) do
                     local f = open(key)
                     if f.bench then f.SetArea(f.areas[2].key) end
@@ -38621,7 +38622,7 @@ end)
 
 test("page previews: every scene draws and stores nothing; it is kept per page for the session", function()
     fresh(function()
-        local SCENES = { ownframes = 5, castbars = 0, actionbars = 5, auras = 4, tooltips = 4, meter = 2, hud = 0, minimap = 0, micromenu = 0, xpbar = 2, chat = 3, questtracker = 0 }
+        local SCENES = { ownframes = 5, castbars = 0, actionbars = 5, auras = 4, tooltips = 4, meter = 2, hud = 0, minimap = 0, micromenu = 0, xpbar = 2, chat = 3, questtracker = 0, cooldowns = 0 }
         local profile = BorometerDB.profiles[ns.Config:ProfileName()]
         for _, p in ipairs(PICTURES) do
             local f = open(p[1])
@@ -48297,6 +48298,32 @@ test("picture of the quest tracker: own rows with invented quests; width, size, 
     R.Quest = function() error("broken") end
     assert(not pcall(R.With, v.set, R.Quest) and R.rows == real, "after an error too")
     R.Quest = quest
+    wipe(o)
+    for k, x in pairs(keep) do o[k] = x end
+    draw()
+end)
+
+test("picture of the cooldowns: sizes, shape, a viewer without the skin; the parts lead to their rows", function()
+    local CD = ns.CooldownSkin
+    local o = ns.Config:Get("cooldowns")
+    local keep = ns.Copy(o)
+    o.shape, o.show.utility, o.numSize.essential, o.stackSize, o.barSize = "square", true, 20, 13, 12
+    local v, draw = picture("cooldowns", nil, {
+        { "cooldowns", function(o) o.numSize.essential = 24 end, function() return CD.Font("essential").font[2] end, 24 },
+        { "cooldowns", function(o) o.stackSize = 18 end, function(v) return v.rows.essential[2].stack.font[2] end, 18 },
+        { "cooldowns", function(o) o.barSize = 15 end, function(v) return v.rows.buffBars[1].Bar.Name.font[2] end, 15 },
+        { "cooldowns", function(o) o.shape = "round" end, function(v) return CD.Deco(v.rows.essential[1]).dark.texture end,
+            ns.Theme.minimapShape.round.fill },
+        { "cooldowns", function(o) o.show.utility = false end, function(v) return v.rows.utility.alpha end, ns.HeadPreview.PALE },
+    }, { { "essential", "Anzeigen", "Wichtige Abklingzeiten" }, { "utility", "Anzeigen", "Nützliche Abklingzeiten" },
+        { "buffIcons", "Anzeigen", "Verfolgte Buffs (Symbole)" }, { "buffBars", "Anzeigen", "Verfolgte Buffs (Balken)" },
+        { "shape", "Symbole", "Form" }, { "fill", "Buff-Balken" }, { "number", "Texte", "Größe der Abklingzahlen" },
+        { "stack", "Texte", "Größe der Stapelzahl" }, { "text", "Texte", "Schriftgröße der Balken" } })
+    local was = ns.Skin:IsEnabled("CooldownManager")
+    ns.Skin:SetEnabled("CooldownManager", false)
+    draw()
+    assert(v.stage.alpha == ns.HeadPreview.PALE and v.caption.text:find("Cooldown Manager"), "off: pale, with a sentence")
+    ns.Skin:SetEnabled("CooldownManager", was)
     wipe(o)
     for k, x in pairs(keep) do o[k] = x end
     draw()
