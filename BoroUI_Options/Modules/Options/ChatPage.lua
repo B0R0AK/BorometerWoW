@@ -157,6 +157,7 @@ function P.Build()
     behaviour(s, f)
     ns.FlatHead.Attach(s, f, {
         title = "Chat",
+        preview = ns.ChatPreview.Build,
         switch = { label = "Chat mit BoroUI-Skin", reload = true,
             get = function() return ns.Config:Get("skins").enabled.Chat ~= false end,
             set = function(v) ns.Config:Get("skins").enabled.Chat = v and true or false end, onChange = ns.Settings.RefreshNav,

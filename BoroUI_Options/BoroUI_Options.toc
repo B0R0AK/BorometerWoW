@@ -70,6 +70,7 @@ Modules\Options\MeterPreview.lua
 Modules\Options\MinimapPreview.lua
 Modules\Options\MicroPreview.lua
 Modules\Options\XPPreview.lua
+Modules\Options\ChatPreview.lua
 Modules\Options\FieldTable.lua
 Modules\Options\RowTable.lua
 Modules\Options\GeneralPage.lua

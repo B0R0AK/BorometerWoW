@@ -38506,7 +38506,7 @@ end)
 
 test("a page's preview stands in the head and does not scroll", function()
     fresh(function()
-        for _, key in ipairs({ "ownframes", "look", "castbars", "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "micromenu", "xpbar" }) do
+        for _, key in ipairs({ "ownframes", "look", "castbars", "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "micromenu", "xpbar", "chat" }) do
             -- A window, a bar and "Alle Fenster" of the meter show their stage instead.
             local f = open(key, (key == "ownframes" or key == "castbars") and "general" or key == "meter" and "2" or nil)
             local at = f.head.preview
@@ -38527,6 +38527,7 @@ local PICTURES = {
     { "hud", "infobar" }, { "tooltips", "tooltips", "tipinfo", "spellids" }, { "meter", "meter" }, { "minimap", "minimap" },
     { "micromenu", "micromenu", "holders", "hide" },
     { "xpbar", "xpbar" },
+    { "chat", "chatskin" },
 }
 local function pictureAreas(f)
     if f == St.Page("meter") then return { f.areas[2], f.areas[3] } end  -- "Alle Fenster" has the stage
@@ -38584,7 +38585,7 @@ test("page previews: a click brings up a row that is hidden under 'Einfach' or '
         GameTooltip.SetText = function(_, text) lines = { text } end
         ns.Theme.TipLine = function(_, _, text) lines[#lines + 1] = text end
         local ok, err = pcall(function()
-            for _, key in ipairs({ "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "look", "micromenu", "xpbar" }) do
+            for _, key in ipairs({ "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "look", "micromenu", "xpbar", "chat" }) do
                 for _, view in ipairs({ "simple", "changed" }) do
                     local f = open(key)
                     if f.bench then f.SetArea(f.areas[2].key) end
@@ -38619,7 +38620,7 @@ end)
 
 test("page previews: every scene draws and stores nothing; it is kept per page for the session", function()
     fresh(function()
-        local SCENES = { ownframes = 5, castbars = 0, actionbars = 5, auras = 4, tooltips = 4, meter = 2, hud = 0, minimap = 0, micromenu = 0, xpbar = 2 }
+        local SCENES = { ownframes = 5, castbars = 0, actionbars = 5, auras = 4, tooltips = 4, meter = 2, hud = 0, minimap = 0, micromenu = 0, xpbar = 2, chat = 3 }
         local profile = BorometerDB.profiles[ns.Config:ProfileName()]
         for _, p in ipairs(PICTURES) do
             local f = open(p[1])
@@ -48232,6 +48233,42 @@ test("picture of the experience bar: size, line, rested, quests, second bar, tex
     wipe(o)
     for k, x in pairs(keep) do o[k] = x end
     draw()
+end)
+
+test("picture of the chat: surface, tabs, buttons, input, size, time and class colour; the parts lead to their rows", function()
+    local o = ns.Config:Get("chatskin")
+    local keep = ns.Copy(o)
+    local cvars = { showTimestamps = "%H:%M:%S ", chatClassColorOverride = "0" }
+    local get = GetCVar
+    GetCVar = function(name) if cvars[name] ~= nil then return cvars[name] end return get(name) end
+    local ok, err = pcall(function()
+        o.surface, o.head, o.font, o.size, o.inputPos = "card", true, true, 13, "below"
+        o.parts = { tabs = "always", social = "always", thumb = "always", copy = "always" }
+        local v, draw = picture("chat", nil, {
+            { "chatskin", function(o) o.surface = "fade" end, function(v) return v.k.plate.fill.shown end, false },
+            { "chatskin", function(o) o.head = false end, function(v) return v.parts.band.shown end, false },
+            { "chatskin", function(o) o.parts.tabs = "never" end, function(v) return v.parts.tabs.shown end, false },
+            { "chatskin", function(o) o.parts.social = "hover" end, function(v) return v.column.alpha end, 0.4 },
+            { "chatskin", function(o) o.parts.copy = "never" end, function(v) return v.copy.shown end, false },
+            { "chatskin", function(o) o.size = 17 end, function(v) return v.lines[1].name.font[2] end, 17 },
+            { "chatskin", function(o) o.inputPos = "above" end, function(v) return v.edit.points[1][1] end, "BOTTOMLEFT" },
+        }, { { "ground", "Hintergrund" }, { "band", "Hintergrund", "Kopfband mit den Reitern" },
+            { "tabs", "Reiter und Knöpfe", "Reiter" }, { "buttons", "Reiter und Knöpfe", "Chat-Knöpfe" },
+            { "scroll", "Reiter und Knöpfe", "Scroll-Leiste" }, { "copy", "Reiter und Knöpfe", "Kopieren-Knopf" },
+            { "text", "Schrift" }, { "stamp", "Verhalten", "Zeitstempel" }, { "name", "Verhalten", "Namen in Klassenfarbe" },
+            { "whisper", "Verhalten", "Flüstern" }, { "input", "Eingabezeile" } })
+        assert(v.lines[1].stamp.text == "15:27:32 ", "the time in the game's format: " .. tostring(v.lines[1].stamp.text))
+        cvars.showTimestamps = "none"
+        draw()
+        assert(v.lines[1].stamp.text == "" and not v.parts.stamp.shown, "no time")
+        for _, k in pairs(ns.ChatCard.cards) do assert(k ~= v.k, "not one of the game's windows") end
+    end)
+    GetCVar = get
+    wipe(o)
+    for k, x in pairs(keep) do o[k] = x end
+    ns.Settings.Page("chat"):Refresh()
+    S.runTimers()
+    if not ok then error(err, 0) end
 end)
 end
 

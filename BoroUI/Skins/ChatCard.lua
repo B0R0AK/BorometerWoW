@@ -12,6 +12,7 @@ local Parts = ns.ChatParts
 local K = {}
 ns.ChatCard = K
 
+-- Functions of k (the surfaces) and e (the input's parts) also draw the picture on the settings page.
 local HEAD = 26   -- height of the head band above the messages (the tabs sit in it)
 local VEIL = 12   -- the soft edge over the top line of the messages
 local EDIT_ART = { "Left", "Right", "Mid", "FocusLeft", "FocusRight", "FocusMid" }
@@ -20,14 +21,13 @@ local function cfg() return ns.Config:Get("chatskin") end
 
 K.cards = setmetatable({}, { __mode = "k" })
 K.edits = setmetatable({}, { __mode = "k" })
+K.HEAD = HEAD
 local cards, edits = K.cards, K.edits
 local sizes = setmetatable({}, { __mode = "k" })     -- Blizzard's font size per window
 local fadeSet = setmetatable({}, { __mode = "k" })   -- windows whose text fading BoroUI changed
 
 -- Input: style "plate", "line" or "none"; Blizzard's art and focus frame go.
-function K.PaintEdit(box)
-    local e = edits[box]
-    if not e then return end
+function K.PaintInput(e)
     local o = cfg()
     local style = o.input or "plate"
     e.plate:SetShown(style == "plate")
@@ -38,10 +38,10 @@ function K.PaintEdit(box)
     local a = o.inputHeader == false and 0 or 1
     for _, h in ipairs(e.heads) do h:SetAlpha(a) end
 end
-
-function K.SkinEdit(box, name, cf)
-    if not isWidget(box) or edits[box] then return end
-    for _, k in ipairs(EDIT_ART) do Parts.HideArt(_G[name .. k]) end
+function K.PaintEdit(box)
+    if edits[box] then K.PaintInput(edits[box]) end
+end
+function K.Input(box)
     local e = { heads = {} }
     e.plate = Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, inset = 2, keepRing = true })
     e.line = box:CreateTexture(nil, "BORDER")
@@ -49,6 +49,13 @@ function K.SkinEdit(box, name, cf)
     Theme:PixelLine(e.line, true)
     e.line:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 4, 4)
     e.line:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -4, 4)
+    return e
+end
+
+function K.SkinEdit(box, name, cf)
+    if not isWidget(box) or edits[box] then return end
+    for _, k in ipairs(EDIT_ART) do Parts.HideArt(_G[name .. k]) end
+    local e = K.Input(box)
     -- The channel head ("Say:"): BoroUI only sets its alpha.
     for _, k in ipairs({ "Header", "HeaderSuffix" }) do
         local h = _G[name .. k]
@@ -92,6 +99,17 @@ function K.HoldEdit(box, cf)
     placeBox()
 end
 
+-- k.top: how far the surface stands above the messages.
+function K.SetTop(k)
+    k.head:SetHeight(math.max(1, k.top - 2))
+    k.headOnly:SetHeight(math.max(1, k.top))
+end
+-- Whether the surface reaches up behind the tabs.
+function K.Band()
+    local o = cfg()
+    return Parts.Mode("tabs") ~= "never" and not ((o.surface or "fade") == "card" and o.head == false)
+end
+
 -- Window: around the messages, over the tab row and the button column.
 function K.Place(cf)
     local k = cards[cf]
@@ -103,8 +121,7 @@ function K.Place(cf)
     if side > 0 then
         if cf.buttonSide == "right" then right = right + side + 2 else left = left - side - 2 end
     end
-    local tabs = Parts.Mode("tabs") ~= "never"
-    local band = tabs and not ((o.surface or "fade") == "card" and o.head == false)
+    local band = K.Band()
     -- Docked windows: the card reaches up to the tab row.
     local top = HEAD + 4
     local dock = rawget(_G, "GENERAL_CHAT_DOCK")
@@ -117,8 +134,7 @@ function K.Place(cf)
     k.card:ClearAllPoints()
     k.card:SetPoint("TOPLEFT", cf, "TOPLEFT", left, top)
     k.card:SetPoint("BOTTOMRIGHT", cf, "BOTTOMRIGHT", right, -6)
-    k.head:SetHeight(math.max(1, top - 2))
-    k.headOnly:SetHeight(math.max(1, top))
+    K.SetTop(k)
     k.split:ClearAllPoints()
     k.splitOn = side > 0
     if k.splitOn then
@@ -130,12 +146,15 @@ function K.Place(cf)
 end
 
 -- Type, size and outline; size 0 keeps Blizzard's size of the window.
-local function paintFont(cf)
+-- size: Blizzard's.
+function K.Font(fs, size)
     local o = cfg()
-    if o.font == false or type(cf.SetFont) ~= "function" then return end
-    local size = (tonumber(o.size) or 0) > 0 and o.size or sizes[cf] or 14
+    size = (tonumber(o.size) or 0) > 0 and o.size or size
     local file = (o.face and o.face ~= "all") and ns.Look:FontPath(o.face) or Theme.body
-    Theme:ApplyOutline(cf, file, size, (o.edge and o.edge ~= "all") and o.edge or nil, "", 1)
+    Theme:ApplyOutline(fs, file, size, (o.edge and o.edge ~= "all") and o.edge or nil, "", 1)
+end
+local function paintFont(cf)
+    if cfg().font ~= false and type(cf.SetFont) == "function" then K.Font(cf, sizes[cf] or 14) end
 end
 
 -- Blizzard's size of a window, from the tab menu or as found.
@@ -168,9 +187,7 @@ local function gradient(tex, c, bottom, top, colors)
     tex:SetGradient("VERTICAL", colors[1], colors[2])
 end
 
-function K.Paint(cf)
-    local k = cards[cf]
-    if not k then return end
+function K.PaintSurface(k)
     local o = cfg()
     local surf = o.surface or "fade"
     local alpha = o.alpha or 0.82
@@ -187,19 +204,18 @@ function K.Paint(cf)
     local veil = surf == "card" or (surf == "head" and k.band)
     k.veilTex:SetShown(veil)
     if veil then gradient(k.veilTex, Theme.grad.lift1[1], 0, alpha, k.veilColors) end
+end
+
+function K.Paint(cf)
+    if not cards[cf] then return end
+    K.PaintSurface(cards[cf])
     paintFont(cf)
     paintFading(cf)
 end
 
--- Builds the surfaces of a window (once) and returns them.
-function K.Build(cf)
-    if cards[cf] then return cards[cf] end
+-- Builds the surfaces behind a window.
+function K.Surface(cf)
     local k = {}
-    cards[cf] = k
-    if type(cf.GetFont) == "function" then
-        local _, size = cf:GetFont()
-        K.SetBlizzardSize(cf, size)
-    end
     -- BoroUI's own frames under the messages, below everything of the chat.
     k.card = CreateFrame("Frame", nil, cf)
     k.card:SetFrameStrata("BACKGROUND")
@@ -249,6 +265,18 @@ function K.Build(cf)
     k.veilTex:SetTexture(Theme.bar)
     k.veilTex:SetAllPoints(k.veil)
     k.veilColors = { CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, 0) }
+    return k
+end
+
+-- The same for a chat window, once.
+function K.Build(cf)
+    if cards[cf] then return cards[cf] end
+    if type(cf.GetFont) == "function" then
+        local _, size = cf:GetFont()
+        K.SetBlizzardSize(cf, size)
+    end
+    local k = K.Surface(cf)
+    cards[cf] = k
     Parts.Add(cf, "surface", k.skin)
     Parts.Add(cf, "surface", k.veil)
     return k
