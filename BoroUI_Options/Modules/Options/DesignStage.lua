@@ -150,7 +150,6 @@ function K.Stage(f, D, o)
         local text, warn = o.hint()
         canvas.hint:SetText(L(text))
         Theme:SetRole(canvas.hint, "hint", warn and C.text or C.dimmer)
-        right(picked)
         ns.HeadPreview.PaintBefore(win)
         -- Position bar.
         local bar, move = B.posBar, picked ~= nil and o.movable(picked)
@@ -159,6 +158,7 @@ function K.Stage(f, D, o)
         bar.hint:SetShown(not move)
         bar.hint:SetText(L(o.posHint(picked)))
         if move then bar.posX:Refresh() bar.posY:Refresh() end
+        right(picked)  -- after the position bar: the mark of a changed value looks at what is shown
         -- Tool bar; out of the way while its part is dragged.
         local box = picked and B.boxes[picked]
         if not box or box.dragging then return B.bar.Place(nil) end

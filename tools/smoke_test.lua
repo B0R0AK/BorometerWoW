@@ -40356,6 +40356,29 @@ test("parts: a changed value has its mark on the card, counts at the page and th
     end)
 end)
 
+test("parts: the page's reset puts back the parts of the design that was open, not of the design it falls back to", function()
+    keeping(function()
+        local N = ns.Nameplates
+        local o = N.Config()
+        local f = open("nameplates")
+        o.design = "boro"
+        N.Design().parts.name.size = N.Design().parts.name.size + 2   -- a value of the other design
+        local kept = o.boro.parts.name.size
+        o.design = "slant"
+        N.Design().parts.name.size = N.Design().parts.name.size + 3
+        f.Refresh()
+        S.runTimers()
+        local mine = #f.parts.Changed(f.area)
+        assert(mine == 1, "one changed part in the open design: " .. mine)
+        S.clock = S.clock + 5
+        f.ResetRows(f.head.reset)
+        assert(o.boro.parts.name.size == kept, "the other design's part is untouched")
+        o.design = "slant"
+        f.Refresh()
+        assert(#f.parts.Changed(f.area) == 0, "the open design's part went back")
+    end)
+end)
+
 test("sidebar: a line sums up the pages of its family, a tab has its own number", function()
     keeping(function()
         open("ownframes", "player")

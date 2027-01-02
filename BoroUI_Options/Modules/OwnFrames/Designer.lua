@@ -866,8 +866,9 @@ local function build(host, body)
         local e = entry(picked, true)
         e[field] = v
         if e.show == nil then e.show = shownOf(picked) end
-        -- A text of the design keeps following it in place and size; a centred name needs a spot to hang on.
-        if not D.IsBaseText(picked) or field == "justify" and v then
+        -- A text of the design keeps following it in place and size; a centred name needs a spot to hang on,
+        -- and a level with values of its own leaves the disc of the round design: it keeps its spot.
+        if not D.IsBaseText(picked) or picked == "level" or field == "justify" and v then
             if not e.x then e.x, e.y = placeOf(picked) end
             if not e.size then e.size = sizeOf(picked) end
         end
@@ -932,7 +933,7 @@ local function build(host, body)
         local e = entry(picked, true)
         e.layer = v ~= Y.STANDARD and v or nil
         if e.show == nil then e.show = shownOf(picked) end
-        if not D.IsBaseText(picked) then
+        if not D.IsBaseText(picked) or picked == "level" then
             if not e.x then e.x, e.y = placeOf(picked) end
             if not e.size then e.size = sizeOf(picked) end
         end

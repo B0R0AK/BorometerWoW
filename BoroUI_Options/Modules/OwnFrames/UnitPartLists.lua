@@ -69,7 +69,7 @@ function ns.PartLists.Unit(area)
         -- Moved or sized, a text gets both from then on and no longer follows the design.
         add(el, { label = "Platz und Größe", at = { "Größe" }, std = false,
             get = function(e) return (e.x ~= nil or e.size ~= nil) and { e.x or "", e.y or "", e.size or "" } end,
-            set = function(e) e.x, e.y, e.size, e.centerWidth = nil, nil, nil, nil end })
+            set = function(e) e.x, e.y, e.size, e.centerWidth, e.justify = nil, nil, nil, nil, nil end })
         field(el, "Schriftart", "font", "all", { choices = function() return ns.Look:TextFontChoices(true) end })
         field(el, "Kontur", "outline", "all", { choices = function() return ns.Look:OutlineChoices(true) end })
         add(el, { label = "Farbe", std = false, get = function(e) return e.color and { e.color, e.color == "custom" and e.rgb or "" } or false end,

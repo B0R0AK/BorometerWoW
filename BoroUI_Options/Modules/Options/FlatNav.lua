@@ -148,6 +148,8 @@ function N.Attach(f, nameOf, refresh, layout)
     function f.ResetRows(control, sec)
         ns.UI.Edit(control, function()
             local redraw = {}
+            -- Read first: a row put back (the design of the nameplates) can change which parts the page shows.
+            local parts = f.parts and (sec == nil or sec == f.parts.sec) and f.parts.Changed(f.area)
             for _, cell in ipairs(cells) do
                 if (sec == nil or cell.sec == sec) and Row.Allowed(cell, f.area) and cell.changed and cell.src then
                     local fn = Row.PutDefault(cell, f.area)
@@ -155,7 +157,7 @@ function N.Attach(f, nameOf, refresh, layout)
                 end
             end
             for fn in pairs(redraw) do fn() end
-            if f.parts and (sec == nil or sec == f.parts.sec) then ns.PartValues.Put(f.parts.Changed(f.area)) end
+            if parts then ns.PartValues.Put(parts) end
             refresh()
         end)
         if ns.SettingsWindow.Only() then layout() end
