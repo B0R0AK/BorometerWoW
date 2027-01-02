@@ -335,15 +335,49 @@ function W.IsProfile(role, name)
     return name ~= nil and (name == W.ProfileName(role) or old ~= nil and (name == L(old) or name == old))
 end
 
+-- What a profile began as: profile.base = { role }, role false for a new one. It goes along when the profile is
+-- renamed, copied, exported and imported.
+function W.MarkNew(name) BorometerDB.profiles[name].base = { role = false } end
+-- Profiles from before this mark: told by their name, once.
+function W.Recognize()
+    for name, p in pairs(BorometerDB.profiles) do
+        if type(p) == "table" and (type(p.base) ~= "table" or p.base.role == nil) then
+            p.base = { role = false }
+            for role in pairs(W.PRESETS) do if W.IsProfile(role, name) then p.base.role = role end end
+        end
+    end
+end
+W.Recognize()
+ns.Config:Register("base", {})  -- a section: copies, export, import and undo know it
+
 -- The role whose base profile runs in this session, or nil. A profile chosen a moment ago
 -- only runs after the reload.
 function W.ProfileRole()
-    local movers = ns.Config:Get("movers")
-    for name, p in pairs(BorometerDB.profiles) do
-        if type(p) == "table" and p.movers == movers then
-            for role in pairs(W.PRESETS) do if W.IsProfile(role, name) then return role end end
-        end
+    if ns.Config:Get("base").role == nil then W.Recognize() end
+    local role = ns.Config:Get("base").role
+    return W.PRESETS[role] and role or nil
+end
+
+-- Everything in this profile back to a new one, with a reload.
+function W.Reset()
+    local name = ns.Config:ProfileName()
+    ns.Config:Backup("vor: Profil zurücksetzen")
+    BorometerDB.profiles[name] = {}
+    W.MarkNew(name)
+    ReloadUI()
+end
+-- The values of an export into this profile. Those of a new profile are single changes: what this one
+-- began as stays.
+function W.Merge(text)
+    local Config = ns.Config
+    local p = BorometerDB.profiles[Config:ProfileName()]
+    local was = copy(p.base)
+    local ok, why = Config:MergeIntoCurrent(text)
+    if ok then
+        local base = Config:DecodeProfile(text).base
+        p.base = base and base.role and base or was
     end
+    return ok, why
 end
 
 -- "Für diesen Bildschirm anordnen": every element to its default place, in a base profile to
@@ -409,6 +443,7 @@ function W.UseRole(role, keep)
         merge(db.profiles[name], data)
     end
     local prof = db.profiles[name]
+    prof.base = { role = role }
     -- The role's group auras replace the entries whole (a merge would keep a free place).
     if not p.fromStart then W.GroupAuras(p, prof) end
     -- The boss debuffs on again where the role has them.

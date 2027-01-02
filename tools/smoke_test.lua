@@ -40663,6 +40663,106 @@ test("parts: one reset of the meter's page is enough when the row design brings 
     end)
 end)
 
+-- Runs fn in base profile `role`, made new, then goes back to the profile of before. Every profile made meanwhile goes too.
+local function inBase(role, fn)
+    local W, Cfg = ns.Welcome, ns.Config
+    local saved, arrange, had = Cfg:ProfileName(), BorometerDB.arrangeMovers, {}
+    for name in pairs(BorometerDB.profiles) do had[name] = true end
+    ns.SettingsWindow.SetOnly(false)
+    local ok, err = pcall(function()
+        assert(W.UseRole(role), "made")
+        Cfg._init()
+        Cfg:Get("ownframes").auraShape = "square"  -- a later test looks at buttons that were never cut
+        ns.OwnFramesModule:ApplyChanged()
+        fn(W.ProfileName(role))
+    end)
+    if BorometerSettings then BorometerSettings:Hide() end
+    Cfg:UseProfile(saved)
+    for name in pairs(BorometerDB.profiles) do if not had[name] then BorometerDB.profiles[name] = nil end end
+    BorometerDB.arrangeMovers = arrange
+    Cfg._init()
+    ns.OwnFramesModule:ApplyChanged()
+    S.runTimers()
+    if not ok then error(role .. ": " .. tostring(err), 0) end
+end
+local function noPart(what)
+    for _, page in ipairs(PAGES) do
+        local list = changedOn(page)
+        assert(#list == 0, what .. ": " .. table.concat(list, "; "))
+    end
+end
+
+test("parts: a base profile stays one under another name, as a copy and after an import; a reset or an empty profile is none", function()
+    local W, Cfg = ns.Welcome, ns.Config
+    local codec, kept, reload, n = C_EncodingUtil, {}, S.reloaded, 0
+    C_EncodingUtil = {
+        SerializeCBOR = function(v) n = n + 1 kept["k" .. n] = ns.Copy(v) return "k" .. n end, DeserializeCBOR = function(k) return kept[k] end,
+        CompressString = function(x) return x end, DecompressString = function(x) return x end,
+        EncodeBase64 = function(x) return x end, DecodeBase64 = function(x) return x end,
+    }
+    local ok, err = pcall(function()
+        for _, role in ipairs({ "healer", "posterTank", "poster2" }) do
+            inBase(role, function(name)
+                assert(Cfg:RenameProfile(name, "Umbenannt"), "renamed")
+                assert(W.ProfileRole() == role, "renamed, still the base profile")
+                noPart("renamed")
+                assert(Cfg:NewProfile("Kopiert", true), "copied")
+                Cfg._init()
+                assert(W.ProfileRole() == role, "the copy too")
+                noPart("copied")
+                local text = Cfg:ExportProfile()
+                assert(Cfg:ImportProfile(text, "Importiert"), "imported")
+                Cfg._init()
+                assert(W.ProfileRole() == role, "the import too")
+                noPart("imported")
+                -- A new profile with a base profile's name is none.
+                ns.Settings:Open("profiles")
+                local P = ns.ProfilesPage
+                P.newName:SetText(name)
+                P.newEmpty.scripts.OnClick(P.newEmpty)
+                assert(Cfg:ProfileName() == name, "an empty profile of that name")
+                Cfg._init()
+                assert(W.ProfileRole() == nil, "empty: no base profile")
+                -- An export of it into a base profile changes values, not what the profile began as.
+                local plain = Cfg:ExportProfile()
+                Cfg:UseProfile("Kopiert")
+                Cfg._init()
+                assert(W.Merge(plain) and W.ProfileRole() == role, "values of another profile on top")
+                assert(not W.Merge("x") and W.ProfileRole() == role, "a refused text")
+                -- The reset of the whole profile.
+                Cfg:RenameProfile(name, "Leer")
+                Cfg:RenameProfile("Kopiert", name)
+                ns.Settings:Open("profiles")
+                local b = P.resetBtn
+                b.scripts.OnClick(b)
+                b.scripts.OnClick(b)
+                Cfg._init()
+                assert(Cfg:ProfileName() == name and W.ProfileRole() == nil, "reset: a new profile again")
+                local l = Cfg:Backups(name)
+                assert(l[#l].why == "vor: Profil zurücksetzen" and l[#l].p.base.role == role, "backed up with what it was")
+                BorometerDB.backups = nil
+                -- Another base profile on top replaces it.
+                W.UseRole("dps")
+                Cfg._init()
+                assert(W.ProfileRole() == "dps", "another one")
+            end)
+        end
+        -- A profile from before the mark: by its name, once; then it may be renamed.
+        inBase("poster", function(name)
+            BorometerDB.profiles[name].base = nil
+            BorometerDB.profiles.Alt = { meter = {} }
+            W.Recognize()
+            assert(BorometerDB.profiles[name].base.role == "poster" and BorometerDB.profiles.Alt.base.role == false, "recognized once")
+            Cfg:RenameProfile(name, "Umbenannt")
+            Cfg:RenameProfile("Alt", name)
+            W.Recognize()
+            assert(W.ProfileRole() == "poster" and BorometerDB.profiles[name].base.role == false, "names count no more")
+        end)
+    end)
+    C_EncodingUtil, S.reloaded = codec, reload
+    if not ok then error(err, 0) end
+end)
+
 test("sidebar: a line sums up the pages of its family, a tab has its own number", function()
     keeping(function()
         open("ownframes", "player")
@@ -43551,6 +43651,8 @@ do
             draw()
             local before = ns.Copy(BorometerDB.profiles[old])
             assert(W.ProfileRole() == role, "runs as " .. role)
+            before.base = BorometerDB.profiles[old].base  -- the one thing added: what it began as
+            assert(before.base.role == role, "marked")
             ns.Settings:Open("profiles")
             local tiles = ns.ProfilesPage.baseTiles
             assert(tiles[role].state.text == L("In Gebrauch"), "in use")

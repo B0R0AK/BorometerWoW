@@ -17,10 +17,10 @@ local function startNow()
     local Config, OF, DMS, W = ns.Config, ns.OwnFramesModule, ns.DamageMeterSkin, ns.Welcome
     local design, rows = OF.DesignName(), DMS.IsPoster() and DMS.PosterForm() or "own"
     local w, h = UIParent:GetWidth() or 1920, UIParent:GetHeight() or 1080
-    local now, same = { Config:Get("movers"), Config:ProfileName(), design, rows, w, h }, start ~= nil
+    local now, same = { Config:Get("movers"), W.ProfileRole() or false, design, rows, w, h }, start ~= nil
     for i, v in ipairs(now) do same = same and madeFor[i] == v end
     if same then return start end
-    local role = W.ProfileRole()
+    local role = now[2]
     local data = role and W.Settings(role, w, h) or {}
     start, madeFor = setmetatable({}, { __index = function(t, section)
         local s = ns.Copy(data[section] or {})
