@@ -82,7 +82,8 @@ end
 
 function Config:Reset()
     self:Backup("vor: Profil zurücksetzen")
-    db.profiles[db.profileKeys[ns.charKey]] = nil
+    -- Empty but marked as a new one: a profile named like a base profile is not taken for one again.
+    db.profiles[db.profileKeys[ns.charKey]] = { base = { role = false } }
     ReloadUI()
 end
 

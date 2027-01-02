@@ -31290,7 +31290,8 @@ test("backups: reset, copy, import and the place reset back up the profile befor
     before("vor: Profil zurücksetzen", nil, function()
         S.reloaded = false
         Cfg:Reset()
-        assert(S.reloaded and BorometerDB.profiles[name] == nil, "reset")
+        local left = BorometerDB.profiles[name]
+        assert(S.reloaded and left.base.role == false and next(left, "base") == nil and next(left) == "base", "reset: empty, marked as a new profile")
     end)
     BorometerDB.profiles.Quelle = { meter = { testValue = 5 } }
     before("vor: Kopieren von „%s“", "Quelle", function()
