@@ -105,6 +105,7 @@ local function draw(v)
                 CD.Icon(b, b.Icon, nil, b.stack, nil, view)
                 b.number:SetFontObject(CD.NumberFont(view))
                 b.swipe:SetTexture(Theme.minimapShape[shape].fill)
+                b.swipe:SetAlpha(1)  -- the skin hides every texture of the frame it does not know
             end
         end
     end

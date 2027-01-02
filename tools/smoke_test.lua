@@ -40647,6 +40647,22 @@ test("parts: an added part counts once; each of its fields has a mark and goes b
     end)
 end)
 
+test("parts: one reset of the meter's page is enough when the row design brings old values of the parts back", function()
+    keeping(function()
+        local o = ns.Config:Get("meter")
+        local f = open("meter", "1")
+        S.clock = S.clock + 5
+        f.ResetRows(f.head.reset)
+        o.row.bar.gap = o.row.bar.gap + 3         -- a change in the own design
+        ns.DamageMeterSkin.RowDesigner.Preset("blade")  -- then another design: the own rows are kept aside
+        f.Refresh()
+        S.clock = S.clock + 5
+        f.ResetRows(f.head.reset)
+        f.Refresh()
+        assert(#f.parts.Changed(f.area) == 0, "nothing of the parts is left changed: " .. #f.parts.Changed(f.area))
+    end)
+end)
+
 test("sidebar: a line sums up the pages of its family, a tab has its own number", function()
     keeping(function()
         open("ownframes", "player")

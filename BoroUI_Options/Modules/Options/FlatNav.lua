@@ -147,7 +147,7 @@ function N.Attach(f, nameOf, refresh, layout)
     -- One step to undo.
     function f.ResetRows(control, sec)
         ns.UI.Edit(control, function()
-            local redraw = {}
+            local redraw, area = {}, f.area
             -- The parts first: a row put back (the design) changes which parts and which defaults the page has.
             if f.parts and (sec == nil or sec == f.parts.sec) then ns.PartValues.Put(f.parts.Changed(f.area)) end
             for _, cell in ipairs(cells) do
@@ -157,6 +157,9 @@ function N.Attach(f, nameOf, refresh, layout)
                 end
             end
             for fn in pairs(redraw) do fn() end
+            -- A row put back can bring old values of the parts with it (the meter's own rows): once more,
+            -- unless the page now shows other parts (another design of the nameplates).
+            if f.parts and f.area == area and (sec == nil or sec == f.parts.sec) then ns.PartValues.Put(f.parts.Changed(f.area)) end
             refresh()
         end)
         if ns.SettingsWindow.Only() then layout() end
