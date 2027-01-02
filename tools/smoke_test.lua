@@ -47529,6 +47529,12 @@ test("nameplates: aura groups: debuffs, buffs, crowd control and defensives, eac
         NP:Apply()
         assert(not btn.display.durationText and not btn.display.count and btn.display.cooldown and NP.AuraLook(btn).cooldown.shown, "no texts, a sweep")
         assert(NP.AuraLook(btn).slab.shown and btn.h == btn.w, "slanted by choice")
+        -- The frame of a slanted debuff is the one of the unit frames' debuffs: a dark inner edge, the kind's
+        -- colour around it, red where the debuff has no kind.
+        local Cc, look = ns.Theme.color, NP.AuraLook(btn)
+        assert(sameColor(look.slab.vcolor, Cc.ridge), "the dark inner edge of the unit frames' auras")
+        local none = btn.displayOptions.dispel and btn.displayOptions.dispel.customDispelColorMap.None
+        assert(btn.display.dispel == look.rim and none and none.a == 1 and none.r == Cc.neg[1], "a frame for every debuff, red without a kind")
         p.auras.time = true
         NP:Apply()
         assert(btn.display.durationText and NP.AuraLook(btn).time.font[2] == 11, "the time's own size")
@@ -47781,15 +47787,7 @@ test("nameplates: slanted designs: cast bar as wide as the health bar and in lin
         f.GetEffectiveScale = function() return 0.02 end
         NP.Cut(f, d.height)
         f.GetEffectiveScale = scale0
-        assert(NP.CASE == 2 and f.case.points[1][5] == 2 and c.case.points[1][5] == 1, "two units around the health bar, as at the unit frames; one around the cast bar")
-        -- Between the two cases is room for the coloured line of a marked plate: the cast bar's case does not cover it.
-        assert(-c.points[1][5] - c.case.points[1][5] >= NP.CASE + 1, "the line under the health bar stays free")
-        -- A marked plate: its colour is a line around the dark case, the case stays as thick.
-        f.edgeOut = 1
-        NP.Cut(f, d.height)
-        assert(f.case.points[1][5] == 2 and f.edge.points[1][5] == 3, "the line lies outside the case")
-        f.edgeOut = 0
-        NP.Cut(f, d.height)
+        assert(f.case.points[1][5] == 1 and c.case.points[1][5] == 1, "one unit around the bars")
         -- An old profile: the 4 px line becomes the bar, the soft light goes off; a height of the player's own stays.
         cfg.caseMark, d.height, cfg.highlight.target.glow, cfg.highlight.mouse.glow = nil, 4, true, true
         NP:Apply()

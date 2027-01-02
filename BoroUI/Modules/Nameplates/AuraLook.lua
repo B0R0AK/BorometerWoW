@@ -56,7 +56,7 @@ function M.AuraLook(b) return looks[b] end
 
 -- A rim in the colour of the aura's kind (magic, curse, ...), coloured and shown by the game. On
 -- buffs only where the player can steal or dispel them.
-local kinds  -- BoroUI's colour per kind, made once
+local kinds, bare  -- BoroUI's colour per kind, made once; bare: red where a debuff has none
 local function rim(b, p, s, size, slant, helpful)
     if type(b.AddDispelTypeTexture) ~= "function" then return end
     if p.rim then
@@ -70,6 +70,11 @@ local function rim(b, p, s, size, slant, helpful)
     if slant then ns.SlantIcon.Cover(p.rim, b, size, 2) else M.Around(p.rim, b, 2) end
     kinds = kinds or Theme:DispelColorMap(1)
     local o = { style = S.PreserveAsset, customDispelColorMap = kinds }
+    -- As at the unit frames (DispelLook.lua): on the slanted symbol a debuff without a kind has a red frame.
+    if slant and not helpful then
+        bare = bare or Theme:DispelColorMap(1, C.neg)
+        o.customDispelColorMap = bare
+    end
     if helpful then
         local F = Enum.CustomAuraButtonDispelTypeStealableFilter
         o.showWhenHelpful, o.showWhenHarmful, o.stealableFilter = true, false, F and F.Stealable
@@ -130,7 +135,8 @@ local function style(b, h)
         if s.swipe then b:SetDurationCooldown(p.cooldown) else b:ClearDurationCooldown() end
         p.cooldown:SetShown(s.swipe and true or false)
     end
-    ns.SlantIcon.Apply(b, p, size, slant, C.hairStrong, true)
+    -- The slanted symbol has the dark inner edge of the unit frames' auras (AuraElements.lua).
+    ns.SlantIcon.Apply(b, p, size, slant, C.ridge, true)
     if not slant then ns.TexCoord(p.icon, 0.08, 0.92, 0.2, 0.8) end
     rim(b, p, s, size, slant, h.helpful)
 end
