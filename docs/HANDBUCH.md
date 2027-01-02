@@ -541,6 +541,8 @@ Skin heißt: nur ein anderes Aussehen, die Funktion bleibt gleich.
 
 **Die wichtigsten Einstellungen:** was gezeigt wird, Größe der Schilder und der kleinen Karte, Notizen an oder aus.
 
+**Das Bild:** Oben auf der Seite steht eine erfundene Karte. Eingänge, Namen, Flugpunkt und Schiff, Geistheiler, Schild, Notiz, eigener Punkt und Koordinaten lassen sich anklicken und führen zu ihren Einstellungen.
+
 **Gut zu wissen:**
 - Alt+Klick auf die Karte setzt eine Notiz. `/boro note <Text>` setzt eine an deinem Standort. Notizen gelten für das ganze Konto.
 - `/boro way 45.2 61.8` setzt einen Wegpunkt, `/boro way clear` entfernt ihn.

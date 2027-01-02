@@ -123,16 +123,21 @@ end
 
 -- Marks, made once per number, as children of the overlay.
 local marks = {}
+-- Also for the picture on the settings page.
+function P.Make(parent)
+    local b = CreateFrame("Button", nil, parent)
+    b.plate = Theme:Plate(b, { radius = Theme.radius.surface, fill = C.pitch, alpha = 0.82, ring = C.hairStrong,
+        keepRing = true })
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetPoint("CENTER")
+    b.label = Theme:Text(b, nil, C.inkSoft, "hint")
+    b.label:SetPoint("TOP", b, "BOTTOM", 0, -1)
+    return b
+end
 local function mark(i, parent)
     local b = marks[i]
     if not b then
-        b = CreateFrame("Button", nil, parent)
-        b.plate = Theme:Plate(b, { radius = Theme.radius.surface, fill = C.pitch, alpha = 0.82, ring = C.hairStrong,
-            keepRing = true })
-        b.icon = b:CreateTexture(nil, "ARTWORK")
-        b.icon:SetPoint("CENTER")
-        b.label = Theme:Text(b, nil, C.inkSoft, "hint")
-        b.label:SetPoint("TOP", b, "BOTTOM", 0, -1)
+        b = P.Make(parent)
         b:SetScript("OnEnter", tooltip)
         b:SetScript("OnLeave", function(self)
             paint(self, false)
@@ -165,6 +170,7 @@ local function dress(b, r)
     end
     paint(b, false)
 end
+P.Dress = dress
 
 -- A journal entrance at the same place is drawn by MapExtras.lua already.
 local function inJournal(mapID, r, x, y)

@@ -38506,7 +38506,7 @@ end)
 
 test("a page's preview stands in the head and does not scroll", function()
     fresh(function()
-        for _, key in ipairs({ "ownframes", "look", "castbars", "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "micromenu", "xpbar", "chat", "questtracker", "cooldowns", "swing" }) do
+        for _, key in ipairs({ "ownframes", "look", "castbars", "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "micromenu", "xpbar", "chat", "questtracker", "cooldowns", "swing", "worldmap" }) do
             -- A window, a bar and "Alle Fenster" of the meter show their stage instead.
             local f = open(key, (key == "ownframes" or key == "castbars") and "general" or key == "meter" and "2" or nil)
             local at = f.head.preview
@@ -38531,6 +38531,7 @@ local PICTURES = {
     { "questtracker", "questtracker" },
     { "cooldowns", "cooldowns" },
     { "swing", "swing" },
+    { "worldmap", "worldmap" },
 }
 local function pictureAreas(f)
     if f == St.Page("meter") then return { f.areas[2], f.areas[3] } end  -- "Alle Fenster" has the stage
@@ -38588,7 +38589,7 @@ test("page previews: a click brings up a row that is hidden under 'Einfach' or '
         GameTooltip.SetText = function(_, text) lines = { text } end
         ns.Theme.TipLine = function(_, _, text) lines[#lines + 1] = text end
         local ok, err = pcall(function()
-            for _, key in ipairs({ "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "look", "micromenu", "xpbar", "chat", "questtracker", "cooldowns", "swing" }) do
+            for _, key in ipairs({ "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "look", "micromenu", "xpbar", "chat", "questtracker", "cooldowns", "swing", "worldmap" }) do
                 for _, view in ipairs({ "simple", "changed" }) do
                     local f = open(key)
                     if f.bench then f.SetArea(f.areas[2].key) end
@@ -38623,7 +38624,7 @@ end)
 
 test("page previews: every scene draws and stores nothing; it is kept per page for the session", function()
     fresh(function()
-        local SCENES = { ownframes = 5, castbars = 0, actionbars = 5, auras = 4, tooltips = 4, meter = 2, hud = 0, minimap = 0, micromenu = 0, xpbar = 2, chat = 3, questtracker = 0, cooldowns = 0, swing = 0 }
+        local SCENES = { ownframes = 5, castbars = 0, actionbars = 5, auras = 4, tooltips = 4, meter = 2, hud = 0, minimap = 0, micromenu = 0, xpbar = 2, chat = 3, questtracker = 0, cooldowns = 0, swing = 0, worldmap = 0 }
         local profile = BorometerDB.profiles[ns.Config:ProfileName()]
         for _, p in ipairs(PICTURES) do
             local f = open(p[1])
@@ -48350,6 +48351,29 @@ test("picture of the swing timer: one bar per pick, all under 'Für alle'; colou
     wipe(o)
     for k, x in pairs(keep) do o[k] = x end
     f.SetArea("main")
+    draw()
+end)
+
+test("picture of the world map: each mark follows its switch, signs, size; the parts lead to their rows", function()
+    local o = ns.Config:Get("worldmap")
+    local keep = ns.Copy(o)
+    for _, k in ipairs({ "dungeons", "raids", "neighbors", "travel", "spirits", "notes", "points", "coords", "entranceNames" }) do o[k] = true end
+    o.signStyle, o.pinScale, o.smallScale, o.coordDecimals = "plate", 1, 1, 1
+    local function off(key, part)
+        return { "worldmap", function(o) o[key] = false end, function(v) return v.parts[part].shown end, false }
+    end
+    local v, draw = picture("worldmap", nil, { off("dungeons", "dungeon"), off("raids", "raid"), off("neighbors", "sign"),
+        off("travel", "flight"), off("travel", "boat"), off("spirits", "spirit"), off("notes", "note"), off("points", "point"),
+        off("coords", "coords"), off("entranceNames", "names"),
+        { "worldmap", function(o) o.signStyle = "text" end, function(v) return v.sign.plate.fill.shown end, false },
+        { "worldmap", function(o) o.coordDecimals = 0 end, function(v) return v.coords.text.text:find("45, 62", 1, true) ~= nil end, true },
+    }, { { "place", "Größe und Platz" }, { "dungeon", "Auf der Karte", "Eingänge" }, { "raid", "Auf der Karte", "Eingänge" },
+        { "flight", "Auf der Karte", "Flugpunkte und Reisewege" }, { "names", "Auf der Karte", "Namen der Eingänge" },
+        { "spirit", "Auf der Karte", "Geistheiler zeigen" }, { "sign", "Auf der Karte", "Schilder der Nachbargebiete" },
+        { "note", "Notizen und eigene Punkte", "Eigene Notizen zeigen" }, { "point", "Notizen und eigene Punkte", "Eigene Punkte zeigen" },
+        { "coords", "Koordinaten und Wegpunkte", "Koordinaten zeigen" } })
+    wipe(o)
+    for k, x in pairs(keep) do o[k] = x end
     draw()
 end)
 end

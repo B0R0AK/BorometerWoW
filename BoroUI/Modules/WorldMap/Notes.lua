@@ -124,8 +124,9 @@ local function paint(b, hover)
     b.dot:SetVertexColor(c[1], c[2], c[3], 1)
 end
 
-local pool = ns.Pool:New(function()
-    local b = CreateFrame("Button")
+-- Also for the picture on the settings page.
+function N.Make(parent)
+    local b = CreateFrame("Button", nil, parent)
     b:SetSize(ICON, ICON)
     b.plate = Theme:Plate(b, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.82, ring = C.hairStrong,
         keepRing = true })
@@ -133,6 +134,12 @@ local pool = ns.Pool:New(function()
     b.dot:SetTexture(Theme.bar)
     b.dot:SetSize(6, 6)
     b.dot:SetPoint("CENTER")
+    paint(b, false)
+    return b
+end
+
+local pool = ns.Pool:New(function()
+    local b = N.Make()
     b:SetScript("OnEnter", function(self)
         paint(self, true)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")

@@ -52,17 +52,23 @@ function P.Cursor()
 end
 
 local bars = setmetatable({}, { __mode = "k" })   -- overlay -> the line's frame
-local function bar(o)
-    local b = bars[o]
-    if b then return b end
-    b = CreateFrame("Frame", nil, o.clip)
+-- Also for the picture on the settings page, like P.Text.
+function P.Make(parent)
+    local b = CreateFrame("Frame", nil, parent)
     b:SetSize(10, 20)
-    b:SetPoint("BOTTOM", o.clip, "BOTTOM", 0, 6)
+    b:SetPoint("BOTTOM", parent, "BOTTOM", 0, 6)
     b:EnableMouse(false)
     b.plate = Theme:Plate(b, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.82, ring = C.hairStrong,
         keepRing = true })
     b.text = Theme:Text(b, nil, C.inkSoft, "label")
     b.text:SetPoint("CENTER", 0, 0)
+    return b
+end
+function P.Text(px, py, cx, cy)
+    return L("Spieler") .. " " .. P.Format(px, py) .. "   " .. L("Maus") .. " " .. P.Format(cx, cy)
+end
+local function bar(o)
+    local b = bars[o] or P.Make(o.clip)
     bars[o] = b
     return b
 end
@@ -87,7 +93,7 @@ local function tick()
     local a1, a2, a3, a4 = grain(px, f), grain(py, f), grain(cx, f), grain(cy, f)
     if last and a1 == q1 and a2 == q2 and a3 == q3 and a4 == q4 and d == qd and b:IsShown() then return end
     q1, q2, q3, q4, qd = a1, a2, a3, a4, d
-    local text = L("Spieler") .. " " .. P.Format(px, py) .. "   " .. L("Maus") .. " " .. P.Format(cx, cy)
+    local text = P.Text(px, py, cx, cy)
     if text == last and b:IsShown() then return end
     last = text
     b.text:SetText(text)
