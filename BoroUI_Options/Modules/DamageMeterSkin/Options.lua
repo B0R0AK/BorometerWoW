@@ -63,12 +63,24 @@ end
 -- Widths of the colour edge.
 local EDGE = { narrow = 3, wide = 6 }
 
+-- The switch of an own layout and the way back; the parts themselves are set in the picture (RowDesigner.lua).
+-- v: "row" | "spellRow"
+local function layoutRows(s, v, onChange)
+    s.check("Eigenes Zeilenlayout", function() return cfg()[v].on end, function(on) cfg()[v].on = on end, onChange)
+    s.note("Aus: Blizzards Anordnung. Jede Änderung an einem Platz schaltet es ein. Zeilenhöhe, Fenstergröße und Anzahl der Zeilen bleiben in Blizzards Edit Mode.")
+end
+local function layoutReset(s, v)
+    s.action("Zeile zurücksetzen", 170, "Plätze und Größen der Teile stehen wieder auf der Vorgabe", function() DMS.RowDesigner.Reset(v) end)
+end
+
 local function buildRows(s, f, onChange)
     local UI = ns.UI
     s.section("Zeilen")
     s.row("Design der Zeilen", UI.SwatchPick(f, "plan", { { "own", "BoroUI" }, { "blade", "Klinge" }, { "line", "Feine Linie" } },
         function() return DMS.IsPoster() and DMS.PosterForm() or "own" end, DMS.RowDesigner.Preset, function() Options:Refresh() end, UI.PLANS.rows))
     s.note("Klinge und Feine Linie sind das Design „Plakat“, ohne Kasten. „Klinge“: breite schräge Balken, die Zahl daneben. „Feine Linie“: Name und Zahl groß über einem dünnen Strich, am besten mit der größten Zeilenhöhe in Blizzards Edit Mode (40). „BoroUI“ bringt die Einstellungen von vorher zurück.")
+    layoutRows(s, "row", onChange)
+    ns.DesignKit.PartsRow(s, "Symbol, Balken, Name und Zahl: im großen Fenster im Bild anklicken")
     s.row("Farbe", UI.Choice(f, { { "class", "Klasse" }, { "amber", "Akzent" }, { "series", "Reihenfarben" } },
         getter("colorMode"), setter("colorMode"), onChange))
     local function barChoices()
@@ -98,6 +110,7 @@ local function buildRows(s, f, onChange)
             if EDGE[v] then cfg().edgeWidth = EDGE[v] end
         end, onChange))
     s.check("Rang vor dem Namen zeigen", getter("rank"), setter("rank"), onChange)
+    layoutReset(s, "row")
     s.fineEnd()
 end
 
@@ -111,8 +124,7 @@ local function buildTexts(s, f, onChange)
     s.steps(ns.SizeSteps.Of({ values = function() return ns.SizeSteps.VALUES.meter end, apply = onChange, parts = {
         { "lines", { label = "Schriftgröße der Zeilen", get = getter("nameSize"), set = setLines, fmt = pt } },
         { "title", { label = "Schriftgröße des Titels", get = getter("titleSize"), set = setter("titleSize"), fmt = pt } } } }))
-    s.row("Schriftgröße der Zeilen", UI.Stepper(f, getter("nameSize"), setLines, 9, 20, 0.5, pt, onChange))
-    s.note("Schrift, Kontur und Größe je Text stehen im Zeilen-Designer")
+    s.note("Schrift, Kontur und genaue Größe: im Bild den Namen oder die Zahl anklicken")
     s.fine()
     s.only(nil)
     s.row("Schriftgröße des Titels", UI.Stepper(f, winGet("titleSize"), winSet("titleSize"), 11, 21, 0.5, pt, onChange))
@@ -287,7 +299,9 @@ local function buildWindow(s, f, onChange)
     s.row("Deckkraft", UI.Stepper(f, getter("breakdownAlpha"), setter("breakdownAlpha"), 0.3, 1, 0.05, pct, onChange))
     s.note("Die Zauber eines Spielers neben dem Meter")
     s.needs(nil)
+    layoutRows(s, "spellRow", onChange)
     s.fine()
+    layoutReset(s, "spellRow")
     s.action("Zeilen wie das Meter", 200, "Farbe, Textur, Symbole und Schriftgrößen wieder vom Meter", function()
         local o = cfg()
         o.bdColorMode, o.bdBarTexture, o.bdIconStyle, o.bdNameSize, o.bdValueSize = nil, nil, nil, nil, nil
@@ -339,9 +353,10 @@ local function build()
         buildDetails(s, f)
         s.more(false)
         buildBehaviour(s, f)
+        s.only(ALL)
+        for _, el in ipairs(DMS.RowDesigner.ELEMENTS) do s.part(el.key, el.label, DMS.RowDesigner.WORDS[el.key]) end
+        f.bench = DMS.RowDesigner.StageFor(f)
         buttons = {
-            { "designer", "Zeilen-Designer …", 130, function() DMS.RowDesigner.Open() end,
-                "Symbol, Balken, Name und Zahl einer Zeile frei anordnen" },
             { "move", "Verschieben", 84, function() ns.BlizzardPage.MoveOne("Holder_meter") end,
                 "Geht nur, solange BoroUI das Meter platziert" },
         }
@@ -367,6 +382,7 @@ end
 
 function Options:Refresh()
     if page and page.Refresh then page.Refresh() end
+    DMS.RowDesigner.Refresh()  -- Blizzard's own values changed: the height of a row, the numbers
 end
 
 -- Back to the registered defaults.

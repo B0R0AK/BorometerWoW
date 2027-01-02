@@ -1514,7 +1514,15 @@ Nichts davon im Spiel geprüft. Blizzards Aufbau (Kopf, Zeilenabstände, eigene 
 2. „Aufschlüsselung“: Karte und Zauberzeilen wie echt.
 3. Zahlen im Format des Clients (Edit Mode „Zahlen“: Minimal, Kompakt, Vollständig).
 4. Kästen sitzen auf den Buchstaben der ersten Zeile; Ziehen, Mausrad, Werkzeugleiste; lange Namen enden am Wert.
-5. Während eines Kampfes mit offenem Designer: keine Fehler, das echte Meter läuft weiter.
+5. Während eines Kampfes mit offener Seite: keine Fehler, das echte Meter läuft weiter.
+
+### Meter-Zeile im Bild der Einstellungsseite (02.01.2027): im Spiel prüfen
+Nichts davon im Spiel geprüft. Ein eigenes Designer-Fenster gibt es nicht mehr.
+1. Seite öffnen, auch im kleinsten Fenster: Zustandsknöpfe, „Meter | Aufschlüsselung“, „Vorher zeigen“ und das Beispiel überlappen nicht, deutsch und englisch.
+2. „Fenster 2“ und „Fenster 3“: die kleine Vorschau kommt wieder, das Fenster wird schmaler; zurück auf „Alle Fenster“ steht das Bild wieder da.
+3. Name und Wert ziehen, Mausrad, Pfeiltasten, danach Strg+Z: je ein Schritt, auch am echten Meter.
+4. „Eigenes Zeilenlayout“ aus: das Bild zeigt Blizzards Anordnung und sagt es; ein gezogener Text schaltet es ein.
+5. Zeilenhöhe in „Blizzards Layout“ ändern: das Bild folgt. Mit Details geladen: kein Bild, nur die Details-Abschnitte.
 
 ## Eigenes Beutefenster (`Modules/Loot/Loot.lua`, 24.12.2026): belegt und im Spiel prüfen
 Belegt am Forever-Quelltext (`Blizzard_UIPanels_Game/Mainline/LootFrame.lua`, in Retail derselbe Aufbau):

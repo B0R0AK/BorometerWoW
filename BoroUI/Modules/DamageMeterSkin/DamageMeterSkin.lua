@@ -346,7 +346,7 @@ local function skinSessionWindow(win)
     skinSourceWindow(container.SourceWindow)
 end
 
--- The designer dresses its sample windows with the same functions (RowStage.lua).
+-- The settings page dresses its sample windows with the same functions (RowStage.lua).
 DMS.StageWindow, DMS.StageSource = skinSessionWindow, skinSourceWindow
 
 local function apply()

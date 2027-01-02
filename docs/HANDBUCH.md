@@ -75,8 +75,7 @@ Dieselben neun Kacheln findest du später unter **Profile**, siehe [Profile](#pr
 - **Reiter:** Was zusammengehört, teilt sich einen Eintrag in der Seitenleiste. Unter dem Seitentitel stehen dann Reiter, zum Beispiel bei **Einheitenfenster**: „Spieler, Ziel, Fokus“, „Zauberleisten“ und „Blizzard-Einheitenfenster“. Der goldene Strich zeigt den offenen Reiter, ein blasser Reiter gehört zu einem Teil, der aus ist, und ein grauer Punkt heißt, dass du dort etwas geändert hast. Der Eintrag öffnet den Reiter, auf dem du zuletzt warst. In diesem Handbuch steht so ein Weg als „Einheitenfenster → Zauberleisten“.
 - **Suchen:** Das Feld „Einstellung suchen“ (Search settings) findet Einstellungen nach Namen, auch nach verwandten Wörtern („Unit frames“ findet Einheitenfenster).
 - **Oben im Fenster** kannst du zwischen „Einfach“ (die wichtigen Einstellungen), „Alles“ und „Geändert“ (nur was du anders hast) wechseln.
-- **Bild und Karte:** Auf „Spieler, Ziel, Fokus“, „Gruppe und Raid“, „Zauberleisten“ und „Namensplaketten“ steht das Teil, um das es geht, groß im Bild. Ein Klick auf ein Teil darin zeigt rechts nur dessen Werte, ein Klick daneben wieder die Werte des Ganzen, siehe [Einheitenfenster](#einheitenfenster-spieler-ziel-fokus-begleiter-boss). Das Einstellungsfenster wird dafür so breit wie nötig und danach wieder wie vorher.
-- Der **Designer** der Meter-Zeilen ist ein eigenes Fenster, in dem du Teile mit der Maus zurechtziehst.
+- **Bild und Karte:** Auf „Spieler, Ziel, Fokus“, „Gruppe und Raid“, „Zauberleisten“, „Namensplaketten“ und „Damage Meter“ steht das Teil, um das es geht, groß im Bild. Ein Klick auf ein Teil darin zeigt rechts nur dessen Werte, ein Klick daneben wieder die Werte des Ganzen, siehe [Einheitenfenster](#einheitenfenster-spieler-ziel-fokus-begleiter-boss). Das Einstellungsfenster wird dafür so breit wie nötig und danach wieder wie vorher.
 - Manche Schalter wirken erst nach dem Neuladen. Das Fenster sagt dir das.
 - Ist ein Teil aus oder übernimmt ein anderes Addon (z. B. ElvUI, Bartender4), sagt die Seite das und bietet den nächsten Schritt an.
 
@@ -223,8 +222,9 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
   - **Feine Linie:** Name und Zahl groß, darunter ein dünner schräger Strich. Vor der großen Zahl steht klein die zweite, zum Beispiel der Schaden pro Sekunde. Stell dafür die Zeilenhöhe in Blizzards Edit Mode auf 40, das ist die größte. In niedrigen Zeilen wird die Schrift kleiner.
 - **Aufschlüsselung** (die Zauber eines Spielers, Klick auf eine Zeile): Bei Klinge und Feine Linie hat sie keinen Kasten. Oben stehen Name, Art, Kampfdauer und Summe, darunter je Zauber ein schräges Symbol, Name, Anteil und Zahl.
 - Balkenfarbe, Symbole, eigene Zeile hervorheben, Farbe der Namen und Zahlen.
-- **Zeilen-Designer …** (Row designer): Name, Wert, Symbol und Balken mit der Maus anordnen, getrennt für Meter und Aufschlüsselung (die Zauber eines Spielers). „Nur Vorname“ (First name only) kürzt die Namen.
-- Im Zeilen-Designer: „Neben dem Balken“ (Beside the bar) stellt die Zahl neben den Balken; ohne Haken steht sie im Balken. Die Basisprofile „BoroLite“ nehmen die Klinge, „BoroStyle“ die Feine Linie.
+- **Das Bild** (seit 02.01.2027 statt des Zeilen-Designers): Oben „Alle Fenster“ gewählt, steht links ein kleines Meter mit erfundenen Zahlen. Darüber schaltest du zwischen „Meter“ und „Aufschlüsselung“ um. Klick auf Symbol, Balken, Name oder Wert: rechts stehen nur dessen Werte (Platz, Größe, Schrift, Kontur). Ziehen, Mausrad und Pfeiltasten wie bei den Einheitenfenstern. „Eigenes Zeilenlayout“ und „Zeile zurücksetzen“ stehen im Abschnitt „Zeilen“, für die Aufschlüsselung in deren Abschnitt. „Fenster 2“ und „Fenster 3“ zeigen weiter die kleine Vorschau.
+- **Zeilen anordnen:** Name, Wert, Symbol und Balken mit der Maus, getrennt für Meter und Aufschlüsselung (die Zauber eines Spielers). „Nur Vorname“ (First name only) kürzt die Namen.
+- Am Teil „Wert“: „Neben dem Balken“ (Beside the bar) stellt die Zahl neben den Balken; ohne Haken steht sie im Balken. Die Basisprofile „BoroLite“ nehmen die Klinge, „BoroStyle“ die Feine Linie.
 - Fenster 2 und 3 an das Fenster davor koppeln.
 - Zeigen: immer, im Kampf, in Gruppe, oder abdunkeln.
 - Dazu Einstellungen für die Addons **Details!** (gleicher Stil, zwei gekoppelte Fenster).
@@ -672,7 +672,7 @@ Dazu passend: Zauberleiste, Gruppe, Raid (eigene Kacheln), Meter-Zeilen, schräg
 - Die Namensplaketten, ganz: Fehler und Taint im Kampf, Klicken auf Plaketten, Verhalten in Dungeons und Raids.
 - Die Plakat-Teile der Stufe 2 und die neun Basisprofile auf den vier Auflösungen. Plakat 2 in Gruppe und Einheitenfenstern.
 - Fensterstil Plakat in der neuen Form ohne Fahne (alle Fenster), Plakat-Tooltip, schräge Aura-Symbole, XP als Linie, schräger Quest-Tracker und Minimap.
-- Die Einheitenfenster im Bild der Einstellungsseite (Bild, Karte, Liste der Teile) und die neuen Designer (Zauberleisten, Zeilen, Namensplaketten), das eigene Beutefenster und das eigene Mikromenü, der neue Talent-Reiter, der Bearbeitungsmodus.
+- Einheitenfenster, Zauberleisten, Meter-Zeilen und Namensplaketten im Bild der Einstellungsseite (Bild, Karte, Liste der Teile), das eigene Beutefenster und das eigene Mikromenü, der neue Talent-Reiter, der Bearbeitungsmodus.
 - Der Kampfbericht: wann Blizzard die Zahlen nach dem Kampf freigibt, Platz in der Gruppe, Namen der Gegner in Instanzen.
 - Viele ältere Skins. Die Punkte stehen Abschnitt für Abschnitt in `docs/RECHERCHE.md`.
 

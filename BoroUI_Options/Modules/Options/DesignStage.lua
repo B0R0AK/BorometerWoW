@@ -45,7 +45,7 @@ function K.Stage(f, D, o)
     end
 
     local function build()
-        win = K.Host(nil, nil, nil, S.surface)
+        win = K.Host(S.surface)
         K.Keys(win, { nudge = function(dx, dy) return D.Nudge(dx, dy) end, delete = remove, tab = tab })
         canvas = CreateFrame("Frame", nil, win)
         canvas:SetPoint("TOPLEFT")
@@ -70,7 +70,7 @@ function K.Stage(f, D, o)
         B.mid:SetPoint("CENTER", (o.stateW + 24) / 2, 4)
         B.bar, B.grips = K.ToolBar(canvas, canvas, { step = function(dir) D.Step(dir) end,
             align = function(where) D.Align(where) end, hide = remove })
-        o.pos.twoLines, o.pos.align = true, function(where) D.Align(where) end
+        o.pos.align = function(where) D.Align(where) end
         B.posBar = K.PosBar(win, 0, 0, 100, o.pos)
         B.picker = UI.Dropdown(win, CARD_W, choices, function() return D.Picked() or "whole" end,
             function(v) D.Pick(v ~= "whole" and v or nil) end)

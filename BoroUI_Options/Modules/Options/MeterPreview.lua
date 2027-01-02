@@ -1,8 +1,8 @@
 local ns = BoroUI_NS
 
--- The picture in the head of the page "Damage Meter": a window of the row designer's make
--- (RowStage.lua) with invented fighters, dressed by the real skin. One window per pick, because the
--- skin gives window 2 and 3 their own head and frame. Nothing is read from the damage meter.
+-- The picture on the page "Damage Meter" for window 2 and 3; "Alle Fenster" has the stage
+-- (RowDesigner.lua). A window of the stage's make (RowStage.lua) with invented fighters, dressed by the
+-- real skin. One window per pick, because the skin gives window 2 and 3 their own head and frame. Nothing is read from the damage meter.
 local V = {}
 ns.MeterPreview = V
 local ROWS = { few = 3, many = 5 }
@@ -46,8 +46,8 @@ function V.Build(head, page)
     v.Part("row", "Zeilen", nil, { "Farbe", "Textur", "Füllung", "Farbkante" })
     v.Part("own", "Zeilen", "Eigene Zeile", { "Eigene Zeile" })
     v.Part("icon", "Zeilen", "Symbole", { "Symbole" })
-    v.Part("name", "Texte", "Name", { "Farbe der Namen", "Schriftgröße der Zeilen" })
-    v.Part("value", "Texte", "Zahl", { "Farbe der Zahlen", "Schriftgröße der Zeilen" })
+    v.Part("name", "Texte", "Name", { "Farbe der Namen" })
+    v.Part("value", "Texte", "Zahl", { "Farbe der Zahlen" })
     v.Part("title", "Texte", "Titel", { "Schriftgröße des Titels" })
     v.Part("gear", "Kopf", "Knöpfe im Kopf", { "Knöpfe im Kopf" })
     v.Part("time", "Kopf", "Kampfzeit", { "Kampfzeit zeigen" })

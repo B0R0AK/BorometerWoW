@@ -477,8 +477,7 @@ end
 -- host: the frame the stage fills (DesignerPage.lua places what is in it); body: where the fields stand.
 local function build(host, body)
     local UI = ns.UI
-    win = K.Host(nil, nil, nil, host)
-    -- Undo and redo by key are the settings window's.
+    win = K.Host(host)
     K.Keys(win, { nudge = function(dx, dy) return D.Nudge(dx, dy) end,
         delete = function()
             if not picked then return false end

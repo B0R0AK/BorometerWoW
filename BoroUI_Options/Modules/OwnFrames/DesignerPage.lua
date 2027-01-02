@@ -128,7 +128,7 @@ local function build()
     snap:SetPoint("BOTTOMLEFT", 12, 32)
     bar = K.PosBar(win, 0, 0, 100, { getX = function() return (D.Spot()) end, setX = function(v) D.SetSpot("x", v) end,
         getY = function() return select(2, D.Spot()) end, setY = function(v) D.SetSpot("y", v) end,
-        xMin = -300, xMax = 500, yMin = -300, yMax = 300, twoLines = true,
+        xMin = -300, xMax = 500, yMin = -300, yMax = 300,
         onChange = function() D.redraw() end, align = function(where) D.Align(where) end })
     D._picker, D._posBar, D._add = picker, bar, add  -- tests
     -- "Vorher zeigen" and what it redraws.
