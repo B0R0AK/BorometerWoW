@@ -115,10 +115,11 @@ function K.GridPx(grid, scale)
     return step * scale
 end
 
--- Grid lines over a work area (pooled textures).
-function K.Grid(canvas, w, h)
+-- Grid lines over a work area (pooled textures), as large as the area is when they are drawn.
+function K.Grid(canvas)
     local g, lines = {}, {}
     function g:Draw(on, left, top, px)
+        local w, h = canvas:GetWidth(), canvas:GetHeight()
         for _, t in ipairs(lines) do t:Hide() end
         if not on then return end
         local kl, kt = canvas:GetLeft(), canvas:GetTop()
@@ -185,14 +186,14 @@ function K.AlignPoint(e, where, default)
 end
 
 -- Keys of a designer window: arrows, Ctrl+Z / Ctrl+Y, Delete, Tab. Out of combat only.
--- k: { nudge(dx, dy), undo, redo, delete(), tab(dir) }
+-- k: { nudge(dx, dy), undo, redo, delete(), tab(dir) }; without undo and redo Ctrl+Z and Ctrl+Y go on.
 function K.Keys(win, k)
     ns.UI.ArrowKeys(win, k.nudge)
     local arrows = win:GetScript("OnKeyDown")
     win:SetScript("OnKeyDown", function(self, key)
         if not InCombatLockdown() then
             local ctrl = IsControlKeyDown and IsControlKeyDown()
-            if ctrl and (key == "Z" or key == "Y") then
+            if ctrl and k.undo and (key == "Z" or key == "Y") then
                 if key == "Z" then k.undo() else k.redo() end
                 self:SetPropagateKeyboardInput(false)
                 return
@@ -211,6 +212,20 @@ function K.Keys(win, k)
     end)
     -- In a fight the game does not let a window decide who gets a key: all go to the game before it starts.
     ns.Events:Register("PLAYER_REGEN_DISABLED", win, function() win:SetPropagateKeyboardInput(true) end)
+end
+
+-- What a designer stands in: a window of its own, or the frame `host` (a page of the settings), which it fills.
+function K.Host(title, w, h, host)
+    if not host then
+        local win = ns.UI.Dialog(title, nil, w, h, true)
+        win:SetFrameStrata("FULLSCREEN_DIALOG")  -- above the settings window
+        win:SetToplevel(true)
+        return win
+    end
+    local win = CreateFrame("Frame", nil, host)
+    win:SetFrameLevel(host:GetFrameLevel() + 3)
+    win:Hide()
+    return win
 end
 
 -- A row of an element list. o: { height, onDot(row), hover, tip }.
@@ -332,6 +347,7 @@ function K.Flow(parent, left, top)
     function F.Field(text, control, x)
         local label = ns.Theme:Text(parent, nil, ns.Theme.color.dim, "label")
         label:SetText(L(text))
+        control.undoName = control.undoName or L(text)  -- what the undo button calls it
         F.Row(34, { label, 0, 4 }, { control, x or 108 })
         return label
     end
@@ -360,24 +376,24 @@ function K.GridChecks(list, width, getGrid, setGrid, getSnap, setSnap, onGrid)
 end
 
 -- Position bar: hint, X and Y steppers, six align buttons. o: { getX, setX, getY, setY, xMin,
--- xMax, yMin, yMax, onChange, align(where), hintRight }.
+-- xMax, yMin, yMax, onChange, align(where), hintRight, twoLines (the align buttons under X and Y) }.
 function K.PosBar(parent, x, y, w, o)
     local UI, Theme, C = ns.UI, ns.Theme, ns.Theme.color
     local bar = CreateFrame("Frame", nil, parent)
     bar:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-    bar:SetSize(w, 36)
+    bar:SetSize(w, o.twoLines and 66 or 36)
     Theme:Plate(bar, { radius = Theme.radius.nest, fill = C.wellDeep, ring = false })
     bar.parts, bar.align = {}, {}
     local function part(p) bar.parts[#bar.parts + 1] = p return p end
     bar.hint = Theme:Text(bar, nil, C.dim, "hint")
     bar.hint:SetPoint("LEFT", 12, 0)
-    if o.hintRight then
+    if o.hintRight or o.twoLines then
         bar.hint:SetPoint("RIGHT", -12, 0)
         bar.hint:SetJustifyH("LEFT")
     end
     local function n(v) return ("%d"):format(v) end
     local xl = part(Theme:Text(bar, nil, C.dim, "label"))
-    xl:SetPoint("LEFT", 12, 0)
+    xl:SetPoint("LEFT", 12, o.twoLines and 15 or 0)
     xl:SetText("X")
     bar.posX = part(UI.Stepper(bar, o.getX, o.setX, o.xMin, o.xMax, 1, n, o.onChange, { edit = true }))
     bar.posX:SetPoint("LEFT", xl, "RIGHT", 6, 0)
@@ -390,7 +406,8 @@ function K.PosBar(parent, x, y, w, o)
     for _, a in ipairs({ { "left", "Links" }, { "hcenter", "Mitte" }, { "right", "Rechts" }, { "top", "Oben" },
         { "vcenter", "Mitte" }, { "bottom", "Unten" } }) do
         local b = part(UI.Button(bar, a[2], 52, function() o.align(a[1]) end))
-        b:SetPoint("LEFT", prev, "RIGHT", prev == bar.posY and 14 or 4, 0)
+        if o.twoLines and prev == bar.posY then b:SetPoint("LEFT", 12, -15)
+        else b:SetPoint("LEFT", prev, "RIGHT", prev == bar.posY and 14 or 4, 0) end
         b.searchText = nil
         bar.align[#bar.align + 1] = b
         prev = b

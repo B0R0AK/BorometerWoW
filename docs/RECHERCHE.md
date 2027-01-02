@@ -1484,6 +1484,14 @@ Nichts davon im Spiel geprüft.
 6. Fenster passt auf 1920 × 1080 bei UI-Maßstab 1 und sitzt auf 3840 × 1600 gut.
 7. Kampf bei offenem Designer: Bühne bleibt, kein „Aktion blockiert“, Änderungen wirken danach.
 
+### Bühne in der Einstellungsseite (01.01.2027): im Spiel prüfen
+Nichts davon im Spiel geprüft. Seit diesem Tag gibt es kein eigenes Designer-Fenster der Einheitenfenster mehr (Punkte 5 und 6 oben entfallen).
+1. Seite öffnen, Fenster auf die kleinste Größe ziehen: Das Einstellungsfenster wächst auf 1200 Breite und geht auf einer anderen Seite zurück; auf 1920 × 1080 und 3840 × 1600 nichts abgeschnitten. Zustandsknöpfe, Werkzeugleiste und Positionsleiste überlappen nicht (deutsch und englisch).
+2. Die Karte rollt, Bild und Kopf stehen still; das Mausrad über dem gewählten Teil ändert dessen Größe und rollt nichts. Die Kästen bleiben beim Ziehen unter der Maus.
+3. Pfeiltasten, Tab, Entf, Strg+Z und Strg+Y: je Druck ein Schritt, kein Teil zweimal, keine Taste bleibt nach dem Schließen oder im Kampf hängen; in Eingabefeldern (Zauber-ID) schreiben sie normal.
+4. Kampf bei offener Seite: kein „Aktion blockiert“; Änderungen wirken nach dem Kampf.
+5. „Vorher zeigen“ im Bild: halten und loslassen, auch mit Gruppe und Raidstufe.
+
 ## Zauberleisten-Designer als Werkbank (24.12.2026): im Spiel prüfen
 Nichts davon im Spiel geprüft.
 1. Leiste auf der Bühne wie die echte (Textur, Symbolplatz, Funke, Schrift, Kontur), scharf trotz Vergrößerung.

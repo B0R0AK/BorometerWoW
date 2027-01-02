@@ -57,7 +57,7 @@ local function choose(f)
         local follows, rows = false, 0
         for i = #sec.cells, 1, -1 do
             local cell = sec.cells[i]
-            cell.wants = Row.Allowed(cell, f.area) and (all or not cell.more)
+            cell.wants = Row.Allowed(cell, f.area) and (all or not cell.more) and (small or not cell.strip)
             if cell.full and not cell.isSub and cell.wants and cell.min > w then cell.wants = false end
             -- "Geändert"; keep: a block that shows changes itself.
             if only and not cell.isSub and not (cell.changed or cell.keep) then cell.wants = false end

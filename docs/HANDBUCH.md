@@ -75,7 +75,8 @@ Dieselben neun Kacheln findest du später unter **Profile**, siehe [Profile](#pr
 - **Reiter:** Was zusammengehört, teilt sich einen Eintrag in der Seitenleiste. Unter dem Seitentitel stehen dann Reiter, zum Beispiel bei **Einheitenfenster**: „Spieler, Ziel, Fokus“, „Zauberleisten“ und „Blizzard-Einheitenfenster“. Der goldene Strich zeigt den offenen Reiter, ein blasser Reiter gehört zu einem Teil, der aus ist, und ein grauer Punkt heißt, dass du dort etwas geändert hast. Der Eintrag öffnet den Reiter, auf dem du zuletzt warst. In diesem Handbuch steht so ein Weg als „Einheitenfenster → Zauberleisten“.
 - **Suchen:** Das Feld „Einstellung suchen“ (Search settings) findet Einstellungen nach Namen, auch nach verwandten Wörtern („Unit frames“ findet Einheitenfenster).
 - **Oben im Fenster** kannst du zwischen „Einfach“ (die wichtigen Einstellungen), „Alles“ und „Geändert“ (nur was du anders hast) wechseln.
-- Die **Designer** sind eigene Fenster, in denen du Teile mit der Maus zurechtziehst.
+- **Bild und Karte:** Auf „Spieler, Ziel, Fokus“ und „Gruppe und Raid“ steht das gewählte Fenster groß im Bild. Ein Klick auf ein Teil zeigt rechts nur dessen Werte, siehe [Einheitenfenster](#einheitenfenster-spieler-ziel-fokus-begleiter-boss). Das Einstellungsfenster wird dafür so breit wie nötig und danach wieder wie vorher.
+- Die **Designer** der Zauberleisten, der Meter-Zeilen und der Namensplaketten sind eigene Fenster, in denen du Teile mit der Maus zurechtziehst.
 - Manche Schalter wirken erst nach dem Neuladen. Das Fenster sagt dir das.
 - Ist ein Teil aus oder übernimmt ein anderes Addon (z. B. ElvUI, Bartender4), sagt die Seite das und bietet den nächsten Schritt an.
 
@@ -89,19 +90,29 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 
 **Was es macht:** BoroUI zeigt eigene Fenster mit Leben, Kraft (Mana, Wut und so weiter), Name und Stufe. Es gibt sie für dich, dein Ziel, das Ziel deines Ziels, den Fokus, deinen Begleiter und Bosse. Blizzards Fenster sind dann aus. Linksklick wählt das Ziel, Rechtsklick öffnet das Menü.
 
-**Wo du es einstellst:** Einheitenfenster (Unit frames) → Spieler, Ziel, Fokus (Player, target, focus). Dort gibt es auch den Designer.
+**Wo du es einstellst:** Einheitenfenster (Unit frames) → Spieler, Ziel, Fokus (Player, target, focus). Oben wählst du das Fenster oder „Für alle“ (For all).
+
+**So ist die Seite aufgebaut:**
+- **In der Mitte** steht das gewählte Fenster im Bild, gezeichnet wie im Spiel. **Rechts** steht die Karte mit den Werten.
+- **Kein Teil gewählt** („Ganzes Fenster“, Whole frame): Die Karte zeigt, was zum ganzen Fenster gehört, also zeigen, Design, Größe, Platz und Verhalten.
+- **Ein Teil angeklickt** (Name, Lebenstext, Kraftbalken, Zauberleiste, Debuffs …): Die Karte zeigt nur die Werte dieses Teils. Ein Klick neben das Fenster im Bild führt zurück. Die Liste über der Karte wählt dasselbe, auch Teile, die gerade aus sind.
+- **Ziehen** verschiebt ein Teil, das **Mausrad** ändert seine Größe, die **Pfeiltasten** schieben es um einen Pixel (mit Umschalt um zehn). „+ Teil“ oder ein Rechtsklick fügt etwas hinzu. Unter dem Bild stehen die genauen Zahlen und das Ausrichten, im Bild „Raster“ und „Einrasten“.
+- **Die Knöpfe links im Bild** zeigen einen Zustand: wenig Leben, Aggro, tot, offline, zaubert. Gespeichert wird dabei nichts.
+- **Zurück und Vor** sind die zwei Zeichen oben im Einstellungsfenster, auch Strg+Z und Strg+Y. „Vorher zeigen“ im Bild zeigt den Stand beim Öffnen, solange du die Maustaste hältst.
+- „Kopieren von …“ (Copy from) oben holt die Teile oder alles von einem anderen Fenster. „Teile im Bild“ (Parts in the picture) am Ende der Karte setzt alle Teile zurück.
+- **„Für alle“** hat kein Bild zum Anklicken: Dort stehen Farben, Texturen, Färbung nach Debuffs und Bedrohung für alle Fenster, darüber eine kleine Vorschau mit Spieler und Ziel.
+- Das Zeichen „»“ neben einem Wert gibt ihn an die anderen Fenster weiter.
 
 **Die wichtigsten Einstellungen:**
 - **Design:** eines von fünf (unten).
 - Breite, Balkenhöhen und Größe je Fenster, dazu eine Größe für alle.
 - Farbe des Lebens: nach Klasse, nach Gegner oder Freund, fest, oder nach verbleibendem Leben.
-- Lebenstext: Prozent, Zahl, beides oder aus.
+- Lebenstext: Prozent, Zahl, beides oder aus. Für alle Fenster unter „Für alle“, für ein einzelnes am Teil „Lebenstext“ im Bild.
 - Auren (Buffs und Debuffs) am Fenster, Symbole (Rolle, Anführer, Kampf), Porträt, Bedrohung (wenn du angegriffen wirst, färbt sich der Rand).
 - Färbung, wenn ein Debuff auf der Einheit liegt, den du entfernen kannst.
 - **Balken gleiten zum neuen Wert** (am Anfang an): Leben und Kraft laufen weich statt zu springen. Ein neues Ziel steht sofort richtig.
 - **Funke am Ende des Kraftbalkens** (nur bei dir, am Anfang an): ein helles Licht an der Füllkante, das mitwandert.
 - **Combopunkte** (Forever, Abschnitt Kraft beim Spieler): Segmente oder Punkte am Porträtring des Ziels (Design „Rund“), „Reihe am Spieler“ oder „Reihe am Ziel“. Am Ziel steht die Reihe unter dem Zielfenster, in jedem Design; die Auren rücken darunter.
-- Im Designer: Texte und Symbole verschieben, „Kopieren von …“ (Copy from) ein anderes Fenster.
 
 ![Die fünf Designs der Einheitenfenster](handbuch/bilder/einheiten-designs.png)
 *Flach (Flat), Mit Porträt (With portrait), Rund (Round), Plakat 1 (Poster 1), Plakat 2 (Poster 2).*
@@ -113,7 +124,7 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 - Manche Änderungen wirken erst nach dem Kampf.
 - Sind BoroUIs Fenster aus, stellst du Blizzards Fenster unter Einheitenfenster → Blizzard-Einheitenfenster (Blizzard unit frames) ein. Auch der Knopf „Blizzards Fenster einstellen“ führt dorthin.
 
-<sub>**Für Claude:** `BoroUI/Modules/OwnFrames/` (`OwnFrames.lua`, Zeichner `Styles.lua` = Rund, `Slant.lua` und `SlantNumber.lua` = Plakat, `FrameCopy.lua` = `OF.DESIGNS`), Combopunkte `ClassPower.lua`, Funke `PowerSpark.lua`, Designer `BoroUI_Options/Modules/OwnFrames/`. Config `ownframes`: `comboAt`, `smoothFill`, `powerSpark`, `style` (`flat`, `portrait`, `round`, `poster`), `posterForm` (`blade` = Plakat 1, `number` = Plakat 2), `frames[...]`, `allScale`, `auraShape`. Blizzards Fenster: Modul `UnitFrames`, Config `unitframes`.</sub>
+<sub>**Für Claude:** `BoroUI/Modules/OwnFrames/` (`OwnFrames.lua`, Zeichner `Styles.lua` = Rund, `Slant.lua` und `SlantNumber.lua` = Plakat, `FrameCopy.lua` = `OF.DESIGNS`), Combopunkte `ClassPower.lua`, Funke `PowerSpark.lua`, Seite `BoroUI_Options/Modules/Options/UnitPage.lua`, Bild und Karte `BoroUI_Options/Modules/OwnFrames/Designer*.lua` (`DesignerPage.lua` setzt sie in die Seite). Config `ownframes`: `comboAt`, `smoothFill`, `powerSpark`, `style` (`flat`, `portrait`, `round`, `poster`), `posterForm` (`blade` = Plakat 1, `number` = Plakat 2), `frames[...]`, `allScale`, `auraShape`. Blizzards Fenster: Modul `UnitFrames`, Config `unitframes`.</sub>
 
 ### Gruppe und Raid
 
@@ -126,7 +137,8 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 - Raidstufen mit eigener Kachelbreite, -höhe und Gruppen je Reihe. Design je Stufe: Standard, Flach oder Plakat.
 - Debuffs und Buffs auf den Fenstern, auch „nur entfernbare“ oder „nur meine“.
 - „Im Spiel zeigen“ (Show in the game): Beispielfenster ohne Gruppe.
-- **Designer …**: Texte, Symbole und Auren frei anordnen.
+- **Im Bild:** Gruppe und Raidstufe stehen auf der Seite im Bild, wie bei den [Einheitenfenstern](#einheitenfenster-spieler-ziel-fokus-begleiter-boss). Texte, Symbole, Kraftbalken, Debuffs und Buffs klickst du dort an; die Karte rechts zeigt ihre Werte.
+- „Neue Stufe“ und „Diese Stufe kopieren“ legen eine weitere Raidgröße an, höchstens sieben.
 - **Gruppen-Lasche** (Group tab): ein eigener Knopf statt Blizzards Lasche am linken Rand, siehe [Gruppen-Knopf](#gruppen-knopf-raid-werkzeuge).
 
 ![Gruppe als Liste und Kacheln, Raid als Kacheln und im Design Plakat](handbuch/bilder/gruppe-raid.png)
@@ -136,7 +148,7 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 - Die Gruppe folgt dem Design der Einheitenfenster. Plakat 2 gibt es nur für die Liste. Kacheln sehen aus wie in Plakat 1.
 - Plätze und Größen ändert BoroUI nur außerhalb des Kampfes.
 
-<sub>**Für Claude:** `OwnFrames/Raid.lua`, `RaidLayout.lua`, `SlantGroup.lua`, `GroupAuras.lua`; Seite `BoroUI_Options/Modules/Options/GroupPage.lua`, `OwnFrames/RaidOptions.lua`. Config `ownframes`: `party`, `partyStyle`, `partyDir`, `partyPerRow`, `raid.tiers`, `frames.party`, `frames.raid20` usw.</sub>
+<sub>**Für Claude:** `OwnFrames/Raid.lua`, `RaidLayout.lua`, `SlantGroup.lua`, `GroupAuras.lua`; Seite `BoroUI_Options/Modules/Options/GroupPage.lua`, `OwnFrames/RaidOptions.lua`, Bild `OwnFrames/DesignerPage.lua`. Config `ownframes`: `party`, `partyStyle`, `partyDir`, `partyPerRow`, `raid.tiers`, `frames.party`, `frames.raid20` usw.</sub>
 
 ### Zauberleisten
 
@@ -652,7 +664,7 @@ Dazu passend: Zauberleiste, Gruppe, Raid (eigene Kacheln), Meter-Zeilen, schräg
 - Die Namensplaketten, ganz: Fehler und Taint im Kampf, Klicken auf Plaketten, Verhalten in Dungeons und Raids.
 - Die Plakat-Teile der Stufe 2 und die neun Basisprofile auf den vier Auflösungen. Plakat 2 in Gruppe und Einheitenfenstern.
 - Fensterstil Plakat in der neuen Form ohne Fahne (alle Fenster), Plakat-Tooltip, schräge Aura-Symbole, XP als Linie, schräger Quest-Tracker und Minimap.
-- Die neuen Designer (Einheitenfenster, Zauberleisten, Zeilen, Namensplaketten), das eigene Beutefenster und das eigene Mikromenü, der neue Talent-Reiter, der Bearbeitungsmodus.
+- Die Einheitenfenster im Bild der Einstellungsseite (Bild, Karte, Liste der Teile) und die neuen Designer (Zauberleisten, Zeilen, Namensplaketten), das eigene Beutefenster und das eigene Mikromenü, der neue Talent-Reiter, der Bearbeitungsmodus.
 - Der Kampfbericht: wann Blizzard die Zahlen nach dem Kampf freigibt, Platz in der Gruppe, Namen der Gegner in Instanzen.
 - Viele ältere Skins. Die Punkte stehen Abschnitt für Abschnitt in `docs/RECHERCHE.md`.
 

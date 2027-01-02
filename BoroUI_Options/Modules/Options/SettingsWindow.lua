@@ -11,6 +11,8 @@ W.MIN_W, W.MIN_H, W.MAX_W, W.MAX_H = 1000, 640, 1600, 1100
 W.SMALL_W, W.SMALL_H = 344, 560
 W.SMALL_GATE_W = 742                                    -- the strip while the gate's card stands in for a page
 
+W.need = 0                                              -- width the open page needs (a stage, Settings.Fit)
+
 local frame
 local only = false
 local function state() return ns.Config:Get("settingsopen") end
@@ -47,7 +49,7 @@ function W.Size(gated)
     local w, h
     if W.IsSmall() then w, h = gated and W.SMALL_GATE_W or W.SMALL_W, W.SMALL_H
     else
-        w = math.max(W.MIN_W, math.min(W.MAX_W, o.w or W.WIDTH))
+        w = math.max(W.MIN_W, W.need, math.min(W.MAX_W, o.w or W.WIDTH))
         h = math.max(W.MIN_H, math.min(W.MAX_H, o.h or W.HEIGHT))
     end
     return math.floor(math.min(w, sw)), math.floor(math.min(h, sh))
@@ -65,8 +67,10 @@ function W.Place(gated)
         local top = math.max(h, math.min(sh, o.smallY or (sh + h) / 2))
         frame:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", right, top)
     elseif o.x and o.y then
-        -- Its head stays in reach.
+        -- Its head stays in reach; what the page adds to its width stays on the screen.
+        local added = w - math.min(w, math.max(W.MIN_W, o.w or W.WIDTH))
         local x = math.max(120 - w, math.min(sw - 120, o.x))
+        if added > 0 then x = math.min(x, math.max(x - added, sw - w)) end
         local y = math.max(80, math.min(sh, o.y))
         frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
     else
@@ -139,7 +143,7 @@ function W.Setup(f)
     grip:SetScript("OnMouseDown", function(_, mouse)
         if mouse ~= "LeftButton" then return end
         local sw, sh = screen()
-        f:SetResizeBounds(math.min(W.MIN_W, sw), math.min(W.MIN_H, sh), math.min(W.MAX_W, sw), math.min(W.MAX_H, sh))
+        f:SetResizeBounds(math.min(math.max(W.MIN_W, W.need), sw), math.min(W.MIN_H, sh), math.min(W.MAX_W, sw), math.min(W.MAX_H, sh))
         W.sizing = true
         f:StartSizing("BOTTOMRIGHT")
     end)

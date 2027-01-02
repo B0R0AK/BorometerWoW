@@ -162,18 +162,3 @@ function OF.CopyFrame(from, to, what)
     end
     return true
 end
-
--- Fields the designer's undo keeps beside the elements.
-function OF.FrameFields(key)
-    local o, out = OF.FrameConfig(key), {}
-    for _, k in ipairs(OF.SIZE_KEYS) do out[k] = o[k] end
-    for _, k in ipairs(OF.TEXT_FIELDS) do out[k] = copy(o[k]) end
-    out.__style = ns.Config:Get("ownframes").style
-    return out
-end
-function OF.SetFrameFields(key, state)
-    local o = OF.FrameConfig(key)
-    for _, k in ipairs(OF.SIZE_KEYS) do o[k] = state[k] end
-    for _, k in ipairs(OF.TEXT_FIELDS) do o[k] = copy(state[k]) end
-    if state.__style then ns.Config:Get("ownframes").style = state.__style end
-end

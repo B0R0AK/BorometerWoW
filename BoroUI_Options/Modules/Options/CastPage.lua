@@ -23,7 +23,7 @@ function P.BuildCast()
         sharedText = "Für alle Zauberleisten: %d ›" })
 
     s.only(P.CASTS)
-    CL.BuildBarCard(s, f, function() return bar end, { flat = P.CASTS, page = true })
+    CL.BuildBarCard(s, function() return bar end)
     s.only(ALL)
     CL.BuildSharedOptions(s, f)
     s.only(PLAYER)

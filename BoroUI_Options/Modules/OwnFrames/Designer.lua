@@ -1,16 +1,15 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- Designer for the unit frames: the enlarged frame (DesignerStage.lua) whose parts can be dragged,
--- picked, switched and sized. Stored in ownframes.frames[<frame>].elements, applied out of combat.
--- Pills, state buttons and the tool bar at the picked part: DesignerTools.lua.
+-- The stage of the unit frames on their settings pages: the enlarged frame (DesignerStage.lua) whose
+-- parts can be dragged, picked, switched and sized, and the fields of the picked part. Stored in
+-- ownframes.frames[<frame>].elements, applied out of combat. Its place on the page: DesignerPage.lua,
+-- state buttons and the tool bar at the picked part: DesignerTools.lua.
 local OF = ns.OwnFramesModule
 local Theme = ns.Theme
 local C = Theme.color
 
--- Layout: list of parts, stage with position bar, card with the fields. At UI scale 1 a screen of
--- 1920 x 1080 is 1365 x 768 units: the window (1320 x 738) must fit there.
-local W, LIST_W, CANVAS_W, CANVAS_H, CARD_W, PAD = 1320, 190, 726, 618, 340, 20
+local CARD_W = 340  -- the card with the fields
 local FIELD_W, CARD_PAD = 200, 16
 local STATES_W, HINT_H = 124, 34  -- room for the state buttons at the left, the hint at the bottom
 local GRID = 4  -- frame units between grid lines
@@ -73,7 +72,7 @@ end
 -- Frames of friendly units (aura filters are restricted there).
 local function friendlyKey(key) return key == "player" or key == "pet" or OF.IsGroupKey(key) end
 
-local D = { FRAMES = FRAMES }
+local D = { CARD_W = CARD_W }
 OF.Designer = D
 local K = ns.DesignKit  -- Options/DesignKit.lua
 local menu  -- right-click menu
@@ -99,64 +98,30 @@ local function entry(key, make)
     return o.elements[key]
 end
 
--- Undo and redo: a copy of the frame's elements per change, per frame key.
 local copy = ns.Copy
--- A state is always a table ({} when empty). FRAME carries size, design and, for a raid
--- tier, its arrangement.
-local FRAME = "__frame"
-local function snapshot()
-    local els = settings().elements
-    local state = type(els) == "table" and copy(els) or {}
-    if isTier(current) then
-        local fr = OF.Raid.State(current)
-        fr.elements = nil
-        state[FRAME] = fr
-    elseif OF.FrameFields then
-        state[FRAME] = OF.FrameFields(current)
-    end
-    return state
-end
-local function restore(state)
-    local els = copy(state)
-    local fr = els[FRAME]
-    els[FRAME] = nil
-    if fr and isTier(current) then OF.Raid.SetState(current, fr)
-    elseif fr and OF.SetFrameFields then OF.SetFrameFields(current, fr) end
-    settings().elements = els
-end
-local history = K.History(snapshot, restore, copy)
-local function resetHistory()
-    history:Reset(current)
-    history.created = nil
-end
 local afterChange  -- set in build
 local grid  -- the canvas' grid lines, set in build
-local selectFrame  -- set in build
 
--- The real frames are rebuilt at most once per engine frame.
-local batch = K.Batch(function()
-    -- Only what differs from the applied state.
-    OF:ApplyChanged()
-    -- Draw again once the real frame is rebuilt.
-    if win and win:IsShown() and D.redraw then D.redraw() end
-end)
+-- The real frames are rebuilt at most once per engine frame. The stage follows them (DesignerPage.lua).
+local batch = K.Batch(function() OF:ApplyChanged() end)
 local flushApply, queueApply = batch.Flush, batch.Queue
 D.FlushApply = flushApply
 
--- merge: key for steps that count as one undo step.
-local function apply(fromHistory, merge)
-    if not fromHistory then
-        if history.key ~= current then resetHistory() end
-        history:Record(merge)
-    else
-        history.merge = nil
-    end
+local function apply()
+    if D.away then return end  -- a value is handed on to other frames (D.Peer)
     queueApply()
     if afterChange then ns.Debug.Guard("Designer", afterChange) end
-    -- The aura settings cards follow.
-    if OF.AuraChanged then OF.AuraChanged(D) end
 end
 D.Apply = apply
+
+-- Runs a change made on the stage as one step of the settings window's undo (Undo.lua). merge: changes
+-- with the same key are one step until another part is picked.
+local picks = 0
+local function change(fn, merge)
+    if not win then return fn() end  -- from a row of the page, which is a step of its own
+    ns.UI.Edit(win, fn, merge and ("%s:%s:%d"):format(merge, current, picks) or {})
+end
+D.Change = change
 
 -- Place of an element: its entry, else measured on the real frame, else a default.
 local function iconOf(key)
@@ -278,8 +243,8 @@ D.Get = { entry = entry, place = placeOf, size = sizeOf, barSize = barSize, show
 
 local scale = 2
 local originX, originY = 0, 0  -- top left corner of the frame on the stage
--- Free strip at the top of the stage: the choice of the raid tier stands there.
-function D.StageTop() return isTier(current) and 46 or 10 end
+-- Free strip at the top of the stage, beside "Vorher zeigen".
+function D.StageTop() return 34 end
 local refreshInspector
 local drawBox
 
@@ -335,7 +300,7 @@ local function drawPreview()
     local left, top, right, bottom, cx, cy, cw, ch = bounds(g)
     local bw, bh = right - left, top - bottom
     -- 44: the tool bar stands above the highest part.
-    local roomX, roomY, above = CANVAS_W - STATES_W - 20, CANVAS_H - HINT_H, D.StageTop() + 44
+    local roomX, roomY, above = canvas:GetWidth() - STATES_W - 20, canvas:GetHeight() - HINT_H, D.StageTop() + 44
     scale = math.max(0.6, math.min(3, roomX / bw, (roomY - above) / bh))
     originX = STATES_W + (roomX - bw * scale) / 2 - left * scale
     originY = -above - (roomY - above - bh * scale) / 2 - top * scale
@@ -412,8 +377,9 @@ drawBox = function(el)
     end
 end
 
+-- key: a part, nil: the whole frame.
 local function pick(key)
-    if key ~= picked then history.merge = nil end
+    picks = picks + 1
     picked = key
     drawPreview()
     refreshInspector()
@@ -485,144 +451,53 @@ local function box(el)
         self.downX, self.downY = nil, nil
         local moved = not (dx and bl and math.abs(bl - dx) < 0.5 and math.abs(bt - dy) < 0.5)
         if pl and bl and moved then
-            local e = entry(el.key, true)
-            e.x = math.floor((bl - pl) / scale + 0.5)
-            e.y = math.floor((bt - pt) / scale + 0.5)
-            if D.Snap then e.x, e.y = D.Snap(el.key, e.x, e.y, self) end
-            -- A dragged aura block has a free place: it follows no side any more.
-            if AURA[el.key] then e.side = nil end
-            if e.show == nil then e.show = shownOf(el.key) end
-            if BAR[el.key] then
-                e.w, e.h = barSize(el.key)
-            elseif not e.size then e.size = sizeOf(el.key) end
-            apply()
+            change(function()
+                local e = entry(el.key, true)
+                e.x = math.floor((bl - pl) / scale + 0.5)
+                e.y = math.floor((bt - pt) / scale + 0.5)
+                if D.Snap then e.x, e.y = D.Snap(el.key, e.x, e.y, self) end
+                -- A dragged aura block has a free place: it follows no side any more.
+                if AURA[el.key] then e.side = nil end
+                if e.show == nil then e.show = shownOf(el.key) end
+                if BAR[el.key] then
+                    e.w, e.h = barSize(el.key)
+                elseif not e.size then e.size = sizeOf(el.key) end
+                apply()
+            end)
         end
         ns.Debug.Guard("Designer", drawPreview)
         ns.Debug.Guard("Designer", refreshInspector)
     end)
     b:SetScript("OnMouseWheel", function(_, dir) if picked == el.key then D.Tools.Wheel(dir) end end)
-    b:SetScript("OnEnter", function() D.HoverRow(el.key, true) end)
-    b:SetScript("OnLeave", function() D.HoverRow(el.key, false) end)
+    b:SetScript("OnEnter", function() D.Hover(el.key, true) end)
+    b:SetScript("OnLeave", function() D.Hover(el.key, false) end)
     return b
 end
 
--- Nothing picked: size and design of the frame. Returns the panel's refresh.
-function D.BuildFramePanel(UI, inspector, flow)
-    local sizeSets = {}
-    local setHint
-    local function frameChanged(field)
-        return function()
-            apply(false, "frame:" .. current .. ":" .. field)
-            ns.Debug.Guard("Designer", drawPreview)
-            setHint()
-        end
-    end
-    for _, mode in ipairs({ "frame", "tier" }) do
-        local set = {}
-        local fields = mode == "tier" and OF.SizeFields((OF.Raid and OF.Raid.Tiers()[1] or {}).id or "raid20")
-            or OF.SizeFields("player")
-        for _, field in ipairs(fields) do
-            local st = OF.SizeStepper(UI, inspector, function() return current end, field, frameChanged(field[1]))
-            set[#set + 1] = flow.Field(field.short or field[2], st)
-            set[#set + 1] = st
-            if field[1] == "portraitSize" then set.portrait = st end
-        end
-        sizeSets[mode] = set
-    end
-    local design = UI.Dropdown(inspector, FIELD_W, function() return OF.DesignChoices(current) end,
-        function() return OF.DesignOf(current) end, function(v) OF.SetDesign(current, v) end,
-        function() apply() D.redraw() end)
-    local designLabel = flow.Field("Design", design)
-    local designHint = flow.Text(C.dimmer, "hint", CARD_W - 2 * CARD_PAD)
-    local frameParts = { designLabel, design, designHint }
-    -- The hint also says what the two sizes come to.
-    function setHint()
-        local size = OF.SizeResult(current)
-        designHint:SetText((size and (size .. "\n") or "")
-            .. L(isTier(current) and "Design dieser Stufe" or "Design: gilt für alle Fenster außer den Raid-Stufen"))
-    end
-    D._frameFields = { sets = sizeSets, design = design }  -- tests
-    return function(has)
-        local tier = isTier(current)
-        for mode, set in pairs(sizeSets) do
-            local on = not has and ((mode == "tier") == tier)
-            for _, part in ipairs(set) do
-                part:SetShown(on)
-                if on and part.Refresh then part:Refresh() end
-            end
-        end
-        -- The portrait's own size counts only in the design "Rund".
-        sizeSets.frame.portrait:SetEnabled(OF.StyleFor(current).round == true)
-        for _, part in ipairs(frameParts) do part:SetShown(not has) end
-        if not has then
-            design:Refresh()
-            setHint()
-        end
-    end
-end
-
-local function build()
+-- host: the frame the stage fills (DesignerPage.lua places what is in it); body: where the fields stand.
+local function build(host, body)
     local UI = ns.UI
-    win = UI.Dialog("Designer", nil, W, 760, true)
-    -- Keys: arrows, undo and redo, Delete, Tab.
-    K.Keys(win, { nudge = function(dx, dy) return D.Nudge(dx, dy) end, undo = function() D.Undo() end,
-        redo = function() D.Redo() end,
+    win = K.Host(nil, nil, nil, host)
+    -- Undo and redo by key are the settings window's.
+    K.Keys(win, { nudge = function(dx, dy) return D.Nudge(dx, dy) end,
         delete = function()
             if not picked then return false end
             D.Remove(picked)
             return true
         end,
         tab = function(dir) D.PickNext(dir) end })
-    -- Above the settings window.
-    win:SetFrameStrata("FULLSCREEN_DIALOG")
-    win:SetToplevel(true)
-    -- Frame choice, copy, undo and redo stand in the head beside the title: more height for the stage.
-    local X0, topY, y = PAD + LIST_W + 12, -12, -56  -- X0: left edge of the stage
-    local which, newBtn
-    local function shown()
-        local tier = isTier(current)
-        if tier then OF.Raid.PreviewTier(current) end
-        which:SetShown(tier)
-        newBtn:SetShown(tier)
-        if tier then which:Refresh() end
-        D.Tools.RefreshPills()
-        drawPreview()
-        refreshInspector()
-    end
-    selectFrame = function(key)
-        current = key
-        picked = nil
-        D.Stage.state = "full"
-        resetHistory()
-        shown()
-    end
-    D.SelectFrame = selectFrame
-    -- "Kopieren von …": a menu picks frame and scope, the button asks once more.
-    local copyBtn = UI.Button(win, "Kopieren von …", 170, function(self)
-        if D._copyAsk.Click() then return end
-        D.CopyMenu(self)
-    end)
-    D._copyAsk = ns.DesignKit.Confirm(copyBtn, "Kopieren von …", 8)
-    D._copyBtn = copyBtn  -- placed in BuildTools
 
     canvas = CreateFrame("Frame", nil, win)
-    canvas:SetPoint("TOPLEFT", X0, y)
-    canvas:SetSize(CANVAS_W, CANVAS_H)
-    canvas.well = Theme:Plate(canvas, { radius = Theme.radius.nest, fill = C.wellDeep, ring = false })
+    canvas:SetPoint("TOPLEFT")
+    canvas:SetSize(600, 400)
     -- What the mouse does on the stage, in its lower left corner.
     canvas.hint = Theme:Text(canvas, nil, C.dimmer, "hint")
     canvas.hint:SetPoint("BOTTOMLEFT", 14, 10)
-    canvas.hint:SetText(L("Teil ziehen · Mausrad ändert seine Größe · Rechtsklick fügt hinzu"))
+    canvas.hint:SetPoint("RIGHT", -14, 0)
+    canvas.hint:SetJustifyH("LEFT")
+    canvas.hint:SetWordWrap(false)
     D._canvas = canvas
-    grid = K.Grid(canvas, CANVAS_W, CANVAS_H)
-    -- Raid: all tiers share one pill, the tier is chosen on the stage.
-    newBtn = UI.Button(canvas, "Neue Stufe als Kopie", 170, function() D.NewTierCopy() end)
-    newBtn:SetPoint("TOPRIGHT", -12, -12)
-    which = UI.Dropdown(canvas, 150, function() return OF.Raid.Choices() end, function() return current end,
-        function(v) selectFrame(v) end)
-    which:SetPoint("RIGHT", newBtn, "LEFT", -6, 0)
-    for _, b in ipairs({ which, newBtn }) do b:SetFrameLevel(canvas:GetFrameLevel() + 90) end
-    D._tier = { which = which, new = newBtn }  -- tests
+    grid = K.Grid(canvas)
     preview = CreateFrame("Frame", nil, canvas)
     preview:SetPoint("CENTER")
     preview:SetSize(1, 1)  -- a frame without a size has no place: nothing on it could be measured
@@ -639,48 +514,30 @@ local function build()
     for _, el in ipairs(ELEMENTS) do boxes[el.key] = box(el) end
     -- Nothing spills over the inspector.
     canvas:SetClipsChildren(true)
-    -- Right click on the empty canvas: "Hinzufügen".
+    -- Right click on the empty canvas: "Hinzufügen"; left click: the whole frame again.
     canvas:EnableMouse(true)
     canvas:SetScript("OnMouseUp", function(self, button)
-        if button == "RightButton" then D.AddMenu(self) end
+        if button == "RightButton" then D.AddMenu(self) else D.Unpick() end
     end)
-    D.Tools.Build(win, canvas, preview, 124, topY + 4)
-    D.BuildTools(UI, X0, topY, y - CANVAS_H - 8, y)
+    D.Tools.Build(canvas, preview)
 
-    -- The card on the right: the picked part, or the frame while nothing is picked.
-    local x = X0 + CANVAS_W + 12
-    local card = CreateFrame("Frame", nil, win)
-    card:SetPoint("TOPLEFT", x, y)
-    card:SetSize(CARD_W, D._list:GetHeight())
-    Theme:Plate(card, { radius = Theme.radius.nest, fill = C.pitch, alpha = 0.42, ring = false, section = true })
-    inspector = CreateFrame("Frame", nil, win)
-    inspector:SetPoint("TOPLEFT", x, y)
-    inspector:SetSize(CARD_W, D._list:GetHeight())
+    -- The fields of the picked part.
+    inspector = CreateFrame("Frame", nil, body)
+    inspector:SetPoint("TOPLEFT")
+    inspector:SetSize(CARD_W, 1)
     D._inspector = inspector  -- DesignerCast.lua and DesignerAuras.lua show their own fields in this place
     local flow = K.Flow(inspector, CARD_PAD, -14)
     D._flow = flow
     local INNER = CARD_W - 2 * CARD_PAD
     local title = UI.FieldHead(inspector, "Element")
     flow.Row(36, { title })
-    local none = flow.Text(C.dim, "label", INNER)
-    none:SetText(L("Element in der Vorschau anklicken oder ziehen; Pfeiltasten verschieben es um 1 px, mit Umschalt um 10 px."))
-    local frameRefresh = D.BuildFramePanel(UI, inspector, flow)
-    local show = UI.Check(inspector, 100, "Zeigen", function() return picked and shownOf(picked) end, function(v)
+    local show = UI.Check(inspector, 88, "Zeigen", function() return picked and shownOf(picked) end, function(v)
         if not picked then return end
-        local e = entry(picked, true)
-        e.show = v
-        -- A free text slot needs a content and a place to show.
-        if SLOT_INDEX[picked] then
-            e.content = e.content or "hp_value"
-            if not e.x then e.x, e.y = placeOf(picked) end
-            e.size = e.size or sizeOf(picked)
-        end
-        if BAR[picked] then
-            if not e.x then e.x, e.y = placeOf(picked) end
-            e.w, e.h = barSize(picked)
-        end
+        D.SetShown(picked, v)
         apply()
     end, function() drawPreview() refreshInspector() end)
+    D.Peer(show, "texts")
+    D._show = show  -- tests
     local reset = UI.Button(inspector, "Element zurücksetzen", FIELD_W, function()
         if picked then D.ResetElement(picked) end
     end)
@@ -693,6 +550,7 @@ local function build()
         if not e.x and not e.side then e.x, e.y = placeOf(picked) end
         apply()
     end, 8, 40, 1, function(v) return ("%d\194\160px"):format(v) end, function() drawPreview() end)
+    D.Peer(size, "auras")
     local sizeLabel = flow.Field("Größe", size)
     -- Style of a symbol; a choice wider than the column becomes a list.
     local styleLabel = Theme:Text(inspector, nil, C.dim, "label")
@@ -833,39 +691,25 @@ local function build()
             local e = entry(picked, true)
             if not e.x and not e.side then e.x, e.y = placeOf(picked) end
             if e.show == nil then e.show = true end
-            -- A click on a filter switches it on or off; "Alle" replaces the rest.
-            if field == "filter" then
-                local set, hide = OF.AuraFilterSet(picked, e), OF.AuraHiddenSet(e)
-                if v == "all" or set.all then set = { [v] = true } else set[v] = not set[v] or nil end
-                if not next(set) then set = { all = true } end
-                hide[v] = nil  -- a shown filter is not hidden as well
-                OF.SetAuraFilters(picked, e, set, hide)
-            else
-                e[field] = v
-            end
+            e[field] = v
             apply()
         end
     end
     local function auraGet(field) return function() return picked and AURA[picked] and OF.AuraValue(entry(picked), picked, field) end end
+    -- Ready choices of filters; one by one: the list under "Mehr …" (DesignerAuras.lua).
     local filterLabel = Theme:Text(inspector, nil, C.dim, "label")
     filterLabel:SetText(L("Filter"))
     local filterRow, auraFilters = { { filterLabel, 0, 4 } }, {}
-    for key, list in pairs(OF.AURA_FILTERS or {}) do
-        -- Several filters at once: the list ticks what is on, the button names all of them.
-        local ch = UI.Dropdown(inspector, FIELD_W, function()
-            local set, out = OF.AuraFilterSet(key, entry(key)), {}
-            for i, c in ipairs(list) do out[i] = { c[1], set[c[1]] and L("%s (an)"):format(L(c[2])) or c[2] } end
-            return out
-        end, function() return OF.AuraShownText(key, entry(key)) end, auraSet("filter"), redraw)
+    for key in pairs(OF.AURA_PRESETS) do
+        local ch = OF.AuraPresetPicker(inspector, key, function(make) return OF.AuraEntry(current, key, make) end,
+            function() apply() redraw() end, function() return current == "boss" and OF.BOSS_PRESETS or OF.AURA_PRESETS[key] end)
+        ch:SetWidth(FIELD_W)
+        ch.undoName = L("Filter")
         auraFilters[key] = ch
         filterRow[#filterRow + 1] = { ch, 108 }
     end
     flow.Row(32, unpack(filterRow))
-    -- One sentence under the choice: what the picked filter shows.
-    local filterHelp = flow.Text(C.dimmer, "hint", INNER)
-    filterLabel.help = filterHelp
-    D._filterHelp = filterHelp  -- tests
-    D._auraFilters, D._pickFilter = auraFilters, auraSet("filter")  -- tests
+    D._auraFilters = auraFilters  -- tests
     -- Icons per row and rows.
     local function auraRows() return picked and AURA[picked] and OF.AuraRows(entry(picked), picked) or 1 end
     local per = UI.Stepper(inspector, function() return auraGet("perRow")() or 6 end, function(v)
@@ -874,22 +718,30 @@ local function build()
         entry(picked, true).max = v * r
         auraSet("perRow")(v)
     end, 1, 20, 1, function(v) return ("%d"):format(v) end, redraw, { edit = true })
+    D.Peer(per, "auras")
     local perLabel = flow.Field("Je Reihe", per)
     local rowsStep = UI.Stepper(inspector, auraRows, function(v)
         if not picked then return end
         auraSet("max")(v * (auraGet("perRow")() or 6))
     end, 1, 10, 1, function(v) return ("%d"):format(v) end, redraw, { edit = true })
+    D.Peer(rowsStep, "auras")
     local rowsLabel = flow.Field("Reihen", rowsStep)
     -- Gap between the icons.
     local gapStep = UI.Stepper(inspector, function() return auraGet("spacing")() or 2 end, auraSet("spacing"), 0, 12, 1,
         Theme.Px, redraw)
     local gapLabel = flow.Field("Abstand", gapStep)
     -- Free place, or a side of the frame the block follows.
-    local sidePick = UI.Dropdown(inspector, FIELD_W, OF.AURA_SIDES_FREE, function()
+    -- Boss windows stand in a column: they only have the sides left and right.
+    local function bossSide(v) return v == "free" or v == "left" or v == "right" end
+    local sidePick = UI.Dropdown(inspector, FIELD_W, function()
+        local out = {}
+        for _, c in ipairs(OF.AURA_SIDES_FREE) do if current ~= "boss" or bossSide(c[1]) then out[#out + 1] = c end end
+        return out
+    end, function()
         local e = picked and entry(picked)
         return e and not e.x and e.side or "free"
     end, function(v)
-        if not picked then return end
+        if not picked or current == "boss" and not bossSide(v) then return false end
         local e = entry(picked, true)
         if e.show == nil then e.show = true end
         if v == "free" then
@@ -900,6 +752,7 @@ local function build()
         end
         apply()
     end, redraw)
+    D.Peer(sidePick, "auras", OF.AURA_SIDES)  -- a free place belongs to one frame
     local sideLabel = flow.Field("Platz", sidePick)
     -- Growth direction.
     local grow = UI.Dropdown(inspector, FIELD_W, OF.AURA_GROW_GRID or OF.AURA_GROW or {}, function()
@@ -914,6 +767,7 @@ local function build()
         e.grow, e.growY = (v:gsub("_up$", "")), v:find("_up$") and "up" or nil
         apply()
     end, redraw)
+    D.Peer(grow, "auras")
     local growLabel = flow.Field("Richtung", grow)
     local timeAura = UI.Check(inspector, 140, "Restzeit", function() return auraGet("time")() and true or false end,
         auraSet("time"), redraw)
@@ -961,6 +815,9 @@ local function build()
         withoutBox, onlyBox.hintFs, withoutBox.hintFs, gapLabel, gapStep, sidePick,
         sideLabel, growLabel }
     D._auraGap, D._auraSide = gapStep, sidePick  -- read by refreshInspector (upvalue limit) and tests
+    -- What has no effect while the block is off.
+    D._auraFields = { size = size, perRow = per, rows = rowsStep, gap = gapStep, side = sidePick, grow = grow, time = timeAura,
+        maxDur = maxDur, debuffs = auraFilters.debuffs, buffs = auraFilters.buffs }
     local buffOnly = { maxLabel, maxDur }
 
     -- Content of a free text slot.
@@ -978,6 +835,15 @@ local function build()
         apply()
     end, function() ns.Debug.Guard("Designer", drawPreview) ns.Debug.Guard("Designer", refreshInspector) end)
     local contentLabel = flow.Field("Inhalt", content)
+    -- What the health text says; its own setting of the frame, beside the elements.
+    content.health = UI.Dropdown(inspector, FIELD_W, { { "all", "Wie alle" }, { "percent", "Prozent" }, { "value", "Zahl" },
+        { "both", "Beides" } }, function() return settings().text or "all" end, function(v)
+        settings().text = v ~= "all" and v or nil
+        apply()
+    end, redraw)
+    D.Peer(content.health, "texts")
+    content.healthLabel = flow.Field("Inhalt", content.health)
+    D._healthText = content.health  -- tests
     -- Font and outline of a text; "Wie alle" stores nothing.
     local function textSet(field, v)
         if not picked then return end
@@ -1053,29 +919,17 @@ local function build()
     end, Y.MIN, Y.MAX, 1, function(v) return L(Y.NAMES[v] or Y.NAMES[Y.STANDARD]) end, redraw)
     layer.label = flow.Field("Ebene", layer)
     D._layer = layer  -- also read by refreshInspector (upvalue limit) and tests
-    -- Reset asks first: a second click within a few seconds resets.
-    local resetAsk
-    local resetAll = UI.Button(inspector, "Alle Elemente zurücksetzen", INNER, function()
-        if not resetAsk.Click() then resetAsk.Arm(L("Wirklich alle zurücksetzen?"), D.ResetAll) end
-    end)
-    resetAsk = ns.DesignKit.Confirm(resetAll, "Alle Elemente zurücksetzen")
-    flow.Row(36, { resetAll })
-    D._resetAll = resetAll  -- tests
-    local note = flow.Text(C.dimmer, "hint", INNER)
-    note:SetText(L("Unter „Gruppe“ gilt das Design für alle Gruppenzeilen, unter „Boss“ für alle Bossfenster. Im Kampf lassen sich die Fenster nicht umbauen."))
 
     refreshInspector = function()
         local has = picked ~= nil
-        none:SetShown(not has)
-        -- The frame's own fields while nothing is picked.
-        frameRefresh(has)
         show:SetShown(has)
         sizeLabel:SetShown(has)
         size:SetShown(has)
         reset:SetShown(has)
-        note:SetShown(not has)
         title:SetText(Theme.Upper(has and L(LABELS[picked]) or D.FrameLabel(current)))
         if has then
+            local live = not AURA[picked] or shownOf(picked)
+            for _, control in pairs(D._auraFields) do control:SetEnabled(live) end
             show:Refresh()
             size:Refresh()
         end
@@ -1132,14 +986,6 @@ local function build()
             ch:SetShown(isAura and picked == key)
             if isAura and picked == key then ch:Refresh() end
         end
-        local help = isAura and OF.AURA_FILTER_HELP[picked] or nil
-        filterLabel.help:SetShown(help ~= nil)
-        if help then
-            -- One filter: its sentence. Several: how to pick more.
-            local names = OF.AuraFilterList(picked, entry(picked))
-            filterLabel.help:SetText(L(#names > 1 and "Mehrere Filter: ein Klick in der Liste schaltet einen an oder aus."
-                or help[names[1]] or ""))
-        end
         for _, part in ipairs(buffOnly) do part:SetShown(isAura and picked == "buffs") end
         if isAura and picked == "buffs" then maxDur:Refresh() end
         if isAura then
@@ -1162,6 +1008,9 @@ local function build()
         contentLabel:SetShown(isSlot)
         content:SetShown(isSlot)
         if isSlot then content:Refresh() end
+        content.healthLabel:SetShown(picked == "health")
+        content.health:SetShown(picked == "health")
+        if picked == "health" then content.health:Refresh() end
         styleLabel:SetShown(isSymbol)
         -- Texts: font, outline and colour.
         local isText = has and TEXT_EL[picked] == true
@@ -1173,22 +1022,24 @@ local function build()
         end
         for _, part in ipairs(textParts.align) do part:SetShown(picked == "name") end
         if picked == "name" then textParts.align[2]:Refresh() end
-        D._flow.Layout()
+        local y = D._flow.Layout()
+        if not (D.Cast.picked or D.Power.picked or D.Auras.open) then D.Laid(y) end
     end
 
-    win:HookScript("OnShow", function()
-        resetHistory()
-        if OF.SetPreview and not InCombatLockdown() then OF.SetPreview(true) end
-        -- A raid tier that is gone meanwhile.
-        if current:find("^raid") and not isTier(current) then current = "player" end
-        ns.Debug.Guard("Designer", shown)
-    end)
-    win:HookScript("OnHide", function()
+    win:SetScript("OnHide", function()
         if menu then menu:Hide() end
-        D.Stage.state = "full"
+        picked, D.Cast.picked, D.Power.picked, D.Stage.state = nil, false, false, "full"
         flushApply()
-        if OF.IsPreview and OF.IsPreview() then OF.SetPreview(false) end
     end)
+    for _, fn in ipairs(D.builders) do fn() end
+end
+D.Build = build
+-- What the other files of the designer add, built with it.
+D.builders = {}
+-- The fields changed: their lower edge (DesignerPage.lua).
+function D.Laid(y)
+    D.fieldsH = -y + 14
+    if D.onLaid then D.onLaid() end
 end
 
 -- A small menu in BoroUI's look. Closes on a choice, Escape and with the designer.
@@ -1266,26 +1117,35 @@ end
 D._menu = function() return menu end  -- tests
 D.ShowMenu = showMenu
 
--- Adds an element at its default place.
-function D.Add(key)
-    -- Default auras come back on their side.
-    if AURA[key] and key ~= "private" and not entry(key) and OF.AuraHasDefault(current, key) then
-        OF.AuraEntry(current, key, true).show = true
-        apply()
-        pick(key)
-        return
-    end
-    local x, y = placeOf(key)
-    local e = entry(key, true)
-    e.show = true
-    e.x, e.y = e.x or x, e.y or y
-    if SLOT_INDEX[key] then
-        e.content = e.content or "hp_value"
-        e.size = e.size or 11
-    elseif BAR[key] then
+-- Shows or hides a part. The texts of the frame have a switch of their own beside the elements: both say the same.
+local SHOW_FIELD = { name = "showName", health = "showHealth", level = "showLevel", power = "showPower" }
+function D.SetShown(key, on)
+    local el = BY_KEY[key]
+    -- An aura block that is gone comes back with its defaults.
+    local e = AURA[key] and key ~= "private" and on and OF.AuraEntry(current, key, true) or entry(key, true)
+    e.show = on
+    if SHOW_FIELD[key] then settings()[SHOW_FIELD[key]] = on end
+    if not (on and (el.slot or el.bar)) then return end
+    -- A free text and a bar need a place and a size to show.
+    if not e.x then e.x, e.y = placeOf(key) end
+    if el.slot then
+        e.content, e.size = e.content or "hp_value", e.size or sizeOf(key)
+    else
         e.w, e.h = barSize(key)
     end
-    apply()
+end
+
+function D.IsBaseText(key) return SHOW_FIELD[key] ~= nil end
+
+-- Adds an element at its default place.
+function D.Add(key)
+    change(function()
+        D.SetShown(key, true)
+        local e = entry(key)
+        -- Default auras come back on their side.
+        if not e.x and not (AURA[key] and key ~= "private" and OF.AuraHasDefault(current, key)) then e.x, e.y = placeOf(key) end
+        apply()
+    end)
     pick(key)
 end
 
@@ -1293,15 +1153,15 @@ end
 function D.Remove(key)
     local el = BY_KEY[key]
     if not el then return end
-    if (el.slot or el.bar or el.aura) and not el.private then
-        if type(settings().elements) == "table" then settings().elements[key] = nil end
-    else
-        entry(key, true).show = false
-    end
-    apply()
-    picked = nil
-    drawPreview()
-    refreshInspector()
+    change(function()
+        if (el.slot or el.bar or el.aura) and not el.private then
+            if type(settings().elements) == "table" then settings().elements[key] = nil end
+        else
+            D.SetShown(key, false)
+        end
+        apply()
+    end)
+    pick(nil)
 end
 
 function D.AddMenu(anchor)
@@ -1320,16 +1180,7 @@ function D.AddMenu(anchor)
             local optional = el.slot or el.bar or el.aura
             local hidden = (optional and not present(el)) or (not optional and not shownOf(el.key))
             if g[2](el) and hidden then
-                list[#list + 1] = { text = "   " .. L(el.label), fn = function()
-                    if el.slot or el.bar or el.aura then D.Add(el.key) else
-                        entry(el.key, true).show = true
-                        local x, y = placeOf(el.key)
-                        local e = entry(el.key)
-                        e.x, e.y = e.x or x, e.y or y
-                        apply()
-                        pick(el.key)
-                    end
-                end }
+                list[#list + 1] = { text = "   " .. L(el.label), fn = function() D.Add(el.key) end }
             end
         end
         if #list > 0 then
@@ -1352,54 +1203,27 @@ function D.ElementMenu(el, anchor)
     })
 end
 
--- Element list, tool bar and position bar -------------------------------------------------------
-local gridOn, snapOn = true, true
-local listRows, hoverKey = {}, nil
-local posBar, posX, posY, undoBtn, redoBtn
+-- List of parts, snapping -------------------------------------------------------------------------
+D.gridOn, D.snapOn = true, true
 
 local function isOptional(el) return el.slot or el.bar or el.aura end
 
--- Elements the list shows.
+-- Parts the list shows: what stands on the frame, its texts and symbols also while they are off, and the picked one.
 local function listed()
     local out = {}
     for _, el in ipairs(ELEMENTS) do
-        if present(el) or not isOptional(el) then out[#out + 1] = el end
+        if present(el) or not isOptional(el) or el.key == picked then out[#out + 1] = el end
     end
     return out
 end
-
-local function toggleShown(el)
-    if isOptional(el) then
-        if present(el) then D.Remove(el.key) else D.Add(el.key) end
-        return
+-- The same as choices of a list: { { key, "Name" }, ... }.
+function D.Choices()
+    local out = {}
+    for _, el in ipairs(listed()) do
+        out[#out + 1] = { el.key, present(el) and shownOf(el.key) and el.label or L("%s (aus)"):format(L(el.label)) }
     end
-    local e = entry(el.key, true)
-    local on = not shownOf(el.key)
-    e.show = on
-    if on and not e.x then e.x, e.y = placeOf(el.key) end
-    apply()
-    drawPreview()
-    refreshInspector()
+    return out
 end
-
-local function refreshList()
-    local els = listed()
-    for i, row in ipairs(listRows) do
-        local el = els[i]
-        row:SetShown(el ~= nil)
-        if el then
-            row.el = el
-            local on = present(el) and shownOf(el.key)
-            row.fs:SetText(L(el.label))
-            local sel = picked == el.key
-            Theme:SetRole(row.fs, sel and "labelBold" or "label", sel and C.lite or (on and C.text or C.dimmer))
-            row.sel:SetShown(sel)
-            row.hover:SetShown(not sel and hoverKey == el.key)
-            row.dotOn:SetShown(on)
-        end
-    end
-end
-D.RefreshList = refreshList
 
 -- Picks the next (1) or previous (-1) element.
 function D.PickNext(dir)
@@ -1414,23 +1238,21 @@ function D.PickNext(dir)
     return keys[i]
 end
 
-function D.HoverRow(key, on)
-    hoverKey = on and key or nil
+function D.Hover(key, on)
     boxes[key].over = on
     paintBox(key)
-    refreshList()
 end
 
 -- Snaps a dropped element to the frame's edges or centre, else to the grid.
 function D.Snap(key, x, y, b)
-    if not snapOn then return x, y end
+    if not D.snapOn then return x, y end
     local o = settings()
     local fw, fh = frameWidth(o), frameHeight(o)
     local w, h = (b:GetWidth() or 0) / scale, (b:GetHeight() or 0) / scale
     local sx, hitX = K.SnapNear(x, { 0, (fw - w) / 2, fw - w }, SNAP)
     local sy, hitY = K.SnapNear(y, { 0, -(fh - h) / 2, -(fh - h) }, SNAP)
-    if not hitX and gridOn then sx = math.floor(x / GRID + 0.5) * GRID end
-    if not hitY and gridOn then sy = math.floor(y / GRID + 0.5) * GRID end
+    if not hitX and D.gridOn then sx = math.floor(x / GRID + 0.5) * GRID end
+    if not hitY and D.gridOn then sy = math.floor(y / GRID + 0.5) * GRID end
     return sx, sy
 end
 
@@ -1453,277 +1275,117 @@ function D.IsAligned(where)
     return (axis == "x" and x or y) == v
 end
 
--- Aligns the picked element on the frame.
-function D.Align(where)
-    if not picked or not boxes[picked] then return end
+-- The entry of the picked part with a place and a size of its own, before one of them changes.
+local function placed()
     local e = entry(picked, true)
     if not e.x then e.x, e.y = placeOf(picked) end
-    local axis, v = alignSpot(where)
-    e[axis] = v
     if e.show == nil then e.show = shownOf(picked) end
     if BAR[picked] then
         if not e.w then e.w, e.h = barSize(picked) end
     elseif not e.size then e.size = sizeOf(picked) end
-    apply()
-    drawPreview()
-    refreshInspector()
+    return e
 end
 
--- What an element is reset to: nothing, except the auras BoroUI gives by default.
-local function defaultEntry(key)
-    if AURA[key] and key ~= "private" and OF.AuraHasDefault(current, key) then return OF.AuraFresh(current, key) end
+-- Aligns the picked element on the frame.
+function D.Align(where)
+    if not picked or not boxes[picked] then return end
+    local axis, v = alignSpot(where)
+    change(function()
+        placed()[axis] = v
+        apply()
+    end)
+    D.redraw()
+end
+
+-- What an element is reset to: nothing, except the auras BoroUI gives by default. Its own switch of a text too.
+local function resetOne(key)
+    local o = settings()
+    local def = AURA[key] and key ~= "private" and OF.AuraHasDefault(current, key) and OF.AuraFresh(current, key) or nil
+    if def or type(o.elements) == "table" then
+        if type(o.elements) ~= "table" then o.elements = {} end
+        o.elements[key] = def
+    end
+    local field = SHOW_FIELD[key]
+    if field then
+        local ok, v = ns.FlatRow.Default(function() return settings()[field] end)
+        if ok then o[field] = v end
+    end
+    if key == "health" then o.text = nil end
+    return def
 end
 
 -- One element back to its default.
 function D.ResetElement(key, unpick)
-    local def = defaultEntry(key)
-    if def then
-        if type(settings().elements) ~= "table" then settings().elements = {} end
-        settings().elements[key] = def
-    elseif type(settings().elements) == "table" then
-        settings().elements[key] = nil
-    else
-        return
-    end
-    apply()
-    if unpick and not def then picked = nil end
-    drawPreview()
-    refreshInspector()
+    local def
+    change(function()
+        def = resetOne(key)
+        apply()
+    end)
+    if unpick and not def then pick(nil) else D.redraw() end
 end
 
 -- All elements back to the layout's places (undoable).
 function D.ResetAll()
     ns.Config:Backup("vor: Elemente zurücksetzen")
-    local els
-    for _, a in ipairs(OF.AURA_ELEMENTS) do
-        local def = defaultEntry(a.key)
-        if def then
-            els = els or {}
-            els[a.key] = def
-        end
-    end
-    settings().elements = els
-    apply()
-    drawPreview()
-    refreshInspector()
+    change(function()
+        for _, el in ipairs(ELEMENTS) do resetOne(el.key) end
+        if type(settings().elements) == "table" then settings().elements.powerbar = nil end
+        if type(settings().elements) == "table" and not next(settings().elements) then settings().elements = nil end
+        apply()
+    end)
+    D.redraw()
 end
 
--- Takes over another frame's layout ("elements" | "all"), or makes a new tier as a copy.
-local function knownFrame(key)
-    if isTier(key) then return true end
-    for _, fr in ipairs(FRAMES) do if fr[1] == key then return true end end
-    return false
-end
-function D.CopyFrom(id, what)
-    if id == current or not knownFrame(id) then return false end
-    if history.key ~= current then resetHistory() end
-    if not OF.CopyFrame(id, current, what or "all") then return false end
-    picked = nil
-    apply()
-    drawPreview()
-    refreshInspector()
-    return true
-end
-function D.NewTierCopy()
-    if not isTier(current) then return nil end
-    local from = current
-    local id = OF.Raid.AddTier(from)
-    if not id then
-        ns.Debug.Print(L("Mehr als sieben Raid-Stufen gehen nicht."))
-        return nil
-    end
-    selectFrame(id)
-    history.created = { id = id, from = from }
-    if afterChange then ns.Debug.Guard("Designer", afterChange) end
-    return id
-end
+-- The stage's frame and its name.
+function D.Current() return current end
 function D.FrameLabel(key)
     for _, c in ipairs(frameChoices()) do if c[1] == key then return L(c[2]) end end
     return key
 end
--- Menu of "Kopieren von …".
-function D.CopyMenu(anchor)
-    local rows = {}
-    for _, scope in ipairs({ { "elements", "Nur Elemente (Texte, Symbole, Balken, Auren)" },
-        { "all", "Elemente, Größe und Design" } }) do
-        rows[#rows + 1] = { text = scope[2] }
-        for _, c in ipairs(frameChoices()) do
-            if c[1] ~= current then
-                rows[#rows + 1] = { text = "   " .. L(c[2]), fn = function()
-                    local q = L(scope[1] == "all" and "Alles von %s?" or "Elemente von %s?")
-                    D._copyAsk.Arm(q:format(D.FrameLabel(c[1])), function() D.CopyFrom(c[1], scope[1]) end)
-                end }
-            end
-        end
-    end
-    D.ShowMenu(anchor, rows)
-end
-function D.Current() return current end
-
-function D.Undo()
-    -- A tier just made as a copy: undo removes it.
-    local made = history.created
-    if #history.undo == 0 and made and made.id == current then
-        OF.Raid.RemoveTier(made.id)
-        selectFrame(made.from)
-        OF:Apply()
-        return
-    end
-    if not history:Undo() then return end
-    apply(true)
-    drawPreview()
-    refreshInspector()
-end
-
-function D.Redo()
-    if not history:Redo() then return end
-    apply(true)
-    drawPreview()
-    refreshInspector()
-end
-
--- Grid lines of the stage.
-local function drawGrid()
-    if not (grid and preview) then return end
-    grid:Draw(gridOn, preview:GetLeft(), preview:GetTop(), K.GridPx(GRID, scale))
+function D.SelectFrame(key)
+    picks = picks + 1
+    current, picked, D.Cast.picked, D.Stage.state = key, nil, false, "full"
+    D.redraw()
 end
 
 D.afterDraw = function()
-    drawGrid()
+    if grid then grid:Draw(D.gridOn, preview:GetLeft(), preview:GetTop(), K.GridPx(GRID, scale)) end
     local x, y = 0, 0
-    if picked then x, y = placeOf(picked) end
-    D.Tools.Refresh(picked and boxes[picked], originX + x * scale, originY + y * scale)
+    local has = picked and boxes[picked]:IsShown()
+    if has then x, y = placeOf(picked) end
+    D.Tools.Refresh(has and boxes[picked], originX + x * scale, originY + y * scale)
     D.Tools.RefreshStates()
-    refreshList()
-    if posBar then
-        local has = picked ~= nil
-        for _, part in ipairs(posBar.parts) do part:SetShown(has) end
-        posBar.hint:SetShown(not has)
-        if has then posX:Refresh() posY:Refresh() end
-    end
-    if undoBtn then
-        undoBtn:SetAlpha(#history.undo > 0 and 1 or 0.4)
-        redoBtn:SetAlpha(#history.redo > 0 and 1 or 0.4)
-    end
 end
-afterChange = function() D.afterDraw() end
+afterChange = function() if win then D.afterDraw() end end
 D.redraw = function()
+    if not (win and win:IsShown()) then return end
     ns.Debug.Guard("Designer", drawPreview)
     ns.Debug.Guard("Designer", refreshInspector)
 end
--- A settings card changed an aura entry.
-if OF.OnAuraChanged then
-    OF.OnAuraChanged(D, function() if win and win:IsShown() then D.redraw() end end)
+
+-- X and Y of the picked part, for the position bar.
+function D.Spot()
+    if not picked then return 0, 0 end
+    local x, y = placeOf(picked)
+    return x, y or 0
+end
+function D.SetSpot(axis, v)
+    if not picked then return end
+    placed()[axis] = v
+    apply()
 end
 
-function D.BuildTools(UI, X0, topY, barY, listTop)
-    -- Undo and redo buttons.
-    redoBtn = UI.Button(win, "Wiederholen", 104, function() D.Redo() end)
-    -- Left of the close button.
-    redoBtn:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD - 28, topY)
-    undoBtn = UI.Button(win, "Rückgängig", 104, function() D.Undo() end)
-    undoBtn:SetPoint("RIGHT", redoBtn, "LEFT", -6, 0)
-    D._copyBtn:SetPoint("RIGHT", undoBtn, "LEFT", -12, 0)
-
-    -- The element list on the left.
-    local list = CreateFrame("Frame", nil, win)
-    list:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, listTop)
-    list:SetSize(LIST_W, CANVAS_H + 8 + 36)
-    -- The window ends one margin below the list and the fields: no empty strip at the bottom.
-    win:SetHeight(-listTop + list:GetHeight() + PAD)
-    list.card = Theme:Plate(list, { radius = Theme.radius.nest, fill = C.pitch, alpha = 0.42, ring = false, section = true })
-    D._list = list  -- DesignerCast.lua adds the cast bar's row
-    local head = UI.FieldHead(list, "Teile")
-    head:SetPoint("TOPLEFT", 10, -8)
-    local add = UI.Button(list, "+ Teil", LIST_W - 20, function(self) D.AddMenu(self) end)
-    add:SetPoint("TOPLEFT", 10, -32)
-    for i = 1, 26 do
-        local row = K.ListRow(list, { height = 20, hover = true, tip = true,
-            onDot = function(r) if r.el then toggleShown(r.el) end end })
-        row:SetPoint("TOPLEFT", 6, -64 - (i - 1) * 20)
-        row:SetPoint("RIGHT", list, "RIGHT", -6, 0)
-        row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-        row:SetScript("OnClick", function(self, button)
-            if not self.el then return end
-            if not present(self.el) then toggleShown(self.el) end
-            pick(self.el.key)
-            if button == "RightButton" then D.ElementMenu(self.el, self) end
-        end)
-        row:SetScript("OnEnter", function(self) if self.el then D.HoverRow(self.el.key, true) end end)
-        row:SetScript("OnLeave", function(self) if self.el then D.HoverRow(self.el.key, false) end end)
-        listRows[i] = row
-    end
-    K.GridChecks(list, LIST_W - 20, function() return gridOn end, function(v) gridOn = v end,
-        function() return snapOn end, function(v) snapOn = v end, function() drawGrid() end)
-
-    -- Position bar: X, Y and align buttons.
-    local function setPos(axis)
-        return function(v)
-            if not picked then return end
-            local e = entry(picked, true)
-            if not e.x then e.x, e.y = placeOf(picked) end
-            e[axis] = v
-            if e.show == nil then e.show = shownOf(picked) end
-            if BAR[picked] then
-                if not e.w then e.w, e.h = barSize(picked) end
-            elseif not e.size then e.size = sizeOf(picked) end
-            apply()
-        end
-    end
-    posBar = K.PosBar(win, X0, barY, CANVAS_W, {
-        getX = function() return picked and (placeOf(picked)) or 0 end, setX = setPos("x"),
-        getY = function()
-            if not picked then return 0 end
-            local _, y = placeOf(picked)
-            return y or 0
-        end, setY = setPos("y"), xMin = -300, xMax = 500, yMin = -300, yMax = 300,
-        onChange = function() drawPreview() end, align = function(where) D.Align(where) end })
-    posBar.hint:SetText(L("Ein Element in der Liste oder der Vorschau wählen; dann hier genau setzen und ausrichten."))
-    posX, posY = posBar.posX, posBar.posY
-end
-
--- key: the frame to show, else the one shown last.
-local function knownKey(key)
-    if type(key) ~= "string" then return false end
-    if isTier(key) or OF.GetFrame(key) then return true end
-    for _, fr in ipairs(FRAMES) do if fr[1] == key then return true end end
-    return false
-end
-function D.Open(key)
-    if InCombatLockdown() then
-        ns.Debug.Print(L("Der Designer geht nur außerhalb des Kampfes."))
-        return
-    end
-    if knownKey(key) and key ~= current then
-        if win and win:IsShown() then
-            selectFrame(key)
-        else
-            picked = nil
-            current = key
-        end
-    end
-    if not win then build() end
-    win:ClearAllPoints()
-    win:SetPoint("CENTER")
-    win:Show()
-    win:Raise()
-end
 
 -- Arrow keys: 1 px (Shift: 10 px) in frame units.
 function D.Nudge(dx, dy)
-    if not picked or not win or not win:IsShown() then return false end
-    local e = entry(picked, true)
-    if not e then return false end
-    if not e.x then e.x, e.y = placeOf(picked) end
-    e.x, e.y = e.x + dx, e.y + dy
-    if e.show == nil then e.show = shownOf(picked) end
-    if BAR[picked] then
-        if not e.w then e.w, e.h = barSize(picked) end
-    elseif not e.size then e.size = sizeOf(picked) end
+    if not picked or not win or not win:IsVisible() then return false end
     -- Consecutive steps of one element are one undo step.
-    apply(false, "nudge:" .. current .. ":" .. picked)
-    ns.Debug.Guard("Designer", drawPreview)
-    ns.Debug.Guard("Designer", refreshInspector)
+    change(function()
+        local e = placed()
+        e.x, e.y = e.x + dx, e.y + dy
+        apply()
+    end, "nudge")
+    D.redraw()
     return true
 end
 

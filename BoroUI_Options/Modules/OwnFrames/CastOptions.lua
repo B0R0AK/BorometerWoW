@@ -1,6 +1,6 @@
 local ns = BoroUI_NS
 
--- Rows of the cast bars, on their own page (CastPage.lua) and with their window (UnitPage.lua).
+-- Rows of the cast bars on their own page (CastPage.lua).
 local CL = ns.CastLayout
 
 local function apply(s)
@@ -46,45 +46,28 @@ function CL.BuildYield(s)
     end
 end
 
--- The rows of one bar. key(): the picked bar; opts.flat: the picks that have one. opts.page: on the
--- cast bars' own page, with the sizes.
-function CL.BuildBarCard(s, f, key, opts)
-    local UI = ns.UI
+-- The rows of one bar on the page "Zauberleisten". key(): the picked bar. On the page of its window the
+-- bar is a part of the stage (DesignerCast.lua).
+function CL.BuildBarCard(s, key)
     local k, peers = ns.ApplyAll.Peers("Zauberleisten", key, barKeys)
     local function cast() return CL.Config() end
-    local function ap() apply(s) end
-    s.section(opts.page and "Größe und Platz" or "Zauberleiste")
-    local rows = opts.page and ns.SizeRows.CastBar(k)
-    if rows then s.steps(rows.steps) end
+    local function on() return cast()[k()] and true or false end
+    s.section("Größe und Platz")
+    local rows = ns.SizeRows.CastBar(k)
+    s.steps(rows.steps)
     s.peers(peers)
-    s.check("Zauberleiste zeigen", function() return cast()[k()] end, function(v) cast()[k()] = v end, ap)
+    s.check("Zauberleiste zeigen", function() return cast()[k()] end, function(v) cast()[k()] = v end, function() apply(s) end)
     s.peers(nil)
-    if not opts.page then
-        s.only({ "player" })
-        s.fine()
-        CL.BuildYield(s)
-        s.fineEnd()
-        s.only(opts.flat)
-    end
-    s.needs(function() return cast()[k()] and true or false end, "Zauberleiste zeigen")
+    s.needs(on, "Zauberleiste zeigen")
     s.peers(peers)
-    if rows then
-        s.rows(rows)
-        s.needs(function() return cast()[k()] and true or false end, "Zauberleiste zeigen")
-    else
-        s.row("Platz", UI.Choice(f, CL.PLACE_CHOICES, function() return CL.PlaceChoice(k()) end,
-            function(v) CL.SetPlaceChoice(k(), v) end, ap))
-        s.note(CL.PLACE_HELP)
-    end
-    s.action("Abstand und Breite …", 190, "Im Designer des Fensters, Element „Zauberleiste“", function()
+    s.rows(rows)
+    s.needs(on, "Zauberleiste zeigen")
+    s.action("Abstand und Breite …", 190, "Auf der Seite des Fensters, Teil „Zauberleiste“", function()
         local D = ns.OwnFramesModule.Designer
         D.Open(k())
-        D.Cast.Pick()
+        D.PickPart("cast")
     end)
     s.needs(nil)
-    if opts.page then return end
-    s.action("Zauberleiste gestalten", 190, "Höhe, Symbol, Name, Restzeit, Funke und Latenz im Zauberleisten-Designer",
-        function() if ns.CastDesigner then ns.CastDesigner.Open(k()) end end)
 end
 
 -- What all bars share: look and colours.

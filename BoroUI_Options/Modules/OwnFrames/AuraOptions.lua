@@ -1,23 +1,9 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- Settings cards of the aura elements (group, raid, bosses); same entries as the designer.
+-- Choosing the filters of an aura block (on the stage: Designer.lua, DesignerAuras.lua), and what all aura
+-- blocks of group, raid and bosses share (on the page "Gruppe und Raid").
 local OF = ns.OwnFramesModule
-
-local px = ns.Theme.Px
-local function upTo(v)
-    if v <= 0 then return L("Aus") end
-    return v >= 60 and ("%d\194\160min"):format(math.floor(v / 60 + 0.5)) or ("%d\194\160s"):format(v)
-end
-
--- Listeners of a change to an aura entry.
-local listeners = {}
-function OF.OnAuraChanged(owner, fn) listeners[owner] = fn end
-function OF.AuraChanged(from)
-    for owner, fn in pairs(listeners) do
-        if owner ~= from then ns.Debug.Guard("AuraOptions", fn) end
-    end
-end
 
 -- The filters of one aura kind as a list: a switch per filter with its sentence as tooltip, and a
 -- line that says what shows now. entry(make): the aura entry.
@@ -57,10 +43,12 @@ local function filterSet(text)
     for name in text:gmatch("[^,]+") do set[name] = true end
     return set
 end
+-- presets(): the suggestions, as in OF.AURA_PRESETS.
+OF.BOSS_PRESETS = { { "Nur meine", { "own" } }, { "Alles", { "all" } } }
 function OF.AuraPresetPicker(parent, kind, entry, apply, presets)
     return ns.UI.Dropdown(parent, 168, function()
         local out, now, known = {}, filterWord(kind, entry()), false
-        for i, p in ipairs(presets or OF.AURA_PRESETS[kind]) do
+        for i, p in ipairs(presets and presets() or OF.AURA_PRESETS[kind]) do
             local e = {}
             OF.SetAuraFilters(kind, e, filterSet(table.concat(p[2], ",")), {})
             out[i] = { filterWord(kind, e), p[1] }
@@ -185,108 +173,16 @@ function OF.AuraFilterPicker(parent, width, kind, entry, apply)
 end
 
 -- The settings with aura blocks: group, raid tiers, bosses.
-local function blockKeys()
+function OF.AuraBlockKeys()
     local keys = { "party" }
     for _, t in ipairs(OF.Raid and OF.Raid.Tiers() or {}) do keys[#keys + 1] = t.id end
     keys[#keys + 1] = "boss"
     return keys
 end
 
--- Rows of one aura kind on a sheet. key: frame setting or a getter; opts: check, filters, sides.
-function OF.BuildAuraRows(s, f, key, kind, opts)
-    local UI = ns.UI
-    local value = OF.AuraValue
-    local frameKey, peers = ns.ApplyAll.Peers(kind == "buffs" and "Buffs an Gruppe, Raid und Bossen"
-        or "Debuffs an Gruppe, Raid und Bossen", key, function()
-        local out = {}
-        for _, k in ipairs(OF.StoredFrames(blockKeys())) do
-            if OF.AuraEntry(k, kind) then out[#out + 1] = k end
-        end
-        return out
-    end)
-    local function entry(make) return OF.AuraEntry(frameKey(), kind, make) end
-    local function apply()
-        OF:ApplyChanged()
-        s.refresh()
-        OF.AuraChanged(f)
-    end
-    local function get(field) return function() return value(entry(), kind, field) end end
-    local function set(field) return function(v) entry(true)[field] = v end end
-    local function rows() return OF.AuraRows(entry(), kind) end
-
-    local function shown()
-        local e = entry()
-        return e ~= nil and e.show ~= false
-    end
-    s.check(opts.check, shown, set("show"), apply)
-    s.needs(shown)
-    s.row("Filter", OF.AuraPresetPicker(f, kind, entry, apply, opts.presets))
-    s.note("Mehrere Filter zugleich stehen im selben Block hintereinander. Die Zahl der Symbole gilt dann je Filter; ein Symbol steht nur beim ersten Filter, der es zeigt. Einzeln stellst du sie in der Liste darunter ein.")
-    s.fine()
-    local pick = OF.AuraFilterPicker(f, s.inner or 500, kind, entry, apply)
-    s.custom(pick, pick:GetHeight() + 8)
-    for _, row in ipairs(pick.rows) do
-        if s.search then s.search(row.german, pick, row.help) end
-    end
-    s.peers(peers)
-    -- Icons per row and rows.
-    s.row("Je Reihe", UI.Stepper(f, get("perRow"), function(v)
-        local r = rows()
-        local e = entry(true)
-        e.perRow, e.max = v, v * r
-    end, 1, 20, 1, tostring, apply))
-    s.row("Reihen", UI.Stepper(f, rows, function(v)
-        local e = entry(true)
-        e.max = v * value(e, kind, "perRow")
-    end, 1, 10, 1, tostring, apply))
-    if kind == "debuffs" then
-        s.peers(nil)
-        -- Own debuffs first and larger (0 = off).
-        s.row("Eigene größer", UI.Stepper(f, function() return tonumber(value(entry(), kind, "ownSize")) or 0 end,
-            function(v) entry(true).ownSize = v > 0 and v or nil end, 0, 60, 1, OF.AuraOwnText, apply, { edit = true }))
-        s.note("Nur mit einem einzigen Filter")
-        s.peers(peers)
-    end
-    s.fineEnd()
-    s.row("Symbolgröße", UI.Stepper(f, get("size"), set("size"), 8, 40, 1, px, apply))
-    -- A free designer place shows as no side.
-    s.row("An der Seite", UI.Choice(f, opts.sides or OF.AURA_SIDES, function()
-        local e = entry()
-        if not e then return nil end
-        return e.x and "free" or e.side or "under"
-    end, function(v)
-        -- Boss windows stand in a column: they only have the sides left and right.
-        if frameKey() == "boss" and v ~= "left" and v ~= "right" then return false end
-        OF.SetAuraSide(entry(true), kind, v)
-    end, apply))
-    if opts.sideNote then s.note(opts.sideNote) end
-    s.fine()
-    s.row("Wachsen nach", UI.Choice(f, OF.AURA_GROW_GRID, function()
-        local e = entry()
-        local x = value(e, kind, "grow") or "right"
-        return (e and e.growY == "up") and (x .. "_up") or x
-    end, function(v)
-        local e = entry(true)
-        e.grow, e.growY = (v:gsub("_up$", "")), v:find("_up$") and "up" or nil
-    end, apply))
-    s.peers(nil)
-    if kind == "buffs" then
-        -- Longest buff duration.
-        s.row("Buffs bis", UI.Stepper(f, function()
-            local e = entry()
-            return e and tonumber(e.maxDur) or 0
-        end, function(v) entry(true).maxDur = v > 0 and v or nil end, 0, 3600, 10, upTo, apply, { edit = true }))
-        s.note("„Buffs bis“ blendet längere Buffs aus, z. B. 60 s: HoTs und Schaden-Cooldowns bleiben, Mal der Wildnis oder Seelenstärke verschwinden. Aus = keine Grenze.")
-    end
-    s.fineEnd()
-    s.needs(nil)
-    -- Follow changes made in the designer.
-    OF.OnAuraChanged(f, function() if f:IsVisible() then s.refresh() end end)
-end
-
 -- Every aura block of the group, the raid tiers and the bosses: fn(entry, kind).
 local function eachBlock(fn)
-    for _, key in ipairs(blockKeys()) do
+    for _, key in ipairs(OF.AuraBlockKeys()) do
         for _, el in ipairs(OF.AURA_ELEMENTS) do
             local e = OF.AuraEntry(key, el.key)
             if e then fn(e, el.key) end
@@ -309,11 +205,10 @@ function OF.BuildSharedAuras(s, f)
     local function apply()
         OF:ApplyChanged()
         s.refresh()
-        OF.AuraChanged(f)
     end
     local get, set = OF.SharedAura("time", false)
     OF.sharedAuraRow = s.check("Restzeit auf den Symbolen", get, set, apply)
-    s.note("Ein Klick hier setzt den Wert in allen Blöcken. Einen einzelnen Block stellst du im Designer anders ein.")
+    s.note("Ein Klick hier setzt den Wert in allen Blöcken. Einen einzelnen Block stellst du im Bild anders ein: anklicken.")
     s.row("Form der Aura-Symbole", UI.SwatchPick(f, "plan", ns.ActionButtonSkin.SHAPES,
         function() return ns.Config:Get("ownframes").auraShape end, function(v) ns.Config:Get("ownframes").auraShape = v end, apply, UI.PLANS.slots))
     s.note("Gilt für alle Aura-Blöcke der Einheitenfenster, auch Spieler, Ziel und Fokus. Blizzards Aura-Reihe unter Ziel und Fokus und private Auren bleiben eckig.")
@@ -324,17 +219,4 @@ function OF.BuildSharedAuras(s, f)
     s.row("Maus auf den Symbolen", UI.Choice(f, OF.AURA_MOUSE, get, set, apply))
     s.note("Maus auf den Symbolen: „Nur Tooltip“ lässt Klicks auf das Fenster darunter durch. „Keine Maus“ lässt auch Mouseover-Makros durch, zeigt aber keinen Tooltip.")
     s.fineEnd()
-end
-
--- Card of the boss frames.
-function OF.BuildBossAuraOptions(s, f)
-    s.section("Auren an den Bossen", "Deine Debuffs neben jedem Bossfenster, in Reihen; im Designer frei setzbar")
-    OF.BuildAuraRows(s, f, "boss", "debuffs", { check = "Debuffs an den Bossen zeigen",
-        sides = { { "left", "Links" }, { "right", "Rechts" } },
-        presets = { { "Nur meine", { "own" } }, { "Alles", { "all" } } } })
-    s.action("Für alle Auren …", 190, "Restzeit, Reihenfolge und Maus: einmal für Gruppe, Raid und Bosse", function()
-        ns.Settings:Open("groupframes", "allauras")
-        ns.Settings:GoTo({ key = "groupframes", area = "allauras", obj = OF.sharedAuraRow })
-    end)
-    s.note("Blizzard zeigt die Auren der Bosse auch im Kampf, BoroUI gibt nur Form und Platz vor. Im Designer (Fenster „Boss“) lässt sich der Block frei ziehen und filtern; „Seite“ setzt ihn wieder neben das Fenster.")
 end

@@ -65,9 +65,13 @@ function R.BuildOptions(s, f)
         OF:ApplyChanged()
         f.Reread()
     end
-    s.button("Neue Stufe", 150, function() changed(R.AddTier()) end)
+    local function new(from)
+        local id = R.AddTier(from)
+        if id then changed(id) else ns.Print(L("Mehr als sieben Raid-Stufen gehen nicht.")) end
+    end
+    s.button("Neue Stufe", 150, function() new() end)
     s.more(true)
-    s.button("Diese Stufe kopieren", 170, function() changed(R.AddTier(sel())) end)
+    s.button("Diese Stufe kopieren", 170, function() new(sel()) end)
     s.button("Diese Stufe entfernen", 170, function()
         R.RemoveTier(sel())
         changed()

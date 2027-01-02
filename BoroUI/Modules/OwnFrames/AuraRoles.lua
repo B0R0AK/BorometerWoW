@@ -97,7 +97,6 @@ function OF.BuildAuraRoles(s, f)
     local choice = ns.UI.Choice(f, OF.AURA_ROLES, OF.AuraRole, OF.SetAuraRole, function()
         OF:ApplyChanged()
         s.refresh()
-        OF.AuraChanged(f)
     end)
     for i, b in ipairs(choice.items) do
         b:HookScript("OnEnter", function(self)
@@ -111,7 +110,7 @@ function OF.BuildAuraRoles(s, f)
     choice.FitTo = false  -- always three buttons: each has its own tooltip
     OF.auraRoleRow = s.row("Aurenfilter nach Rolle", choice)
     s.note("Setzt die Filter an Gruppe, Raid, Ziel, Fokus, Boss und Spieler; Größe und Platz bleiben")
-    s.note("Eine Rolle ist markiert, solange alle Filter ihr entsprechen. Es ändern sich nur Aurenblöcke, die es schon gibt; an Ziel, Fokus und Spieler legst du sie im Designer an. „Ausblenden“ wird dabei zurückgesetzt.")
+    s.note("Eine Rolle ist markiert, solange alle Filter ihr entsprechen. Es ändern sich nur Aurenblöcke, die es schon gibt; an Ziel, Fokus und Spieler legst du sie im Bild des Fensters an („+ Teil“). „Ausblenden“ wird dabei zurückgesetzt.")
 end
 -- The way to it from other pages.
 function OF.AuraRolesLink(s)

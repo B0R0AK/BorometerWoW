@@ -1,9 +1,9 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- The power bar (mana, rage, energy) as an element of the unit frame designer: a row in the list, a
--- box on the stage and its own fields. Its height is the frame's setting `power`; the rest is stored
--- in elements.powerbar and read by OF.Geometry, OF.PowerBarColor and the layout (OwnFrames.lua).
+-- The power bar (mana, rage, energy) as a part of the stage: a box and its own fields. Its height is
+-- the frame's setting `power`; the rest is stored in elements.powerbar and read by OF.Geometry,
+-- OF.PowerBarColor and the layout (OwnFrames.lua).
 local OF = ns.OwnFramesModule
 local D, K = OF.Designer, ns.DesignKit
 local Theme = ns.Theme
@@ -11,7 +11,7 @@ local C = Theme.color
 local P = { picked = false }
 D.Power = P
 
-local row, box, panel, parts
+local box, panel, parts
 
 local function setting() return OF.FrameConfig(D.Current()) end
 local function entry() return OF.PowerEntry(setting()) end
@@ -23,9 +23,9 @@ local function sizeField(key)
     for _, field in ipairs(OF.SizeFields(key)) do if field[1] == "power" then return field end end
 end
 
--- merge: steps with the same key are one undo step.
-local function apply(merge)
-    D.Apply(false, merge and ("powerbar:%s:%s"):format(D.Current(), merge))
+P.Has, P.IsOn = has, isOn
+local function apply()
+    D.Apply()
     D.redraw()
 end
 local function set(field)
@@ -52,16 +52,12 @@ local function reset()
     apply()
 end
 
--- Row, box and fields for the state now.
+-- Box and fields for the state now.
 function P.Sync()
-    local win, _, _, preview = D._state()
-    if not (win and row) then return end
+    local _, _, _, preview = D._state()
+    if not panel then return end
     if D.Picked() or D.Cast.picked or not has() or P.key ~= D.Current() then P.picked = false end
     local on, g = has() and isOn(), OF.Geometry(D.Current())
-    row:SetShown(has())
-    row.dotOn:SetShown(on)
-    row.sel:SetShown(P.picked)
-    Theme:SetRole(row.fs, P.picked and "labelBold" or "label", P.picked and C.lite or (on and C.text or C.dimmer))
     box:SetShown(on)
     if on then
         local s = D.Scale()
@@ -88,16 +84,14 @@ function P.Sync()
         text = L("Zu flach für das Design „Rund“: der Balken ist dort %s hoch."):format(Theme.Px(seen)) .. "\n" .. text
     end
     parts.note:SetText(on and text or "")
-    parts.flow.Layout()
+    D.Laid(parts.flow.Layout())
 end
 
 function P.Pick()
-    if not has() then return end
+    if not (panel and has()) then return end
     D.Cast.picked = false
-    D.Pick(nil)
     P.picked, P.key = true, D.Current()
-    D.Cast.Sync()
-    P.Sync()
+    D.Pick(nil)
 end
 
 -- The wheel over the picked bar: its height.
@@ -105,27 +99,20 @@ local function wheel(dir)
     local o, field = setting(), sizeField(D.Current())
     local v = math.max(1, math.min(field[4], o.power + (dir > 0 and 1 or -1)))
     if v == o.power then return end
-    o.power = v
-    apply("height")
+    D.Change(function()
+        o.power = v
+        apply()
+    end, "power")
 end
 
 local COLORS = { { "all", "Wie alle Fenster" }, { "type", "Nach Kraftart" }, { "class", "Klassenfarbe" }, { "accent", "Akzent" } }
 for _, c in ipairs(OF.BUFFBAR_COLORS) do COLORS[#COLORS + 1] = c end
 COLORS[#COLORS + 1] = { "custom", "Eigene Farbe" }
 
-local function build()
+D.builders[#D.builders + 1] = function()
     local UI = ns.UI
-    local win, _, _, preview = D._state()
-    local list, inspector = D._list, D._inspector
-
-    row = K.ListRow(list, { height = 20, hover = true, tip = true, onDot = function()
-        show(not isOn())
-        apply()
-    end })
-    row:SetPoint("BOTTOMLEFT", 6, 82)  -- over the row of the cast bar
-    row:SetPoint("RIGHT", list, "RIGHT", -6, 0)
-    row.fs:SetText(L("Kraftbalken"))
-    row:SetScript("OnClick", P.Pick)
+    local _, _, _, preview = D._state()
+    local inspector = D._inspector
 
     box = CreateFrame("Button", nil, preview)
     box:SetFrameLevel(preview:GetFrameLevel() + 38)  -- over the cast bar's place, under the texts' boxes
@@ -135,23 +122,16 @@ local function build()
         if button == "RightButton" then D.AddMenu(self) else P.Pick() end
     end)
     box:SetScript("OnMouseWheel", function(_, dir) if P.picked then wheel(dir) end end)
-    -- Row and box light up together.
     local function hover(over)
         return function()
             box.over = over
-            row.hover:SetShown(over and not P.picked)
             K.PaintGlass(box, P.picked, over and not P.picked)
         end
     end
-    for _, b in ipairs({ row, box }) do
-        b:SetScript("OnEnter", hover(true))
-        b:SetScript("OnLeave", hover(false))
-    end
+    box:SetScript("OnEnter", hover(true))
+    box:SetScript("OnLeave", hover(false))
 
-    panel = CreateFrame("Frame", nil, win)
-    panel:SetPoint("TOPLEFT", inspector, "TOPLEFT", 0, 0)
-    panel:SetSize(inspector:GetWidth(), inspector:GetHeight())
-    panel:Hide()
+    panel = D.Panel()
     local flow = K.Flow(panel, 16, -14)
     local wide = inspector:GetWidth() - 32
     flow.Row(36, { UI.FieldHead(panel, "Kraftbalken") })
@@ -159,7 +139,8 @@ local function build()
     flow.Row(36, { check, 0, 1 }, { UI.Button(panel, "Element zurücksetzen", 200, reset), 108 })
     local function heightField(key)
         local field = sizeField(key)
-        local st = OF.SizeStepper(UI, panel, D.Current, field, function() apply("height") end)
+        local st = OF.SizeStepper(UI, panel, D.Current, field, apply)
+        D.Peer(st, "tiers")
         return { flow.Field("Höhe", st), st }
     end
     local height, tierHeight = heightField("player"), heightField("raid20")
@@ -180,7 +161,7 @@ local function build()
     local swatch = UI.ColorSwatch(panel, function() return OF.PowerBarColor("player", D.Current()) end, function(rgb)
         set("rgb")(rgb)
         set("color")("custom")
-    end, function() apply("rgb") end, function() return entry().color == "custom" end)
+    end, function() apply() end, function() return entry().color == "custom" end)
     flow.Row(34, { swatch, 108 })
     local texture = UI.Dropdown(panel, 200, function()
         local out = ns.Look:BarChoices()
@@ -191,7 +172,7 @@ local function build()
     local textureLabel = flow.Field("Textur", texture)
     local width = UI.Stepper(panel, function() return entry().width or 100 end,
         function(v) set("width")(v < 100 and v or nil) end, 20, 100, 5,
-        function(v) return ("%d\194\160%%"):format(v) end, function() apply("width") end, { edit = true })
+        function(v) return ("%d\194\160%%"):format(v) end, function() apply() end, { edit = true })
     local widthLabel = flow.Field("Breite", width)
     local align = UI.Choice(panel, { { "LEFT", "Links" }, { "CENTER", "Mitte" }, { "RIGHT", "Rechts" } },
         function() return entry().align or "LEFT" end, function(v) set("align")(v ~= "LEFT" and v or nil) end,
@@ -199,7 +180,7 @@ local function build()
     align:FitTo(200)
     local alignLabel = flow.Field("Platz", align)
     local gap = UI.Stepper(panel, function() return entry().gap or 1 end,
-        function(v) set("gap")(v ~= 1 and v or nil) end, 0, 6, 1, Theme.Px, function() apply("gap") end, { edit = true })
+        function(v) set("gap")(v ~= 1 and v or nil) end, 0, 6, 1, Theme.Px, function() apply() end, { edit = true })
     local gapLabel = flow.Field("Abstand", gap)
     local note = flow.Text(C.dimmer, "hint", wide)
     local text = UI.Button(panel, "Kraft-Text bearbeiten", wide, function() D.Pick("power") end)
@@ -207,22 +188,15 @@ local function build()
     parts = { flow = flow, note = note, height = height, tierHeight = tierHeight, place = { width, align, gap },
         shown = { colorLabel, color, swatch, textureLabel, texture, widthLabel, width, alignLabel, align, gapLabel, gap, text },
         all = { check, height[2], tierHeight[2], color, swatch, texture, width, align, gap } }
-    P.row, P.box, P.panel, P.fields = row, box, panel, { show = check, height = height[2], tierHeight = tierHeight[2],
+    P.box, P.panel, P.fields = box, panel, { show = check, height = height[2], tierHeight = tierHeight[2],
         color = color, swatch = swatch, texture = texture, width = width, align = align, gap = gap, text = text,
         note = note, flow = flow }  -- tests
     P.Reset = reset
 end
 
--- The designer redraws: follow.
+-- The stage redraws: follow.
 local afterDraw = D.afterDraw
 D.afterDraw = function()
     afterDraw()
-    P.Sync()
-end
--- Built with the designer's window, on its first opening.
-local open = D.Open
-function D.Open(k)
-    open(k)
-    if not row and D._state() then build() end
     P.Sync()
 end

@@ -3,7 +3,8 @@ local ns = BoroUI_NS
 -- The rows of the section "Größe und Platz", per element of the edit mode. One list for two places:
 -- the element's settings page (s.rows) and the quick settings beside the element (QuickSettings.lua).
 -- A row: kind, label, get, set, apply, and min, max, step, fmt or choices. More: help, when (works
--- only while it is true) with needs (the setting it needs), only (the picked windows that have it).
+-- only while it is true) with needs (the setting it needs), only (the picked windows that have it),
+-- part (a part of the stage that has the value: the page leaves the row out).
 -- list.steps: the ready sizes over these rows (SizeSteps.lua). list.switch, list.design: the element's
 -- switch and its design, for the card beside the element; they write what the page's own rows write.
 local R = {}
@@ -35,7 +36,8 @@ function R.Unit(key)
     local rows = {
         frameRow(frame, "width", "Breite", 40, 600, 1, px),
         frameRow(frame, "health", "Lebensbalken", 6, 120, 1, px, { help = BAR }),
-        frameRow(frame, "power", "Kraftbalken", 0, 40, 1, pxOff, { help = BAR .. "; 0 blendet ihn aus" }),
+        frameRow(frame, "power", "Kraftbalken", 0, 40, 1, pxOff, { help = BAR .. "; 0 blendet ihn aus", part = "powerbar",
+            only = { "player", "target", "focus", "pet", "boss", "party" } }),  -- the target's target has none
         frameRow(frame, "scale", "Größe dieses Fensters", 0.5, 2, 0.05, pct, { help = "Wird mit „Größe aller Fenster“ malgenommen" }),
         { kind = "stepper", label = "Abstand der Bossfenster", min = 0, max = 60, step = 1, fmt = px, only = { "boss" },
             get = function() return ns.Config:Get("ownframes").groupGap end,
@@ -105,7 +107,7 @@ function R.Raid(tier)
         frameRow(frame, "perLine", "Gruppen je Reihe", 1, OF.Raid.GROUPS, 1, tostring, { more = true }),
         frameRow(frame, "gap", "Abstand der Kacheln", 0, 30, 1, px),
         frameRow(frame, "groupGap", "Gruppenabstand", 0, 80, 1, px),
-        frameRow(frame, "power", "Kraftbalken", 0, 20, 1, pxOff, { help = BAR .. "; 0 blendet ihn aus", more = true }),
+        frameRow(frame, "power", "Kraftbalken", 0, 20, 1, pxOff, { help = BAR .. "; 0 blendet ihn aus", more = true, part = "powerbar" }),
         frameRow(frame, "scale", "Größe der Stufe", 0.5, 2, 0.05, pct, { help = "Wird mit „Größe aller Fenster“ malgenommen", more = true }),
     }
     for _, r in ipairs(rows) do r.when, r.needs = function() return OF.Raid.Config().enabled end, "Raidfenster zeigen" end

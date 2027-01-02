@@ -39,6 +39,7 @@ Modules\OwnFrames\CastOptions.lua
 Modules\OwnFrames\DesignerCast.lua
 Modules\OwnFrames\DesignerAuras.lua
 Modules\OwnFrames\DesignerPower.lua
+Modules\OwnFrames\DesignerPage.lua
 Modules\XPBar\Options.lua
 Modules\Minimap\TrayOptions.lua
 Modules\Minimap\Options.lua

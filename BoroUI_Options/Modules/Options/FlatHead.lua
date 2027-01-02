@@ -113,6 +113,7 @@ function H.Attach(s, f, o)
         return out
     end, function(v, b) f.ResetRows(b, v ~= "all" and v or nil) end) end
     list[#list + 1] = head.reset
+    if head.copy then s.search("Kopieren von …", head.copy) end
     for i = #list, 1, -1 do
         if i == #list then list[i]:SetPoint("TOPRIGHT", 0, -12)
         else list[i]:SetPoint("RIGHT", list[i + 1], "LEFT", -GAP, 0) end
@@ -215,6 +216,7 @@ function H.Attach(s, f, o)
     -- Values changed: the preview too. Scrolling changes none.
     local function paint()
         follow()
+        if f.bench then f.bench.Follow() end
         if head.preview and head.preview.Paint then head.preview:Paint() end
     end
     f.onCount, f.onLayout, f.onScroll = paint, paint, follow
@@ -225,17 +227,18 @@ function H.Attach(s, f, o)
         f.marked = nil
         if head.chips then head.chips:Refresh() head.pick:Refresh() end
         for _, b in ipairs(list) do if b.Refresh then b:Refresh() end end
-        if head.second and head:IsShown() then ns.Settings.Fit() end  -- it comes and goes with the pick
+        if (head.second or f.bench) and head:IsShown() then ns.Settings.Fit() end  -- they come and go with the pick
     end
 
     -- Places the parts for the width w (small: the strip); returns the height.
     -- tabsH: room under the title for the tabs of the page's family (FamilyTabs.lua).
     function head:Fit(w, small, tabsH)
+        local stage = not small and f.bench and f.bench.On()  -- the picture of the page itself
         title:SetWidth(small and w or 0)  -- 0: as wide as its text
         for _, b in ipairs(list) do b:SetShown(not small) end
         head.part:SetShown(small)
-        jump:SetShown(not small and head.side > 0)
-        if head.preview then head.preview:SetShown(not small) end
+        jump:SetShown(not small and not stage and head.side > 0)
+        if head.preview then head.preview:SetShown(not small and not stage) end
         local y = -46 - tabsH
         if head.chips then
             head.chips:SetShown(not small)
@@ -262,7 +265,7 @@ function H.Attach(s, f, o)
             head.part:SetWidth(w)
             head.part:Refresh()
             y = y - BUTTON_H - 6
-        elseif head.preview then
+        elseif head.preview and not stage then
             head.preview:ClearAllPoints()
             head.preview:SetPoint("TOPLEFT", 0, y)
             y = y - head.preview:Fit(w) - 8

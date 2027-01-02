@@ -145,6 +145,7 @@ ns.Events:Register("PLAYER_REGEN_ENABLED", P, function()
     for _, v in ipairs(frames) do paintBefore(v) end
 end)
 
+-- v:Paint() draws the picture again.
 local function beforeButton(v)
     local b = UI.Button(v, "Vorher zeigen", 110)
     b:SetPoint("TOPRIGHT", -8, -6)
@@ -162,6 +163,14 @@ local function beforeButton(v)
     b:HookScript("OnLeave", function() GameTooltip:Hide() end)
     return b
 end
+
+-- The button for a picture of another kind (the stage of the unit frames, DesignerPage.lua).
+function P.Before(v)
+    v.before = beforeButton(v)
+    frames[#frames + 1] = v
+    return v.before
+end
+P.PaintBefore = paintBefore
 
 -- Scenes ---------------------------------------------------------------------------------------
 -- One small button per scene. v.scene is the picked one, kept until the next login or /reload.

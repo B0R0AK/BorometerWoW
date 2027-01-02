@@ -40,6 +40,22 @@ function S.finds(key, text)
     error("the search does not find: " .. text)
 end
 
+-- Picks a value from a list: opens it and clicks its line.
+function S.pickFrom(dd, value)
+    local list = dd.source.choices
+    if type(list) == "function" then list = list() end
+    dd.scripts.OnClick(dd)
+    for i, c in ipairs(list) do
+        if c[1] == value then
+            -- Twelve lines show at once: a later one is scrolled into view.
+            local popup, top = BorometerDropdownList, math.min(i - 1, math.max(0, #list - 12))
+            if top > 0 then popup.scripts.OnMouseWheel(popup, -top) end
+            return popup.rows[i - top].scripts.OnClick(popup.rows[i - top])
+        end
+    end
+    error("not in the list: " .. tostring(value))
+end
+
 -- boot ----------------------------------------------------------------------
 -- Every error a module or skin raises at boot goes through Debug.Print; collect them.
 local bootErrors, print0 = {}, ns.Debug.Print
@@ -3817,7 +3833,7 @@ test("designer: preview opens, an element entry moves the real frame's text", fu
     function BorometerUnit_player:GetLeft() return 100 end
     function BorometerUnit_player:GetTop() return 500 end
     function fsH:GetTop() return 490 end
-    OF.Designer.Open()
+    OF.Designer.Open("player")
     local win, boxes = OF.Designer._state()
     assert(win and boxes.name and boxes.health, "designer with element boxes")
     local o = OF.FrameConfig("player")
@@ -4159,12 +4175,12 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     local entry
     for _, p in ipairs(St.PAGES) do if p[1] == "ownframes" then entry = p end end
     assert(entry and entry[2] == "Spieler, Ziel, Fokus" and ns.L(entry[2]) == "Player, target, focus", "the page is named for its windows")
-    St:Open("ownframes")
+    St:Open("ownframes", "player")
     local f = St.Page("ownframes")
     -- Head: buttons for the preview in the game (it shows its state) and for moving; the designer
-    -- is reached from the drawing.
+    -- is the page's own stage.
     local show = f.head.buttons.preview
-    assert(show and f.head.buttons.move and f.head.preview.designer and f.switch, "preview, move, designer, main switch")
+    assert(show and f.head.buttons.move and f.bench and ns.Settings.stage == f.bench and f.switch, "preview, move, stage, main switch")
     OF.SetPreview(true)
     assert(show.label.text == ns.L("Vorschau beenden"), "preview on: " .. tostring(show.label.text))
     OF.SetPreview(false)
@@ -4177,7 +4193,7 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     local uf = f
     f = St.Page("groupframes")
     assert(f and f:IsShown() and f.area == "raid" and not uf:IsShown(), "the old area opens the new page")
-    assert(f.head.buttons.designer and f.head.buttons.preview and f.head.buttons.move and not f.switch, "the same buttons, no second main switch")
+    assert(ns.Settings.stage == f.bench and f.head.buttons.preview and f.head.buttons.move and not f.switch, "the same buttons, no second main switch")
     assert(#f.head.chips.chips == 2 and #f.areas == 2 and f.head.second.shown, "group and raid; the raid's tier is a second pick")
     OF.SetPreview(true)
     assert(f.head.buttons.preview.label.text == show.label.text and show.label.text == ns.L("Vorschau beenden"), "both pages show one state")
@@ -4192,7 +4208,7 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
         assert(sec.visible == (sec.key ~= "Raidstufe"), "only the tier's section is the raid's: " .. sec.key)
     end
     -- Everything of the group, its auras too, under one pick; the raid's under the other.
-    for _, t in ipairs({ "Größe und Platz", "Auren", "Auren an Gruppe, Raid und Boss", "Gruppen-Lasche", "Texte", "Verhalten" }) do
+    for _, t in ipairs({ "Größe und Platz", "Auren an Gruppe, Raid und Boss", "Gruppen-Lasche", "Texte", "Verhalten", "Teile im Bild" }) do
         assert(titles[t], "group holds " .. t)
     end
     local function has(area, label)
@@ -4200,24 +4216,30 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
             if S.inArea(f, it, area) and it.obj.label and it.obj.label.text == ns.L(label) then return true end
         end
     end
-    assert(has("auras", "Debuffs an der Gruppe zeigen") and not has("auras", "Debuffs an den Raidkacheln zeigen")
-        and has("raidauras", "Debuffs an den Raidkacheln zeigen"), "aura rows with their window")
+    -- The aura blocks are parts of the stage: the search finds each with its window.
+    for text, key in pairs({ ["Debuffs an der Gruppe zeigen"] = "party", ["Debuffs an den Raidkacheln zeigen"] = "raid" }) do
+        local e = S.finds("groupframes", ns.L(text))
+        assert(e.part == "debuffs" and e.only[key], text .. ": with its window")
+    end
+    assert(not has("auras", "Debuffs an der Gruppe zeigen") and not has("raidauras", "Debuffs an den Raidkacheln zeigen"), "no second row on the page")
     assert(not titles["Färbung durch Debuffs"], "debuff colouring holds for every window: not on this page")
     local general = {}
     for _, it in ipairs(uf.items) do
         if S.inArea(uf, it, "general") then general[it.obj.text or it.obj.undoText or 0] = true end
     end
-    assert(general["Colour by debuffs"] and general[ns.L("Nur im Designer …")], "general holds Only in the designer and the debuff colouring")
+    assert(general["Colour by debuffs"], "general holds the debuff colouring")
     assert(general["Colour by a buff"] and not titles["Färbung durch einen Buff"], "one card for the buff colouring, for all frames")
     -- Every window has its texts; the group's card stands on its own page with a designer line.
     for _, a in ipairs({ "player", "target", "tot", "focus", "pet", "boss" }) do
-        uf.SetArea(a)
+        St:Open("ownframes", a)
         local found
         for _, sec in ipairs(uf.sections) do if sec.key == "Texte" then found = sec end end
-        assert(found.visible and found.n.rows >= 6, a .. ": its texts")
-        assert(P.AreaFrame(a) == a, a .. ": designer frame")
+        assert(found.visible and found.n.rows >= 2, a .. ": its texts")
+        assert(OF.Designer.Current() == a, a .. ": its stage")
     end
-    assert(P.AreaFrame("party") == "party" and OF.Raid.IsTier(P.AreaFrame("raid")), "the designer's window for each pick")
+    f.SetArea("raid")
+    St:Open("groupframes", "raid")
+    assert(OF.Raid.IsTier(OF.Designer.Current()), "the raid's stage shows a tier")
     -- The designer opens with the area's window, also the shared party setting.
     P.OpenDesigner("party")
     assert(OF.Designer.Current() == "party", "designer on the group")
@@ -4257,14 +4279,23 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     end
     cb.SetArea("player")
     -- The picked window's own bar stands with the window as well, under the same keys.
-    uf.SetArea("tot")
+    St:Open("ownframes", "tot")
+    local function castPart()
+        for _, c in ipairs(OF.Designer._picker.source.choices()) do if c[1] == "cast" then return true end end
+    end
+    assert(not castPart(), "no cast bar among the parts of the target of target")
     for _, sec in ipairs(uf.sections) do
         if sec.key == "Zauberleiste" then assert(not sec.visible, "the target of target has no cast bar") end
     end
-    uf.SetArea("target")
+    St:Open("ownframes", "target")
     for _, sec in ipairs(uf.sections) do
-        if sec.key == "Zauberleiste" then assert(sec.visible and sec.n.rows >= 4, "the target has one") end
+        if sec.key == "Zauberleiste" then assert(not sec.visible, "no second place on the page") end
     end
+    assert(castPart(), "the target has one: its rows stand with the part")
+    OF.Designer.PickPart("cast")
+    local E = OF.Designer.Cast
+    assert(E.show.shown and E.place.shown and E.gap.shown and E.height.shown, "switch, place, gap and height")
+    OF.Designer.Unpick()
     f.SetArea("general")
     BorometerSettings:Hide()
 end)
@@ -5141,7 +5172,7 @@ test("designer: added elements only, right click adds and removes", function()
     local OF = ns.OwnFramesModule
     local D = OF.Designer
     OF.FrameConfig("player").elements = nil
-    D.Open()
+    D.Open("player")
     local win, boxes, setPick = D._state()
     assert(boxes.name.shown and not boxes.text1.shown and not boxes.buffbar.shown, "only what the frame has")
     D.AddMenu(win)
@@ -5151,8 +5182,9 @@ test("designer: added elements only, right click adds and removes", function()
     D.Remove("text1")
     assert(not boxes.text1.shown and not OF.FrameConfig("player").elements.text1, "removed")
     D.Remove("level")
-    assert(OF.FrameConfig("player").elements.level.show == false, "built-in text hidden")
+    assert(OF.FrameConfig("player").elements.level.show == false and OF.FrameConfig("player").showLevel == false, "built-in text hidden, both switches say so")
     D.ElementMenu({ key = "name", label = "Name" }, win)
+    OF.FrameConfig("player").showLevel = true
     OF.FrameConfig("player").elements = nil
     OF:Apply()
     win:Hide()
@@ -5167,33 +5199,38 @@ test("designer: more fields of an aura block set order, larger own debuffs and s
     o.elements = { debuffs = { show = true, x = 10, y = -50 } }
     local win = D._state()
     if win then win:Hide() end
+    OF.SetPreview(true)  -- the target's real frame shows
     D.Open("target")
     D.FlushApply()
     local A, e = D.Auras, o.elements.debuffs
     assert(not A.more.shown and not A.panel.shown, "nothing picked: no button")
     D.Pick("debuffs")
     assert(A.more.shown and not A.panel.shown and D._inspector.shown, "an aura block: the button stands in the fields")
-    assert(D._filterHelp.shown and D._filterHelp.text ~= "", "a sentence beside the filter says what it shows")
-    -- Several filters at once: each click switches one, "all" replaces the rest.
+    -- Several filters at once, in the list under "Mehr …": each click switches one, "all" replaces the rest.
     local list = D._auraFilters.debuffs
-    D._pickFilter("own")
-    D._pickFilter("boss")
+    A.more.scripts.OnClick(A.more)
+    local row = {}
+    for _, r in ipairs(A.lists.debuffs.rows) do row[r.key] = r end
+    assert(A.lists.debuffs.shown and not A.lists.buffs.shown and row.own.help ~= "", "a sentence at each filter says what it shows")
+    local function click(key) row[key].scripts.OnClick(row[key]) end
+    click("own")
+    click("boss")
     local set = OF.AuraFilterSet("debuffs", e)
     assert(set.own and set.boss and not set.all, "two filters are on")
     list:Refresh()
     assert(list.label.text == OF.AuraShownText("debuffs", e) and list.label.text:find(" + ", 1, true),
         "the button names both: " .. tostring(list.label.text))
-    D._pickFilter("own")
+    click("own")
     set = OF.AuraFilterSet("debuffs", e)
     assert(set.boss and not set.own, "a second click switches one off")
-    D._pickFilter("boss")
+    click("boss")
     assert(OF.AuraFilterSet("debuffs", e).all, "none left: all")
-    D._pickFilter("own")
-    D._pickFilter("all")
+    click("own")
+    click("all")
     set = OF.AuraFilterSet("debuffs", e)
     assert(set.all and not set.own, "all replaces the rest")
     D.Pick("name")
-    assert(not D._filterHelp.shown, "no filter sentence on an element that is no aura block")
+    assert(not list.shown and not A.panel.shown, "no filter on an element that is no aura block")
     D.Pick("debuffs")
     A.more.scripts.OnClick(A.more)
     assert(A.panel.shown and not D._inspector.shown and A.own.shown and not A.cancel.shown, "the panel takes the place")
@@ -5250,6 +5287,7 @@ test("designer: more fields of an aura block set order, larger own debuffs and s
     A.back.scripts.OnClick(A.back)
     assert(not A.panel.shown and D._inspector.shown and A.more.shown, "back to the usual fields")
     D.Pick(nil)
+    OF.SetPreview(false)
     o.elements = old
     OF:ApplyChanged()
 end)
@@ -5282,14 +5320,17 @@ test("designer: the cast bar hanging at the frame is shown at its place", functi
     D.Open("target")
     assert(not preview.cast.shown, "bar off: not shown")
     assert(not D.CastPlace("party", OF.Geometry("party")), "no bar at the party frames")
-    -- The cast bar is an element: a row in the list, picked by a click, with its own fields.
+    -- The cast bar is a part: in the list of parts, picked by a click, with its own fields.
+    local function listed()
+        for _, c in ipairs(D._picker.source.choices()) do if c[1] == "cast" then return c[2] end end
+    end
     cast.target = true
     win:Hide()
     D.Open("target")
     local E = D.Cast
-    assert(E.row.shown and E.row.dotOn.shown and not E.panel.shown and D._inspector.shown, "a row in the list; nothing picked yet")
-    E.row:GetScript("OnClick")(E.row)
-    assert(E.picked and E.panel.shown and not D._inspector.shown and E.row.sel.fill.shown, "picked: its fields take the place")
+    assert(listed() == "Zauberleiste" and not E.panel.shown and D._inspector.shown, "in the list; nothing picked yet")
+    D.PickPart("cast")
+    assert(E.picked and E.panel.shown and not D._inspector.shown and D._card.shown and D.Part() == "cast", "picked: its fields take the place")
     assert(E.gap.shown and not E.width.shown and not E.move.shown, "at the frame: the gap, no width")
     -- Dropped above the frame, 7 away; then below.
     E.Drop(7 + h, h, g.h)
@@ -5303,15 +5344,15 @@ test("designer: the cast bar hanging at the frame is shown at its place", functi
     choose("free")
     assert(place.mode == "free" and not preview.cast.shown and E.width.shown and E.move.shown and not E.gap.shown, "standalone")
     choose("below")
-    -- The dot switches the bar off; a picked element of the frame brings its fields back.
-    E.row.dot:GetScript("OnClick")(E.row.dot)
-    assert(cast.target == false and not E.row.dotOn.shown and not preview.cast.shown and not E.gap.shown, "off by the dot")
+    -- Its switch turns the bar off; a picked element of the frame brings its fields back.
+    E.show:GetScript("OnClick")(E.show)
+    assert(cast.target == false and listed():find("off", 1, true) and not preview.cast.shown and not E.gap.shown, "off by its switch")
     D.Pick("name")
     assert(not E.picked and not E.panel.shown and D._inspector.shown, "another element: the usual fields")
     D.Pick(nil)
     win:Hide()
     D.Open("party")
-    assert(not E.row.shown, "no row at the party frames")
+    assert(not listed(), "not in the list of the party frames")
     cast.target, place.mode, place.side, place.gap = wasOn, mode, side, gap
     ns.Config:SetModuleEnabled("CastBar", wasMod)
     D.Open("player")
@@ -9997,12 +10038,13 @@ end)
 test("designer redesign: list, align, snap, undo and redo", function()
     local OF = ns.OwnFramesModule
     local D = OF.Designer
-    D.Open()
+    D.Open("player")
     local win, boxes, setPicked = D._state()
-    assert(win and D.RefreshList and D.Align and D.Undo and D.Redo, "tools built")
+    local U = ns.MenuUndo  -- the settings window's undo
+    assert(win and D._picker and D.Align and D._posBar, "tools built")
     local o = OF.FrameConfig("player")
     o.elements = nil
-    setPicked("name")
+    D.Pick("name")
     function boxes.name:GetWidth() return 40 end
     function boxes.name:GetHeight() return 20 end
     D.Align("left")
@@ -10011,9 +10053,9 @@ test("designer redesign: list, align, snap, undo and redo", function()
     assert(o.elements.name.y == 0, "aligned top")
     D.Nudge(5, 0)
     assert(o.elements.name.x == 5, "nudged")
-    D.Undo()
+    U.Undo()
     assert(o.elements.name.x == 0, "undo: back to 0, got " .. tostring(o.elements.name.x))
-    D.Redo()
+    U.Redo()
     assert(o.elements.name.x == 5, "redo: 5 again")
     -- Dropped near the frame's left edge: snaps to it.
     local x, y = D.Snap("name", 2, -1, boxes.name)
@@ -10298,25 +10340,27 @@ test("unit frames phase A: undo keeps the first change, reading creates nothing,
     local D = OF.Designer
     local o = OF.FrameConfig("player")
     o.elements = nil
-    D.Open()
+    D.Open("player")
     local win, boxes, setPicked = D._state()
     assert(o.elements == nil, "opening and drawing the designer does not create the elements table")
+    local U = ns.MenuUndo  -- the settings window's undo
     -- The first change of an empty frame can be undone.
-    setPicked("name")
+    D.Pick("name")
     D.Nudge(5, 0)
     assert(o.elements and o.elements.name, "nudge made an entry")
-    D.Undo()
+    U.Undo()
     assert(o.elements == nil or o.elements.name == nil, "undo of the first change: back to empty")
-    D.Redo()
+    U.Redo()
     assert(o.elements.name, "redo brings it back")
     -- "Reset all" (elements = nil) is an empty state the history keeps.
     D.Nudge(3, 0)
     local x = o.elements.name.x
     D.ResetAll()
+    D.Pick("name")
     D.Nudge(1, 0)
-    D.Undo()
+    U.Undo()
     assert(o.elements == nil or o.elements.name == nil, "undo to the reset state")
-    D.Undo()
+    U.Undo()
     assert(o.elements.name and o.elements.name.x == x, "and once more: the state before the reset")
     -- A plain click on an element box does not store a place.
     o.elements = nil
@@ -11006,7 +11050,8 @@ test("designer: nudges merge into one undo step, one apply per frame, reset asks
     S.runTimers()
     local calls, oldApply = 0, OF.Apply
     OF.Apply = function(...) calls = calls + 1 return oldApply(...) end
-    setPicked("name")
+    local U = ns.MenuUndo  -- the settings window's undo
+    D.Pick("name")
     D.Nudge(1, 0)
     D.Nudge(1, 0)
     D.Nudge(1, 0)
@@ -11015,23 +11060,23 @@ test("designer: nudges merge into one undo step, one apply per frame, reset asks
     assert(calls == 1, "one rebuild for three steps, got " .. calls)
     local x = o.elements.name.x
     -- Another element in between starts a new step.
-    setPicked("level")
+    D.Pick("level")
     D.Nudge(0, 1)
-    setPicked("name")
+    D.Pick("name")
     D.Nudge(1, 0)
     D.Nudge(1, 0)
     assert(o.elements.name.x == x + 2, "nudged on")
-    D.Undo()
+    U.Undo()
     assert(o.elements.name.x == x, "undo takes both last steps of name back")
-    D.Undo()
+    U.Undo()
     assert(o.elements.level == nil, "then the level step")
-    D.Undo()
+    U.Undo()
     assert(o.elements == nil or o.elements.name == nil, "then the three first steps at once")
     D.FlushApply()
     OF.Apply = oldApply
     -- Reset all asks first: the first click only asks, the second resets.
     o.elements = { name = { x = 3, y = -3, size = 11, show = true } }
-    local btn = D._resetAll
+    local btn = ns.OwnFramesPage.resetParts["ownframes"]
     btn:GetScript("OnClick")(btn)
     assert(o.elements and o.elements.name and btn.armed, "first click asks")
     btn:GetScript("OnClick")(btn)
@@ -11045,7 +11090,7 @@ test("designer: nudges merge into one undo step, one apply per frame, reset asks
     S.fireHooks(btn, "OnLeave")
     o.elements = nil
     -- Boss debuffs: reset gives BoroUI's default back, also "reset all".
-    D.SelectFrame("boss")
+    D.Open("boss")
     local bo = OF.FrameConfig("boss")
     local keep = bo.elements
     bo.elements = { debuffs = { show = true, x = 40, y = 0, size = 30 } }
@@ -11065,7 +11110,7 @@ test("designer: nudges merge into one undo step, one apply per frame, reset asks
     assert(D.Current() == "boss", "opens on the bosses")
     D.Open("nonsense")
     assert(D.Current() == "boss", "unknown key: stays")
-    D.SelectFrame("player")
+    D.Open("player")
     D.FlushApply()
     OF:Apply()
     win:Hide()
@@ -11632,7 +11677,7 @@ test("row designer: list, align, snap, hide texts, undo and redo", function()
     local DMS = ns.DamageMeterSkin
     local D = DMS.RowDesigner
     local m = ns.Config:Get("meter")
-    D.Open()
+    D.Open("player")
     local win, boxes, setPicked, _, setView = D._state()
     setView("row")
     assert(D.Align and D.Undo and D.Redo and D.ToggleShown, "tools built")
@@ -12189,7 +12234,7 @@ test("edit mode companions: quick settings beside an element, BoroUI's own grid 
     assert(#ns.QuickSettings.RowsFor("ActionBar1") == 6, "action bar rows: buttons, per row, size, gap, direction, opacity")
     local urows = ns.QuickSettings.RowsFor("Unit_player")
     assert(#urows == 5 and urows[5].kind == "button", "unit frame rows, the cast bar designer last")
-    assert(#ns.QuickSettings.RowsFor("Unit_tot") == 4, "no cast bar at the target of target")
+    assert(#ns.QuickSettings.RowsFor("Unit_tot") == 3, "neither power bar nor cast bar at the target of target")
     -- Grid and snapping are BoroUI's own switches, whatever Blizzard's Edit Mode says.
     EditModeManagerFrame = EditModeManagerFrame or CreateFrame("Frame")
     local e = EditModeManagerFrame
@@ -12458,42 +12503,26 @@ test("group auras: the old settings become aura elements once, nothing lost", fu
     groupAuraDefaults("party")
 end)
 
-test("aura cards: the settings page and the designer edit the same entry", function()
+test("aura cards: the part on the stage edits the entry, the page has no second row", function()
     local OF = ns.OwnFramesModule
     local D = OF.Designer
-    local UI = ns.UI
     local els = groupAuraDefaults("party")
-    -- A sheet that records every control of the card by sub head and label.
-    local caps, last, sub, refreshed = {}, nil, "", 0
-    local oldS, oldC = UI.Stepper, UI.Choice
-    UI.Stepper = function(p, get, set, mn, mx, st, fmt, onChange, opts)
-        last = { get = get, set = set, apply = onChange }
-        return oldS(p, get, set, mn, mx, st, fmt, onChange, opts)
+    D.Open("party")
+    local win, boxes, setPick = D._state()
+    local F = D._auraFields
+    -- Everything the page's own rows had stands with the part, once.
+    D.Pick("debuffs")
+    for _, name in ipairs({ "size", "perRow", "rows", "side", "grow" }) do assert(F[name].shown, "field " .. name .. " at the debuffs") end
+    assert(not F.maxDur.shown, "longest duration for buffs only")
+    D.Pick("buffs")
+    for _, name in ipairs({ "size", "perRow", "rows", "side", "grow", "maxDur" }) do assert(F[name].shown, "field " .. name .. " at the buffs") end
+    for _, it in ipairs(ns.Settings.Page("groupframes").items) do
+        assert(it.obj.text ~= ns.L("Symbolgröße") and it.obj.text ~= ns.L("An der Seite"), "no second place on the page")
     end
-    UI.Choice = function(p, choices, get, set, onChange)
-        last = { get = get, set = set, apply = onChange, choices = choices }
-        return oldC(p, choices, get, set, onChange)
-    end
-    local rowOf = {}
-    local page = CreateFrame("Frame", nil, UIParent)
-    local s = { section = function() end, note = function() end, needs = function() end, peers = function() end, sub = function(t) sub = t end,
-        fine = function() end, fineEnd = function() end,
-        refresh = function() refreshed = refreshed + 1 end,
-        row = function(label, control) caps[sub .. "/" .. label] = last rowOf[sub .. "/" .. label] = control return control end,
-        check = function(label, get, set, onChange) caps[sub .. "/" .. label] = { get = get, set = set, apply = onChange } end,
-        custom = function(obj) rowOf[sub .. "/filters"] = obj return obj end }
-    for _, kind in ipairs({ "debuffs", "buffs" }) do
-        s.sub(kind == "debuffs" and "Debuffs" or "Buffs")
-        OF.BuildAuraRows(s, page, "party", kind, { check = kind == "debuffs" and "Debuffs an der Gruppe zeigen" or "Buffs an der Gruppe zeigen" })
-    end
-    UI.Stepper, UI.Choice = oldS, oldC
-    for _, label in ipairs({ "Je Reihe", "Reihen", "Symbolgröße", "An der Seite", "Wachsen nach" }) do
-        assert(caps["Debuffs/" .. label] and caps["Buffs/" .. label], "row " .. label .. " for both kinds")
-    end
-    assert(caps["Buffs/Buffs bis"] and not caps["Debuffs/Buffs bis"], "longest duration for buffs only")
+    D.Pick("debuffs")
     -- The filters: a switch with a sentence per filter, several at once, suggestions on top.
-    local pick, pe = rowOf["Debuffs/filters"], OF.AuraEntry("party", "debuffs", true)
-    assert(pick and rowOf["Buffs/filters"] and #pick.rows == #OF.AURA_FILTERS.debuffs and rowOf["Debuffs/Filter"], "a list per kind, and a choice of suggestions")
+    local pick, pe = D.Auras.lists.debuffs, OF.AuraEntry("party", "debuffs", true)
+    assert(pick and D.Auras.lists.buffs and #pick.rows == #OF.AURA_FILTERS.debuffs and F.debuffs.shown and not F.buffs.shown, "a list per kind, and a choice of suggestions")
     local keepF, keepM = pe.filter, pe.more
     pe.filter, pe.more = "dispellable", nil
     pick:Refresh()
@@ -12525,53 +12554,49 @@ test("aura cards: the settings page and the designer edit the same entry", funct
     sw.all.scripts.OnClick(sw.all)
     assert(pe.filter == "all" and pe.more == nil, "all stands alone")
     -- A suggestion ticks its filters in one click.
-    local set = rowOf["Debuffs/Filter"]
+    local set = F.debuffs
     set:Refresh()
     assert(#set.source.get() > 0 and set.label.text == ns.L("Alles"), "the choice names what is stored: " .. tostring(set.label.text))
     set.scripts.OnClick(set)
     BorometerDropdownList.rows[1].scripts.OnClick(BorometerDropdownList.rows[1])
     assert(pe.filter == "mine" and pe.more.boss and not pe.more.cc and set.label.text == ns.L("Heiler"), "healer: what I can remove, and boss auras")
     pe.filter, pe.more = keepF, keepM
-    local function use(key, v)
-        caps[key].set(v)
-        caps[key].apply()
+    local function use(part, name, v)
+        D.Pick(part)
+        if F[name].Commit then F[name].Commit(v) else S.pickFrom(F[name], v) end
+        D.FlushApply()
     end
-    D.Open("party")
-    local win, boxes, setPick = D._state()
-    -- The page changes the entry: the designer's block shows it at once.
-    use("Debuffs/Je Reihe", 5)
-    use("Debuffs/Reihen", 2)
+    -- The card changes the entry: the block on the stage shows it at once.
+    use("debuffs", "perRow", 5)
+    use("debuffs", "rows", 2)
     local e = els.debuffs
-    assert(e.perRow == 5 and e.max == 10 and caps["Debuffs/Reihen"].get() == 2, "per row and rows on the entry")
+    assert(e.perRow == 5 and e.max == 10 and F.rows.get() == 2, "per row and rows on the entry")
     assert(boxes.debuffs.text:GetText():find("10$"), "designer block redrawn: " .. tostring(boxes.debuffs.text:GetText()))
     assert(BorometerUnit_party1.auraEls.debuffs.container.groups.debuffs.options.maxFrameCount == 10, "and the frame")
-    use("Debuffs/Je Reihe", 4)
+    use("debuffs", "perRow", 4)
     assert(e.max == 8, "per row keeps the rows")
-    use("Buffs/An der Seite", "above")
+    use("buffs", "side", "above")
     assert(els.buffs.side == "above" and els.buffs.growY == "up" and OF.AuraRoomAbove("party1") > 0, "side above makes room")
-    assert(caps["Buffs/Wachsen nach"].get() == "right_up", "growth follows the side")
-    use("Debuffs/Symbolgröße", 26)
+    assert(F.grow.source.get() == "right_up", "growth follows the side")
+    use("debuffs", "size", 26)
     assert(BorometerUnit_party1.auraEls.debuffs.buttons[1].w == 26, "size on the icons")
-    -- The designer changes the entry: the page's rows read the new value and are refreshed.
-    setPick("debuffs")
-    local before = refreshed
-    assert(caps["Debuffs/An der Seite"].get() == "right", "on its side")
-    assert(D.Nudge(3, 0), "moved in the designer")
-    assert(e.x ~= nil and caps["Debuffs/An der Seite"].get() == "free", "the page shows the free place")
-    assert(refreshed > before, "the page was told")
-    use("Debuffs/An der Seite", "left")
-    assert(e.x == nil and e.side == "left" and e.grow == "left", "a side from the page puts it back at the frame")
+    -- Moved on the stage: the field shows the free place.
+    assert(F.side.source.get() == "right", "on its side")
+    assert(D.Nudge(3, 0), "moved on the stage")
+    assert(e.x ~= nil and F.side.source.get() == "free" and F.side.label.text == ns.L("Frei platziert"), "the field shows the free place: " .. F.side.label.text)
+    use("debuffs", "side", "left")
+    assert(e.x == nil and e.side == "left" and e.grow == "left", "a side puts it back at the frame")
     D.ResetElement("debuffs")
-    assert(els.debuffs ~= e and caps["Debuffs/Symbolgröße"].get() == 20 and caps["Debuffs/Je Reihe"].get() == 4,
-        "reset in the designer: the group's defaults, shown on the page")
-    -- Switch on the page: off releases the containers, on brings them back.
-    use("Debuffs/Debuffs an der Gruppe zeigen", false)
+    assert(els.debuffs ~= e and F.size.get() == 20 and F.perRow.get() == 4, "reset: the group's defaults")
+    -- Off releases the containers, on brings them back.
+    D._show.scripts.OnClick(D._show)
+    D.FlushApply()
     assert(els.debuffs.show == false and BorometerUnit_party1.auraEls.debuffs.released, "off")
-    use("Debuffs/Debuffs an der Gruppe zeigen", true)
+    D._show.scripts.OnClick(D._show)
+    D.FlushApply()
     assert(not BorometerUnit_party1.auraEls.debuffs.released, "on")
     S.runTimers()
     win:Hide()
-    page:Hide()
     groupAuraDefaults("party")
 end)
 
@@ -13025,36 +13050,38 @@ test("designer: raid tiers as frames, copy another tier's layout, new tier as a 
     D.Open("raid30")
     local win = D._state()
     assert(win.shown and D.Current() == "raid30", "designer on the tier")
-    assert(R.IsPreview() and R.Active() == "raid30", "the designed tier shows as preview")
+    local U, page = ns.MenuUndo, ns.Settings.Page("groupframes")
     local a, b = OF.FrameConfig("raid20"), OF.FrameConfig("raid30")
     a.elements = { name = { x = 4, y = -6, size = 11, show = true } }
     a.width, a.orient, a.perLine = 101, "rows", 2
     local oldW, oldOrient = b.width, b.orient
-    assert(D.CopyFrom("raid20"), "layout taken over")
+    S.pickFrom(page.head.copy, "raid20 all")
     assert(OF.FrameConfig("raid30") == b, "the tier keeps its own table")
     assert(b.width == 101 and b.orient == "rows" and b.perLine == 2, "sizes and arrangement copied")
     assert(b.elements.name.x == 4 and b.elements ~= a.elements, "elements copied, not shared")
     -- The real frames follow with the next engine frame (one OF:Apply per frame).
     S.runTimers(true)
     assert(R.Children(1)[1].w == 101, "members follow with the next frame")
-    D.Undo()
+    U.Undo()
     assert(b.width == oldW and b.orient == oldOrient and (b.elements == nil or b.elements.name == nil), "undo restores the tier")
-    D.Redo()
+    U.Redo()
     assert(b.width == 101 and b.elements.name.size == 11, "redo")
-    D.Undo()
-    assert(D.CopyFrom("raid30") == false, "not from itself")
+    U.Undo()
+    for _, c in ipairs(page.head.copy.source.choices()) do assert(not c[1]:find("^raid30 "), "not from itself") end
     -- A new tier as a copy of the one shown; undo takes it away again.
-    D.SelectFrame("raid20")
-    local id = D.NewTierCopy()
-    assert(id and R.IsTier(id) and D.Current() == id and #R.Tiers() == 4, "new tier, shown at once")
+    D.Open("raid20")
+    for _, it in ipairs(page.items) do
+        if it.obj.undoText == ns.L("Diese Stufe kopieren") then it.obj.scripts.OnClick(it.obj) end
+    end
+    local id = D.Current()
+    assert(id ~= "raid20" and R.IsTier(id) and #R.Tiers() == 4, "new tier, shown at once: " .. id)
     local n = OF.FrameConfig(id)
     assert(n ~= a and n.width == 101 and n.elements.name.y == -6, "with the layout of its source")
-    D.Undo()
-    assert(not R.IsTier(id) and D.Current() == "raid20" and #R.Tiers() == 3, "undo removes the new tier")
+    U.Undo()
+    assert(not R.IsTier(id) and R.IsTier(D.Current()) and #R.Tiers() == 3, "undo removes the new tier")
     a.elements, a.width, a.orient, a.perLine = nil, 92, "columns", 8
     OF:Apply()
     win:Hide()
-    assert(not R.IsPreview(), "preview ends with the designer")
 end)
 
 test("outlines: one list for the look and every text, shadows, slug falls back, old values migrate", function()
@@ -13173,9 +13200,9 @@ test("texts: colour per text in the designer: standard, class, power and own col
     wipe(pet)
     for k, v in pairs(petBefore) do pet[k] = v end
     -- Undo and redo.
-    D.Undo() D.FlushApply()
+    ns.MenuUndo.Undo()
     standard("undo")
-    D.Redo() D.FlushApply()
+    ns.MenuUndo.Redo()
     ink(f.powerText, 0.5, 0.6, 0.7, "redo")
     -- The colour of the power follows a new kind of power.
     assert(choose("Kraftfarbe"), "power colour offered")
@@ -13296,7 +13323,7 @@ test("texts: font and outline per text on the unit frames, cast bars and meter r
     assert(nfs.font[1] ~= "Fonts\\ARIALN.TTF", "meter name back to the meter's font")
 end)
 
-test("designer: copy the layout between any frames, elements or all, asks first, undo; size and design in the designer", function()
+test("designer: copy the layout between any frames, elements or all, undo; size and design as rows of the page", function()
     local OF = ns.OwnFramesModule
     local D = OF.Designer
     local p, t = OF.FrameConfig("player"), OF.FrameConfig("target")
@@ -13307,54 +13334,44 @@ test("designer: copy the layout between any frames, elements or all, asks first,
     t.elements, t.width, t.health, t.showLevel = nil, 180, 30, true
     D.Open("target")
     local win, _, setPicked = D._state()
+    local U, page = ns.MenuUndo, ns.Settings.Page("ownframes")
+    local btn = page.head.copy
     -- Only the elements: texts and switches, not the size.
-    assert(D.CopyFrom("player", "elements"), "elements copied from the player")
+    S.pickFrom(btn, "player elements")
     assert(t.elements.name.x == 7 and t.elements.name.font == "friz" and t.elements ~= p.elements, "own copy of the elements")
     assert(t.showLevel == false and t.width == 180, "text switches yes, size no")
-    D.Undo()
+    U.Undo()
     assert((t.elements == nil or t.elements.name == nil) and t.showLevel == true, "undo: elements and switches back")
     -- All: the size too; undo gives it back.
-    assert(D.CopyFrom("player", "all"), "everything copied")
+    S.pickFrom(btn, "player all")
     assert(t.width == 222 and t.health == 33 and t.elements.text1.content == "class", "size and elements")
-    D.Undo()
+    U.Undo()
     assert(t.width == 180 and t.health == 30, "undo: size back")
-    D.Redo()
+    U.Redo()
     assert(t.width == 222, "redo")
-    D.Undo()
-    assert(D.CopyFrom("target") == false and D.CopyFrom("nonsense") == false, "not from itself or nowhere")
-    -- The button asks first: the menu arms it, the next click copies, leaving calls it off.
-    local btn = D._copyBtn
-    btn:GetScript("OnClick")(btn)
-    local menu = D._menu()
-    assert(menu and menu.shown, "menu of frames")
-    local row
-    for _, rw in ipairs(menu.rows) do if rw.shown and rw.fn and rw.fs.text and rw.fs.text:find(ns.L("Spieler"), 1, true) then row = rw break end end
-    assert(row, "the player in the menu")
-    row:GetScript("OnClick")(row)
-    assert(btn.armed and t.elements == nil or (btn.armed and t.elements.name == nil), "armed, nothing copied yet")
-    S.fireHooks(btn, "OnLeave")
-    assert(not btn.armed, "leaving calls it off")
-    btn:GetScript("OnClick")(btn)
-    row:GetScript("OnClick")(row)
-    btn:GetScript("OnClick")(btn)
-    assert(not btn.armed and t.elements and t.elements.name and t.elements.name.x == 7, "second click copies")
-    D.Undo()
+    U.Undo()
+    -- Every other window, group and raid tier twice; not the window itself.
+    local list = btn.source.choices()
+    assert(#list == 2 * (#D.Frames() - 1), "each twice: " .. #list)
+    for _, c in ipairs(list) do assert(not c[1]:find("^target "), "not from itself") end
     -- Size and design of the frame in the designer while nothing is picked; the same fields as the page.
-    setPicked(nil)
-    D.redraw()
-    local ff = D._frameFields
-    local st = ff.sets.frame[4]
-    assert(st.shown and not ff.sets.tier[2].shown and ff.design.shown, "frame fields shown, tier fields not")
-    assert(ff.sets.frame[3].text == ns.L("Breite"), "width field")
+    D.Pick(nil)
+    assert(page.shown and not D._card.shown, "nothing picked: the rows of the whole window")
+    local function row(label)
+        for i, it in ipairs(page.items) do
+            if it.obj.text == ns.L(label) and S.inArea(page, it, "target") then return page.items[i + 1].obj end
+        end
+    end
+    assert(row("Breite").get() == 180, "the width row shows this window's width")
     -- The portrait's own size: only in the design "Rund".
     local all = ns.Config:Get("ownframes")
     local style, size, pcfg = all.style, OF.FrameConfig(D.Current()).portraitSize, OF.FrameConfig(D.Current())
-    local ps = ff.sets.frame.portrait
+    local ps = row("Größe des Porträts")
     all.style = "flat"
-    D.Pick(nil)
-    assert(ps.shown and ps.disabled, "flat: no portrait size")
+    page:Refresh()
+    assert(ps.disabled, "flat: no portrait size")
     all.style = "round"
-    D.Pick(nil)
+    page:Refresh()
     assert(not ps.disabled, "round: it counts")
     ps.Commit(60)
     assert(pcfg.portraitSize == 60, "stored where the page stored it")
@@ -13433,9 +13450,9 @@ test("design kit: undo with merged steps and a limit, batched apply, snap, align
     assert(btn.label.tc[1] == Cc.neg[1] and btn.plate.ring[1].vcolor[1] == Cc.danger[1], "danger look")
     ask.Disarm()
     assert(btn.label.tc[1] == Cc.text[1] and btn.plate.ring[1].vcolor[1] == Cc.ctlEdge[1], "normal look back")
-    -- The three designers use the kit's history (one model each).
+    -- The designers with a window of their own use the kit's history; the unit frames' stage uses the settings' undo.
     local CD, RD = ns.CastDesigner, ns.DamageMeterSkin.RowDesigner
-    assert(CD.Undo and RD.Undo and ns.OwnFramesModule.Designer.Undo, "designers built on the kit")
+    assert(CD.Undo and RD.Undo and not ns.OwnFramesModule.Designer.Undo, "designers built on the kit")
 end)
 
 -- Places per Edit Mode layout (Core/MoverLayouts.lua, 02.12.2026) --------------------------------
@@ -15645,17 +15662,18 @@ test("unit frames: rows that have no effect are dimmed", function()
     local g = St.Page("groupframes")
     local e = ns.OwnFramesModule.AuraEntry("party", "debuffs", true)
     local show = e.show
+    local D = ns.OwnFramesModule.Designer
     e.show = false
-    g:Refresh()
-    g.SetArea("party")
-    local size = rowOf(g, "auras", "Symbolgröße")
-    local head = checkOf(g, "auras", "Buffs an der Gruppe zeigen")
-    local pick
-    for _, it in ipairs(g.items) do if S.inArea(g, it, "auras") and it.obj.rows then pick = it.obj break end end
-    assert(size.disabled and pick.rows[1].disabled and rowOf(g, "auras", "Filter").disabled and not head.disabled, "debuffs off: their rows dim")
+    D.Open("party")
+    D.Pick("debuffs")
+    local F = D._auraFields
+    assert(F.size.disabled and F.debuffs.disabled and F.side.disabled and not D._show.disabled, "debuffs off: their fields dim")
     e.show = true
-    g:Refresh()
-    assert(not size.disabled and not pick.rows[1].disabled, "on again")
+    D.Pick("debuffs")
+    assert(not F.size.disabled and not F.debuffs.disabled, "on again")
+    e.show = false
+    D.Pick("name")
+    assert(not F.size.disabled, "a text has its size whatever the block does")
     e.show = show
     -- Tile rows only with tiles, the gap with a list too.
     local per, gap = rowOf(g, "party", "Je Reihe"), rowOf(g, "party", "Abstand der Fenster")
@@ -15730,18 +15748,22 @@ test("unit frames: joined choices read and write the old keys", function()
     o.statusText = false
     f:Refresh()
     assert(chosen(state) == nil and o.statusAway, "only AFK and DND: kept, no step lit")
-    -- Health text of one window: the old switch reads as "Aus".
-    f.SetArea("pet")
-    local text, pet = rowOf(f, "pet", "Lebenstext"), OF.FrameConfig("pet")
+    -- Health text of one window: its content and its switch stand with the part.
+    local D, pet = OF.Designer, OF.FrameConfig("pet")
+    D.Open("pet")
     pet.showHealth, pet.text = false, nil
-    f:Refresh()
-    assert(chosen(text) == "none" and pet.showHealth == false, "switched off reads as Aus")
-    pick(text, "both")
-    assert(pet.showHealth and pet.text == "both", "a text switches it on")
-    pick(text, "none")
-    assert(pet.text == "none" and chosen(text) == "none")
-    pick(text, "all")
-    assert(pet.showHealth and pet.text == nil and chosen(text) == "all")
+    D.Pick("health")
+    local text, show = D._healthText, D._show
+    assert(not show.checked and text.source.get() == "all" and pet.showHealth == false, "switched off; what it says is kept apart")
+    show.scripts.OnClick(show)
+    S.pickFrom(text, "both")
+    assert(pet.showHealth and pet.elements.health.show and pet.text == "both", "on: both switches say the same")
+    show.scripts.OnClick(show)
+    assert(pet.showHealth == false and pet.elements.health.show == false and pet.text == "both")
+    show.scripts.OnClick(show)
+    S.pickFrom(text, "all")
+    assert(pet.showHealth and pet.text == nil and text.source.get() == "all")
+    assert(not rowOf(f, "pet", "Lebenstext"), "one place: no row on the page")
     -- Party: list or tiles with a direction.
     local g = St.Page("groupframes")
     local style = rowOf(g, "party", "Anordnung")
@@ -15840,9 +15862,7 @@ test("unit frames: sizes stand on the page under the old keys; cast bars and rai
         wide.set(was)
         assert(not rowOf(f, a, "Lebensfarbe"), a .. ": what holds for all stands under Für alle")
     end
-    f.head.preview.designer.scripts.OnClick(f.head.preview.designer)
-    assert(OF.Designer.Current() == "boss", "the designer opens with that window")
-    OF.Designer._state():Hide()
+    assert(OF.Designer.Current() == "boss", "the stage shows that window")
     -- The raid tiers are the exception: their tile size stands on the tier card as well.
     assert(rowOf(g, "raid", "Kachelbreite") and rowOf(g, "raid", "Abstand der Kacheln") and rowOf(g, "raid", "Gruppenabstand"), "the gaps are rows now")
     -- The head's button starts the move mode with the tier's block; with one place for all with that.
@@ -15856,9 +15876,8 @@ test("unit frames: sizes stand on the page under the old keys; cast bars and rai
     g.head.buttons.move.scripts.OnClick(g.head.buttons.move)
     ns.BlizzardPage.MoveOne, o.raid.samePlace = was, keep
     assert(id == "Unit_raid", "one place for all")
-    g.head.buttons.designer.scripts.OnClick(g.head.buttons.designer)
-    assert(OF.Designer.Current() == OF.Raid.Tiers()[1].id, "the designer opens with that tier")
-    OF.Designer._state():Hide()
+    St:Open("groupframes", "raid")
+    assert(OF.Designer.Current() == OF.Raid.Tiers()[1].id, "the stage shows that tier")
     assert(not rowOf(c, nil, "Abstand zum Fenster") and rowOf(c, "player", "Platz") and rowOf(c, "player", "Höhe"))
     local place = checkOf(c, "player", "Abstand und Breite …")
     place.scripts.OnClick(place)
@@ -30990,15 +31009,29 @@ test("Paket C: search finds area names and choice values, at most twelve hits; d
     for _, e in ipairs(St:Search(ns.L("Glas"))) do if e.key == "minimap" then glass = e end end
     assert(glass, "Glas finds the minimap's surface")
     assert(St.MAX_HITS == 12 and #St:Search("an") == 12, "twelve hits at most")
-    for _, term in ipairs(ns.OwnFramesBlocks.DESIGNER_TERMS) do
+    -- What only a part of the stage has: the hit opens the stage with that part picked.
+    local D = ns.OwnFramesModule.Designer
+    for term, part in pairs({ ["Rollensymbol"] = "role", ["Anführer"] = "leader", ["Zielmarkierung"] = "raidtarget", ["Bereitschaft"] = "ready",
+        ["Kampfsymbol"] = "combat", ["Ausruhen"] = "resting", ["Freie Texte"] = "text1", ["Buff-Zeitleisten"] = "buffbar",
+        ["Private Auren"] = "private", ["Ebene je Text"] = "name", ["Schrift je Text"] = "name", ["Kontur je Text"] = "name" }) do
         local hit
         for _, e in ipairs(St:Search(ns.L(term))) do
             if e.key == "ownframes" and e.text == ns.L(term) then hit = e end
         end
-        assert(hit, "designer term found: " .. term)
+        assert(hit, "term found: " .. term)
+        D.Unpick()
         St:GoTo(hit)
-        -- "Porträt" is a section of the page now; the search leads there.
-        assert(hit.obj:IsShown() and (hit.obj.undoText == ns.L("Nur im Designer …") or term == "Porträt"), "it leads to the designer's button: " .. term)
+        assert(D._state():IsShown() and D.Part() == part and D._card.shown, "it leads to the part: " .. term .. ", " .. D.Part())
+    end
+    D.Unpick()
+    for _, term in ipairs({ "Porträt", "Kopieren von …" }) do
+        local hit
+        for _, e in ipairs(St:Search(ns.L(term))) do
+            if e.key == "ownframes" and e.text == ns.L(term) then hit = e end
+        end
+        assert(hit, "on the page itself: " .. term)
+        St:GoTo(hit)
+        assert(hit.obj:IsShown(), "and shown: " .. term)
     end
     -- The tray's scale has no row any more; a saved value still counts.
     assert(not hitOn("general", ns.L("Addon-Tasche")) and not hitOn("minimap", ns.L("Größe des ganzen Fensters")), "no row")
@@ -33804,28 +33837,23 @@ test("designer windows follow the settings' look: title in capitals, no line, li
     assert(d.plate, "the window keeps its plate with the edge")
     local D = ns.OwnFramesModule.Designer
     D.Open("player")
-    local card = D._list.card
-    assert(card and card.ring == nil, "the element list is a card without an edge")
-    -- Nothing picked: the reset button stands below the frame's fields, not on them.
+    -- Nothing picked: the page's rows; a part: its card, the reset button at the top beside its switch.
     D.Pick(nil)
-    local function at(w) return w.points[1][5] end
-    assert(at(D._resetAll) < at(D._frameFields.design) - 24, "reset below the frame's fields")
+    assert(not D._card.shown and ns.Settings.Page("ownframes").shown, "the rows of the whole window")
     D.Pick("name")
-    assert(at(D._resetAll) < at(D._layer) - 24 and at(D._resetAll) > -D._inspector.h + 24, "a part picked: below its fields, inside the card")
+    assert(D._card.shown and not ns.Settings.Page("ownframes").shown and D._card.h >= D.fieldsH and D.fieldsH > 100, "a part picked: a card as high as its fields")
     D.Pick(nil)
-    -- The cast bar designer is the same workbench: same width, stage right below the head.
+    local win = D._state()
+    assert(win.parent == ns.Settings.surface and D._canvas.parent == win and D._canvas.hint.text ~= "", "the stage lies in the settings window and carries the hint")
+    -- A designer with a window of its own: stage right below the head.
     local CD = ns.CastDesigner
     CD.Open("player")
-    assert(CD.canvas.w == D._canvas.w and CD.canvas.hint.text ~= "" and CD.canvas.points[1][3] == -56, "cast bar designer: stage right below the head")
-    assert(CD.win.w == D._list.parent.w and CD.win.h == 56 + CD.bench.list.h + 20 and CD.win.h <= 768 - 20, "and fits the same screens")
+    local card = CD.bench.list.card
+    assert(card and card.ring == nil, "the element list is a card without an edge")
+    assert(CD.canvas.hint.text ~= "" and CD.canvas.points[1][3] == -56, "cast bar designer: stage right below the head")
+    assert(CD.win.h == 56 + CD.bench.list.h + 20 and CD.win.h <= 768 - 20 and CD.win.w <= 1365 - 40, "and fits a screen of 1920 x 1080 at UI scale 1")
+    assert(CD.bench.list.points[1][3] == -56, "the list right below the head")
     CD.win:Hide()
-    local win = D._list.parent
-    assert(D._canvas.h == 618 and D._canvas.hint.text ~= "", "the high stage carries the hint")
-    assert(win.w <= 1365 - 40 and win.h <= 768 - 20, "the window fits a screen of 1920 x 1080 at UI scale 1")
-    assert(D._copyBtn.parent == win and D._list.points[1][5] == -56, "frame choice and copy stand in the head, the list right below")
-    assert(win.h == -D._list.points[1][5] + D._list.h + 20, "the window ends one margin below the list: " .. tostring(win.h))
-    local ip = D._inspector.points[1]
-    assert((type(ip[2]) == "number" and ip[2] or ip[4]) + D._inspector.w == win.w - 20, "the fields end one margin before the right edge")
 end)
 
 test("cast bar: ticks on the player's channel, one a second or from the own list, none on secret values", function()
@@ -34882,6 +34910,19 @@ test("apply to all: a freshly built page stores nothing", function()
     end
 end)
 
+-- The same for a field of a part on the stage.
+local function peer(control, want, what)
+    local o = ns.Config:Get("ownframes")
+    local before = snap(o)
+    local b = control.peer
+    assert(b and b.shown and not b.disabled, what .. ": its button")
+    b.scripts.OnClick(b)
+    same(diff(before, o), want, what)
+    assert(b.sign.text == "✓", "the sign answers")
+    fireHooks(b, "OnLeave")
+    assert(b.sign.text == "»", "and comes back")
+end
+
 test("apply to all: texts of a unit frame go to the other single windows", function()
     kept("ownframes", function(o)
         local OF, card = ns.OwnFramesModule, "Texte"
@@ -34898,12 +34939,21 @@ test("apply to all: texts of a unit frame go to the other single windows", funct
             for _, k in ipairs(others) do w["frames." .. k .. "." .. field] = v end
             return w
         end
-        click("ownframes", "ownframes", card, "Lebenstext", want("text", "value"))
-        click("ownframes", "ownframes", card, "Stufe", want("showLevel", false))
+        local D = OF.Designer
+        D.Pick("health")
+        peer(D._healthText, want("text", "value"), "Lebenstext")
+        for _, k in ipairs(others) do OF.FrameConfig(k).elements = { level = { show = true } } end
+        D.Pick("level")
+        local off = want("showLevel", false)
+        for _, k in ipairs(others) do off["frames." .. k .. ".elements.level.show"] = false end
+        peer(D._show, off, "Stufe")
+        D.Unpick()
         click("ownframes", "ownframes", card, "Anordnung", want("layout", "center"))
         -- "Wie alle" is stored as nothing.
         mine.text = nil
-        click("ownframes", "ownframes", card, "Lebenstext", want("text", "nil"))
+        D.Pick("health")
+        peer(D._healthText, want("text", "nil"), "Lebenstext")
+        D.Unpick()
         -- A window without a stored setting is not made up.
         local pet = o.frames.pet
         mine.layout, o.frames.pet = "reverse", nil
@@ -34923,8 +34973,9 @@ end)
 
 test("apply to all: aura blocks give a value to the blocks of their kind", function()
     kept("ownframes", function(o)
-        local OF, card = ns.OwnFramesModule, "Auren"
-        open("ownframes", "groupframes", "auras")
+        local OF, D = ns.OwnFramesModule, ns.OwnFramesModule.Designer
+        local F = D._auraFields
+        open("ownframes", "groupframes", "party")
         local keys = {}
         for _, t in ipairs(OF.Raid.Tiers()) do keys[#keys + 1] = t.id end
         keys[#keys + 1] = "boss"
@@ -34943,18 +34994,20 @@ test("apply to all: aura blocks give a value to the blocks of their kind", funct
             end
             return w
         end
-        click("ownframes", "groupframes", card, "Symbolgröße", want({ size = 31 }))
-        click("ownframes", "groupframes", card, "Je Reihe", want({ perRow = 5, max = 10 }))
-        click("ownframes", "groupframes", card, "Reihen", want({ max = 15 }))
-        click("ownframes", "groupframes", card, "An der Seite", want({ side = "above", growY = "up" }, "boss"))
+        D.Pick("debuffs")
+        peer(F.size, want({ size = 31 }), "Symbolgröße")
+        peer(F.perRow, want({ perRow = 5, max = 10 }), "Je Reihe")
+        peer(F.rows, want({ max = 15 }), "Reihen")
+        peer(F.side, want({ side = "above", growY = "up" }, "boss"), "Platz")
         mine.grow, mine.growY = "left", nil
         for _, k in ipairs(keys) do OF.AuraEntry(k, "debuffs").growY = "up" end
-        click("ownframes", "groupframes", card, "Wachsen nach", want({ grow = "left", growY = "nil" }))
-        -- A free place of the designer is no side: nothing to hand on.
-        mine.x = 12
-        ns.Settings.Page("groupframes"):Refresh()
-        assert(button("groupframes", card, "An der Seite").disabled, "a free place has no side to give")
-        mine.x = nil
+        D.Pick("debuffs")
+        peer(F.grow, want({ grow = "left", growY = "nil" }), "Wachsen nach")
+        -- A free place is no side: nothing to hand on.
+        mine.x, mine.y = 12, -20
+        D.Pick("debuffs")
+        assert(F.side.peer.disabled, "a free place has no side to give")
+        mine.x, mine.y = nil, nil
         -- Buffs: the bosses have no block, none is made.
         local buffs = OF.AuraEntry("party", "buffs", true)
         buffs.show, buffs.size = true, 33
@@ -34965,19 +35018,21 @@ test("apply to all: aura blocks give a value to the blocks of their kind", funct
                 w["frames." .. k .. ".elements.buffs.size"] = 33
             end
         end
-        click("ownframes", "groupframes", card, "Symbolgröße", w, 2)
+        D.Pick("buffs")
+        peer(F.size, w, "Symbolgröße der Buffs")
         assert(o.frames.boss.elements.buffs == nil, "no block made up")
         -- Switched off: the rows and their buttons are dim.
         mine.show = false
-        ns.Settings.Page("groupframes"):Refresh()
-        local b, row = button("groupframes", card, "Symbolgröße")
+        D.Pick("debuffs")
+        local b, row = F.size.peer, F.size
         assert(b.disabled and row.disabled, "a dim row has a dim button")
         local before = snap(o)
         b.scripts.OnClick(b)
         same(diff(before, o), {}, "a dim button")
-        for _, label in ipairs({ "Debuffs an der Gruppe zeigen", "Eigene größer", "Buffs bis" }) do
-            without("groupframes", card, label)
-        end
+        -- Other parts of the party have none of these buttons.
+        D.Pick("name")
+        assert(not F.size.peer.shown, "a text's size is handed on by nobody")
+        D.Unpick()
     end)
 end)
 
@@ -35810,16 +35865,11 @@ test("aura filters: hide in the settings window is one undo step", function()
         local e = OF.AuraEntry("party", "debuffs", true)
         local keep = { e.show, e.filter, e.more, e.hide }
         e.show, e.filter, e.more, e.hide = true, "dispellable", { boss = true }, nil
-        St:Open("groupframes", "auras")
-        local f = St.Page("groupframes")
-        f:Refresh()
+        local D = OF.Designer
+        D.Open("party")
+        D.PickPart("debuffs")
         local hide
-        for _, it in ipairs(f.items) do
-            local o = it.obj
-            if type(o) == "table" and rawget(o, "rows") and rawget(o, "now") and not hide then
-                for _, r in ipairs(o.rows) do if r.key == "boss" then hide = r.hide end end
-            end
-        end
+        for _, r in ipairs(D.Auras.lists.debuffs.rows) do if r.key == "boss" then hide = r.hide end end
         assert(hide, "the picker of the group's debuffs")
         U.Clear()
         S.clock = S.clock + 5
@@ -35844,20 +35894,19 @@ test("aura filters: the designer's panel hides a filter from a list", function()
         D.Pick("debuffs")
         local A = D.Auras
         A.more.scripts.OnClick(A.more)
-        assert(A.hide and A.hide.shown and A.hide.label.text == "Nothing", "the list in the panel: " .. tostring(A.hide.label.text))
-        A.hide.scripts.OnClick(A.hide)
-        local p = BorometerDropdownList
-        assert(p and p.shown and p.owner == A.hide, "the list opens")
-        local names = {}
-        for _, row in ipairs(p.rows) do if row.shown then names[#names + 1] = row.fs.text end end
-        assert(#names == 6 and names[5] == "Loss of control", "every debuff filter but all: " .. table.concat(names, ","))
-        p.rows[5].scripts.OnClick(p.rows[5])
+        local list, sw = A.lists.debuffs, {}
+        assert(list.shown, "the list in the panel")
+        local names = 0
+        for _, r in ipairs(list.rows) do
+            sw[r.key] = r
+            if r.hide then names = names + 1 end
+        end
+        assert(names == 6 and not sw.all.hide, "every debuff filter but all can be hidden: " .. names)
+        sw.cc.hide.scripts.OnClick(sw.cc.hide)
         local e = o.elements.debuffs
-        assert(e.hide and e.hide.cc and e.filter == "dispellable" and A.hide.label.text == "Loss of control", "hidden by a click")
-        A.hide.scripts.OnClick(A.hide)
-        assert(p.rows[5].fs.text == "Loss of control (hidden)", tostring(p.rows[5].fs.text))
-        p.rows[5].scripts.OnClick(p.rows[5])
-        assert(e.hide == nil and A.hide.label.text == "Nothing", "and back")
+        assert(e.hide and e.hide.cc and e.filter == "dispellable" and sw.cc.hide.checked and list.now.text:find("without Loss of control", 1, true), "hidden by a click: " .. list.now.text)
+        sw.cc.hide.scripts.OnClick(sw.cc.hide)
+        assert(e.hide == nil and not sw.cc.hide.checked, "and back")
         A.back.scripts.OnClick(A.back)
         o.elements = old
         OF:Apply()
@@ -36152,7 +36201,8 @@ local function bench(key, fn)
 end
 local function click(b) b:GetScript("OnClick")(b, "LeftButton") end
 local function stateButton(name) for _, b in ipairs(T.states) do if b.state == name then return b end end end
-local function pillOf(key) for _, b in ipairs(T.pills) do if b.key == key then return b end end end
+-- The name of a part in the list over the card, nil: not listed.
+local function listed(key) for _, c in ipairs(D._picker.source.choices()) do if c[1] == key then return c[2] end end end
 
 test("workbench: the stage shows the real frame of every setting, plain and without a unit's events", function()
     local all = ns.Config:Get("ownframes")
@@ -36224,7 +36274,7 @@ local mix = C.neg[1] + (C.amber[1] - C.neg[1]) * 0.36
         win:Hide()
         D.Open("party")
         assert(S2.state == "full", "forgotten after closing")
-        D.SelectFrame("player")
+        D.Open("player")
         assert(not stateButton("offline").shown, "the player is never offline")
     end)
 end)
@@ -36257,7 +36307,7 @@ test("workbench: the power bar is a part with its own fields, on the stage and o
         local all, P = ns.Config:Get("ownframes"), D.Power
         all.style, all.powerColor, all.barTexture, o.elements, o.power, o.width = "flat", "type", "brushed", nil, 6, 230
         OF:Apply()
-        D.SelectFrame("player")
+        D.Open("player")
         D.redraw()
         local real, stage, F = BorometerUnit_player, S2.Frame(), P.fields
         -- Checks one thing on the stage and on the real frame.
@@ -36270,11 +36320,11 @@ test("workbench: the power bar is a part with its own fields, on the stage and o
         local g = OF.Geometry("player")
         assert(g.powerX == g.barX and g.powerW == g.barW and g.powerY == g.barY - o.health - 1 and g.h == o.health + 6 + 1 + 4 and g.extra == 0,
             "nothing set: as before")
-        assert(P.box.shown and P.box.w == g.powerW * D.Scale() and P.row.dotOn.shown and not P.panel.shown, "a box and a row")
+        assert(P.box.shown and P.box.w == g.powerW * D.Scale() and listed("powerbar") == "Kraftbalken" and not P.panel.shown, "a box and an entry in the list of parts")
         click(P.box)
         assert(P.picked and P.panel.shown and not D._inspector.shown and D.Picked() == nil, "picked on the stage")
-        assert(P.box.plate.ring[1].vcolor[1] == C.gold[1] and P.row.sel.fill.shown, "gold")
-        assert(F.flow.Layout() > -P.panel.h and o.elements == nil, "the fields fit; a click stores nothing")
+        assert(P.box.plate.ring[1].vcolor[1] == C.gold[1] and D._picker.source.get() == "powerbar", "gold, and named in the list")
+        assert(D._card.h >= D.fieldsH and o.elements == nil, "the fields fit; a click stores nothing")
         F.height.Commit(12)
         both(function(b) return b.h == 12 end, "height")
         P.box:GetScript("OnMouseWheel")(P.box, 1)
@@ -36322,17 +36372,18 @@ test("workbench: the power bar is a part with its own fields, on the stage and o
         -- The power text from here.
         click(F.text)
         assert(D.Picked() == "power" and not P.picked and not P.panel.shown and D._inspector.shown, "to the power text")
-        click(P.row)
-        assert(P.picked and D.Picked() == nil, "back by the row")
+        D.PickPart("powerbar")
+        assert(P.picked and D.Picked() == nil, "back by the list")
         -- Off and on again: the height comes back.
-        click(P.row.dot)
+        click(F.show)
         assert(o.power == 0 and not P.box.shown and not F.width.shown and P.panel.shown, "off")
         both(function(b) return not b.shown end, "off")
-        click(P.row.dot)
+        S.clock = S.clock + 5  -- quick clicks on one control are one step
+        click(F.show)
         assert(o.power == 13 and P.box.shown and o.elements.powerbar.keep == nil, "on, as high as before")
-        D.Undo()
+        ns.MenuUndo.Undo()
         assert(o.power == 0, "undone")
-        D.Redo()
+        ns.MenuUndo.Redo()
         -- Copy and reset.
         assert(OF.CopyFrame("player", "focus", "all"))
         local fo = OF.FrameConfig("focus")
@@ -36341,17 +36392,17 @@ test("workbench: the power bar is a part with its own fields, on the stage and o
         assert(o.power == 6 and o.elements.powerbar == nil, "reset")
         both(function(b) return b.h == 6 and b.w == g.barW and b.barTexture ~= ns.Look:BarPath("flat") end, "reset")
         fo.elements.powerbar.gap = 4
-        D.SelectFrame("focus")
+        D.Open("focus")
         assert(not P.picked, "another window: nothing picked")
         D.ResetAll()
         assert(OF.PowerEntry(OF.FrameConfig("focus")).gap == nil, "all elements reset")
-        D.SelectFrame("tot")
-        assert(not P.row.shown and not P.box.shown, "the target's target has none")
+        D.Open("tot")
+        assert(not listed("powerbar") and not P.box.shown, "the target's target has none")
         P.Pick()
         assert(not P.picked)
         -- A raid tier has its own upper limit.
-        D.SelectFrame(OF.Raid.Tiers()[1].id)
-        click(P.row)
+        D.Open(OF.Raid.Tiers()[1].id)
+        D.PickPart("powerbar")
         assert(F.tierHeight.shown and not F.height.shown, "tier")
         F.tierHeight.Commit(35)
         assert(OF.FrameConfig(D.Current()).power == 20, "at most 20")
@@ -36435,26 +36486,29 @@ test("workbench: boxes are clear at rest, light under the pointer, gold with gri
     end)
 end)
 
-test("workbench: tool bar by kind of part, every click one undo step, the wheel merges its notches", function()
+test("workbench: tool bar by kind of part, undo steps like everywhere in the settings, the wheel merges its notches", function()
     bench("player", function(_, o)
         o.elements = { name = { x = 4, y = -4, size = 12, show = true }, role = { show = true, x = 10, y = -10, size = 14 },
             power2 = { show = true, x = 0, y = -60, w = 80, h = 4 },
             debuffs = { show = true, size = 20, perRow = 3, max = 3, x = 0, y = -70 } }
-        D.SelectFrame("player")  -- the history starts here
+        D.Open("player")
+        ns.MenuUndo.Clear()
         local e = function(k) return o.elements[k] end
         local bar = T.bar
         D.Pick("name")
         assert(bar.shown and bar.align[1].shown and bar.more.label.text == "A+", "text: size, alignment, hide")
         click(bar.more)
+        S.clock = S.clock + 5  -- quick clicks on one control are one step
         click(bar.more)
         assert(e("name").size == 14, "two steps larger")
-        D.Undo()
+        ns.MenuUndo.Undo()
         assert(e("name").size == 13, "each click is a step of its own")
-        D.Undo()
+        ns.MenuUndo.Undo()
         assert(e("name").size == 12)
         click(bar.align[1])
         assert(e("name").x == 0 and bar.align[1].active and not bar.align[3].active, "left, and lit")
-        D.Undo()
+        ns.MenuUndo.Undo()
+        S.runTimers()  -- the stage follows in the next frame
         assert(e("name").x == 4 and not bar.align[1].active, "undone")
         D.Pick("role")
         assert(not bar.align[1].shown and bar.more.label.text == "+", "symbol: no alignment")
@@ -36468,15 +36522,16 @@ test("workbench: tool bar by kind of part, every click one undo step, the wheel 
         local _, boxes = D._state()
         local box = boxes.debuffs
         assert(box.wheel and not boxes.name.wheel, "only the picked part takes the wheel")
+        S.clock = S.clock + 5
         for _ = 1, 3 do box:GetScript("OnMouseWheel")(box, 1) end
         assert(e("debuffs").size == 23, "one step a notch")
         boxes.name:GetScript("OnMouseWheel")(boxes.name, 1)
         assert(e("name").size == 12, "not the unpicked one")
-        D.Undo()
+        ns.MenuUndo.Undo()
         assert(e("debuffs").size == 20, "one undo for the turn")
         click(bar.hide)
         assert(e("debuffs") == nil and not bar.shown, "hidden")
-        D.Undo()
+        ns.MenuUndo.Undo()
         assert(e("debuffs").size == 20, "and back")
         -- The limits: no change, no step.
         D.Pick("name")
@@ -36497,44 +36552,225 @@ test("workbench: the tool bar stays on the stage", function()
     end)
 end)
 
-test("workbench: pills choose the frame, all raid tiers behind one", function()
-    bench("player", function()
-        assert(pillOf("player").active and not pillOf("target").active and not D._tier.which.shown, "the player's pill is lit")
-        click(pillOf("target"))
-        assert(D.Current() == "target" and pillOf("target").active and not pillOf("player").active, "target")
+test("workbench: the page's head chooses the frame, all raid tiers behind one pick", function()
+    bench("player", function(win)
+        local St = ns.Settings
+        local function chip(f, key) for _, c in ipairs(f.head.chips.chips) do if c.key == key then return c end end end
+        local f = St.Page("ownframes")
+        assert(chip(f, "player").active and not chip(f, "target").active and not f.head.second, "the player's pick is lit")
+        click(chip(f, "target"))
+        assert(D.Current() == "target" and chip(f, "target").active and not chip(f, "player").active and win.shown, "target")
         D.Pick("name")
-        click(pillOf("target"))
-        assert(D.Picked() == "name", "the lit pill changes nothing")
-        local raid = pillOf("raid")
-        assert(raid.shown, "one pill for the raid")
-        click(raid)
-        assert(OF.Raid.IsTier(D.Current()) and raid.active and D._tier.which.shown and D._tier.new.shown, "a tier, its choice on the stage")
+        click(chip(f, "target"))
+        assert(D.Picked() == "name", "the lit pick changes nothing")
+        click(chip(f, "general"))
+        assert(not win.shown and f.shown and not D._card.shown and f.head.preview.shown, "what holds for all: the rows without the stage")
+        click(chip(f, "boss"))
+        assert(D.Current() == "boss" and win.shown and not f.head.preview.shown)
+        local g = St.Page("groupframes")
+        St:Open("groupframes", "raid")
+        assert(OF.Raid.IsTier(D.Current()) and chip(g, "raid").active and g.head.second.shown, "a tier, its choice in the head")
         local tiers = OF.Raid.Tiers()
-        D.SelectFrame(tiers[#tiers].id)
-        assert(raid.active and D._copyBtn.shown, "another tier, the same pill")
-        click(pillOf("boss"))
-        assert(D.Current() == "boss" and not D._tier.new.shown)
-        -- The heads: pills end before the copy button at the usual text widths.
-        local last = pillOf("raid")
-        assert(last.points[1][2] + last.w < 868, "the pills leave room for the buttons on the right: " .. last.points[1][2] + last.w)
+        S.pickFrom(g.head.second.pick, tiers[#tiers].id)
+        assert(D.Current() == tiers[#tiers].id and chip(g, "raid").active and g.head.copy.shown, "another tier, the same pick")
+        click(chip(g, "party"))
+        assert(D.Current() == "party" and not g.head.second.shown, "the party has no tiers")
     end)
 end)
 
 test("workbench: the fields fit the card for every part", function()
     bench("party", function()
-        local low = 0
         for _, key in ipairs({ "name", "text1", "role", "power2", "buffbar", "debuffs", "buffs", "private" }) do
             if not D.Get.present(key) then D.Add(key) end
             D.Pick(key)
             local y = D._flow.Layout()
-            assert(y > -D._inspector.h, key .. " ends at " .. y)
-            low = math.min(low, y)
+            assert(y < -100 and D.fieldsH >= -y and D._card.h == D.fieldsH and ns.Settings.stage.Height() == D._card.h, key .. ": the card ends at " .. y)
         end
         D.Pick("debuffs")
         click(D.Auras.more)
-        assert(D.Auras.panel.shown and D.Auras.fields.flow.Layout() > -D._inspector.h, "the panel too")
+        assert(D.Auras.panel.shown and D._card.h >= -D.Auras.fields.flow.Layout(), "the panel too")
         click(D.Auras.back)
     end)
+end)
+end
+
+-- The stage of the unit frames as the content of their settings pages (DesignerPage.lua).
+do
+local St, OF = ns.Settings, ns.OwnFramesModule
+local D = OF.Designer
+local function click(b) b:GetScript("OnClick")(b, "LeftButton") end
+local function chip(f, key) for _, c in ipairs(f.head.chips.chips) do if c.key == key then return c end end end
+
+test("stage in the page: picture and card in the settings window, no second window; a part shows its own fields", function()
+    local dialogs = #S.frames
+    BorometerSettings:Hide()
+    St:Open("ownframes", "player")
+    local f, win = St.Page("ownframes"), (D._state())
+    assert(win.shown and D._canvas.shown and win.parent == St.surface and D._card.parent == St.Body(), "stage and card lie in the settings window")
+    for i = dialogs + 1, #S.frames do
+        assert(not (S.frames[i].parent == UIParent and rawget(S.frames[i], "titleText")), "no second window")
+    end
+    assert(D.Current() == "player" and D.Part() == "frame" and f.shown and not D._card.shown, "nothing picked: the rows of the whole window")
+    local _, boxes = D._state()
+    -- A click on a part: only its fields.
+    boxes.name:GetScript("OnMouseDown")(boxes.name, "LeftButton")
+    boxes.name:GetScript("OnMouseUp")(boxes.name, "LeftButton")
+    assert(D.Part() == "name" and D._card.shown and not f.shown, "the card in the place of the rows")
+    assert(D._textStyle.font.shown and not D._auraFields.perRow.shown and not D.Power.panel.shown and not D.Cast.panel.shown, "only what a text has")
+    assert(D._picker.source.get() == "name", "the list names the same part")
+    -- A click beside the parts: the whole window again.
+    local away = D._canvas:GetScript("OnMouseUp")
+    away(D._canvas, "LeftButton")
+    assert(D.Part() == "frame" and f.shown and not D._card.shown, "the rows are back")
+    -- The list picks as well.
+    D._picker.source.set("powerbar")
+    assert(D.Power.picked and D.Power.panel.shown and D._card.shown and not f.shown, "picked in the list")
+    -- Another window of the head: stage and card follow, nothing stays picked.
+    click(chip(f, "target"))
+    assert(D.Current() == "target" and D.Stage.Frame().key == "target" and D.Part() == "frame" and f.area == "target" and f.shown, "target")
+    click(chip(f, "general"))
+    assert(not win.shown and f.shown, "what holds for all has no stage")
+    BorometerSettings:Hide()
+end)
+
+test("stage in the page: usable at the smallest window, old ways and search hits land on it", function()
+    local W = ns.SettingsWindow
+    local o = ns.Config:Get("settingsopen")
+    local w, h = o.w, o.h
+    o.w, o.h = W.MIN_W, W.MIN_H
+    St:Open("ownframes", "player")
+    local win = D._state()
+    assert(BorometerSettings.w >= 1200 and BorometerSettings.h == W.MIN_H and o.w == W.MIN_W, "as wide as the stage needs, not stored")
+    assert(D._canvas.w >= 480 and D._canvas.h >= 240 and D._canvas.w + D.CARD_W < win.w, "room for picture and card: " .. D._canvas.w .. " x " .. D._canvas.h)
+    o.w, o.h = w, h
+    BorometerSettings:Hide()
+    ns.OwnFramesPage.OpenDesigner("target")
+    assert(St.Page("ownframes").shown and D.Current() == "target" and D._state().shown, "OpenDesigner opens the page")
+    D.Open("party")
+    assert(St.Page("groupframes").shown and D.Current() == "party" and not St.Page("ownframes").shown, "the group has its own page")
+    local tier = OF.Raid.Tiers()[2].id
+    D.Open(tier)
+    assert(St.Page("groupframes").area == "raid" and D.Current() == tier, "a raid tier")
+    -- A value of a part: a window that has it, with the part picked there.
+    for text, want in pairs({ ["Debuffs an den Bossen zeigen"] = { "ownframes", "boss", "debuffs" }, ["Debuffs an der Gruppe zeigen"] = { "groupframes", "party", "debuffs" },
+        ["Zauberleiste gestalten"] = { "ownframes", "boss", "cast" } }) do
+        D.Unpick()
+        local hit
+        for _, e in ipairs(St:Search(ns.L(text))) do if e.key == want[1] and e.text == ns.L(text) then hit = e end end
+        assert(hit, "found: " .. text)
+        St:GoTo(hit)
+        assert(D.Current() == want[2] and D.Part() == want[3] and D._card.shown, text .. ": " .. D.Current() .. "/" .. D.Part())
+    end
+    D.Unpick()
+    BorometerSettings:Hide()
+end)
+
+test("stage in the page: undo, redo, copy, reset and keys belong to the settings window", function()
+    local U = ns.MenuUndo
+    local o = OF.FrameConfig("focus")
+    local keep = ns.Copy(o)
+    D.Open("focus")
+    U.Clear()
+    D.Pick("name")
+    local win = D._state()
+    local x = D.Get.place("name")
+    win:GetScript("OnKeyDown")(win, "RIGHT")
+    assert(D.Get.place("name") == x + 1 and U.Count() == 1, "an arrow key is one step")
+    U.Undo()
+    assert(D.Get.place("name") == x and D.Part() == "name", "undone, the part stays picked")
+    U.Redo()
+    assert(D.Get.place("name") == x + 1, "and back")
+    D.ResetElement("name")
+    assert(D.Get.place("name") == x, "reset")
+    S.pickFrom(St.Page("ownframes").head.copy, "player elements")
+    assert(D.Current() == "focus", "copied from another window")
+    for k in pairs(o) do o[k] = nil end
+    for k, v in pairs(keep) do o[k] = v end
+    U.Clear()
+    OF:Apply()
+    D.Unpick()
+    BorometerSettings:Hide()
+end)
+
+test("stage in the page: the search finds what it found before; gone is only what stood twice", function()
+    -- Every text the search knew on the two pages before the designer moved in.
+    local BEFORE = {
+        ownframes = {
+            "Player, target, focus", "Player", "Target", "Target of target", "Focus", "Pet", "Boss", "For all", "Size and place",
+            "Size preset", "Design", "Size of all frames", "Shadow under the frames", "Show pet frame", "Show boss frames (1–5)", "Width",
+            "Health bar", "Power bar", "Size of this frame", "Gap between boss frames", "Health", "Health colour", "Bar texture",
+            "Bars glide to the new value", "Heal prediction: incoming heals (your own stronger) and heal absorbs", "Background",
+            "Shields and healing", "Shield", "Heal absorb", "Incoming heals", "Reset own colours", "Power", "Power colour",
+            "Spark at the end of the power bar", "Show the spell's cost on the player's power bar", "Show class resources and totems",
+            "Place of the resources", "Texts", "Name", "Level", "Health text", "Layout", "Power as a number", "Font size",
+            "Size of the number", "Name colour", "State instead of health", "Reset text places", "Portrait", "Size of the portrait", "Bar end",
+            "Edge of the bars", "Portrait ring", "Auras", "Show auras", "Icon size", "Auras on the bosses", "Show debuffs on the bosses",
+            "Filter", "All", "Dispellable", "Removable by me", "Mine", "Removable by the group", "Loss of control", "Boss auras", "Per line",
+            "Rows", "My own larger", "Side", "Grow to the", "For all auras …", "Colour by debuffs",
+            "Frames take the colour of a dispellable debuff", "Colour for", "Also colour Blizzard's raid frames", "Style", "Pulse",
+            "Colour applies to", "Debuff type on icons …", "Colour by a buff", "Applies to", "Target and focus", "Group", "Raid",
+            "Trigger and colour", "Trigger", "Spell", "Colour", "Aura filters by role …", "Your buffs and debuffs …", "Cast bar",
+            "Show cast bar", "Hide Blizzard's cast bar", "Step aside when another addon replaces the cast bar", "Place", "Gap and width …",
+            "Design cast bar", "For all cast bars …", "Behaviour", "Threat as a coloured edge (yellow, orange, red)", "Tooltip on mouse over",
+            "Symbols for resurrection, summon and other phase (party, target, focus)",
+            "Light edge on the current target in party and boss frames", "Aggro edge pulses slightly",
+            "Show threat on target, focus and boss too", "Aggro in the design “Round”", "Tooltips in combat …", "Set up Blizzard's frames",
+            "Only in the designer …", "Role icon", "Leader", "Raid marker", "Ready check", "Combat icon", "Resting", "Free texts",
+            "Buff timer bars", "Private auras", "Layer per text", "Font per text", "Outline per text", "Copy from …",
+            "Own unit frames (Blizzard's off)", "Show in the game", "Move",
+        },
+        groupframes = {
+            "Group and raid", "Group", "Raid", "Size and place", "Size preset", "Show group frames", "Layout", "Width", "Health bar",
+            "Power bar", "Size of this frame", "Gap between the windows", "Per line", "Set up tiles like Blizzard's raid frames", "Raid tier",
+            "Auras", "Debuffs", "Show debuffs on the party", "Filter", "All", "Dispellable", "Removable by me", "Mine",
+            "Removable by the group", "Loss of control", "Boss auras", "Rows", "My own larger", "Icon size", "Side", "Grow to the", "Buffs",
+            "Show buffs on the party", "Mine, with a duration", "Timed", "My heals over time", "Big defensives", "External defensives",
+            "Important", "Stealable", "That I can cast", "Buffs up to", "Show debuffs on the raid tiles", "Show buffs on the raid tiles",
+            "Auras on group, raid and boss", "Aura filters by role", "Time left on the icons", "Shape of the aura icons", "Order of the auras",
+            "Mouse on the icons", "Colour by debuffs …", "Group tab", "Own button with a card instead of Blizzard's tab at the edge",
+            "Move the button", "Texts", "Name", "Level", "Health text", "Arrangement of the texts", "Power as a number", "Font size",
+            "Size of the number", "Texts in the designer …", "Behaviour", "Show me in the party", "Show when alone too",
+            "Always show party frames, also alone (with me)", "Show party in a raid too", "Show raid frames",
+            "Own raid frames (Blizzard's off)", "Design", "Tile width", "Tile height", "Raid groups", "Groups per line", "Gap between tiles",
+            "Group gap", "Size of the level", "Gaps …", "Same place for all tiers", "Up to this many players", "Edit tier", "New tier",
+            "Copy this tier", "Remove this tier", "Raid groups shown", "Sorting", "Also in a party, instead of the party frames", "Designer …",
+            "Show in the game", "Move", "Preview",
+        },
+    }
+    -- Gone on purpose, with the reason.
+    local GONE = {
+        -- Buttons to the designer's window: the stage is the page itself now.
+        ["groupframes/Designer …"] = true, ["groupframes/Texts in the designer …"] = true, ["ownframes/Only in the designer …"] = true,
+        ["ownframes/Gap and width …"] = true,  -- stands with the part "Zauberleiste"
+        -- The copy of the cast bars' card: these two hold for every bar and stand on that page alone.
+        ["ownframes/Hide Blizzard's cast bar"] = "castbars/Hide Blizzard's cast bar",
+        ["ownframes/Step aside when another addon replaces the cast bar"] = "castbars/Step aside when another addon replaces the cast bar",
+    }
+    local now = {}
+    for _, e in ipairs(St.BuildIndex()) do now[e.key .. "/" .. e.text] = true end
+    for _, other in pairs(GONE) do assert(other == true or now[other], "its one place: " .. tostring(other)) end
+    local missing = {}
+    for key, list in pairs(BEFORE) do
+        for _, text in ipairs(list) do
+            local id = key .. "/" .. text
+            if not now[id] and not GONE[id] then missing[#missing + 1] = id end
+            assert(not (now[id] and GONE[id]), "still there: " .. id)
+        end
+    end
+    table.sort(missing)
+    assert(#missing == 0, "no longer found: " .. table.concat(missing, ", "))
+end)
+
+test("stage in the page: the other designers keep their own windows", function()
+    St:Open("ownframes", "player")
+    for name, open in pairs({ CastDesigner = function(d) d.Open("player") end, RowDesigner = function(d) d.Open() end, NameplateDesigner = function(d) d.Open() end }) do
+        local d = name == "RowDesigner" and ns.DamageMeterSkin.RowDesigner or ns[name]
+        open(d)
+        local w = d.win or d._state()
+        assert(w.shown and w.parent == UIParent and w.titleText, name .. ": a window of its own")
+        w:Hide()
+    end
+    BorometerSettings:Hide()
 end)
 end
 
@@ -37564,7 +37800,7 @@ end
 test("settings window: dragged larger inside its limits, size and place are kept; the strip and back", function()
     fresh(function(o)
         local W = ns.SettingsWindow
-        local f = open("ownframes", "player")
+        local f = open("ownframes", "general")
         assert(BorometerSettings.w == W.WIDTH and BorometerSettings.h == W.HEIGHT, "first size")
         local bounds, sized
         BorometerSettings.SetResizeBounds = function(_, ...) bounds = { ... } end
@@ -37576,13 +37812,18 @@ test("settings window: dragged larger inside its limits, size and place are kept
         assert(o.w == 1300 and o.h == 800 and not W.sizing, "kept: " .. tostring(o.w))
         assert(f.sheetW > 700, "the page uses the room: " .. f.sheetW)
         BorometerSettings:Hide()
-        open("ownframes")
+        open("ownframes", "general")
         assert(BorometerSettings.w == math.min(1300, UIParent:GetWidth() or 1920), "opens in that size")
         o.w, o.h = 9000, 10
         St.Fit()
         assert(BorometerSettings.w <= W.MAX_W and BorometerSettings.h == W.MIN_H, "a stored size outside the limits is brought back")
         -- The strip: no sidebar, one section, a list to change it.
         o.w, o.h = nil, nil
+        -- A stage needs more room: the window grows while it shows, and that is not stored.
+        open("ownframes", "player")
+        assert(BorometerSettings.w == 1200 and o.w == nil, "room for the stage: " .. BorometerSettings.w)
+        open("ownframes", "general")
+        assert(BorometerSettings.w == W.WIDTH, "and back")
         f.smallSec = nil  -- an earlier test built the page twice and left a section of the other one
         St.small.scripts.OnClick(St.small)
         assert(o.small and BorometerSettings.w == W.SMALL_W and not St.bar.shown and not St.level.shown, "narrow, without the sidebar")
@@ -37643,7 +37884,7 @@ test("flat page: simple and everything, the line for more, the search switches o
             f.SetArea(w)
             local n = 0
             for _, c in ipairs(f.cells) do if c.shown and not c.isSub then n = n + 1 end end
-            assert(n >= 10 and n <= 26, w .. ": a short page, " .. n)
+            assert(n >= 8 and n <= 26, w .. ": a short page, " .. n)
         end
     end)
 end)
@@ -37902,8 +38143,9 @@ test("sidebar: a sign per page, a grey dot at the pages with changed settings, t
         sum.notices.scripts.OnClick(sum.notices)
         assert(v.marked.key == "Hinweise")
         assert(not v.head.jump.shown and v.sheetW > f.sheetW + 100, "the overview uses the whole width")
+        assert(open("castbars").head.jump.shown, "the other pages keep their list")
         open("ownframes", "tot")
-        assert(f.head.jump.shown, "the other pages keep their list")
+        assert(not f.head.jump.shown, "beside a stage the rows take its room")
         f.ShowSection("Texte")
         assert(f.area == "tot" and f.marked.key == "Texte", "counting leaves the page as it is")
         local n = 0
@@ -37980,7 +38222,7 @@ end)
 test("a page's preview stands in the head and does not scroll", function()
     fresh(function()
         for _, key in ipairs({ "ownframes", "look", "castbars", "actionbars", "auras", "hud", "tooltips", "meter", "minimap" }) do
-            local f = open(key)
+            local f = open(key, key == "ownframes" and "general" or nil)  -- a window shows its stage instead
             local at = f.head.preview
             while at and at ~= f.head do at = at.parent end
             assert(f.head.preview.shown and at == f.head, key .. ": part of the head")
@@ -37994,16 +38236,20 @@ end)
 
 -- The pages whose head shows a picture linked to the rows: { page, config sections it reads }.
 local PICTURES = {
-    { "ownframes", "ownframes" },
+    { "ownframes", "ownframes" },  -- only under "Für alle": a window shows its stage
     { "castbars", "ownframes" }, { "actionbars", "actionbars" }, { "auras", "playerauras", "auralook", "dispellook" },
     { "hud", "infobar" }, { "tooltips", "tooltips", "tipinfo", "spellids" }, { "meter", "meter" }, { "minimap", "minimap" },
 }
+local function pictureAreas(f)
+    if f.bench then return { { key = f.shared } } end
+    return #f.areas > 0 and f.areas or { {} }
+end
 test("page previews: every pick draws without an error and leaves the profile as it is; each part leads to its rows and back", function()
     fresh(function()
         for _, p in ipairs(PICTURES) do
             local f = open(p[1])
             local v = f.head.preview
-            for _, a in ipairs(#f.areas > 0 and f.areas or { {} }) do
+            for _, a in ipairs(pictureAreas(f)) do
                 if a.key then f.SetArea(a.key) end
                 S.runTimers()
                 local before, errors = {}, #ns.Debug.errors
@@ -38011,7 +38257,7 @@ test("page previews: every pick draws without an error and leaves the profile as
                 f:Refresh()
                 S.runTimers()
                 assert(#ns.Debug.errors == errors, p[1] .. ": " .. tostring(ns.Debug.errors[#ns.Debug.errors]))
-                assert(p[1] == "ownframes" or v.fit > 0 and v.stage.w > 1 and v.stage.h > 1, p[1] .. ": something is drawn")
+                assert(v.fit > 0 and (p[1] == "ownframes" or v.stage.w > 1 and v.stage.h > 1), p[1] .. ": something is drawn")
                 for i = 2, #p do same(ns.Config:Get(p[i]), before[i], p[1] .. " writes " .. p[i]) end
             end
             for _, b in ipairs(v.links) do
@@ -38049,7 +38295,7 @@ test("page previews: every scene draws and stores nothing; it is kept per page f
             local f = open(p[1])
             local v = f.head.preview
             assert(#v.chips == SCENES[p[1]], p[1] .. ": " .. #v.chips .. " scenes")
-            for _, a in ipairs(#f.areas > 0 and f.areas or { {} }) do
+            for _, a in ipairs(pictureAreas(f)) do
                 if a.key then f.SetArea(a.key) end
                 S.runTimers()
                 local before, errors = ns.Copy(profile), #ns.Debug.errors
@@ -38086,27 +38332,20 @@ test("page previews: what the scenes show", function()
         end
         local function offered(v, scene) for _, b in ipairs(v.chips) do if b.scene == scene then return b.shown end end end
         -- Unit frames.
-        local f = open("ownframes", "target")
+        local f = open("ownframes", "general")
+        S.runTimers()
         local v = f.head.preview
-        local fig = v.figures[1]
-        local function frame() return fig.frames[fig.key] end
-        assert(frame().health.value == 0.8, "at rest")
+        local player, target = v.figures[1].frames.player, v.figures[2].frames.target
+        assert(player.health.value == 0.8 and target.health.value == 0.8, "at rest")
         pick(v, "fight")
-        assert(frame().health.value == 0.46, "fight: health missing")
-        local cast = frame().sampleCast
+        assert(target.health.value == 0.46 and player.health.value == 0.46, "fight: health missing")
+        local cast = target.sampleCast
         assert(not (cast and cast.shown) or cast.alpha == 1, "the cast runs")
-        f.SetArea("player")
-        assert(frame().health.value == 0.46 and frame().threatEdge.shown == (ns.Config:Get("ownframes").threat ~= false), "the scene stays, threat on the player")
+        assert(player.threatEdge.shown == (ns.Config:Get("ownframes").threat ~= false), "threat on the player")
         pick(v, "dead")
-        assert(frame().health.value == 0 and frame().hpText.text == ns.L("Tot"), "dead")
-        assert(not offered(v, "offline"), "the player is never offline")
-        f.SetArea("target")
+        assert(target.health.value == 0 and target.hpText.text == ns.L("Tot"), "dead")
         pick(v, "offline")
-        assert(frame().hpText.text == ns.L("Offline"), "offline")
-        f.SetArea("player")
-        assert(frame().health.value == 0.8 and v.chips[1].active, "a window without the scene is at rest")
-        f.SetArea("general")
-        assert(fig.frames.player.health.value == 0.8 and v.figures[2].frames.target.hpText.text == ns.L("Offline"), "only the target")
+        assert(player.health.value == 0.8 and target.hpText.text == ns.L("Offline"), "only the target, the player is never offline")
         pick(v, "sample")
         -- Cast bars.
         f = open("castbars", "player")
@@ -38184,11 +38423,12 @@ test("before and after: held, preview and game show the settings from the openin
             local g = open(p[1])
             for _, a in ipairs(g.areas) do g.SetArea(a.key) end
             S.runTimers()
-            assert(g.head.preview.before.disabled, p[1] .. ": nothing changed, the button is pale")
+            local shown = g.bench and OF.Designer._state() or g.head.preview
+            assert(shown.before.disabled, p[1] .. ": nothing changed, the button is pale")
         end
         f = open("ownframes", "target")
         S.runTimers()
-        local v = f.head.preview
+        local v, D = OF.Designer._state(), OF.Designer  -- the stage has the button too
         local b, frame = v.before, OF.FrameConfig("target")
         local width, lane = frame.width, o.laneRGB
         local cell = cellOf(f, "Breite").control
@@ -38207,14 +38447,14 @@ test("before and after: held, preview and game show the settings from the openin
         local function press() fire(b, "OnMouseDown", "LeftButton") S.runTimers() end
         local function shows(what)
             assert(frame.width == width and seen == width and o.laneRGB == lane and profile.movers.PreviewTest == nil, what)
-            assert(v.figures[1].frames.target.w == width and not b.disabled, "the picture too")
+            assert(D.Stage.Frame().w == width and not b.disabled, "the picture too")
             assert(profile.modules.PreviewTest == false, "a module's switch stays")
         end
         local function back(what)
             S.runTimers()
             same(profile, keep, what)
             assert(seen == width + 20 and o.laneRGB == list and U.Count() == steps and not ns.UI.previewing, what)
-            assert(v.figures[1].frames.target.w == width + 20 or not BorometerSettings.shown, what .. ": the picture")
+            assert(D.Stage.Frame().w == width + 20 or not (BorometerSettings.shown and v.shown), what .. ": the picture")
         end
         fire(b, "OnMouseDown", "RightButton")
         assert(frame.width == width + 20, "only the left button")
@@ -38712,13 +38952,15 @@ test("unit frame page: every old setting has its row, the drawing leads to the s
             assert(o ~= nil)
         end
         -- The drawing.
-        f.SetArea("target")
+        f.SetArea("general")
         local v = f.head.preview
-        assert(v.shown and v.parts.health.shown and v.parts.auras.shown, "health and auras of the target")
-        v.parts.auras.scripts.OnClick(v.parts.auras)
+        local parts = v.figures[2].parts
+        assert(v.shown and parts.health.shown and parts.auras.shown, "health and auras of the target")
+        parts.auras.scripts.OnClick(parts.auras)
         assert(f.here.key == "Auren", "a click leads to the section")
         f.SetArea("tot")
-        assert(not v.parts.cast.shown and not v.parts.auras.shown, "the target of target has neither")
+        local cast, auras = ns.OwnFramesModule.Designer.Stage.Frame().sampleCast, ns.OwnFramesModule.Designer.Stage.BlizzardAuras("tot", ns.OwnFramesModule.Geometry("tot"))
+        assert(not (cast and cast.shown) and not auras, "the target of target has neither")
         -- Copying from another window.
         local OF = ns.OwnFramesModule
         local from, to = OF.FrameConfig("player"), OF.FrameConfig("tot")
@@ -38733,16 +38975,24 @@ test("unit frame page: every old setting has its row, the drawing leads to the s
     end)
 end)
 
-test("unit frame page: the head shows the real frame, follows every change, fits it in and can be clicked", function()
+test("unit frame page: the stage shows the real frame, the picture for all follows every change, fits in and can be clicked", function()
     fresh(function()
         local OF, CL, D = ns.OwnFramesModule, ns.CastLayout, ns.OwnFramesModule.Designer
         local o, castO = ns.Config:Get("ownframes"), CL.Config()
         local keep, errors = ns.Copy(o), #ns.Debug.errors
         local v, draws
         local ok, err = xpcall(function()
+            -- One frame per pick on the stage, built like the real one.
             local f = open("ownframes", "target")
+            for _, k in ipairs({ "player", "target", "tot", "focus", "pet", "boss" }) do
+                f.SetArea(k)
+                local s, g = D.Stage.Frame(), OF.Geometry(k)
+                assert(D.Current() == k and s.stage and s.shown and s.w == g.w and s.h == g.h, k .. ": its frame")
+                assert(not s.protected and not f.head.preview.shown, k .. ": alone, not protected")
+            end
+            f.SetArea("general")
             v = f.head.preview
-            local fig, other = v.figures[1], v.figures[2]
+            local other, fig = v.figures[1], v.figures[2]
             local function stage() return fig.frames[fig.key] end
             local function change(fn)
                 fn()
@@ -38750,27 +39000,20 @@ test("unit frame page: the head shows the real frame, follows every change, fits
                 S.runTimers()
             end
             local function near(a, b) return math.abs(a - b) < 0.01 end
-            -- One frame per pick, built like the real one, with the window's name.
-            for _, k in ipairs({ "player", "target", "tot", "focus", "pet", "boss" }) do
-                f.SetArea(k)
-                local s, g = stage(), OF.Geometry(k)
-                assert(fig.key == k and s.stage and s.shown and s.w == g.w and s.h == g.h, k .. ": its frame")
-                assert(s.name.text == ns.L(ns.OwnFramesPage.NAMES[k]), k .. ": a neutral name")
-                assert(not s.protected and not other.holder.shown, k .. ": alone, not protected")
-                for n, x in pairs(fig.frames) do assert(x.shown == (n == k), n .. " hidden at " .. k) end
+            for _, x in ipairs(v.figures) do
+                assert(x.frames[x.key].name.text == ns.L(ns.OwnFramesPage.NAMES[x.key]) and not x.frames[x.key].protected, x.key .. ": a neutral name")
             end
-            f.SetArea("target")
             local s = stage()
             -- Design, size and health texture.
             for _, name in ipairs({ "flat", "portrait", "round", "poster" }) do
                 change(function() o.style = name end)
                 local face = name == "portrait" or name == "round"
-                assert(s.portrait.shown == face and v.parts.portrait.shown == face, name)
+                assert(s.portrait.shown == face and fig.parts.portrait.shown == face, name)
                 assert(s.h == OF.Geometry("target").h, name .. ": height")
             end
             change(function() o.style = "flat" o.frames.target.width, o.frames.target.health = 260, 31 end)
             assert(s.w == 260 and s.health.h == 31, "width and height")
-            assert(near(v.parts.health.w, OF.Geometry("target").barW * fig.scale), "the button is as wide as the bar")
+            assert(near(fig.parts.health.w, OF.Geometry("target").barW * fig.scale), "the button is as wide as the bar")
             -- Several changes: one drawing, in the next frame; scrolling draws nothing.
             local draw = D.Stage.Draw
             draws = 0
@@ -38781,10 +39024,10 @@ test("unit frame page: the head shows the real frame, follows every change, fits
             OF:ApplyChanged()
             assert(draws == 0 and s.w == 260, "waits")
             S.runTimers()
-            assert(draws == 1 and s.w == 250, "drawn once: " .. draws)
+            assert(draws == 2 and s.w == 250, "each of the two drawn once: " .. draws)
             f.onScroll()
             S.runTimers()
-            assert(draws == 1, "scrolling")
+            assert(draws == 2, "scrolling")
             D.Stage.Draw = draw
             -- Cast bar and Blizzard's aura row, as far as they are on.
             change(function()
@@ -38793,16 +39036,16 @@ test("unit frame page: the head shows the real frame, follows every change, fits
                 o.auras.target, o.auras.size, o.frames.target.elements = true, 22, nil
             end)
             local function icons() local n = 0 for _, t in ipairs(s.tiles) do if t.shown then n = n + 1 end end return n end
-            assert(s.sampleCast.shown and v.parts.cast.shown and icons() == 6 and s.tiles[1].w == 22, "cast bar and auras")
+            assert(s.sampleCast.shown and fig.parts.cast.shown and icons() == 6 and s.tiles[1].w == 22, "cast bar and auras")
             assert(s.tiles[1].points[1][5] < -s.h - CL.Layout("target").height, "auras under the cast bar")
             change(function() CL.Place("target").mode = "free" CL.Place("target").width = 300 end)
             assert(s.sampleCast.shown and s.sampleCast.w == 300, "a free bar stands under the frame")
             change(function() castO.target, o.auras.target = false, false end)
-            assert(not s.sampleCast.shown and not v.parts.cast.shown and icons() == 0 and not v.parts.auras.shown, "both off")
+            assert(not s.sampleCast.shown and not fig.parts.cast.shown and icons() == 0 and not fig.parts.auras.shown, "both off")
             -- In the middle; too large a frame is scaled down, never cut.
             local function box()
-                local p = fig.holder.points[1]
-                return p[2] + fig.left * fig.scale, p[2] + fig.right * fig.scale, -p[3] - fig.top * fig.scale, -p[3] - fig.bottom * fig.scale
+                local p, q = other.holder.points[1], fig.holder.points[1]
+                return p[2] + other.left * other.scale, q[2] + fig.right * fig.scale, -q[3] - fig.top * fig.scale, -q[3] - fig.bottom * fig.scale
             end
             local l, r, t, b = box()
             assert(near(l, v.wide - r) and v.small.text == "" and near(fig.scale, OF.ScaleOf(o.frames.target)), "centred, as large as in the game")
@@ -38811,28 +39054,29 @@ test("unit frame page: the head shows the real frame, follows every change, fits
             assert(l >= 0 and r <= v.wide and t >= 0 and b <= ns.UnitPreview.H and near(l, v.wide - r), "fits")
             assert(fig.scale < OF.ScaleOf(o.frames.target) and v.small.text:find("%%"), "and says so")
             change(function() o.frames.target.width, o.frames.target.health = 230, 24 end)
-            -- "Für alle": two, side by side.
-            f.SetArea("general")
-            assert(fig.key == "player" and other.key == "target" and other.holder.shown, "player and target")
-            assert(other.holder.points[1][2] + other.left * other.scale > fig.holder.points[1][2] + fig.right * fig.scale, "side by side")
+            -- Two, side by side.
+            assert(other.key == "player" and fig.key == "target" and other.holder.shown, "player and target")
+            assert(fig.holder.points[1][2] + fig.left * fig.scale > other.holder.points[1][2] + other.right * other.scale, "side by side")
             -- The parts lead to their sections and light up under the mouse.
-            f.SetArea("focus")
-            change(function() castO.focus, o.auras.focus, o.style = true, true, "portrait" end)
+            change(function() castO.target, o.auras.target, o.style = true, true, "portrait" end)
             for part, section in pairs({ health = "Leben", power = "Kraft", portrait = "Porträt", cast = "Zauberleiste", auras = "Auren",
                 name = "Texte", text = "Texte" }) do
-                fire(v.parts[part], "OnEnter")
-                assert(GameTooltip.text and v.parts[part].over, part .. ": its name")
-                fire(v.parts[part], "OnLeave")
-                fire(v.parts[part], "OnClick")
+                fire(fig.parts[part], "OnEnter")
+                assert(GameTooltip.text and fig.parts[part].over, part .. ": its name")
+                fire(fig.parts[part], "OnLeave")
+                fire(fig.parts[part], "OnClick")
                 assert(f.here.key == section, part .. " leads to " .. section)
             end
             -- Switched off: pale, with a sentence.
             f.SetArea("pet")
-            assert(fig.holder.alpha == 1)
-            change(function() o.pet = false end)
-            assert(fig.holder.alpha < 1 and v.caption.text == ns.L("Dieses Fenster ist ausgeschaltet."), "pale")
-            change(function() o.pet = true end)
-            assert(fig.holder.alpha == 1 and v.caption.text ~= ns.L("Dieses Fenster ist ausgeschaltet."), "back")
+            local hint = D._canvas.hint
+            local off = ns.L("Dieses Fenster ist ausgeschaltet.")
+            assert(hint.text ~= off)
+            change(function() o.pet = false OF:ApplyChanged() end)
+            assert(hint.text == off, "the stage says it")
+            change(function() o.pet = true OF:ApplyChanged() end)
+            assert(hint.text ~= off, "back")
+            f.SetArea("general")
             local on = ns.ModulesPage.FeatureOn
             ns.ModulesPage.FeatureOn = function(n) return n ~= "OwnFrames" and on(n) end
             f:Refresh()
@@ -38844,15 +39088,14 @@ test("unit frame page: the head shows the real frame, follows every change, fits
             assert(not v.shown, "hidden in the strip")
             ns.SettingsWindow.SetSmall(false)
             assert(v.shown)
-            -- The designer keeps its own window, frames and state.
+            -- The stage keeps frames and state of its own.
             D.Open("player")
             D.Stage.Set("low")
             local mine = D.Stage.Frame()
-            f.SetArea("target")
-            assert(D.Current() == "player" and D.Stage.state == "low" and D.Stage.Frame() == mine and mine.shown, "the designer is untouched")
-            assert(mine.name.text ~= ns.L("Ziel") and mine ~= fig.frames.player, "frames of its own")
+            f.SetArea("general")
+            assert(D.Stage.state == "full" and D.Stage.Frame() == mine and other.frames.player.health.value == 0.8, "left: its state is forgotten, the picture never had it")
+            assert(mine ~= other.frames.player, "frames of its own")
             D.Stage.Set("full")
-            D._state():Hide()
             f.SetArea("player")
         end, debug.traceback)
         for k in pairs(o) do o[k] = nil end
@@ -38934,8 +39177,17 @@ test("quick settings: the rows of 'Größe und Platz' come from the page's list"
             if c.sec.key == "Größe und Platz" and (c.only == nil or c.only[k]) and c.control.step then want[#want + 1] = c.name end
         end
         local got = {}
-        for _, r in ipairs(Q.RowsFor("Unit_" .. k)) do if r.kind == "stepper" then got[#got + 1] = ns.L(r.label) end end
-        assert(#got >= 4 and table.concat(got, ",") == table.concat(want, ","), k .. ": " .. table.concat(got, ",") .. " / " .. table.concat(want, ","))
+        -- A row that belongs to a part stands with that part on the stage, under the same key.
+        local D = ns.OwnFramesModule.Designer
+        for _, r in ipairs(Q.RowsFor("Unit_" .. k)) do
+            if r.kind == "stepper" and not r.part then got[#got + 1] = ns.L(r.label) end
+            if r.part then
+                D.PickPart(r.part)
+                assert(D.Part() == r.part and D.Power.fields.height.get() == r.get(), k .. ": " .. r.label .. " at the part")
+                D.Unpick()
+            end
+        end
+        assert(#got >= 3 and table.concat(got, ",") == table.concat(want, ","), k .. ": " .. table.concat(got, ",") .. " / " .. table.concat(want, ","))
     end
     assert(labels("InfoBar") == "Höhe der Kacheln,Abstand der Kacheln,Richtung", labels("InfoBar"))
     assert(labels("Minimap") ~= "", "the others keep their lists")
@@ -38954,11 +39206,13 @@ local St = ns.Settings
 -- Every config value the rows of a page read, over all its picks: { ["section.key"] = true }.
 local function readBy(f)
     local read, mine = {}, {}
+    local D = f.bench and ns.OwnFramesModule.Designer
     for _, fr in ipairs(S.frames) do
         local get = rawget(fr, "source") and fr.source.get or rawget(fr, "get")
         local up, n = fr, 0
         while type(get) == "function" and up and n < 30 do
-            if up == f or up == f.head then mine[#mine + 1] = get break end
+            -- A page with a stage has its rows, its picks and the fields of every part.
+            if up == f or up == f.head or D and up == D._card then mine[#mine + 1] = get break end
             up, n = up.parent, n + 1
         end
     end
@@ -38976,6 +39230,13 @@ local function readBy(f)
         ns.Config.Get = function(self, section) return watch(Get(self, section), section) end
         for _, get in ipairs(mine) do pcall(get) end
         ns.Config.Get = Get
+        for _, c in ipairs(D and D._picker.source.choices() or {}) do
+            D.PickPart(c[1])
+            ns.Config.Get = function(self, section) return watch(Get(self, section), section) end
+            for _, get in ipairs(mine) do pcall(get) end
+            ns.Config.Get = Get
+        end
+        if D then D.Unpick() end
     end
     f.SetArea(was)
     return read
@@ -39019,7 +39280,7 @@ local function quickRows(f, id, area)
     for _, r in ipairs(ns.QuickSettings.RowsFor(id)) do
         if r.kind ~= "button" then
             n = n + 1
-            assert(have[ns.L(r.label)], id .. ": not on the page: " .. r.label)
+            assert(have[ns.L(r.label)] or r.part == "powerbar", id .. ": not on the page: " .. r.label)
         end
     end
     assert(n > 0 and #ns.SizeRows.For(id) == n, id .. ": one list")
@@ -39037,7 +39298,7 @@ test("group page: every old setting has its row; the auras stand with their wind
         ["ownframes.raid"] = "enabled samePlace inParty groups tiers",
         raidcontrol = "enabled",
     })
-    order(f, "Größe und Platz", "Verhalten")
+    order(f, "Größe und Platz", "Teile im Bild")
     short(f, 10, 26)
     quickRows(f, "Unit_party", "party")
     local R = ns.OwnFramesModule.Raid
@@ -39046,7 +39307,7 @@ test("group page: every old setting has its row; the auras stand with their wind
     quickRows(f, "Unit_raid20", "raid")
     R.IsActive = active
     -- Old links: a window's auras, the group tab.
-    for _, e in ipairs({ { "raidauras", "raid", "Auren" }, { "auras", "party", "Auren" }, { "tab", "party", "Gruppen-Lasche" } }) do
+    for _, e in ipairs({ { "raidauras", "raid", "Teile im Bild" }, { "auras", "party", "Teile im Bild" }, { "tab", "party", "Gruppen-Lasche" } }) do
         St:Open("groupframes", e[1])
         assert(f.area == e[2] and f.here.key == e[3], e[1] .. ": " .. f.area .. "/" .. f.here.key)
     end

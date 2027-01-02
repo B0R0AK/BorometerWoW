@@ -1,10 +1,10 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- The picture of the unit frame in the head of the page "Spieler, Ziel, Fokus": drawn by the same
--- functions as the designer's stage (DesignerStage.lua), with sample values. Clear buttons over
+-- The picture in the head of the page "Spieler, Ziel, Fokus" under "Für alle": the player and the target
+-- side by side, drawn by the same functions as the stage (DesignerStage.lua), with sample values. Clear buttons over
 -- its parts lead to the sections. Plain frames only, nothing protected: harmless in combat.
-local V = {}
+local V = { OFF = "BoroUIs Einheitenfenster sind aus. Der Schalter steht oben neben dem Titel." }
 ns.UnitPreview = V
 local Theme = ns.Theme
 local C = Theme.color
@@ -17,18 +17,8 @@ local SCENES = { { "sample", "Ruhe" }, { "fight", "Kampf" }, { "low", "Wenig Leb
 -- The parts that can be clicked: key, section, name, rows. Later ones lie on top.
 local PARTS = { { "health", "Leben" }, { "power", "Kraft" }, { "portrait", "Porträt" }, { "cast", "Zauberleiste" },
     { "auras", "Auren" }, { "debuffs", "Auren" }, { "buffs", "Auren" }, { "private", "Auren" },
-    { "name", "Texte", "Name", { "Name", "Namensfarbe" } },
-    { "text", "Texte", "Lebenstext", { "Lebenstext", "Zustand statt Leben" } }, { "level", "Texte", "Stufe", { "Stufe" } } }
-
--- Why this frame does not show in the game, or nil.
-local function offReason(key)
-    if not ns.ModulesPage.FeatureOn("OwnFrames") then
-        return "BoroUIs Einheitenfenster sind aus. Der Schalter steht oben neben dem Titel."
-    end
-    if (key == "pet" or key == "boss") and ns.Config:Get("ownframes")[key] == false then
-        return "Dieses Fenster ist ausgeschaltet."
-    end
-end
+    { "name", "Texte", "Name", { "Namensfarbe" } },
+    { "text", "Texte", "Lebenstext", { "Lebenstext", "Zustand statt Leben" } }, { "level", "Texte", "Stufe" } }
 
 -- One drawn frame with its buttons.
 local function figure(v, page)
@@ -104,32 +94,27 @@ local function paint(fig, scale)
     place("level", D.Stage.Spot("level"))
 end
 
--- key(): the picked window; page: the sheet's frame.
-function V.Build(head, page, key)
+-- page: the sheet's frame.
+function V.Build(head, page)
     local OF = ns.OwnFramesModule
     local Stage = OF.Designer.Stage
-    -- "Für alle": the player and the target side by side.
-    local function keys() return page.area == "general" and { "player", "target" } or { key() } end
+    local list = { "player", "target" }
     local v = HP.Frame(head, page, V.H, SCENES, function(v)
-        local list, scene = keys(), HP.Scene(v)
+        local scene = HP.Scene(v)
+        local off = not ns.ModulesPage.FeatureOn("OwnFrames")
         local unit = (UIParent:GetEffectiveScale() or 1) / (v:GetEffectiveScale() or 1)
-        local w, h, reason = (#list - 1) * GAP, 0, nil
+        local w, h = (#list - 1) * GAP, 0
         for i, fig in ipairs(v.figures) do
             local k = list[i]
             fig.key = k
-            fig.holder:SetShown(k ~= nil)
-            if k then
-                fig.name = L(ns.OwnFramesPage.NAMES[k])
-                fig.state = (scene ~= "offline" or Stage.CanBeOffline(k)) and scene or "sample"
-                Stage.Borrow(k, fig, measure, fig, k)
-                -- As large as in the game, whatever the scale of the settings window.
-                fig.full = OF.ScaleOf(OF.FrameConfig(k)) * unit
-                w = w + (fig.right - fig.left) * fig.full
-                h = math.max(h, (fig.top - fig.bottom) * fig.full)
-                local off = offReason(k)
-                fig.holder:SetAlpha(off and HP.PALE or 1)
-                reason = reason or off
-            end
+            fig.name = L(ns.OwnFramesPage.NAMES[k])
+            fig.state = (scene ~= "offline" or Stage.CanBeOffline(k)) and scene or "sample"
+            Stage.Borrow(k, fig, measure, fig, k)
+            -- As large as in the game, whatever the scale of the settings window.
+            fig.full = OF.ScaleOf(OF.FrameConfig(k)) * unit
+            fig.holder:SetAlpha(off and HP.PALE or 1)
+            w = w + (fig.right - fig.left) * fig.full
+            h = math.max(h, (fig.top - fig.bottom) * fig.full)
         end
         local roomW, roomH = v.wide - SIDE * 2, V.H - TOP - BOTTOM
         local fit = math.min(1, roomW / w, roomH / h)
@@ -143,17 +128,15 @@ function V.Build(head, page, key)
             Stage.Borrow(k, fig, paint, fig, s)
             x = x + (fig.right - fig.left) * s + GAP * fit
         end
-        return fit, reason
+        return fit, off and V.OFF or nil
     end)
     function v.offers(scene)
         if scene ~= "offline" then return true end
-        for _, k in ipairs(keys()) do if Stage.CanBeOffline(k) then return true end end
+        for _, k in ipairs(list) do if Stage.CanBeOffline(k) then return true end end
         return false
     end
     v.figures = { figure(v, page), figure(v, page) }
     v.parts = v.figures[1].parts
-    v.designer = ns.UI.Button(v, "Designer …", 100, function() ns.OwnFramesPage.OpenDesigner(key()) end)
-    v.designer:SetPoint("RIGHT", v.before, "LEFT", -6, 0)
     -- Also what the designer, undo or a profile change.
     hooksecurefunc(OF, "ApplyChanged", v.Queue)
     return v

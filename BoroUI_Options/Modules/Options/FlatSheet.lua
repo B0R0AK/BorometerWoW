@@ -69,6 +69,13 @@ function S.Sheet(opts)
         local label = n == 1 and nameOf[area] and L(nameOf[area]) or nil
         f.searchItems[#f.searchItems + 1] = { text = text, hint = hint, obj = obj, cell = cell, sec = cur, areaLabel = label }
     end
+    -- Words for a part of the stage (DesignerPage.lua): a hit of the search picks it there. label: its name.
+    function api.part(key, label, terms)
+        for _, text in ipairs(terms) do
+            f.searchItems[#f.searchItems + 1] = { text = L(text), hint = L("Designer: Teil im Bild"), part = key, only = only,
+                sec = { key = "part " .. key, title = L(label) } }
+        end
+    end
     function api.search(text, obj, hint) search(L(text), obj, hint and L(hint)) end
     local function words(control)
         local out = {}
@@ -218,7 +225,7 @@ function S.Sheet(opts)
     end
     -- Rows from a list shared with the quick settings (SizeRows.lua).
     function api.rows(list)
-        for _, r in ipairs(list) do
+        for _, r in ipairs(list) do if not r.part then  -- it stands with that part of the stage
             local before = only
             if r.only then api.only(r.only) end
             pred, reason, blocker = r.when, r.needs and L(r.needs) or nil, nil
@@ -234,7 +241,7 @@ function S.Sheet(opts)
             if r.more then last.more = true end
             last.redraw = r.apply
             pred, reason, only = nil, nil, before
-        end
+        end end
     end
 
     -- The ready sizes of a list (SizeSteps.lua). They repeat the rows below: no mark "changed" of their own.
@@ -267,6 +274,8 @@ function S.Sheet(opts)
     function api.peers(spec) peers = spec end
     -- The row built last works only after a reload.
     function api.reload() last.reload = true end
+    -- The row built last shows only in the small window.
+    function api.strip() last.strip = true end
     -- The row built last takes the whole line.
     function api.wide() last.wide = true end
     -- What the mark "changed" of the row built last goes by ({ get, set }), nil: it has none.

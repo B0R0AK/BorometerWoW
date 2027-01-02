@@ -30,8 +30,10 @@ end
 -- A choice can show a stored value that is none of its steps: that one is not handed on.
 local function known(control)
     local v = control.get()
-    if not control.choices then return v ~= nil end
-    for _, c in ipairs(control.choices) do if c[1] == v then return true end end
+    local list = control.choices
+    if type(list) == "function" then list = list() end
+    if not list then return v ~= nil end
+    for _, c in ipairs(list) do if c[1] == v then return true end end
     return false
 end
 

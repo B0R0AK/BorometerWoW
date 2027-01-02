@@ -1,7 +1,7 @@
 local ns = BoroUI_NS
 local L = ns.L
 
--- More fields of an aura block in the unit frame designer: order, count, larger own debuffs
+-- More fields of an aura block on the stage: its filters one by one, order, count, larger own debuffs
 -- and switches. The button "Mehr …" swaps the usual fields for this panel.
 local OF = ns.OwnFramesModule
 local D = OF.Designer
@@ -27,18 +27,24 @@ function A.Sync()
     if not k then A.open = false end
     more:SetShown(k ~= nil and not A.open)
     panel:SetShown(A.open)
-    if not A.open then D._flow.Layout() return end
+    if not A.open then
+        if D._inspector:IsShown() then D.Laid(D._flow.Layout()) end
+        return
+    end
     D._inspector:Hide()
     parts.head:SetText(L(k == "buffs" and "Mehr zu den Buffs" or "Mehr zu den Debuffs"))
     for _, part in ipairs(parts.debuffs) do part:SetShown(k == "debuffs") end
     parts.cancel:SetShown(k == "buffs" and D.Current() == "player")
+    for key, list in pairs(parts.lists) do
+        list:SetShown(key == k)
+        if key == k then list:Refresh() end
+    end
     for _, part in ipairs(parts.all) do part:Refresh() end
-    parts.flow.Layout()
+    D.Laid(parts.flow.Layout())
 end
 
-local function build()
+D.builders[#D.builders + 1] = function()
     local UI = ns.UI
-    local win = D._state()
     local inspector = D._inspector
     more = UI.Button(inspector, "Mehr …", 110, function()
         A.open = true
@@ -46,9 +52,7 @@ local function build()
     end)
     D._timeRow[2] = { more, 198 }  -- beside "Restzeit"
 
-    panel = CreateFrame("Frame", nil, win)
-    panel:SetPoint("TOPLEFT", inspector, "TOPLEFT", 0, 0)
-    panel:SetSize(inspector:GetWidth(), inspector:GetHeight())
+    panel = D.Panel()
     local flow = ns.DesignKit.Flow(panel, 16, -14)
     local wide = inspector:GetWidth() - 32
     local head = UI.FieldHead(panel, "Mehr zu den Debuffs")
@@ -59,6 +63,15 @@ local function build()
         A.Sync()
     end)
     flow.Row(36, { back })
+    -- The filters one by one, each with a switch that takes it out of the block.
+    local lists = {}
+    for k in pairs(KINDS) do
+        lists[k] = OF.AuraFilterPicker(panel, wide, k, function(make) return OF.AuraEntry(D.Current(), k, make) end, function()
+            D.Apply()
+            D.redraw()
+        end)
+        flow.Row(lists[k]:GetHeight() + 8, { lists[k] })
+    end
     local function apply() D.Apply() end
     local sort = UI.Dropdown(panel, 200, OF.AURA_SORTS, function() return get("sort")() or "auto" end, set("sort"), apply)
     flow.Field("Reihenfolge", sort)
@@ -79,49 +92,18 @@ local function build()
     for _, c in ipairs({ count, swipe, tip, cancel }) do flow.Row(30, { c }) end
     local mouse = UI.Dropdown(panel, 200, OF.AURA_MOUSE, function() return get("mouse")() or "full" end, set("mouse"), apply)
     flow.Field("Maus", mouse)
-    -- Filters taken out of the block: a click in the list hides one or brings it back.
-    local function hideChoices()
-        local k, list = kind(), {}
-        local set = OF.AuraHiddenSet(entry())
-        for _, c in ipairs(k and OF.AURA_FILTERS[k] or {}) do
-            if OF.AuraCanHide(k, c[1]) then
-                list[#list + 1] = { c[1], set[c[1]] and L("%s (ausgeblendet)"):format(L(c[2])) or c[2] }
-            end
-        end
-        return list
-    end
-    local hide = UI.Dropdown(panel, 200, hideChoices, function()
-        local k, names = kind(), {}
-        if not k then return "" end
-        local labelOf = {}
-        for _, c in ipairs(OF.AURA_FILTERS[k]) do labelOf[c[1]] = L(c[2]) end
-        for _, name in ipairs(OF.AuraHiddenList(k, entry())) do names[#names + 1] = labelOf[name] end
-        return #names > 0 and table.concat(names, ", ") or L("Nichts")
-    end, function(name)
-        local e = entry(true)
-        OF.SetAuraHidden(kind(), e, name, not OF.AuraHiddenSet(e)[name])
-    end, apply)
-    flow.Field("Ausblenden", hide)
-    flow.Text(C.dimmer, "hint", wide):SetText(L(OF.AURA_HIDE_HELP))
     local note = flow.Text(C.dim, "hint", wide)
     note:SetText(L("„Eigene größer“ zeigt deine Debuffs zuerst und in dieser Größe; greift erst über der normalen Größe und nicht beim Filter „Von mir“. Die Höchstzahl gilt dann für beide Teile einzeln. Maus: „Nur Tooltip“ lässt Klicks auf das Fenster darunter durch; „Keine Maus“ auch Mouseover-Makros."))
-    parts = { head = head, flow = flow, debuffs = { ownLabel, own }, cancel = cancel,
-        all = { sort, reverse, max, own, count, swipe, tip, cancel, mouse, hide } }
+    parts = { lists = lists, head = head, flow = flow, debuffs = { ownLabel, own }, cancel = cancel,
+        all = { sort, reverse, max, own, count, swipe, tip, cancel, mouse } }
     A.more, A.panel, A.back, A.fields = more, panel, back, parts  -- tests
     A.sort, A.reverse, A.max, A.own, A.count, A.swipe, A.tip, A.cancel, A.mouse = sort, reverse, max, own, count, swipe, tip, cancel, mouse
-    A.hide = hide
+    A.lists = lists
 end
 
--- The designer redraws: follow.
+-- The stage redraws: follow.
 local afterDraw = D.afterDraw
 D.afterDraw = function()
     afterDraw()
-    A.Sync()
-end
--- Built with the designer's window, on its first opening.
-local open = D.Open
-function D.Open(k)
-    open(k)
-    if not more and D._state() then build() end
     A.Sync()
 end

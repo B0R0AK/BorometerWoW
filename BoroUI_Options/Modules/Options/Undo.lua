@@ -201,7 +201,6 @@ U.REDRAW = {
         OF:ApplyChanged()
         call(OF.ClassPower, "Apply")
         ns.CastBarModule:Apply()
-        OF.AuraChanged(U)
     end,
     dispelglow = function() call(ns.OwnFramesModule.DispelGlow, "Apply") end,
     questtracker = function()

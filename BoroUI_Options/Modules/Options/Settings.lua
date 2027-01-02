@@ -348,6 +348,11 @@ function Settings.Fit(sizing)
     if not frame then return end
     local Win = ns.SettingsWindow
     local small = Win.IsSmall()
+    -- A page with a stage (DesignerPage.lua): it stands left, the page's rows right of it.
+    local stage = not small and flat and flat.bench and flat.bench.On() and flat.bench or nil
+    if Settings.stage and Settings.stage ~= stage then Settings.stage.Hide() end
+    Settings.stage = stage
+    Win.need = stage and stage.WIDTH or 0
     if not sizing then Win.Place(flat == nil) end
     Settings.PaintBar(small, flat == nil)
     if not small then layoutBar(Win.h) end
@@ -357,7 +362,7 @@ function Settings.Fit(sizing)
     Settings.surface:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -GAP, STATUS)
     local room = Win.w - left - GAP - pad * 2
     local tabsH = ns.FamilyTabs.Fit(room, pad, flat and 44 or HEAD)
-    local headH, side = HEAD + 12 + tabsH, 0
+    local headH, side, cut, under = HEAD + 12 + tabsH, 0, 0, 0  -- cut, under: what the stage takes left of the rows and over them
     title:SetShown(not flat)
     titleBox:SetShown(not flat)
     hint:SetShown(not flat)
@@ -365,13 +370,17 @@ function Settings.Fit(sizing)
         flat.head:ClearAllPoints()
         flat.head:SetPoint("TOPLEFT", Settings.surface, "TOPLEFT", pad, 0)
         headH = flat.head:Fit(room, small, tabsH)
-        side = small and 0 or flat.head.side
+        side = (small or stage) and 0 or flat.head.side
+    end
+    if stage then
+        stage.Show(pad, headH, room - 8, Win.h - TITLE - STATUS - headH - 10)
+        cut, under = room - 8 - stage.CARD, stage.HEAD
     end
     scroll:ClearAllPoints()
-    scroll:SetPoint("TOPLEFT", Settings.surface, "TOPLEFT", pad, -headH)
+    scroll:SetPoint("TOPLEFT", Settings.surface, "TOPLEFT", pad + cut, -headH - under)
     scroll:SetPoint("BOTTOMRIGHT", Settings.surface, "BOTTOMRIGHT", -pad - 6 - side, 10)
-    body:SetWidth(flat and room - 8 - side or PAGE)
-    if flat then flat.SetSheetWidth(room - 8 - side, small) end
+    body:SetWidth(flat and room - 8 - side - cut or PAGE)
+    if flat then flat.SetSheetWidth(room - 8 - side - cut, small) end
 end
 
 -- Scrolling, also for the rows and lists of a flat page.
@@ -409,6 +418,8 @@ local function showPage(key)
     refreshNav()
     title:SetText(Theme.Upper(L(p[2])))
     hint:SetText(L(p[3]))
+    if Settings.stage then Settings.stage.Hide() end  -- opened again it shows the whole frame
+    Settings.stage = nil
     for _, f in pairs(built) do
         f:Hide()
         if f.flat then f.head:Hide() end  -- not the gate's card
@@ -446,7 +457,7 @@ local function showPage(key)
     Settings.Fit()
     if f.Refresh then f:Refresh() end
     if ns.SettingsWindow.Only() then f.Relayout() end  -- its rows may have changed since
-    body:SetHeight(math.max(1, f:GetHeight() or 0))
+    Settings:Relayout(f)
     toTop()
 end
 
@@ -491,7 +502,7 @@ local function buildIndex()
                     elseif t and #t > 1 and not seen[id] then
                         seen[id] = true
                         local e = { key = p[1], page = where, text = t, hint = it.hint, obj = it.obj, area = it.areaKey,
-                            f = f, sec = sec }
+                            f = f, sec = sec, part = it.part, only = it.only }
                         index[#index + 1] = e
                         if it.areaKey then areaHit[t .. "\0" .. where] = e end
                     end
@@ -605,6 +616,7 @@ function Settings:GoTo(e)
     if not e then return end
     self:Open(e.key, e.area)
     local f = built[e.key]
+    if f and e.part then return f.bench.Reveal(e) end
     if not (f and e.obj) then return end
     f.RevealObj(e.obj)
     -- flatRow: its line in a table; one tile or line, not the whole block.
@@ -880,7 +892,7 @@ function Settings:IsShown() return frame and frame:IsShown() end
 -- A page changed its height: the scroll body follows.
 function Settings:Relayout(f)
     if not (body and f and built[current] == f) then return end
-    body:SetHeight(math.max(1, (f:GetHeight() or 0) + (f.gateOffset or 0)))
+    body:SetHeight(math.max(1, Settings.stage and Settings.stage.Height() or (f:GetHeight() or 0) + (f.gateOffset or 0)))
 end
 
 -- /boro settings debug: scroll state of the open page.

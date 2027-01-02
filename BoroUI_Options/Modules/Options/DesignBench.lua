@@ -22,14 +22,14 @@ function K.Pills(parent, list, choose, x, y, after)
     return pills
 end
 
--- State buttons in a column at the upper left of the stage. states: { { key, label }, ... }.
-function K.StateButtons(canvas, states, w, choose)
+-- State buttons in a column at the upper left of the stage. states: { { key, label }, ... }; h: their height.
+function K.StateButtons(canvas, states, w, choose, h)
     local head = Theme:Text(canvas, nil, C.dimmer, "hint")
     head:SetPoint("TOPLEFT", 14, -14)
     head:SetText(L("Zustand zeigen"))
     local buttons = {}
     for i, st in ipairs(states) do
-        local b = K.Pill(canvas, st[2], function() choose(st[1]) end)
+        local b = K.Pill(canvas, st[2], function() choose(st[1]) end, h)
         b:SetWidth(w)
         b.state = st[1]
         buttons[i] = b
@@ -44,7 +44,7 @@ function K.StateButtons(canvas, states, w, choose)
                 b:ClearAllPoints()
                 b:SetPoint("TOPLEFT", 12, y)
                 b:SetActive(b.state == now)
-                y = y - 37
+                y = y - (h or 32) - 5
             end
         end
     end
@@ -229,7 +229,7 @@ function K.GlassBox(parent, o)
     return b
 end
 
--- The window ---------------------------------------------------------------------------------------------------
+-- The bench ----------------------------------------------------------------------------------------------------
 -- List of parts, stage with position bar, card with the fields; the same measures as in the unit
 -- frame designer: 1320 wide fits a screen of 1920 x 1080 at UI scale 1.
 local W, PAD, LIST_W, CANVAS_W, CARD_W, CARD_PAD, TOP = 1320, 20, 190, 726, 340, 16, 56
@@ -240,14 +240,14 @@ K.FIELD_W, K.INNER_W = 200, CARD_W - 2 * CARD_PAD
 -- o: { title, height (of the stage), hint, parts = { { key, label } }, pills, choose(key), current(),
 -- states, stateW, state(), setState(key), shown(key), fixed = { key = true } (always there),
 -- tools(key) -> settings for bar.Place, titleOf(key), history, gridDraw(), pos = { getX, setX, getY, setY, xMin,
--- xMax, yMin, yMax, onChange }, movable(key), posHint(key) }
+-- xMax, yMin, yMax, onChange }, movable(key), posHint(key), host: the frame the bench fills (at least
+-- 1320 wide), nil: a window of its own }
 function K.Bench(D, o)
     local UI = ns.UI
     local B = { rows = {}, boxes = {}, gridOn = true, snapOn = true, canvasW = CANVAS_W, canvasH = o.height }
-    local win = UI.Dialog(o.title, nil, W, TOP + o.height + 44 + PAD, true)
+    local win = K.Host(o.title, W, TOP + o.height + 44 + PAD, o.host)
+    if o.host then win:SetAllPoints(o.host) end
     B.win = win
-    win:SetFrameStrata("FULLSCREEN_DIALOG")
-    win:SetToplevel(true)
     K.Keys(win, { nudge = function(dx, dy) return D.Nudge(dx, dy) end, undo = function() D.Undo() end,
         redo = function() D.Redo() end,
         delete = function()
@@ -261,7 +261,7 @@ function K.Bench(D, o)
             at = at == 0 and (dir > 0 and 1 or #o.parts) or (at - 1 + dir) % #o.parts + 1
             D.Pick(o.parts[at].key)
         end })
-    B.pills = K.Pills(win, o.pills, function(key) if key ~= o.current() then o.choose(key) end end, nil, nil, win.titleText)
+    B.pills = K.Pills(win, o.pills, function(key) if key ~= o.current() then o.choose(key) end end, PAD, -14, win.titleText)
     -- Undo and redo, left of the close button.
     B.redo = UI.Button(win, "Wiederholen", 100, function() D.Redo() end)
     B.redo:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD - 28, -12)
@@ -278,7 +278,7 @@ function K.Bench(D, o)
     canvas.hint = Theme:Text(canvas, nil, C.dimmer, "hint")
     canvas.hint:SetPoint("BOTTOMLEFT", 14, 10)
     canvas.hint:SetText(L(o.hint))
-    B.grid = K.Grid(canvas, CANVAS_W, o.height)
+    B.grid = K.Grid(canvas)
     B.states = K.StateButtons(canvas, o.states, o.stateW, function(key) o.setState(key) end)
     -- The middle of the room beside the state buttons, for the sample; and that room's size.
     B.mid = CreateFrame("Frame", nil, canvas)

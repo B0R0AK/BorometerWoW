@@ -3,14 +3,15 @@ local L = ns.L
 
 -- Settings page "Spieler, Ziel, Fokus": one set of sections for every window, picked at the top.
 -- What holds for all windows stands under the pick "Für alle", in the same sections; every section
--- of a window has a line that leads there.
+-- of a window has a line that leads there. A single window shows the stage of the designer
+-- (DesignerPage.lua): these rows belong to the whole window, those of its parts stand with the part.
 local P = ns.OwnFramesPage
 local WINDOWS = { "player", "target", "tot", "focus", "pet", "boss" }
 P.AREAS = {}
 for _, k in ipairs(WINDOWS) do P.AREAS[#P.AREAS + 1] = { k, P.NAMES[k] } end
 P.AREAS[#P.AREAS + 1] = { "general", "Für alle" }
 P.area = "player"
-local ALL, CASTS = { "general" }, { "player", "target", "focus", "pet", "boss" }
+local ALL = { "general" }
 
 -- The picked window; under "Für alle" the one picked before.
 local window = "player"
@@ -33,7 +34,7 @@ local function sizeAndPlace(s, f, apply)
     s.row("Design", UI.SwatchPick(f, "plan", OF.DesignChoices("player"), OF.DesignName, OF.PickDesign, apply, UI.PLANS.unit))
     s.note("„Plakat 1“ und „Plakat 2“ gelten auch für Gruppe und Zauberleisten. Den Raid stellst du je Raidstufe um, auf der Seite „Gruppe und Raid“.")
     s.note("„Plakat 2“: der Strich ist 40 % so hoch wie „Lebensbalken“ eingestellt.")
-    s.note("Im Designer verschobene Texte gehören zu dem Design, in dem du sie verschoben hast; ein anderes Design zeigt seine eigenen Plätze.")
+    s.note("Im Bild verschobene Texte gehören zu dem Design, in dem du sie verschoben hast; ein anderes Design zeigt seine eigenen Plätze.")
     s.row("Größe aller Fenster", UI.Stepper(f, function() return get("allScale")() or 0.85 end, set("allScale"),
         0.5, 1.5, 0.05, ns.Theme.Pct, apply))
     s.check("Schatten unter den Fenstern", get("shadow"), set("shadow"), apply)
@@ -130,20 +131,8 @@ local function texts(s, f, apply)
     local function fget(k) return function() return o()[k] end end
     local function fset(k) return function(v) o()[k] = v end end
     s.peers(peers)
-    s.check("Name", fget("showName"), fset("showName"), apply)
-    s.check("Stufe", fget("showLevel"), fset("showLevel"), apply)
-    -- A window with the text switched off (showHealth) reads as "Aus"; any other choice switches it on.
-    s.row("Lebenstext", UI.Choice(f, { { "all", "Wie alle" }, { "percent", "Prozent" }, { "value", "Zahl" },
-        { "both", "Beides" }, { "none", "Aus" } },
-        function() return not OF.Slant.StackShown(o(), "showHealth", "health") and "none" or o().text or "all" end,
-        function(v)
-            o().text = v ~= "all" and v or nil
-            if v ~= "none" then o().showHealth = true end
-        end, apply))
     s.row("Anordnung", UI.Choice(f, { { "split", "Name links" }, { "reverse", "Name rechts" }, { "center", "Mitte" },
         { "tile", "Kachel" } }, fget("layout"), fset("layout"), apply))
-    s.check("Kraft als Zahl", fget("showPower"), fset("showPower"), apply)
-    s.note("Steht auf dem Kraftbalken, wenn er mindestens 8 px hoch ist")
     s.row("Schriftgröße", UI.Stepper(f, function() return o().textSize or 0 end, fset("textSize"), 0, 30, 1,
         function(v) return v == 0 and L("Automatisch") or ("%d pt"):format(v) end, apply))
     s.needs(poster, "Design „Plakat 1“ oder „Plakat 2“")
@@ -211,7 +200,10 @@ local function auras(s, f, apply)
     s.needs(nil)
     s.join(true)
     s.only({ "boss" })
-    if OF.BuildBossAuraOptions then OF.BuildBossAuraOptions(s, f) end
+    s.action("Für alle Auren …", 190, "Restzeit, Reihenfolge und Maus: einmal für Gruppe, Raid und Bosse", function()
+        ns.Settings:Open("groupframes", "allauras")
+        ns.Settings:GoTo({ key = "groupframes", area = "allauras", obj = OF.sharedAuraRow })
+    end)
     s.only(ALL)
     B.DispelGlow(s, f)
     s.more(true)
@@ -225,13 +217,8 @@ local function auras(s, f, apply)
         function() ns.Settings:Open("auras") end)
 end
 
-local function castBar(s, f)
-    local CL = ns.CastLayout
-    -- The target of target has no bar: its pick shows another window's values nowhere.
-    local function bar() return key() == "tot" and "target" or key() end
+local function castBar(s)
     s.section("Zauberleiste")
-    s.only(CASTS)
-    CL.BuildBarCard(s, f, bar, { flat = CASTS })
     s.only(ALL)
     s.action("Für alle Zauberleisten …", 220, "Gleiches Aussehen, Ticks und Farben: Seite „Zauberleisten“",
         function() ns.Settings:Open("castbars") end)
@@ -261,12 +248,6 @@ local function behaviour(s, f, apply)
     s.action("Blizzards Fenster einstellen", 220, "Rand, Balken, Texte und Platz von Blizzards Fenstern; zu sehen, solange BoroUIs eigene aus sind",
         function() ns.Settings:Open("unitframes") end)
     s.more(false)
-    -- Everything only the designer sets: the search finds each word at this button.
-    s.only(nil)
-    local open = s.action("Nur im Designer …", 200, "Das stellt nur der Designer ein, je Fenster",
-        function() P.OpenDesigner(key()) end)
-    for _, line in ipairs(B.DESIGNER_ONLY) do s.note(line) end
-    for _, term in ipairs(B.DESIGNER_TERMS) do s.search(term, open, "Nur im Designer") end
 end
 
 function P.Build()
@@ -279,8 +260,11 @@ function P.Build()
     texts(s, f, apply)
     portrait(s, f, apply)
     auras(s, f, apply)
-    castBar(s, f)
+    castBar(s)
     behaviour(s, f, apply)
+    P.Parts(s, key, WINDOWS)
+    P.PartWords(s, f)
+    f.bench = OF.Designer.Bench(f, key)
 
     local head
     head = ns.FlatHead.Attach(s, f, {
@@ -295,18 +279,8 @@ function P.Build()
             { "move", "Verschieben", 84, function() ns.BlizzardPage.MoveOne(P.MoverOf(P.area)) end,
                 "Fenster, Zauberleisten und Ressourcen an ihren Platz ziehen" },
         },
-        copy = {
-            choices = function()
-                local out = {}
-                for _, k in ipairs(WINDOWS) do if k ~= key() then out[#out + 1] = { k, P.NAMES[k] } end end
-                return out
-            end,
-            run = function(from)
-                OF.CopyFrame(from, key(), "all")
-                apply()
-            end,
-        },
-        preview = function(parent, page) return ns.UnitPreview.Build(parent, page, key) end,
+        copy = P.CopyFrom(key, apply),
+        preview = function(parent, page) return ns.UnitPreview.Build(parent, page) end,
         onArea = function(k)
             P.area = k
             if k ~= "general" then window = k end

@@ -199,10 +199,3 @@ function B.DispelLink(s)
         ns.Settings:GoTo({ key = "ownframes", area = "general", obj = B.dispelSwitch })
     end)
 end
-
--- What only the designer sets; the search finds each term at the button that opens it.
-B.DESIGNER_ONLY = { "Symbole: Rolle, Anführer, Markierung, Bereitschaft, Kampf, Ausruhen", "Freie Texte",
-    "Buff-Zeitleisten", "Private Auren", "Porträt", "Ebene, Schrift und Kontur je Text", "Kopieren von …" }
-B.DESIGNER_TERMS = { "Rollensymbol", "Anführer", "Zielmarkierung", "Bereitschaft", "Kampfsymbol", "Ausruhen",
-    "Freie Texte", "Buff-Zeitleisten", "Private Auren", "Porträt", "Ebene je Text", "Schrift je Text",
-    "Kontur je Text", "Kopieren von …" }
