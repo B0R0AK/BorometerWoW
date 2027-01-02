@@ -148,18 +148,20 @@ function N.Attach(f, nameOf, refresh, layout)
     function f.ResetRows(control, sec)
         ns.UI.Edit(control, function()
             local redraw, area = {}, f.area
-            -- The parts first: a row put back (the design) changes which parts and which defaults the page has.
-            if f.parts and (sec == nil or sec == f.parts.sec) then ns.PartValues.Put(f.parts.Changed(f.area)) end
-            for _, cell in ipairs(cells) do
-                if (sec == nil or cell.sec == sec) and Row.Allowed(cell, f.area) and cell.changed and cell.src then
-                    local fn = Row.PutDefault(cell, f.area)
-                    if fn then redraw[fn] = true end
+            -- Twice: a design put back changes the defaults and can bring old values with it (the meter's own
+            -- rows). Not when the page then shows another window (another design of the nameplates).
+            for _ = 1, 2 do
+                if f.area ~= area then break end
+                -- The parts first: a row put back changes which parts the page has.
+                if f.parts and (sec == nil or sec == f.parts.sec) then ns.PartValues.Put(f.parts.Changed(area)) end
+                for _, cell in ipairs(cells) do
+                    if (sec == nil or cell.sec == sec) and Row.Allowed(cell, f.area) and Row.IsChanged(cell, f.area) then
+                        local fn = Row.PutDefault(cell, f.area)
+                        if fn then redraw[fn] = true end
+                    end
                 end
             end
             for fn in pairs(redraw) do fn() end
-            -- A row put back can bring old values of the parts with it (the meter's own rows): once more,
-            -- unless the page now shows other parts (another design of the nameplates).
-            if f.parts and f.area == area and (sec == nil or sec == f.parts.sec) then ns.PartValues.Put(f.parts.Changed(f.area)) end
             refresh()
         end)
         if ns.SettingsWindow.Only() then layout() end

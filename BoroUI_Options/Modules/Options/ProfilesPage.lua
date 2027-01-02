@@ -100,7 +100,7 @@ local function thisProfile(s, f)
     P.resetBtn = guarded(s, "Profil zurücksetzen", 170, "Alle Einstellungen und Plätze dieses Profils gehen verloren; lädt sofort neu.",
         "Wirklich zurücksetzen?", function()
             return L("Noch einmal klicken: alles in „%s“ geht auf die Vorgabe zurück."):format(Cfg:ProfileName() or "")
-        end, function() Cfg:Reset() end)
+        end, function() ns.Welcome.Reset() end)
     P.thisUsers = usersLine(s, function() return Cfg:ProfileName() end)
     local msg
     local newName = s.row("Neues Profil", UI.Input(f, 160, "z. B. Heiler"))
@@ -108,11 +108,14 @@ local function thisProfile(s, f)
     local function create(asCopy)
         local n = newName:GetText()
         if not Cfg.ValidProfileName(n) then answer(msg, false, "name")
-        elseif Cfg:NewProfile(n, asCopy) then UI.AskReload(SWITCHED)
+        elseif Cfg:NewProfile(n, asCopy) then
+            if not asCopy then ns.Welcome.MarkNew(n) end
+            UI.AskReload(SWITCHED)
         else answer(msg, false, "exists") end
     end
     s.action("Als Kopie anlegen", 170, "Mit allen Einstellungen und Plätzen dieses Profils", function() create(true) end)
-    s.action("Leer anlegen", 170, "Ein neues Profil mit BoroUIs Vorgaben", function() create(false) end)
+    P.newName = newName  -- tests
+    P.newEmpty = s.action("Leer anlegen", 170, "Ein neues Profil mit BoroUIs Vorgaben", function() create(false) end)
     s.more(true)
     local input = s.row("Umbenennen in", UI.Input(f, 160, "Neuer Name"))
     local rename = s.action("Umbenennen", 120, "Gibt diesem Profil den Namen aus dem Feld „Umbenennen in“", function()
@@ -315,7 +318,7 @@ local function share(s, f)
         "Wirklich übernehmen?", function()
             return L("Noch einmal klicken: was der Text enthält, ersetzt die Werte in „%s“."):format(Cfg:ProfileName() or "")
         end, function()
-            local ok, why = Cfg:MergeIntoCurrent(inp.box:GetText())
+            local ok, why = ns.Welcome.Merge(inp.box:GetText())
             if ok then UI.AskReload("Die Werte sind übernommen. Damit sie wirken, muss die Oberfläche neu geladen werden.")
             else answer(inMsg, false, why) end
         end)

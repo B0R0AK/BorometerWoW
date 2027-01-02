@@ -280,6 +280,9 @@ function S.Sheet(opts)
     function api.wide() last.wide = true end
     -- What the mark "changed" of the row built last goes by ({ get, set }), nil: it has none.
     function api.mark(src) last.src = src end
+    -- The row built last picks a design: its default is the design the profile began with, while the other rows
+    -- are compared with what the picked design brings. back(): runs when it is put back.
+    function api.design(back) last.design = back or function() end end
     -- s.join(true): the cards of a shared builder become subheads of the open section.
     function api.join(on) join = on end
     -- The rows between s.fine() and s.fineEnd() show only under "Alles".
@@ -352,7 +355,7 @@ function S.Sheet(opts)
     end
 
     layout = function() ns.FlatLayout.Place(f, opts) f.laidOut = true end
-    refresh = function()
+    local function reread()
         for _, cell in ipairs(cells) do
             if Row.Allowed(cell, f.area) then
                 if cell.control and cell.control.Refresh and not (cell.full and cell.min) then cell.control:Refresh() end
@@ -370,6 +373,7 @@ function S.Sheet(opts)
             end
         end
     end
+    refresh = function() ns.ProfileStart.Hold(reread) end
     api.refresh = refresh
     function f.Refresh() refresh() end
     f.Relayout = function() layout() end

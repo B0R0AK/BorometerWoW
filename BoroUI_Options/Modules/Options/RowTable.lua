@@ -151,9 +151,10 @@ function T.Add(s, f, o)
         end,
         onChange = o.apply,
     }
-    local ok, defaults
+    local ok, defaults, of
     function t:Refresh()
-        if ok == nil then ok, defaults = ns.FlatRow.Default(self.source.get) end
+        local now = ns.ProfileStart.Now()
+        if of ~= now then of, ok, defaults = now, ns.ProfileStart.Read(self.source.get) end
         for _, r in ipairs(self.rows) do r.mark:Hide() end
         for i, c in ipairs(controls) do
             c:Refresh()

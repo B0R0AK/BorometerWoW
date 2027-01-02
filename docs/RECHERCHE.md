@@ -1533,6 +1533,15 @@ Nichts davon im Spiel geprüft.
 5. Bild von Ziel und Fokus: Blizzards Aurenreihe steht darin so groß und an derselben Stelle wie am echten Fenster (Reihen und Abstände sind Beispiele: sechs Symbole). Mit freier Zauberleiste: sie steht unter den Symbolen, „Zaubert“ füllt sie, das Fenster wird nicht zu klein gezeichnet.
 6. Kleine Bilder im Seitenkopf: Rahmen und Tooltip über jedem Teil; neu sind der Rand der Minimap (schmaler Streifen links an der Karte), die Abklingzahl der Aktionsleiste (Szene mit Abklingzeit) und das Muster unter „Aussehen“. Ein Klick auf einen Teil, dessen Zeile nur unter „Alles“ steht, schaltet um und rollt hin.
 
+### „Geändert“ gegen den Anfang des Profils (02.01.2027): im Spiel prüfen
+Nichts davon im Spiel geprüft.
+1. Ein vorhandenes BoroLite- oder BoroStyle-Profil aus der Zeit vor dem Merker, einmal angemeldet: Das Aussehen ist unverändert, die Aufschlüsselung des Meters zählt nicht als geändert. Danach `/dump BorometerDB.profiles["<Name>"].base`: `role`, `w`, `h` und `look = 2`.
+2. Jedes der neun Basisprofile neu anlegen, `/reload`, alle Seiten einmal öffnen: nirgends „geändert“. Steht doch etwas da, Zeile und Wert notieren: Dann schreibt ein Teil beim Anmelden etwas, das der Anfangsstand nicht kennt.
+3. Profil umbenennen, kopieren, exportieren und als neues Profil einlesen: weiter kein „geändert“. „Profil zurücksetzen“: danach gilt ein neues Profil, auch wenn der Name der eines Basisprofils ist.
+4. UI-Skalierung und Auflösung ändern, `/reload`: Die Zahl der geänderten Werte bleibt gleich.
+5. In BoroLite die Breite des Spielerfensters ändern, Rechtsklick auf die Zeile und „Zurücksetzen …“ der Seite: zurück zur Breite von BoroLite, nicht zu BoroUIs 230.
+6. Anderes Design der Meter-Zeilen wählen: nur „Design der Zeilen“ zählt; „Zurücksetzen …“ bringt das Meter des Basisprofils ganz zurück.
+
 ## Eigenes Beutefenster (`Modules/Loot/Loot.lua`, 24.12.2026): belegt und im Spiel prüfen
 Belegt am Forever-Quelltext (`Blizzard_UIPanels_Game/Mainline/LootFrame.lua`, in Retail derselbe Aufbau):
 - Blizzards `LootFrame` öffnet nur aus `LOOT_OPENED` (`OnEvent` → `Open`) und schließt aus `LOOT_CLOSED`; `LOOT_SLOT_CLEARED`/`LOOT_SLOT_CHANGED` hört es nur, solange es offen ist. Die Zeilen rufen `GetLootSlotInfo`, `GetLootSlotType`, `GetLootSlotLink`, `LootSlot`, im `OnHide` `CloseLoot`. Diese globalen Funktionen stehen in keiner Tabelle der erzeugten API-Doku (also ohne Schutz- oder Secret-Angabe); Blizzard ruft sie aus gewöhnlichen `OnClick`-Skripten.

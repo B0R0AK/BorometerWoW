@@ -335,15 +335,71 @@ function W.IsProfile(role, name)
     return name ~= nil and (name == W.ProfileName(role) or old ~= nil and (name == L(old) or name == old))
 end
 
+-- The size of UIParent, in hundredths like every number of an export.
+local function screen()
+    local function two(v) return math.floor(v * 100 + 0.5) / 100 end
+    return two(UIParent:GetWidth() or 1920), two(UIParent:GetHeight() or 1080)
+end
+
+-- What a profile began as: profile.base = { role, w, h }, role false for a new one; w, h: the screen it was made
+-- for. look: the meter's look it was made with, when a login has laid later parts over that (DMS.Migrate);
+-- rows: the player picked the meter's design "Plakat" anew (RowDesigner.Lay).
+-- It goes along when the profile is renamed, copied, exported and imported.
+function W.MarkNew(name) BorometerDB.profiles[name].base = { role = false } end
+-- Profiles from before this mark: told by their name, once, and taken as made for the screen of today.
+function W.Recognize()
+    for name, p in pairs(BorometerDB.profiles) do
+        if type(p) == "table" and (type(p.base) ~= "table" or p.base.role == nil) then
+            p.base = { role = false }
+            for role in pairs(W.PRESETS) do if W.IsProfile(role, name) then p.base.role = role end end
+            if p.base.role then p.base.w, p.base.h = screen() end
+            -- "BoroLite" and "BoroStyle" were made with version 2 then; `line`: the breakdown is the design's own.
+            local m = type(p.meter) == "table" and p.meter or {}
+            local design = p.base.role and W.PRESETS[p.base.role].design
+            if design and not (type(m.spellRow) == "table" and m.spellRow.line) then p.base.look = 2 end
+        end
+    end
+end
+W.Recognize()
+ns.Config:Register("base", {})  -- a section: copies, export, import and undo know it
+
 -- The role whose base profile runs in this session, or nil. A profile chosen a moment ago
 -- only runs after the reload.
 function W.ProfileRole()
-    local movers = ns.Config:Get("movers")
-    for name, p in pairs(BorometerDB.profiles) do
-        if type(p) == "table" and p.movers == movers then
-            for role in pairs(W.PRESETS) do if W.IsProfile(role, name) then return role end end
-        end
+    if ns.Config:Get("base").role == nil then W.Recognize() end
+    local role = ns.Config:Get("base").role
+    return W.PRESETS[role] and role or nil
+end
+-- The settings this profile began with, without BoroUI's defaults; empty for a new profile.
+function W.StartSettings()
+    local role, base = W.ProfileRole(), ns.Config:Get("base")
+    if not role then return {} end
+    local w, h = screen()
+    local data = W.Settings(role, tonumber(base.w) or w, tonumber(base.h) or h)
+    data.meter.lookVersion = tonumber(base.look) or data.meter.lookVersion
+    return data
+end
+
+-- Everything in this profile back to a new one, with a reload.
+function W.Reset()
+    local name = ns.Config:ProfileName()
+    ns.Config:Backup("vor: Profil zurücksetzen")
+    BorometerDB.profiles[name] = {}
+    W.MarkNew(name)
+    ReloadUI()
+end
+-- The values of an export into this profile. Those of a new profile are single changes: what this one
+-- began as stays.
+function W.Merge(text)
+    local Config = ns.Config
+    local p = BorometerDB.profiles[Config:ProfileName()]
+    local was = copy(p.base)
+    local ok, why = Config:MergeIntoCurrent(text)
+    if ok then
+        local base = Config:DecodeProfile(text).base
+        p.base = base and base.role and base or was
     end
+    return ok, why
 end
 
 -- "Für diesen Bildschirm anordnen": every element to its default place, in a base profile to
@@ -399,7 +455,7 @@ function W.UseRole(role, keep)
     local db = BorometerDB
     if keep and db.profiles[name] then return ns.Config:UseProfile(name) end
     -- Sizes and places from the size of UIParent now (resolution and UI scale).
-    local w, h = UIParent:GetWidth() or 1920, UIParent:GetHeight() or 1080
+    local w, h = screen()
     local data = W.Settings(role, w, h)
     if not db.profiles[name] then
         db.profiles[name] = data
@@ -409,6 +465,7 @@ function W.UseRole(role, keep)
         merge(db.profiles[name], data)
     end
     local prof = db.profiles[name]
+    prof.base = { role = role, w = w, h = h }
     -- The role's group auras replace the entries whole (a merge would keep a free place).
     if not p.fromStart then W.GroupAuras(p, prof) end
     -- The boss debuffs on again where the role has them.

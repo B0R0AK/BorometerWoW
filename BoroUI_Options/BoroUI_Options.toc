@@ -54,6 +54,7 @@ Modules\Options\SettingsWindow.lua
 Modules\Options\SearchList.lua
 Modules\Options\HeadBar.lua
 Modules\Options\Slider.lua
+Modules\Options\ProfileStart.lua
 Modules\Options\FlatRow.lua
 Modules\Options\FlatLayout.lua
 Modules\Options\FlatNav.lua

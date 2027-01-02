@@ -47,7 +47,7 @@ end
 
 local function reset()
     D.ResetOne("powerbar")
-    setting().power = ns.PartLists.UnitStart(D.Current()).power
+    setting().power = ns.ProfileStart.Frame(D.Current()).power
     apply()
 end
 

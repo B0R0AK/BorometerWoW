@@ -247,7 +247,8 @@ U.REDRAW = {
 }
 -- These wait for /reload, or their part reads them when it is used next.
 U.QUIET = { general = true, look = true, skins = true, customSkins = true, windows = true, spellids = true,
-    baganator = true, foreverwisp = true, raidcontrol = true, groupbuffs = true, groupdebuffs = true, fightreport = true }
+    baganator = true, foreverwisp = true, raidcontrol = true, groupbuffs = true, groupdebuffs = true, fightreport = true,
+    base = true }
 
 -- A module's switch, live as far as the overview switches it live (ModulesPage.SetFeature).
 local function module(name)
