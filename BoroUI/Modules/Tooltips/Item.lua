@@ -69,7 +69,9 @@ Tips.Handle("Item", function(tooltip, data)
                     local left, right = Tips.Font(tooltip, index), Tips.Font(tooltip, index, true)
                     for i, fs in ipairs({ left, right }) do
                         if name == "EquipSlot" then Tips.Caps(tooltip, fs, 2) end
-                        if not warns(i == 1 and line.leftColor or i == 2 and line.rightColor) then
+                        local color = line.rightColor
+                        if i == 1 then color = line.leftColor end
+                        if not warns(color) then
                             fs:SetTextColor(c[1], c[2], c[3])
                         end
                     end

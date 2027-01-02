@@ -23756,6 +23756,15 @@ test("tooltip item foot: other addons' lines quiet under a heading, texts and or
     end
 end)
 
+test("tooltip head: a recipe's own red requirement above the item it makes does not mark that item as not equippable", function()
+    local red = { r = 1, g = 0.125, b = 0.125 }
+    local made = { { type = LT.None, leftText = "Plans: Iron Blade" }, { type = LT.UsageRequirement, leftText = "Requires Blacksmithing (50)", leftColor = red },
+        { type = LT.None, leftText = "Iron Blade" }, { type = LT.EquipSlot, leftText = "One-Hand", rightText = "Sword" } }
+    assert(ns.TipsItemHead.Blocked({ lines = made }) == false, "the recipe's requirement is not the item's")
+    made[#made + 1] = { type = LT.UsageRequirement, leftText = "Requires Level 40", leftColor = red }
+    assert(ns.TipsItemHead.Blocked({ lines = made }) == true, "a red requirement below the kind line is the item's")
+end)
+
 test("tooltip foot: a hairline above the first line that is not Blizzard's, one frame after the build; BoroUI's lines are quiet pairs", function()
     local TS, C = ns.TooltipSkin, ns.Theme.color
     local F = ns.TipsFoot
@@ -47772,9 +47781,9 @@ test("nameplates: slanted designs: cast bar as wide as the health bar and in lin
         f.GetEffectiveScale = function() return 0.02 end
         NP.Cut(f, d.height)
         f.GetEffectiveScale = scale0
-        assert(NP.CASE == 2 and f.case.points[1][5] == 2 and c.case.points[1][5] == 2, "two units around the bars, as at the unit frames")
-        -- Health and cast bar stand in one dark block: the two cases meet.
-        assert(-c.points[1][5] == 2 * NP.CASE, "the cases of the two bars touch")
+        assert(NP.CASE == 2 and f.case.points[1][5] == 2 and c.case.points[1][5] == 1, "two units around the health bar, as at the unit frames; one around the cast bar")
+        -- Between the two cases is room for the coloured line of a marked plate: the cast bar's case does not cover it.
+        assert(-c.points[1][5] - c.case.points[1][5] >= NP.CASE + 1, "the line under the health bar stays free")
         -- A marked plate: its colour is a line around the dark case, the case stays as thick.
         f.edgeOut = 1
         NP.Cut(f, d.height)

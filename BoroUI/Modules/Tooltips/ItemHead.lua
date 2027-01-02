@@ -34,11 +34,12 @@ TH.Red = red
 -- requirement line (level, class). Returns true and, when the item's kind is the red part, its text.
 local function blocked(data)
     local types = Enum.TooltipDataLineType
-    local found, reason = false, nil
+    local found, reason, seen = false, nil, false
     for _, line in ipairs(data.lines) do
         local kind = line.type
         if plain(kind) and kind ~= nil then
             if kind == types.EquipSlot then
+                seen = true
                 local right = line.rightText
                 if red(line.rightColor) then
                     found = true
@@ -46,7 +47,8 @@ local function blocked(data)
                 elseif red(line.leftColor) then
                     found = true
                 end
-            elseif kind == types.UsageRequirement and (red(line.leftColor) or red(line.rightColor)) then
+            -- Only below the kind line: a recipe's own requirement stands above the item it makes.
+            elseif seen and kind == types.UsageRequirement and (red(line.leftColor) or red(line.rightColor)) then
                 found = true
             end
         end

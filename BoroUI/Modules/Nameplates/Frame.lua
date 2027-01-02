@@ -174,7 +174,8 @@ function M.Cut(f, h)
     plan[c.cut] = { cl, cr }
     plan[c.bar:GetStatusBarTexture()] = castFill
     plan[c.gloss] = castFill
-    plan[c.case] = rim(kit, "castCase", c.case, c.bar, c.h, px, k)
+    -- Thinner than the health bar's case: the coloured line of a marked plate lies between the two.
+    plan[c.case] = rim(kit, "castCase", c.case, c.bar, c.h, 1, k)
     c.gloss:SetHeight(math.max(1, math.floor(c.h * 0.3)))
     kit.slope = SLANT_PX / (Slant.LEAN * c.side)
     plan[c.icon] = { Slant.Ends(kit, "icon", c.icon, c.side, false) }
