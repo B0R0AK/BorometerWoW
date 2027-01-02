@@ -65,13 +65,18 @@ function P.Nameplates(design)
     return out
 end
 
--- Cast bars. Bars that look like the player's have no values of their own: they count once, at the player.
+-- Cast bars. Bars that look like the player's have no values of their own: they count once, at the player. A
+-- bar with its own look starts with the player's: that copy is its default, made or not made yet.
 function P.Cast(bar)
     local CL, D, out = ns.CastLayout, ns.CastDesigner, {}
     if bar == "general" then return out end
-    local function std() return CL.StartLayout(bar) end
     -- Only looks: a layout that was never opened is not made here.
-    local function own() return CL.LayoutKey(bar) == bar and CL.Config().layouts and CL.Config().layouts[bar] or std() end
+    local function stored() return CL.LayoutKey(bar) == bar and CL.Config().layouts and CL.Config().layouts[bar] end
+    local function std()
+        local lay = stored()
+        return lay and lay.start or CL.StartLayout(bar)
+    end
+    local function own() return stored() or bar == "player" and CL.Default(true) or std() end
     local ROWS = {
         icon = { { "Lage", "side", { { "left", "Links" }, { "right", "Rechts" } } }, { "Größe", "size", auto(px) }, { "Abstand", "gap", px } },
         spark = { { "Breite", "w", px }, { "Höhe", "h", auto(px) } },

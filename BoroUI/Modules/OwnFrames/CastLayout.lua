@@ -75,7 +75,13 @@ function CL.Layout(key)
     local k = CL.LayoutKey(key)
     local lay = o.layouts[k]
     if type(lay) ~= "table" then
-        if k == "player" then lay = CL.Default(true) else lay = copy(CL.Layout("player")) end
+        if k == "player" then
+            lay = CL.Default(true)
+        else
+            -- start: what was copied. Only what the player changes from there on counts as changed (PartLists.lua).
+            lay = copy(CL.Layout("player"))
+            lay.start = copy(lay)
+        end
         o.layouts[k] = lay
     end
     return complete(lay)

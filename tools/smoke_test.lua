@@ -40526,6 +40526,43 @@ test("parts: in a new base profile no part counts as changed, a change does and 
     S.runTimers()
 end)
 
+test("parts: a cast bar with its own look counts the same before and after it was first drawn", function()
+    local CL = ns.CastLayout
+    keeping(function()
+        afresh("ownframes")
+        local o = CL.Config()
+        o.shared = false
+        CL.Layout("player").height = CL.DEFAULT.height + 6
+        CL.Layout("player").name.show = false
+        local f = open("castbars", "player")
+        local function count(bar) return #f.parts.Changed(bar) end
+        assert(count("player") == 2, "two at the player")
+        for _, bar in ipairs({ "target", "focus", "pet", "boss" }) do
+            o.layouts[bar] = nil
+            assert(count(bar) == 0, bar .. ": not drawn yet")
+            local lay = CL.Layout(bar)
+            assert(o.layouts[bar] == lay and lay.height == CL.DEFAULT.height + 6 and count(bar) == 0, bar .. ": the player's look, copied")
+            -- The player's bar goes on alone, the copy stays what it is.
+            CL.Layout("player").height = CL.DEFAULT.height + 8
+            assert(count(bar) == 0, bar .. ": not touched")
+            CL.Layout("player").height = CL.DEFAULT.height + 6
+            lay.height = CL.DEFAULT.height
+            assert(count(bar) == 1, bar .. ": changed by the player, also to BoroUI's default")
+            V.Put(f.parts.Changed(bar))
+            assert(lay.height == CL.DEFAULT.height + 6 and count(bar) == 0, bar .. ": back to the copy")
+        end
+        ns.CastDesigner.SetLeaf("target")
+        ns.CastDesigner.Reset()
+        assert(CL.Layout("target").height == CL.DEFAULT.height and count("target") == 0, "the whole look back to the default")
+        -- The player's own look from the switches of an old profile counts undrawn too.
+        o.layouts, o.height = {}, CL.DEFAULT.height + 5
+        local before = count("player")
+        CL.Layout("player")
+        assert(before == 1 and count("player") == 1, "the player's bar too: " .. before)
+        ns.CastDesigner.SetLeaf("player")
+    end)
+end)
+
 test("sidebar: a line sums up the pages of its family, a tab has its own number", function()
     keeping(function()
         open("ownframes", "player")

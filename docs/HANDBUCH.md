@@ -162,7 +162,7 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 - **In der Mitte** steht die gewählte Leiste im Bild, **rechts** die Werte der ganzen Leiste: Größe, zeigen, Platz, Breite, Abstand zum Fenster, beim Spieler auch Ticks und Blizzards Leiste.
 - **Ein Teil angeklickt** (Balken, Zaubersymbol, Zaubername, Restzeit, Funke, Schild, Latenz): Die Karte zeigt nur dessen Werte. Höhe und Balkentextur stehen am Balken. Ziehen, Mausrad, Pfeiltasten und die Liste über der Karte gehen wie bei den Einheitenfenstern.
 - **Die Knöpfe links im Bild** zeigen: zaubert, kanalisiert, nicht unterbrechbar, unterbrochen, fertig. Gespeichert wird dabei nichts.
-- **„Für alle“** hat die Farben und den Schalter „Alle Zauberleisten sehen aus wie die des Spielers“. Solange er an ist, ändert ein Klick im Bild das Aussehen aller Leisten.
+- **„Für alle“** hat die Farben und den Schalter „Alle Zauberleisten sehen aus wie die des Spielers“. Solange er an ist, ändert ein Klick im Bild das Aussehen aller Leisten. Schaltest du ihn aus, beginnt jede Leiste mit dem Aussehen der Spielerleiste; als geändert zählt an ihr erst, was du danach an ihr änderst.
 - Auf der Seite der Einheitenfenster führt das Teil „Zauberleiste“ mit dem Knopf „Zauberleiste gestalten“ hierher. Ziehst du die Leiste dort im Bild über oder unter das Fenster, ändert das denselben Platz.
 
 **Die wichtigsten Einstellungen:** Zauberleiste je Fenster an oder aus; Platz (unter, über, im Fenster, eigenständig), Breite, Höhe; Symbol, Name, Restzeit, Funke, Latenz (Verzögerung zum Server); Farben je Zustand; Striche bei kanalisierten Zaubern; Blizzards Zauberleiste ausblenden.
