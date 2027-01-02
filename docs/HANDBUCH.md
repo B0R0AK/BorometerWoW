@@ -304,6 +304,8 @@ In diesem Handbuch stehen die deutschen Menünamen. In Klammern steht der englis
 
 **Die wichtigsten Einstellungen:** Aufbau Liste, Faden oder Plakat; Breite, Höhe, Schriftgrößen, Hintergrund; Sortieren und Gruppieren (z. B. nach Gebiet); Weltquests, Erfolge, Rezepte und mehr dazunehmen; im Kampf abdunkeln oder ausblenden; automatisch einklappen.
 
+**Das Bild:** Oben auf der Seite steht ein kleiner Tracker mit erfundenen Quests. Titel, Stufe, Entfernung, Symbol, Ziele, Fortschritt, fertige Quest, Weltquest und Überschriften lassen sich anklicken und führen zu ihren Einstellungen.
+
 **Gut zu wissen:** Klick öffnet die Quest, Rechtsklick öffnet ein Menü, Umschalt+Klick lässt den Pfeil ihr folgen. Ist der Tracker von Questie an, weicht BoroUI aus (abschaltbar). Lange Zeilen umbrechen oder kürzen, wie du willst.
 
 <sub>**Für Claude:** `BoroUI/Modules/QuestTracker/` (`QuestTracker.lua`, `Rows.lua`, `Clicks.lua`, `Data.lua`), Seite `QuestTrackerPage.lua`, Skin für Blizzards Liste `Skins/ObjectiveTracker.lua`. Config `questtracker` (`style`, `width`, `maxHeight`, `titleSize`, `lineSize`, `yieldToQuestie`).</sub>

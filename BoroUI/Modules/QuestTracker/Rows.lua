@@ -73,6 +73,16 @@ end
 R.rows, R.heads = {}, {}
 R.NONE = {}  -- the quests of a folded section
 
+-- Runs draw() with another set of rows (the picture on the settings page), then puts the tracker's back.
+local SET = { "rows", "heads", "thread", "seam" }
+function R.With(set, draw)
+    local own = {}
+    for _, k in ipairs(SET) do own[k], R[k] = R[k], set[k] end
+    local ok, err = pcall(draw)
+    for _, k in ipairs(SET) do set[k], R[k] = R[k], own[k] end
+    if not ok then error(err, 0) end
+end
+
 -- Rest look of a row. Without a surface the gold title (and ring) mark the selected quest, no wash.
 local function rest(r)
     if r.selected and not r.free then

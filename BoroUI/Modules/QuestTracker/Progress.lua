@@ -132,8 +132,8 @@ function R.Node(r, y, share, selected, ready)
 end
 
 -- The thread: one line on `content`, behind the rows, from the first node to the last.
-local thread, seam
 function R.Thread(content, on)
+    local thread, seam = R.thread, R.seam
     local first, final
     for _, r in ipairs(on and R.rows or EMPTY) do
         if r:IsShown() and r.nodeY then

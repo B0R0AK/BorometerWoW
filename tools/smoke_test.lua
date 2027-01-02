@@ -38506,7 +38506,7 @@ end)
 
 test("a page's preview stands in the head and does not scroll", function()
     fresh(function()
-        for _, key in ipairs({ "ownframes", "look", "castbars", "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "micromenu", "xpbar", "chat" }) do
+        for _, key in ipairs({ "ownframes", "look", "castbars", "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "micromenu", "xpbar", "chat", "questtracker" }) do
             -- A window, a bar and "Alle Fenster" of the meter show their stage instead.
             local f = open(key, (key == "ownframes" or key == "castbars") and "general" or key == "meter" and "2" or nil)
             local at = f.head.preview
@@ -38528,6 +38528,7 @@ local PICTURES = {
     { "micromenu", "micromenu", "holders", "hide" },
     { "xpbar", "xpbar" },
     { "chat", "chatskin" },
+    { "questtracker", "questtracker" },
 }
 local function pictureAreas(f)
     if f == St.Page("meter") then return { f.areas[2], f.areas[3] } end  -- "Alle Fenster" has the stage
@@ -38585,7 +38586,7 @@ test("page previews: a click brings up a row that is hidden under 'Einfach' or '
         GameTooltip.SetText = function(_, text) lines = { text } end
         ns.Theme.TipLine = function(_, _, text) lines[#lines + 1] = text end
         local ok, err = pcall(function()
-            for _, key in ipairs({ "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "look", "micromenu", "xpbar", "chat" }) do
+            for _, key in ipairs({ "actionbars", "auras", "hud", "tooltips", "meter", "minimap", "look", "micromenu", "xpbar", "chat", "questtracker" }) do
                 for _, view in ipairs({ "simple", "changed" }) do
                     local f = open(key)
                     if f.bench then f.SetArea(f.areas[2].key) end
@@ -38620,7 +38621,7 @@ end)
 
 test("page previews: every scene draws and stores nothing; it is kept per page for the session", function()
     fresh(function()
-        local SCENES = { ownframes = 5, castbars = 0, actionbars = 5, auras = 4, tooltips = 4, meter = 2, hud = 0, minimap = 0, micromenu = 0, xpbar = 2, chat = 3 }
+        local SCENES = { ownframes = 5, castbars = 0, actionbars = 5, auras = 4, tooltips = 4, meter = 2, hud = 0, minimap = 0, micromenu = 0, xpbar = 2, chat = 3, questtracker = 0 }
         local profile = BorometerDB.profiles[ns.Config:ProfileName()]
         for _, p in ipairs(PICTURES) do
             local f = open(p[1])
@@ -48269,6 +48270,36 @@ test("picture of the chat: surface, tabs, buttons, input, size, time and class c
     ns.Settings.Page("chat"):Refresh()
     S.runTimers()
     if not ok then error(err, 0) end
+end)
+
+test("picture of the quest tracker: own rows with invented quests; width, size, distance, hand-in, tracks; the real tracker keeps its rows", function()
+    local R, o = ns.QuestTrackerRows, ns.Config:Get("questtracker")
+    local keep, real, heads, thread = ns.Copy(o), R.rows, R.heads, R.thread
+    o.showWorld, o.showDistance, o.hideFinished, o.doneLast, o.group = true, false, true, true, "none"
+    o.progressBars, o.style, o.background, o.calm, o.showLevel, o.width = false, "list", "card", true, true, 270
+    local v, draw = picture("questtracker", nil, {
+        { "questtracker", function(o) o.width = 320 end, function(v) return v.stage.w end, 320 },
+        { "questtracker", function(o) o.titleSize = 17 end, function(v) return v.rows[-1].title.font[2] end, 17 },
+        { "questtracker", function(o) o.showDistance = true end, function(v) return v.rows[-1].note.shown end, true },
+        { "questtracker", function(o) o.progressBars = true end, function(v) return v.rows[-1].objs[1].lane.shown end, true },
+        { "questtracker", function(o) o.hideFinished = false end, function(v) return v.parts.finished.shown end, true },
+        { "questtracker", function(o) o.showWorld = false end, function(v) return v.rows[-4] == nil end, true },
+        { "questtracker", function(o) o.group = "zone" end, function(v) return v.parts.group.shown end, true },
+        { "questtracker", function(o) o.background = "none" end, function(v) return v.ui.card.shown end, false },
+        { "questtracker", function(o) o.style = "thread" end, function(v) return v.set.thread ~= nil and v.set.thread.shown end, true },
+    }, { { "ground", "Hintergrund" }, { "place", "Größe und Platz" }, { "title", "Je Quest", "Stufe und Titel" },
+        { "level", "Je Quest", "Stufe und Titel" }, { "distance", "Je Quest", "Entfernung zeigen" },
+        { "tag", "Je Quest", "Symbole für Dungeon, Raid, Gruppe" }, { "ready", "Je Quest", "Abgabebereite Quests am Ende" },
+        { "finished", "Je Quest", "Erledigte Ziele ausblenden" }, { "track", "Je Quest", "Fortschrittsspur je Ziel" },
+        { "text", "Schrift" }, { "world", "Abschnitte", "Weltquests" }, { "group", "Auswahl und Reihenfolge", "Gruppieren" } })
+    assert(R.rows == real and R.heads == heads and R.thread == thread and v.set.rows ~= real, "the tracker has its own rows back")
+    local quest = R.Quest
+    R.Quest = function() error("broken") end
+    assert(not pcall(R.With, v.set, R.Quest) and R.rows == real, "after an error too")
+    R.Quest = quest
+    wipe(o)
+    for k, x in pairs(keep) do o[k] = x end
+    draw()
 end)
 end
 
