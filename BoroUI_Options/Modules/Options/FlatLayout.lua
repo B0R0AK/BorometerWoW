@@ -19,10 +19,11 @@ function P.Count(f, opts)
     for _, sec in ipairs(f.sections) do
         local n = { rows = 0, changed = 0, hidden = 0, hiddenChanged = 0, shared = 0 }
         for _, cell in ipairs(sec.cells) do
-            if Row.Allowed(cell, f.area) then
+            if cell.number and not cell.changed then  -- no part is changed: no list
+            elseif Row.Allowed(cell, f.area) then
                 n.rows = n.rows + 1
                 local hide = cell.more and not all
-                if cell.changed then n.changed = n.changed + 1 end
+                if cell.changed then n.changed = n.changed + (cell.number and cell.number() or 1) end
                 if hide and not cell.isSub then n.hidden = n.hidden + 1 end
                 if hide and cell.changed then n.hiddenChanged = n.hiddenChanged + 1 end
             elseif not only and opts.shared and f.area ~= opts.shared and Row.Allowed(cell, opts.shared) and cell.counts then
@@ -59,6 +60,7 @@ local function choose(f)
             local cell = sec.cells[i]
             cell.wants = Row.Allowed(cell, f.area) and (all or not cell.more) and (small or not cell.strip)
             if cell.full and not cell.isSub and cell.wants and cell.min > w then cell.wants = false end
+            if cell.number and not cell.changed then cell.wants = false end
             -- "Geändert"; keep: a block that shows changes itself.
             if only and not cell.isSub and not (cell.changed or cell.keep) then cell.wants = false end
             if cell.isSub then

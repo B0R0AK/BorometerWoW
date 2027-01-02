@@ -57,6 +57,9 @@ Modules\Options\FlatRow.lua
 Modules\Options\FlatLayout.lua
 Modules\Options\FlatNav.lua
 Modules\Options\FlatSheet.lua
+Modules\Options\PartValues.lua
+Modules\Options\PartLists.lua
+Modules\OwnFrames\UnitPartLists.lua
 Modules\Options\FlatHead.lua
 Modules\Options\HeadPreview.lua
 Modules\Options\CastPreview.lua

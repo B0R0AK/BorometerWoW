@@ -1524,6 +1524,13 @@ Nichts davon im Spiel geprüft. Ein eigenes Designer-Fenster gibt es nicht mehr.
 4. „Eigenes Zeilenlayout“ aus: das Bild zeigt Blizzards Anordnung und sagt es; ein gezogener Text schaltet es ein.
 5. Zeilenhöhe in „Blizzards Layout“ ändern: das Bild folgt. Mit Details geladen: kein Bild, nur die Details-Abschnitte.
 
+### Einstellungen Etappe 4 (02.01.2027): im Spiel prüfen
+Nichts davon im Spiel geprüft.
+1. Karte eines Teils (Einheitenfenster, Plaketten, Zauberleisten, Meter): der goldene Strich steht neben dem richtigen Feld, auch nach „Mehr …“, und überdeckt keine Beschriftung, deutsch und englisch. Klick darauf: Vorgabe, Strg+Z holt den Wert zurück.
+2. Ein neues Profil zeigt an keinem Teil „geändert“. Besonders ansehen: Auren an Gruppe, Raid und Bossen, Kraftbalken, Symbole.
+3. Schrift oder Kontur eines Texts am Einheitenfenster ändern, danach das Design wechseln: Der Text folgt mit Platz und Größe dem neuen Design (vorher blieb er stehen).
+4. Abschnitt „Teile im Bild“: Liste passt in die schmale Karte neben dem Bild, Klick auf einen Namen wählt das Teil.
+
 ## Eigenes Beutefenster (`Modules/Loot/Loot.lua`, 24.12.2026): belegt und im Spiel prüfen
 Belegt am Forever-Quelltext (`Blizzard_UIPanels_Game/Mainline/LootFrame.lua`, in Retail derselbe Aufbau):
 - Blizzards `LootFrame` öffnet nur aus `LOOT_OPENED` (`OnEvent` → `Open`) und schließt aus `LOOT_CLOSED`; `LOOT_SLOT_CLEARED`/`LOOT_SLOT_CHANGED` hört es nur, solange es offen ist. Die Zeilen rufen `GetLootSlotInfo`, `GetLootSlotType`, `GetLootSlotLink`, `LootSlot`, im `OnHide` `CloseLoot`. Diese globalen Funktionen stehen in keiner Tabelle der erzeugten API-Doku (also ohne Schutz- oder Secret-Angabe); Blizzard ruft sie aus gewöhnlichen `OnClick`-Skripten.

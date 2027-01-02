@@ -103,7 +103,7 @@ function P.BuildGroup()
     partyBehaviour(s, f, apply)
     R.BuildOptions(s, f)
     local function key() return f.area == "raid" and R.Picked() or "party" end
-    P.Parts(s, key)
+    P.Parts(s, f, key)
     P.PartWords(s, f)
     f.bench = OF.Designer.Bench(f, key)
 

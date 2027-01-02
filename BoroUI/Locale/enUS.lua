@@ -4578,3 +4578,6 @@ T["Die Farbe steht bei den ganzen Zeilen, Abschnitt „Texte“."] = "The colour
 T["Farbe, Textur und Füllung stehen bei den ganzen Zeilen, Abschnitt „Zeilen“."] = "Colour, texture and fill are with the whole rows, section “Rows”."
 T["Rand und Form der Symbole stehen bei den ganzen Zeilen, Abschnitt „Zeilen“."] = "Border and shape of the icons are with the whole rows, section “Rows”."
 T["Ganze Zeile"] = "Whole row"
+T["Geändert. Ein Klick stellt die Vorgabe wieder her."] = "Changed. A click restores the default."
+T["hinzugefügt"] = "added"
+T["%s (Aufschlüsselung)"] = "%s (breakdown)"

@@ -62,6 +62,8 @@ function D.onLaid()
     win.undoSec = { areaLabel = D.FrameLabel(D.Current()), title = now ~= "frame" and picker.label:GetText() or "" }
     card.undoSec = win.undoSec
     card:SetHeight(math.max(1, D.fieldsH or 1))
+    for _, flow in ipairs({ D._flow, D.Power.fields.flow, D.Auras.fields.flow }) do ns.PartValues.Mark(page, flow, now, nil, bar) end
+    ns.ChangedList.Soon(page)
     ns.Settings:Relayout(page)
     if now == last then return end
     last = now

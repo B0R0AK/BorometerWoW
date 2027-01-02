@@ -262,7 +262,7 @@ function P.Build()
     auras(s, f, apply)
     castBar(s)
     behaviour(s, f, apply)
-    P.Parts(s, key, WINDOWS)
+    P.Parts(s, f, key, WINDOWS)
     P.PartWords(s, f)
     f.bench = OF.Designer.Bench(f, key)
 

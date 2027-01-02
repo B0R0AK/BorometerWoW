@@ -212,9 +212,34 @@ function K.Pill(parent, text, onClick, height)
     return b
 end
 
+-- The gold stroke beside a changed field: says so, a click puts the default back.
+function K.ChangedMark(parent)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(11, 22)
+    local t = b:CreateTexture(nil, "ARTWORK")
+    t:SetTexture(ns.Theme.bar)
+    t:SetSize(3, 14)
+    t:SetPoint("CENTER")
+    local c = ns.Theme.color.gold
+    t:SetVertexColor(c[1], c[2], c[3], 1)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+        GameTooltip:SetText(self.cell.field)
+        ns.Theme:TipLine(GameTooltip, L("Geändert. Ein Klick stellt die Vorgabe wieder her."), true)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnClick", function(self)
+        GameTooltip:Hide()
+        self.reset(self, self.cell)
+    end)
+    b:Hide()
+    return b
+end
+
 -- A column of field rows in a card. A row nothing of which is shown takes no room.
 function K.Flow(parent, left, top)
-    local F, rows = {}, {}
+    local F, rows = { marks = {} }, {}
     -- h: height of the row, nil = as high as its wrapped text. Parts: { region, x, lower by }.
     function F.Row(h, ...)
         local parts = { ... }
@@ -236,10 +261,32 @@ function K.Flow(parent, left, top)
                     p[1]:ClearAllPoints()
                     p[1]:SetPoint("TOPLEFT", parent, "TOPLEFT", left + (p[2] or 0), y - (p[3] or 0))
                 end
+                r.y = y
                 y = y - h
             end
+            r.on = on
         end
         return y
+    end
+    -- Marks the fields of these changed values (PartValues.lua) by their labels. Call it after Layout.
+    function F.Mark(cells, reset)
+        for _, m in ipairs(F.marks) do m:Hide() end
+        local n = 0
+        for _, r in ipairs(rows) do
+            for i, p in ipairs(r.on and r.parts or {}) do
+                local name = p[1]:IsShown() and (p[1].undoName or p[1].box and p[1].searchText)
+                for _, cell in ipairs(name and cells or {}) do
+                    if cell.marks[name] then
+                        n = n + 1
+                        local m = F.marks[n] or K.ChangedMark(parent)
+                        F.marks[n], m.cell, m.reset = m, cell, reset
+                        -- A field has its label first, a second switch stands further right.
+                        m:SetPoint("TOPLEFT", parent, "TOPLEFT", left - 13 + (i > 1 and p[1].box and p[2] or 0), r.y)
+                        m:Show()
+                    end
+                end
+            end
+        end
     end
     -- A label with its control beside it.
     function F.Field(text, control, x)
@@ -291,6 +338,8 @@ function K.PosBar(parent, x, y, w, o)
     local xl = part(Theme:Text(bar, nil, C.dim, "label"))
     xl:SetPoint("LEFT", 12, 15)
     xl:SetText("X")
+    bar.mark = K.ChangedMark(bar)  -- PartValues.lua
+    bar.mark:SetPoint("LEFT", 0, 15)
     bar.posX = part(UI.Stepper(bar, o.getX, o.setX, o.xMin, o.xMax, 1, n, o.onChange, { edit = true }))
     bar.posX:SetPoint("LEFT", xl, "RIGHT", 6, 0)
     local yl = part(Theme:Text(bar, nil, C.dim, "label"))

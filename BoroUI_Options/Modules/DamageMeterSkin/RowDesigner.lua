@@ -52,6 +52,7 @@ local function apply()
     DMS.ApplyRows()
     follow.Queue()
 end
+D.Changed = apply  -- PartLists.lua
 -- A changed place or size turns the own row layout on.
 local function changed()
     row().on = true
@@ -242,6 +243,7 @@ function fields.Build()
     local mode = UI.Choice(card, { { "full", "Volle Höhe" }, { "bottom", "Streifen unten" }, { "top", "Streifen oben" } },
         get("bar", "mode"), set("bar", "mode"), changed)
     mode:FitTo(K.INNER_W)
+    mode.undoName = L("Form")
     flow.Row(38, { mode })
     add("bar", mode)
     field("strip", "Höhe", UI.Stepper(card, get("bar", "h"), set("bar", "h"), 1, 20, 1, px, changed, { edit = true }))
@@ -324,9 +326,9 @@ function D.StageFor(f)
             return key and "Symbol und Balken liegen am Rand der Zeile; ihre Größe steht rechts."
                 or "Ein Teil im Bild oder in der Liste wählen; dann hier genau setzen und ausrichten."
         end,
-        reveal = function()
+        reveal = function(e)
             f.SetArea("1")
-            setView("row")
+            setView(e.view or "row")
         end,
         pos = { getX = get("x"), setX = set("x"), getY = get("y"), setY = set("y"), xMin = -200, xMax = 200,
             yMin = -40, yMax = 40, onChange = changed } })

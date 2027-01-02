@@ -26,6 +26,7 @@ function P.BuildCast()
     s.only(P.CASTS)
     CL.BuildBarCard(s, f, function() return bar end)
     for _, el in ipairs(D.ELEMENTS) do s.part(el.key, el.label, D.WORDS[el.key]) end
+    ns.PartValues.Attach(s, f, ns.PartLists.Cast, P.CASTS)
     s.only(ALL)
     CL.BuildSharedOptions(s, f)
     s.only(PLAYER)

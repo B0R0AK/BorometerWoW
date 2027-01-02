@@ -72,7 +72,7 @@ end
 -- Frames of friendly units (aura filters are restricted there).
 local function friendlyKey(key) return key == "player" or key == "pet" or OF.IsGroupKey(key) end
 
-local D = { CARD_W = CARD_W }
+local D = { CARD_W = CARD_W, ELEMENTS = ELEMENTS }
 OF.Designer = D
 local K = ns.DesignKit  -- Options/DesignKit.lua
 local menu  -- right-click menu
@@ -849,8 +849,11 @@ local function build(host, body)
         local e = entry(picked, true)
         e[field] = v
         if e.show == nil then e.show = shownOf(picked) end
-        if not e.x then e.x, e.y = placeOf(picked) end
-        if not e.size then e.size = sizeOf(picked) end
+        -- A text of the design keeps following it in place and size; a centred name needs a spot to hang on.
+        if not D.IsBaseText(picked) or field == "justify" and v then
+            if not e.x then e.x, e.y = placeOf(picked) end
+            if not e.size then e.size = sizeOf(picked) end
+        end
         apply()
     end
     local function textGet(field)
@@ -911,9 +914,11 @@ local function build(host, body)
         if not picked then return end
         local e = entry(picked, true)
         e.layer = v ~= Y.STANDARD and v or nil
-        if not e.x then e.x, e.y = placeOf(picked) end
         if e.show == nil then e.show = shownOf(picked) end
-        if not e.size then e.size = sizeOf(picked) end
+        if not D.IsBaseText(picked) then
+            if not e.x then e.x, e.y = placeOf(picked) end
+            if not e.size then e.size = sizeOf(picked) end
+        end
         apply()
     end, Y.MIN, Y.MAX, 1, function(v) return L(Y.NAMES[v] or Y.NAMES[Y.STANDARD]) end, redraw)
     layer.label = flow.Field("Ebene", layer)
@@ -1118,6 +1123,7 @@ D.ShowMenu = showMenu
 
 -- Shows or hides a part. The texts of the frame have a switch of their own beside the elements: both say the same.
 local SHOW_FIELD = { name = "showName", health = "showHealth", level = "showLevel", power = "showPower" }
+D.SHOW_FIELD = SHOW_FIELD
 function D.SetShown(key, on)
     local el = BY_KEY[key]
     -- An aura block that is gone comes back with its defaults.

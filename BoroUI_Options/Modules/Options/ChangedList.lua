@@ -45,11 +45,12 @@ end
 -- Changed rows per built page, for the sidebar.
 X.counts = {}
 
--- Runs fn(cell, area, i) for every changed row of a page over all its windows, and counts them.
+-- Runs fn(cell, area, i) for every changed row of a page over all its windows, then for the changed values
+-- of its parts (PartValues.lua), and counts them.
 local function each(f, fn)
     local n = 0
     for i = 1, math.max(1, #f.areas) do
-        local area = f.areas[i] and f.areas[i].key
+        local area = f.areas[i] and f.areas[i].key or f.area
         f.At(area, function()
             for _, cell in ipairs(f.cells) do
                 -- A row for all windows counts once.
@@ -57,6 +58,10 @@ local function each(f, fn)
                     n = n + 1
                     if fn then fn(cell, area, i) end
                 end
+            end
+            for _, cell in ipairs(f.parts and f.parts.Changed(area) or {}) do
+                n = n + 1
+                if fn then fn(cell, area, i) end
             end
         end)
     end
@@ -88,7 +93,7 @@ function X.Rows()
         if f and f.flat then
             each(f, function(cell, area, i)
                 out[#out + 1] = { f = f, key = p[1], cell = cell, area = area, page = L(p[2]),
-                    window = #f.areas > 1 and cell.only and L(f.areas[i].label) or nil, value = Row.ValueText(cell) }
+                    window = #f.areas > 1 and (cell.only or cell.part) and L(f.areas[i].label) or nil, value = Row.ValueText(cell) }
             end)
             due[p[1]] = nil
         end
@@ -105,6 +110,11 @@ function X.PutBack(button, e)
         end)
         e.f.Refresh()
     end)
+end
+
+-- Opens the row; for the value of a part its page with the part picked.
+function X.GoTo(e)
+    ns.Settings:GoTo({ key = e.key, area = #e.f.areas > 0 and e.area or nil, obj = e.cell, part = e.cell.part, view = e.cell.view })
 end
 
 -- The list as a block of a flat page.
@@ -125,7 +135,7 @@ function X.Build(s, f)
         r:SetHeight(LINE)
         r:SetPoint("TOPLEFT", 0, -i * LINE)
         r:SetPoint("RIGHT", box, "RIGHT", 0, 0)
-        r.go = ns.FlatSheet.Link(r, function() ns.Settings:GoTo({ key = r.entry.key, area = r.entry.area, obj = r.entry.cell }) end)
+        r.go = ns.FlatSheet.Link(r, function() X.GoTo(r.entry) end)
         r.go:SetText(L("hin"))
         r.go:SetPoint("RIGHT", 0, 0)
         r.back = ns.FlatSheet.Link(r, function(self)

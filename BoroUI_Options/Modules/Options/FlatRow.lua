@@ -44,8 +44,10 @@ local function same(a, b)
 end
 F.Same = same
 
--- area: the picked window; its default may differ from the next one's.
+-- area: the picked window; its default may differ from the next one's. fresh: the value of a part knows
+-- its default itself (PartValues.lua).
 local function default(cell, area)
+    if cell.fresh then return { ok = true, v = cell.fresh() } end
     local d = cell.defaults[area or ""]
     if not d then
         local ok, v = F.Default(cell.src.get)
@@ -117,6 +119,8 @@ end
 -- The value of a row in words, for the list of changed settings.
 function F.ValueText(cell)
     local c, v = cell.control, cell.src.get()
+    local own = cell.text and cell.text(v)
+    if own then return own end
     if c.box and type(v) == "boolean" then return L(v and "An" or "Aus") end
     if c.fmt then return c.fmt(v) end
     local list = c.source and c.source.choices or c.choices
@@ -370,6 +374,7 @@ function F.Paint(cell, area)
         if cell.label and not cell.switch then Theme:SetRole(cell.label, "label", on and C.inkSoft or C.dimmer) end
     end
     if cell.peer then cell.peer:SetEnabled(not cell.off and cell.peer.Known()) end
-    cell.changed = F.IsChanged(cell, area)
-    cell.mark:SetShown(cell.changed)
+    -- number: the list of changed parts stands for several values.
+    cell.changed = cell.number and cell.number() > 0 or F.IsChanged(cell, area)
+    cell.mark:SetShown(cell.changed and not cell.number)
 end

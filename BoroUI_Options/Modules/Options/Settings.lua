@@ -330,12 +330,18 @@ end
 
 Settings.RefreshNav = refreshNav  -- after a switch in a page's head or on the overview
 
--- The dot at a page with changed settings, of the pages built so far (ChangedList.lua).
+-- The dot at a page with changed settings, of the pages built so far (ChangedList.lua). A line of the
+-- sidebar stands for its whole family, a tab only for its page.
 function Settings.PaintCounts()
-    eachLink(function(key, b)
-        b.changed = ns.ChangedList.counts[key] or 0
-        b:Paint()
-    end)
+    local counts = ns.ChangedList.counts
+    for _, tab in pairs(ns.FamilyTabs.tabs) do tab.changed = 0 end
+    for _, nav in pairs(navs) do nav.changed = 0 end
+    for _, p in ipairs(PAGES) do
+        local n, nav, tab = counts[p[1]] or 0, navs[p.under or p[1]], ns.FamilyTabs.tabs[p[1]]
+        if nav and not (p.hide and p.hide()) then nav.changed = nav.changed + n end
+        if tab then tab.changed = n end
+    end
+    eachLink(function(_, b) b:Paint() end)
 end
 
 local layoutBar  -- below, with the sidebar

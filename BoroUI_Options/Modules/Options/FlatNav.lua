@@ -143,17 +143,19 @@ function N.Attach(f, nameOf, refresh, layout)
         ns.Settings:GoTo(to.key and to or { key = page and page[1], obj = to.obj })
         return true
     end
-    -- Puts every changed row of the open window back, or those of one section. One step to undo.
+    -- Puts every changed row of the open window back and the values of its parts, or those of one section.
+    -- One step to undo.
     function f.ResetRows(control, sec)
         ns.UI.Edit(control, function()
             local redraw = {}
             for _, cell in ipairs(cells) do
-                if (sec == nil or cell.sec == sec) and Row.Allowed(cell, f.area) and cell.changed then
+                if (sec == nil or cell.sec == sec) and Row.Allowed(cell, f.area) and cell.changed and cell.src then
                     local fn = Row.PutDefault(cell, f.area)
                     if fn then redraw[fn] = true end
                 end
             end
             for fn in pairs(redraw) do fn() end
+            if f.parts and (sec == nil or sec == f.parts.sec) then ns.PartValues.Put(f.parts.Changed(f.area)) end
             refresh()
         end)
         if ns.SettingsWindow.Only() then layout() end

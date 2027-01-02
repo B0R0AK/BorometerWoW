@@ -38318,12 +38318,17 @@ test("sidebar: a sign per page, a grey dot at the pages with changed settings, t
         f.ResetRows(f.head.reset)
         S.runTimers()
         local before = ns.ChangedList.counts.ownframes
-        assert(nav.changed == before and nav.dot.shown == (before > 0 and not nav.off), "counted")
+        -- The line stands for its whole family.
+        local family = -before
+        for _, p in ipairs(St.PAGES) do
+            if (p.under or p[1]) == "ownframes" and not (p.hide and p.hide()) then family = family + (ns.ChangedList.counts[p[1]] or 0) end
+        end
+        assert(nav.changed == before + family and nav.dot.shown == (nav.changed > 0 and not nav.off), "counted")
         f.ShowSection("Texte")
         cell.control.Commit(cell.control.get() + 5)
         assert(ns.ChangedList.counts.ownframes == before, "a moment later")
         S.runTimers()
-        assert(nav.changed == before + 1 and nav.dot.shown, "one more: the dot")
+        assert(nav.changed == before + family + 1 and nav.dot.shown, "one more: the dot")
         local tint, dim = nav.dot.vcolor, ns.Theme.color.dim
         assert(tint[1] == dim[1] and tint[2] == dim[2], "grey, not gold")
         local line
@@ -38332,7 +38337,7 @@ test("sidebar: a sign per page, a grey dot at the pages with changed settings, t
         nav.scripts.OnEnter(nav)
         ns.Theme.TipLine = tipLine
         nav.scripts.OnLeave(nav)
-        assert(line == ns.L("%d geändert"):format(before + 1), "the tooltip has the number: " .. tostring(line))
+        assert(line == ns.L("%d geändert"):format(before + family + 1), "the tooltip has the number: " .. tostring(line))
         -- The overview says it in a line under the tiles; its parts lead to the lists. No list at the right there.
         local v = open("overview")
         local pages = 0
@@ -40108,6 +40113,143 @@ test("overview: the only hot button is a reload that waits", function()
         assert(not (St.edit.hot or f.preview.hot or f.blizzard.hot), "nothing else glows")
         g.language = was
         f.Refresh()
+    end)
+end)
+end
+
+-- Values at the parts of a stage (PartValues.lua) --------------------------------------------------
+do
+local St, L, X, Row, V = ns.Settings, ns.L, ns.ChangedList, ns.FlatRow, ns.PartValues
+local PAGES = { "ownframes", "groupframes", "castbars", "nameplates", "meter" }
+local function open(key, area)
+    if area then St:Open(key, area) else St:Open(key) end
+    return St.Page(key)
+end
+local function find(f, part, field, view)
+    local all = {}
+    for _, c in ipairs(f.parts.All(f.area)) do
+        if c.part == part and c.view == view then
+            if c.field == L(field) then return c end
+            all[#all + 1] = c.field
+        end
+    end
+    error("no value " .. part .. " / " .. field .. ", only " .. table.concat(all, ", "))
+end
+local function areasOf(f)
+    local out = {}
+    for _, a in ipairs(f.areas) do out[#out + 1] = a.key end
+    if #out == 0 then out[1] = f.area end
+    return out
+end
+-- Runs fn with copies of the sections it changes.
+local function keeping(fn)
+    local kept = {}
+    for _, k in ipairs({ "ownframes", "castbar", "nameplates", "meter" }) do kept[k] = ns.Copy(ns.Config:Get(k)) end
+    ns.SettingsWindow.SetOnly(false)
+    local ok, err = pcall(fn)
+    for k, old in pairs(kept) do
+        local o = ns.Config:Get(k)
+        for key in pairs(o) do o[key] = nil end
+        for key, v in pairs(old) do o[key] = v end
+    end
+    ns.SettingsWindow.SetOnly(false)
+    BorometerSettings:Hide()
+    S.runTimers()
+    if not ok then error(err, 0) end
+end
+
+test("parts: in a new profile no value of any part counts as changed, and every value can be read and put back", function()
+    keeping(function()
+        for _, key in ipairs(PAGES) do
+            local f = open(key)
+            for _, area in ipairs(areasOf(f)) do
+                local ok, list = Row.Default(function()
+                    local out = {}
+                    for _, c in ipairs(f.parts.Changed(area)) do out[#out + 1] = c.name .. " = " .. tostring(Row.ValueText(c)) end
+                    return out
+                end)
+                assert(ok, key .. " " .. area .. ": " .. tostring(list))
+                assert(#list == 0, key .. " " .. area .. ": " .. table.concat(list, "; "))
+                f.At(area, function()
+                    for _, c in ipairs(f.parts.All(area)) do
+                        Row.PutDefault(c)
+                        assert(not Row.IsChanged(c), key .. " " .. area .. ": not back: " .. c.name)
+                    end
+                end)
+                assert(#f.parts.Changed(area) == 0, key .. " " .. area .. ": one value moved another")
+            end
+        end
+    end)
+end)
+
+test("parts: a changed value has its mark on the card, counts at the page and the sidebar, and goes back from the list", function()
+    keeping(function()
+        for _, case in ipairs({
+            { "ownframes", "player", "name", "Kontur", function(o) o.ownframes.frames.player.elements = { name = { outline = "none" } } end },
+            { "ownframes", "player", "powerbar", "Breite", function(o) o.ownframes.frames.player.elements = { powerbar = { width = 70 } } end },
+            { "groupframes", "party", "debuffs", "Größe", function(o) ns.OwnFramesModule.AuraEntry("party", "debuffs", true).size = 31 end },
+            { "castbars", "player", "name", "Zeigen", function() local l = ns.CastLayout.Layout("player") l.name.show = not l.name.show end },
+            { "nameplates", nil, "name", "Schriftgröße", function() local d = ns.Nameplates.Design() d.parts.name.size = d.parts.name.size + 3 end },
+            { "meter", "1", "value", "Neben dem Balken", function(o) o.meter.spellRow.value.beside = not o.meter.spellRow.value.beside end, "spellRow" },
+        }) do
+            local key, area, part, field, change, view = unpack(case)
+            local what = key .. " " .. part
+            local f = open(key, area)
+            S.clock = S.clock + 5
+            ns.SettingsWindow.SetAll(false)
+            f.ResetRows(f.head.reset)
+            S.runTimers()
+            local before = X.counts[key]
+            assert(#f.parts.Changed(f.area) == 0 and not f.parts.box.flatCell.shown, what .. ": nothing changed, no list")
+            change(setmetatable({}, { __index = function(_, k) return ns.Config:Get(k) end }))
+            f.Refresh()
+            S.runTimers()
+            local cell = find(f, part, field, view)
+            assert(Row.IsChanged(cell), what .. ": changed")
+            assert(#f.parts.Changed(f.area) == 1, what .. ": only this one")
+            assert(X.counts[key] == before + 1, what .. ": counted once")
+            assert(f.parts.sec.n.changed == 1 and f.parts.sec.changed == 1, what .. ": in the head's number")
+            -- The list of the overview: its line opens the page and picks the part.
+            local hit
+            for _, e in ipairs(X.Rows()) do if e.cell == cell then hit = e end end
+            assert(hit and hit.value ~= "", what .. ": in the list")
+            open("overview")
+            X.GoTo(hit)
+            assert(St.Current()[1] == key, what .. ": its page")
+            local mark
+            for flow in pairs(f.parts.flows) do
+                for _, m in ipairs(flow.marks) do if m.shown and m.cell == cell then mark = m end end
+            end
+            assert(mark, what .. ": the mark beside the field")
+            S.clock = S.clock + 5  -- a step of its own
+            mark.scripts.OnClick(mark)
+            assert(not Row.IsChanged(cell), what .. ": back")
+            S.runTimers()
+            assert(not (mark.shown and mark.cell == cell), what .. ": the mark is gone")
+            assert(X.counts[key] == before, what .. ": counted down")
+            -- One step to undo, and the head's reset takes it too.
+            assert(ns.MenuUndo.Undo() and Row.IsChanged(cell), what .. ": undone")
+            f.ResetRows(f.head.reset, f.parts.sec)
+            assert(not Row.IsChanged(cell), what .. ": the section's reset")
+        end
+    end)
+end)
+
+test("sidebar: a line sums up the pages of its family, a tab has its own number", function()
+    keeping(function()
+        open("ownframes", "player")
+        S.runTimers()
+        local counts, kept = X.counts, ns.Copy(X.counts)
+        for _, p in ipairs(St.PAGES) do counts[p[1] or ""] = nil end
+        local parent, child
+        for _, p in ipairs(St.PAGES) do if p.under and not (p.hide and p.hide()) then parent, child = p.under, p[1] break end end
+        counts[parent], counts[child] = 2, 3
+        St.PaintCounts()
+        assert(St.navs[parent].changed == 5, "both pages: " .. tostring(St.navs[parent].changed))
+        for key, tab in pairs(ns.FamilyTabs.tabs) do assert(tab.changed == (counts[key] or 0), key .. ": its own") end
+        for k in pairs(counts) do counts[k] = nil end
+        for k, n in pairs(kept) do counts[k] = n end
+        St.PaintCounts()
     end)
 end)
 end
@@ -44787,7 +44929,7 @@ test("nameplates page: switch, design with its own rows and defaults, picture, B
         end
         local keys = {}
         for _, sec in ipairs(f.sections) do keys[#keys + 1] = sec.key end
-        assert(table.concat(keys, ",") == "Design,Größe,Aussehen,Ziel,Hervorhebung,Bedrohung,Freundlich und neutral,Im Test", table.concat(keys, ","))
+        assert(table.concat(keys, ",") == "Design,Größe,Aussehen,Ziel,Hervorhebung,Bedrohung,Freundlich und neutral,Im Test,Teile im Bild", table.concat(keys, ","))
         -- The switch works at once, without a reload.
         local applied, apply = 0, NP.Apply
         NP.Apply = function(...) applied = applied + 1 return apply(...) end

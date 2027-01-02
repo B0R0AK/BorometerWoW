@@ -116,6 +116,7 @@ function P.Build()
     s.note("Statt BoroUIs Beutezeichen: Blizzards Zeichen bleibt sichtbar, an seinem Platz an Blizzards Plakette.")
     s.more(false)
 
+    ns.PartValues.Attach(s, f, ns.PartLists.Nameplates)
     for _, el in ipairs(D.ELEMENTS) do s.part(el.key, el.label, D.WORDS[el.key]) end
     f.bench = D.Stage(f)
 

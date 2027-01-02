@@ -48,9 +48,9 @@ end
 
 -- The last section of both pages. key(): the window shown; only: the picks that have one.
 P.resetParts = {}
-function P.Parts(s, key, only)
+function P.Parts(s, f, key, only)
     local D = ns.OwnFramesModule.Designer
-    s.section("Teile im Bild")
+    ns.PartValues.Attach(s, f, ns.PartLists.Unit, only)
     s.only(only)
     s.action("Teile einstellen …", 200, "Texte, Symbole, Balken und Auren: im großen Fenster im Bild anklicken", function()
         ns.SettingsWindow.SetSmall(false)

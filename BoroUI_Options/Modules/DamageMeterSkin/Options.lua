@@ -352,6 +352,8 @@ local function build()
         f.detailsNote = s.text("Details läuft gerade nicht; die Knöpfe hier wirken erst mit diesem Addon.")
         buildDetails(s, f)
         s.more(false)
+        ns.PartValues.Attach(s, f, ns.PartLists.Meter, { "1" })
+        s.only(ALL)
         buildBehaviour(s, f)
         s.only(ALL)
         for _, el in ipairs(DMS.RowDesigner.ELEMENTS) do s.part(el.key, el.label, DMS.RowDesigner.WORDS[el.key]) end

@@ -132,6 +132,7 @@ function K.Stage(f, D, o)
         card:SetShown(picked ~= nil)
         o.fields()
         card:SetHeight(math.max(1, 14 - B.flow.Layout()))
+        ns.PartValues.Mark(f, B.flow, picked, D.View and D.View(), B.posBar)
         S:Relayout(f)
         if picked == last then return end
         last = picked
