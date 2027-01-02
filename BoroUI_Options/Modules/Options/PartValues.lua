@@ -10,6 +10,38 @@ local Theme, Row = ns.Theme, ns.FlatRow
 local C = Theme.color
 local LINE = 22
 
+-- What the profile in use started with: the settings of its base profile (Welcome.lua), else those of a new
+-- one, in the designs picked now. So what a design or a base profile sets is a default, not a change.
+local start, madeFor
+local function startNow()
+    local Config, OF, DMS, W = ns.Config, ns.OwnFramesModule, ns.DamageMeterSkin, ns.Welcome
+    local design, rows = OF.DesignName(), DMS.IsPoster() and DMS.PosterForm() or "own"
+    local w, h = UIParent:GetWidth() or 1920, UIParent:GetHeight() or 1080
+    local now, same = { Config:Get("movers"), Config:ProfileName(), design, rows, w, h }, start ~= nil
+    for i, v in ipairs(now) do same = same and madeFor[i] == v end
+    if same then return start end
+    local role = W.ProfileRole()
+    local data = role and W.Settings(role, w, h) or {}
+    start, madeFor = setmetatable({}, { __index = function(t, section)
+        local s = ns.Copy(data[section] or {})
+        Config._fill(s, Config:Defaults(section) or {})
+        rawset(t, section, s)
+        return s
+    end }), now
+    V.InStart(function()
+        OF.PickDesign(design)
+        DMS.RowDesigner.Lay(rows)
+    end)
+    return start
+end
+-- Runs fn while the settings are those at the start, and returns its result.
+function V.InStart(fn)
+    local ok, v = Row.Default(fn, startNow())
+    if not ok then error(v, 0) end
+    return v
+end
+function V.Start(section) return startNow()[section] end
+
 -- One value. o: { part, title (the part's name), label (as on the card), get, set, fresh() -> the default,
 -- redraw, and as needed: fmt, choices, text(v) (the value in words), at (more labels that get the mark), view }.
 function V.Cell(o)

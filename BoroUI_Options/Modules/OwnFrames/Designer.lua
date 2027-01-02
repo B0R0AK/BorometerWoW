@@ -1320,22 +1320,20 @@ function D.Align(where)
     D.redraw()
 end
 
--- What an element is reset to: nothing, except the auras BoroUI gives by default. Its own switch of a text too.
+-- What an element is reset to: what the design or the base profile gives it, mostly nothing. Its own switch of a text too.
 local function resetOne(key)
-    local o = settings()
-    local def = AURA[key] and key ~= "private" and OF.AuraHasDefault(current, key) and OF.AuraFresh(current, key) or nil
+    local o, start = settings(), ns.PartLists.UnitStart(current)
+    local def = type(start.elements) == "table" and copy(start.elements[key]) or nil
     if def or type(o.elements) == "table" then
         if type(o.elements) ~= "table" then o.elements = {} end
         o.elements[key] = def
     end
     local field = SHOW_FIELD[key]
-    if field then
-        local ok, v = ns.FlatRow.Default(function() return settings()[field] end)
-        if ok then o[field] = v end
-    end
-    if key == "health" then o.text = nil end
+    if field then o[field] = start[field] end
+    if key == "health" then o.text = start.text end
     return def
 end
+D.ResetOne = resetOne
 
 -- One element back to its default.
 function D.ResetElement(key, unpick)
@@ -1352,7 +1350,7 @@ function D.ResetAll()
     ns.Config:Backup("vor: Elemente zurücksetzen")
     change(function()
         for _, el in ipairs(ELEMENTS) do resetOne(el.key) end
-        if type(settings().elements) == "table" then settings().elements.powerbar = nil end
+        resetOne("powerbar")
         if type(settings().elements) == "table" and not next(settings().elements) then settings().elements = nil end
         apply()
     end)

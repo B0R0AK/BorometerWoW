@@ -144,18 +144,22 @@ local function dropText(key, b)
 end
 
 -- The design "Plakat", its forms ("blade", "line") and the way back from it ("own").
-function D.Preset(which)
-    if not ({ poster = 1, blade = 1, line = 1, own = 1 })[which] then return end
+function D.Lay(which)
     local form = which == "poster" and DMS.PosterForm() or which ~= "own" and which
     DMS.SetPoster(form and true or false)
     if form then DMS.SetPosterForm(form) end
+end
+-- The same as a click: what shows follows.
+function D.Preset(which)
+    if not ({ poster = 1, blade = 1, line = 1, own = 1 })[which] then return end
+    D.Lay(which)
     DMS.ApplyAll()
 end
 
--- Back to the default layout. v: "row" | "spellRow"
+-- Back to the layout of the design. v: "row" | "spellRow"
 function D.Reset(v)
     bench.Edit(function()
-        cfg()[v] = copy(ns.Config:Defaults("meter")[v])
+        cfg()[v] = copy(ns.PartValues.Start("meter")[v])
         apply()
     end)
 end

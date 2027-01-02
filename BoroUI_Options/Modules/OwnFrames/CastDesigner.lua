@@ -51,9 +51,17 @@ local function change(fn, merge)
     end, merge)
 end
 
--- The look of this bar (of all, while they share one) back to the default.
+-- The layout a bar had at the start (PartValues.lua): from the base profile, else the default.
+function CL.StartLayout(bar)
+    local layouts = ns.PartValues.Start("ownframes").cast.layouts
+    return layouts[bar] or layouts.player or CL.DEFAULT
+end
+-- The look of this bar (of all, while they share one) back to the start.
 function D.Reset()
-    change(function() CL.Config().layouts[CL.LayoutKey(leaf)] = CL.Default(false) end)
+    change(function()
+        local key = CL.LayoutKey(leaf)
+        CL.Config().layouts[key] = ns.Copy(CL.StartLayout(key))
+    end)
 end
 
 -- Another bar was picked in the head of the page.

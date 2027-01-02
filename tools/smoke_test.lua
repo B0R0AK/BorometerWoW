@@ -40379,6 +40379,153 @@ test("parts: the page's reset puts back the parts of the design that was open, n
     end)
 end)
 
+-- The changed values of every window of a page, as text; of the raid page for every tier.
+local function changedOn(key)
+    local R, f, out = ns.OwnFramesModule.Raid, open(key), {}
+    for _, area in ipairs(areasOf(f)) do
+        for _, tier in ipairs(area == "raid" and R.Tiers() or { false }) do
+            if tier then R.Pick(tier.id) end
+            f.At(area, function()
+                for _, c in ipairs(f.parts.Changed(area)) do
+                    out[#out + 1] = key .. " " .. (tier and tier.id or area) .. ": " .. c.name .. " = " .. tostring(Row.ValueText(c))
+                end
+            end)
+        end
+    end
+    return out
+end
+-- A section as in a new profile.
+local function afresh(section)
+    local o = ns.Config:Get(section)
+    for k in pairs(o) do o[k] = nil end
+    for k, v in pairs(ns.Copy(ns.Config:Defaults(section))) do o[k] = v end
+end
+
+test("parts: no design of the unit frames and of the meter makes a part count as changed, and a reset keeps what the design shows", function()
+    local OF, DMS = ns.OwnFramesModule, ns.DamageMeterSkin
+    keeping(function()
+        local names = {}
+        for _, d in ipairs(OF.DESIGNS) do names[#names + 1] = d[1] end
+        -- Each design from a new profile, then from every other one.
+        for _, first in ipairs(names) do
+            for _, second in ipairs(names) do
+                afresh("ownframes")
+                OF.PickDesign(first)
+                OF.PickDesign(second)
+                OF:ApplyChanged()
+                local what = first .. ", " .. second .. ": "
+                for _, page in ipairs({ "ownframes", "groupframes", "castbars" }) do
+                    local list = changedOn(page)
+                    assert(#list == 0, what .. table.concat(list, "; "))
+                end
+            end
+            -- The reset of every value leaves the design as it was picked.
+            OF.PickDesign(first)
+            local function texts()
+                local out = {}
+                for _, key in ipairs({ "player", "target", "tot", "focus", "pet", "party", "boss" }) do
+                    local o = OF.FrameConfig(key)
+                    for k, field in pairs(OF.Designer.SHOW_FIELD) do
+                        local e = o.elements and o.elements[k]
+                        if e and e.show ~= nil then out[key .. k] = e.show else out[key .. k] = o[field] ~= false end
+                    end
+                end
+                return out
+            end
+            local before = texts()
+            for _, page in ipairs({ "ownframes", "groupframes" }) do
+                local f = open(page)
+                for _, area in ipairs(areasOf(f)) do
+                    f.At(area, function() V.Put(f.parts.All(area)) end)
+                end
+            end
+            for k, v in pairs(texts()) do assert(v == before[k], first .. ": the reset switched " .. k) end
+            assert((before.tothealth and before.pethealth and before.partylevel) == (first == "poster2"), first .. ": the numbers of Plakat 2")
+        end
+        -- A change of the player counts, and goes back to the design.
+        afresh("ownframes")
+        OF.PickDesign("poster2")
+        local f = open("ownframes", "tot")
+        local D = OF.Designer
+        D.SelectFrame("tot")
+        D.SetShown("health", false)
+        assert(#f.parts.Changed("tot") == 1 and not f.parts.Changed("tot")[1].src.get(), "the number switched off")
+        D.ResetElement("health")
+        assert(#f.parts.Changed("tot") == 0 and OF.FrameConfig("tot").elements.health.show, "the element's reset shows it again")
+        OF.ResetTextPlaces()
+        assert(#f.parts.Changed("tot") == 0 and OF.FrameConfig("tot").elements.health.show, "the places' reset keeps it")
+        D.SetShown("health", false)
+        V.Put(f.parts.Changed("tot"))
+        OF.PickDesign("flat")
+        assert(#f.parts.Changed("tot") == 0 and OF.FrameConfig("tot").showHealth == false, "nothing of it stays in another design")
+        -- The page's reset goes back to the first design and takes the moved text of the open one along.
+        OF.PickDesign("poster2")
+        OF.FrameConfig("tot").elements.health.x, OF.FrameConfig("tot").elements.health.y = 5, -5
+        f.Refresh()
+        S.runTimers()
+        S.clock = S.clock + 5
+        f.ResetRows(f.head.reset)
+        OF.PickDesign("poster2")
+        assert(#f.parts.Changed("tot") == 0 and OF.FrameConfig("tot").elements.health.x == nil, "the moved text went back too")
+        -- The meter's rows.
+        afresh("meter")
+        for _, which in ipairs({ "blade", "line", "own", "line", "blade", "own" }) do
+            DMS.RowDesigner.Preset(which)
+            local list = changedOn("meter")
+            assert(#list == 0, which .. ": " .. table.concat(list, "; "))
+        end
+        DMS.RowDesigner.Preset("line")
+        ns.Config:Get("meter").row.bar.h = 3
+        assert(#changedOn("meter") == 1, "a change counts")
+        DMS.RowDesigner.Reset("row")
+        assert(#changedOn("meter") == 0 and ns.Config:Get("meter").row.bar.h == DMS.POSTER_LINE.row.bar.h, "back to the line of the design")
+    end)
+end)
+
+test("parts: in a new base profile no part counts as changed, a change does and goes back to the base profile", function()
+    local W, Cfg, OF, DMS = ns.Welcome, ns.Config, ns.OwnFramesModule, ns.DamageMeterSkin
+    local saved, arrange = Cfg:ProfileName(), BorometerDB.arrangeMovers
+    for role in pairs(W.PRESETS) do
+        local name = W.ProfileName(role)
+        BorometerDB.profiles[name] = nil
+        local ok, err = pcall(function()
+            assert(W.UseRole(role), "made")
+            Cfg._init()
+            Cfg:Get("ownframes").auraShape = "square"  -- a later test looks at buttons that were never cut
+            OF:ApplyChanged()
+            local m = Cfg:Get("meter")
+            assert(m.lookVersion == DMS.LOOK_VERSION or m.showArrow ~= false, "the meter's look is not changed at the next login")
+            for _, page in ipairs(PAGES) do
+                local list = changedOn(page)
+                assert(#list == 0, table.concat(list, "; "))
+            end
+            -- Another design on top: still nothing.
+            for _, d in ipairs(OF.DESIGNS) do
+                OF.PickDesign(d[1])
+                for _, page in ipairs({ "ownframes", "groupframes" }) do
+                    local list = changedOn(page)
+                    assert(#list == 0, d[1] .. ": " .. table.concat(list, "; "))
+                end
+            end
+            local e = OF.FrameConfig("party").elements.debuffs
+            local size = e.size
+            e.size = size + 5
+            local f = open("groupframes", "party")
+            local list = f.parts.Changed("party")
+            assert(#list == 1, "one change")
+            V.Put(list)
+            assert(OF.FrameConfig("party").elements.debuffs.size == size and #f.parts.Changed("party") == 0, "the size of the base profile")
+        end)
+        BorometerSettings:Hide()
+        Cfg:UseProfile(saved)
+        BorometerDB.profiles[name], BorometerDB.arrangeMovers = nil, arrange
+        Cfg._init()
+        if not ok then error(name .. ": " .. tostring(err), 0) end
+    end
+    OF:ApplyChanged()
+    S.runTimers()
+end)
+
 test("sidebar: a line sums up the pages of its family, a tab has its own number", function()
     keeping(function()
         open("ownframes", "player")

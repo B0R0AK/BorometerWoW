@@ -25,10 +25,12 @@ local fresh = setmetatable({}, { __index = function(t, section)
     rawset(t, section, copy)
     return copy
 end })
-function F.Default(get)
+-- sections: other start values than those of a new profile (PartValues.lua).
+function F.Default(get, sections)
+    sections = sections or fresh
     local Config = ns.Config
     local real, enabled = Config.Get, Config.IsModuleEnabled
-    Config.Get = function(_, section) return fresh[section] end
+    Config.Get = function(_, section) return sections[section] end
     Config.IsModuleEnabled = function() return true end  -- a new profile has every module on
     local ok, v = pcall(get)  -- an error must not leave the copies in place
     Config.Get, Config.IsModuleEnabled = real, enabled

@@ -76,6 +76,7 @@ local function settings()
     ns.DamageMeterSkin.SetPoster(true, meter)
     meter.valueSize = 22  -- for rows of 24 to 26; lower rows make it smaller by themselves
     meter.corner = false
+    meter.lookVersion = ns.DamageMeterSkin.LOOK_VERSION  -- else the next login lays later parts of another look over it
     return data
 end
 

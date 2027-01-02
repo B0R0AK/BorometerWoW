@@ -69,10 +69,9 @@ end
 function P.Cast(bar)
     local CL, D, out = ns.CastLayout, ns.CastDesigner, {}
     if bar == "general" then return out end
-    local fresh = CL.Default(false)
-    local function std() return fresh end
+    local function std() return CL.StartLayout(bar) end
     -- Only looks: a layout that was never opened is not made here.
-    local function own() return CL.LayoutKey(bar) == bar and CL.Config().layouts and CL.Config().layouts[bar] or fresh end
+    local function own() return CL.LayoutKey(bar) == bar and CL.Config().layouts and CL.Config().layouts[bar] or std() end
     local ROWS = {
         icon = { { "Lage", "side", { { "left", "Links" }, { "right", "Rechts" } } }, { "Größe", "size", auto(px) }, { "Abstand", "gap", px } },
         spark = { { "Breite", "w", px }, { "Höhe", "h", auto(px) } },
@@ -87,11 +86,11 @@ function P.Cast(bar)
             out[#out + 1] = texture
         else
             local function now() return own()[key] end
-            local function base() return fresh[key] end
+            local function base() return std()[key] end
             fill(out, { { "Zeigen", "show" } }, el, now, base, D.Change)
             fill(out, ROWS[key] or {}, el, now, base, D.Change)
             if key == "name" or key == "time" then P.Text(out, el, now, base, D.Change, auto(pt)) end
-            if fresh[key].x then out[#out + 1] = V.Place({ part = key, title = el.label, redraw = D.Change }, now, base) end
+            if CL.DEFAULT[key].x then out[#out + 1] = V.Place({ part = key, title = el.label, redraw = D.Change }, now, base) end
         end
     end
     return out
@@ -113,7 +112,7 @@ function P.Meter(area)
     local DMS, out = ns.DamageMeterSkin, {}
     if area ~= "1" then return out end
     local cfg = DMS.Config
-    local function all() return ns.Config:Defaults("meter") end
+    local function all() return V.Start("meter") end
     local redraw = DMS.RowDesigner.Changed
     for _, v in ipairs({ { "row", "%s" }, { "spellRow", "%s (Aufschlüsselung)" } }) do
         local view, where = v[1], v[2]

@@ -1,6 +1,6 @@
 # BoroUI Handbuch
 
-Stand: 01.01.2027
+Stand: 02.01.2027
 
 > **So bleibt dieses Handbuch aktuell**
 > Jede Änderung, die der Spieler sieht (neue Funktion, neue Einstellung, geändertes Verhalten, neuer Menüweg), wird im selben Commit hier nachgetragen. Commit heißt: ein gespeicherter Stand im Projekt. Dabei auch das Datum bei „Stand“ anpassen.
@@ -75,7 +75,7 @@ Dieselben neun Kacheln findest du später unter **Profile**, siehe [Profile](#pr
 - **Reiter:** Was zusammengehört, teilt sich einen Eintrag in der Seitenleiste. Unter dem Seitentitel stehen dann Reiter, zum Beispiel bei **Einheitenfenster**: „Spieler, Ziel, Fokus“, „Zauberleisten“ und „Blizzard-Einheitenfenster“. Der goldene Strich zeigt den offenen Reiter, ein blasser Reiter gehört zu einem Teil, der aus ist, und ein grauer Punkt heißt, dass du dort etwas geändert hast. Der Eintrag öffnet den Reiter, auf dem du zuletzt warst. In diesem Handbuch steht so ein Weg als „Einheitenfenster → Zauberleisten“.
 - **Suchen:** Das Feld „Einstellung suchen“ (Search settings) findet Einstellungen nach Namen, auch nach verwandten Wörtern („Unit frames“ findet Einheitenfenster).
 - **Oben im Fenster** kannst du zwischen „Einfach“ (die wichtigen Einstellungen), „Alles“ und „Geändert“ (nur was du anders hast) wechseln.
-- **„Geändert“ gilt auch für die Teile im Bild.** Auf der Karte eines Teils steht neben jedem veränderten Wert ein goldener Strich; ein Klick darauf stellt die Vorgabe wieder her. Die Seite zählt sie mit und nennt sie im Abschnitt „Teile im Bild“ (Parts in the picture), die Übersicht in ihrer Liste: Ein Klick auf den Namen öffnet die Seite und wählt das Teil. Der graue Punkt in der Seitenleiste steht für alle Reiter seines Eintrags zusammen.
+- **„Geändert“ gilt auch für die Teile im Bild.** Auf der Karte eines Teils steht neben jedem veränderten Wert ein goldener Strich; ein Klick darauf stellt die Vorgabe wieder her. Vorgabe ist, was dein Design und dein Basisprofil mitbringen: Wer nur ein Design wählt oder ein Basisprofil nimmt, hat an den Teilen nichts geändert, und „Element zurücksetzen“ führt genau dorthin zurück. Das gilt, solange das Profil den Namen des Basisprofils trägt. Die Seite zählt sie mit und nennt sie im Abschnitt „Teile im Bild“ (Parts in the picture), die Übersicht in ihrer Liste: Ein Klick auf den Namen öffnet die Seite und wählt das Teil. Der graue Punkt in der Seitenleiste steht für alle Reiter seines Eintrags zusammen.
 - **Die kleinen Bilder im Seitenkopf sind anklickbar**, zum Beispiel bei Aktionsleisten, Buffs, Tooltips, Minimap, Infoleiste, Damage Meter („Fenster 2“ und „3“) und Aussehen: Maus darüber zeigt einen hellen Rahmen und den Abschnitt, ein Klick führt zu den Einstellungen dieses Teils, auch wenn sie nur unter „Alles“ stehen.
 - **Bild und Karte:** Auf „Spieler, Ziel, Fokus“, „Gruppe und Raid“, „Zauberleisten“, „Namensplaketten“ und „Damage Meter“ steht das Teil, um das es geht, groß im Bild. Ein Klick auf ein Teil darin zeigt rechts nur dessen Werte, ein Klick daneben wieder die Werte des Ganzen, siehe [Einheitenfenster](#einheitenfenster-spieler-ziel-fokus-begleiter-boss). Das Einstellungsfenster wird dafür so breit wie nötig und danach wieder wie vorher.
 - Manche Schalter wirken erst nach dem Neuladen. Das Fenster sagt dir das.

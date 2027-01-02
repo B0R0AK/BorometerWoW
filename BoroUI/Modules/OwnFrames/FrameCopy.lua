@@ -43,6 +43,7 @@ function OF.PickDesign(name)
     local c = ns.Config:Get("ownframes")
     local old = OF.DesignName()
     if name ~= old then
+        OF.FrameConfig("party")  -- a new profile has no table for it yet
         eachFrame(function(o, key)
             local els = type(o.elements) == "table" and o.elements or {}
             local kept, back = {}, type(o.textPlaces) == "table" and o.textPlaces[name] or name == "poster2" and OF.NumberTexts(key) or {}
@@ -50,9 +51,11 @@ function OF.PickDesign(name)
                 kept[k] = els[k]
                 els[k] = back[k]
             end
-            if next(kept) or next(back) then
+            -- Also "none" is kept where the old design would show some by itself.
+            local keep = next(kept) or old == "poster2" and next(OF.NumberTexts(key))
+            if keep or next(back) then
                 o.textPlaces = type(o.textPlaces) == "table" and o.textPlaces or {}
-                o.textPlaces[old] = next(kept) and kept or nil
+                o.textPlaces[old] = keep and kept or nil
                 o.textPlaces[name] = nil
                 o.elements = els
             end
@@ -66,12 +69,13 @@ end
 -- Puts every moved text back on the design's own spot.
 function OF.ResetTextPlaces()
     ns.Config:Backup("vor: Textplätze zurücksetzen")
-    eachFrame(function(o)
+    eachFrame(function(o, key)
         if type(o.elements) == "table" then
+            local std = OF.DesignName() == "poster2" and OF.NumberTexts(key) or {}
             for i, k in ipairs(TEXT_KEYS) do
                 local e = o.elements[k]
                 -- A free text keeps what it says and loses only its place.
-                if i > 4 and type(e) == "table" then e.x, e.y = nil, nil else o.elements[k] = nil end
+                if i > 4 and type(e) == "table" then e.x, e.y = nil, nil else o.elements[k] = std[k] end
             end
         end
     end)

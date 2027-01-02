@@ -46,9 +46,8 @@ local function show(on)
 end
 
 local function reset()
-    local o = setting()
-    if type(o.elements) == "table" then o.elements.powerbar = nil end
-    o.power = OF.PowerDefault(D.Current())
+    D.ResetOne("powerbar")
+    setting().power = ns.PartLists.UnitStart(D.Current()).power
     apply()
 end
 
