@@ -47563,4 +47563,17 @@ test("designers: every designer window gives the keyboard back to the game when 
     ns.Events:UnregisterAll(win)
 end)
 
+test("arrow keys: a frame built in combat does not listen until the fight is over, so it cannot swallow the game's keys", function()
+    local f = CreateFrame("Frame")
+    local calls = {}
+    f.EnableKeyboard = function(_, on) calls[#calls + 1] = "keys" end
+    f.SetPropagateKeyboardInput = function(_, on) calls[#calls + 1] = "pass" end
+    S.inCombat = true
+    ns.UI.ArrowKeys(f, function() return true end)
+    assert(#calls == 0, "in combat: no keyboard, nothing forbidden is called")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(calls[1] == "pass" and calls[2] == "keys", "afterwards: first pass keys on, then listen")
+end)
+
 print(("OK %d tests"):format(passed))

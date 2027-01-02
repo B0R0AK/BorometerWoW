@@ -67,7 +67,7 @@ function R.BuildOptions(s, f)
     end
     local function new(from)
         local id = R.AddTier(from)
-        if id then changed(id) else ns.Print(L("Mehr als sieben Raid-Stufen gehen nicht.")) end
+        if id then changed(id) else ns.Debug.Print(L("Mehr als sieben Raid-Stufen gehen nicht.")) end
     end
     s.button("Neue Stufe", 150, function() new() end)
     s.more(true)

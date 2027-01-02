@@ -612,11 +612,14 @@ function UI.Chevron(parent, size)
 end
 
 -- Arrow keys on a dialog: nudge(dx, dy) returns true when it used the key. In combat the
--- propagation cannot change: keys then pass.
+-- propagation cannot change: keys then pass. A frame built in combat listens only when the fight is
+-- over: it could not pass keys on and would swallow every one.
 local ARROW_KEYS = { UP = { 0, 1 }, DOWN = { 0, -1 }, LEFT = { -1, 0 }, RIGHT = { 1, 0 } }
 function UI.ArrowKeys(frame, nudge)
-    frame:EnableKeyboard(true)
-    if not InCombatLockdown() then frame:SetPropagateKeyboardInput(true) end
+    ns.Combat:Defer(function()
+        frame:SetPropagateKeyboardInput(true)
+        frame:EnableKeyboard(true)
+    end)
     frame:SetScript("OnKeyDown", function(self, key)
         if InCombatLockdown() then return end
         local a = ARROW_KEYS[key]
